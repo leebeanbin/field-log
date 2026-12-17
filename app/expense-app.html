@@ -92,6 +92,7 @@ svg { display: block; }
 .dchip.warn .bar i { background: var(--warn); }
 .dchip.over .bar i { background: var(--over); }
 .dchip .amt { font-family: var(--mono); font-size: .7rem; color: var(--muted); white-space: nowrap; }
+.dchip .amt.word { font-family: var(--sans); }
 .dchip .flag { color: var(--warn); font-weight: 700; }
 .dchip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
 .dchip[aria-pressed="true"] .wd, .dchip[aria-pressed="true"] .amt, .dchip[aria-pressed="true"] .flag { color: var(--accent-ink); opacity: .9; }
@@ -108,6 +109,7 @@ svg { display: block; }
 .big-label { font-size: .85rem; color: var(--muted); }
 .big-num { font-family: var(--mono); font-size: 2.3rem; font-weight: 600; line-height: 1.05; letter-spacing: -.02em; }
 .big-num.over { color: var(--over); }
+.big-num.hrs, .kv b.hrs { font-family: var(--sans); letter-spacing: -.01em; }
 .big-num small { font-size: 1rem; color: var(--muted); font-weight: 500; letter-spacing: 0; margin-left: 6px; }
 .meter { position: relative; height: 12px; background: var(--track); border-radius: 99px; overflow: hidden; }
 .meter > i { display: block; height: 100%; width: 0; border-radius: 99px; background: var(--ok); transition: width .35s ease; }
@@ -136,6 +138,33 @@ svg { display: block; }
 .seg button { border: 1px solid var(--line); background: var(--sunk); border-radius: 10px; padding: 8px 4px; font-size: .9rem; }
 .seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 
+.seg.mini { display: inline-grid; grid-template-columns: repeat(3, auto); gap: 2px; padding: 3px; background: var(--track); border-radius: 10px; }
+.seg.mini button { border: none; background: none; padding: 5px 12px; font-size: .82rem; border-radius: 8px; color: var(--muted); }
+.seg.mini button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); font-weight: 600; }
+
+/* Work hero */
+.hero { background: linear-gradient(180deg, var(--work-soft), var(--surface) 46%); }
+.hero-num { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.big-num.quiet { font-size: 1.35rem; color: var(--muted); font-weight: 600; padding-block: 8px; }
+.meter.live > i { background: repeating-linear-gradient(-45deg, var(--work) 0 8px, color-mix(in srgb, var(--work) 70%, transparent) 8px 16px); }
+.times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tile { position: relative; display: flex; flex-direction: column; gap: 1px; padding: 11px 14px 10px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); cursor: pointer; min-width: 0; }
+.tile .k { font-size: .75rem; color: var(--muted); }
+.tile b { font-family: var(--mono); font-size: 1.55rem; font-weight: 600; line-height: 1.2; }
+.tile.blank b { color: var(--muted); font-weight: 400; }
+.tile .s { font-size: .72rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .s.auto { color: var(--work); font-weight: 600; }
+.tile input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; padding: 0; border: 0; cursor: pointer; }
+.tile:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tile:hover { border-color: var(--accent); }
+.link-btn { align-self: flex-start; background: none; border: none; padding: 0; color: var(--accent); font-size: .82rem; font-weight: 600; }
+.todo { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: .8rem; color: var(--muted); }
+.todo:empty { display: none; }
+.todo button { border: 1px dashed var(--warn); background: var(--warn-soft); color: var(--warn); border-radius: 99px; padding: 4px 11px; font-size: .8rem; font-weight: 600; }
+.todo .done { color: var(--ok); font-weight: 600; }
+button.split-line { width: 100%; background: none; border: none; border-top: 1px dashed var(--line); padding: 10px 0 0; text-align: left; }
+button.split-line:hover b { color: var(--accent); }
+
 /* Timeline */
 .tl { position: relative; display: flex; flex-direction: column; }
 .tl::before { content: ""; position: absolute; left: 61px; top: 14px; bottom: 14px; width: 2px; background: var(--line); }
@@ -152,7 +181,6 @@ svg { display: block; }
 .ti .tx .b { font-size: .76rem; color: var(--muted); }
 .ti .tr { font-family: var(--mono); font-size: .88rem; font-weight: 500; }
 button.ti:hover .tx .a { color: var(--accent); }
-.time-in { width: 7.2rem; padding: 6px 8px; font-size: .92rem; font-family: var(--mono); }
 .auto-tag { font-size: .7rem; font-weight: 600; color: var(--work); background: var(--work-soft); border-radius: 6px; padding: 1px 6px; margin-left: 6px; white-space: nowrap; }
 
 /* Log */
@@ -212,8 +240,15 @@ textarea { resize: vertical; min-height: 64px; line-height: 1.45; }
 /* Report */
 .grid2k { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .grid2k .kv b { font-size: 1.05rem; }
+.grid2k .wide { grid-column: 1 / -1; gap: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+.kv-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.kv .kv-row span.hint { font-size: .75rem; }
+.meter.thin { height: 8px; }
+.file-img { display: block; max-height: 220px; width: auto; max-width: 100%; margin: 0 auto; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
 .table-wrap { overflow-x: auto; margin-inline: -18px; padding-inline: 18px; }
-table { border-collapse: collapse; width: 100%; min-width: 460px; font-size: .84rem; }
+table { border-collapse: collapse; width: 100%; min-width: 330px; font-size: .84rem; }
+tr.main td { border-bottom: none; padding-bottom: 2px; }
+tr.note td { padding-top: 0; font-size: .8rem; color: var(--muted); }
 th { text-align: left; font-size: .72rem; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 td { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 td.n { font-family: var(--mono); white-space: nowrap; text-align: right; }
@@ -297,34 +332,34 @@ tr.pick:hover td { background: var(--sunk); }
 
   <!-- 하루 -->
   <div class="stack" id="tab-day" role="tabpanel">
-    <section class="card" aria-labelledby="workLabel">
+    <section class="card hero" aria-labelledby="workLabel">
       <div class="card-top">
         <h2 id="workLabel">근무</h2>
-        <span class="chip work" id="wChip">근무일</span>
-      </div>
-      <div class="seg" role="group" aria-label="날짜 종류" id="typeSeg">
-        <button type="button" data-type="근무" aria-pressed="true">근무</button>
-        <button type="button" data-type="이동" aria-pressed="false">이동</button>
-        <button type="button" data-type="휴무" aria-pressed="false">휴무</button>
+        <div class="seg mini" role="group" aria-label="날짜 종류" id="typeSeg">
+          <button type="button" data-type="근무" aria-pressed="true">근무</button>
+          <button type="button" data-type="이동" aria-pressed="false">이동</button>
+          <button type="button" data-type="휴무" aria-pressed="false">휴무</button>
+        </div>
       </div>
       <div id="workBody" class="stack">
-        <div>
-          <div class="big-label" id="wLabel">근무 시간</div>
-          <div class="big-num" id="wHours">—</div>
+        <div class="hero-num">
+          <div class="big-num hrs" id="wHours">—</div>
+          <span class="chip" id="wChip" hidden></span><span class="hint" id="wBrk"></span>
         </div>
         <div class="meter work" id="wMeter"><i></i><span class="ot" id="wOt" hidden></span></div>
-        <div class="nums3">
-          <div class="kv"><span>출근</span><b id="wStart">—</b></div>
-          <div class="kv"><span>퇴근</span><b id="wEnd">—</b></div>
-          <div class="kv"><span>초과근무</span><b id="wOver">—</b></div>
+        <div class="times">
+          <label class="tile" id="tileStart"><span class="k">출근</span><b id="wStart">—:—</b><span class="s" id="wStartS"></span><input type="time" id="inStart" aria-label="출근 시간"></label>
+          <label class="tile" id="tileEnd"><span class="k">퇴근</span><b id="wEnd">—:—</b><span class="s" id="wEndS"></span><input type="time" id="inEnd" aria-label="퇴근 시간"></label>
         </div>
-        <p class="hint" id="wHint"></p>
+        <button class="link-btn" type="button" id="resetTimes" hidden>Uber 시각으로 되돌리기</button>
       </div>
-      <div class="split-line"><span>자유경비 남은 금액</span><b id="wMoney">$0.00</b></div>
+      <p class="hint" id="offHint" hidden>휴무일은 근무 시간과 초과근무에 넣지 않습니다.</p>
+      <div class="todo" id="todo"></div>
+      <button class="split-line" type="button" id="wMoneyBtn"><span>자유경비 남은 금액</span><span><b id="wMoney">$0.00</b> ›</span></button>
     </section>
 
     <section class="card" aria-labelledby="tlLabel">
-      <div class="card-top"><h2 id="tlLabel">타임라인</h2><span class="hint">시간을 눌러 고칠 수 있습니다</span></div>
+      <div class="card-top"><h2 id="tlLabel">타임라인</h2><span class="hint">항목을 누르면 수정</span></div>
       <div class="tl" id="timeline"></div>
     </section>
 
@@ -370,19 +405,23 @@ tr.pick:hover td { background: var(--sunk); }
     <section class="card" aria-labelledby="rLabel">
       <h2 id="rLabel">출장 전체</h2>
       <div class="grid2k">
-        <div class="kv"><span>총 근무</span><b id="rHours">—</b></div>
+        <div class="kv"><span>총 근무</span><b id="rHours" class="hrs">—</b></div>
         <div class="kv"><span>초과근무 합계</span><b id="rOver">—</b></div>
-        <div class="kv"><span>자유경비 / 누적 한도</span><b id="rFree">—</b></div>
         <div class="kv"><span>교통 실비 합계</span><b id="rTrans">—</b></div>
         <div class="kv"><span>특이사항</span><b id="rIssues">—</b></div>
-        <div class="kv"><span>전체 지출</span><b id="rAll">—</b></div>
+        <div class="kv wide">
+          <div class="kv-row"><span>자유경비</span><span class="hint" id="rFreeSub"></span></div>
+          <b id="rFree">—</b>
+          <div class="meter" id="rMeter"><i></i></div>
+        </div>
       </div>
+      <div class="split-line"><span>전체 지출 (자유경비 + 교통)</span><b id="rAll">—</b></div>
     </section>
     <section class="card" aria-labelledby="rtLabel">
       <div class="card-top"><h2 id="rtLabel">날짜별</h2><span class="hint">줄을 누르면 그날로 이동</span></div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>날짜</th><th class="n">근무</th><th class="n">초과</th><th class="n">자유경비</th><th class="n">교통</th><th>업무 · 특이사항</th></tr></thead>
+          <thead><tr><th>날짜</th><th class="n">근무</th><th class="n">초과</th><th class="n">자유경비</th><th class="n">교통</th></tr></thead>
           <tbody id="rBody"></tbody>
         </table>
       </div>
@@ -433,6 +472,7 @@ tr.pick:hover td { background: var(--sunk); }
       <label class="full">업체<input id="fVendor" type="text" placeholder="예: Chili's" maxlength="60" autocomplete="off" required></label>
       <label class="full">금액 (USD, 팁·세금 포함)<input id="fAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" required></label>
       <label class="full">메모<input id="fNote" type="text" maxlength="80" placeholder="예: 3명 저녁" autocomplete="off"></label>
+      <a class="full" id="fileImgLink" href="#" target="_blank" rel="noopener" hidden><img class="file-img" id="fileImg" alt="영수증 사진"></a>
       <div class="full file-line" id="fileLine" hidden><span id="fileLabel">영수증 파일</span><a id="fileLink" href="#" target="_blank" rel="noopener">보기</a></div>
       <label class="full" id="fileWrap">영수증 파일 첨부<input id="fFile" type="file" accept="image/*,application/pdf"></label>
       <p class="msg full" id="fMsg" role="status"></p>
@@ -527,13 +567,16 @@ tr.pick:hover td { background: var(--sunk); }
     const start = d.start != null ? d.start : useAuto ? sugStart : "";
     const end = d.end != null ? d.end : useAuto ? sugEnd : "";
     const startAuto = d.start == null && !!start, endAuto = d.end == null && !!end;
+    const canReset = useAuto && ((d.start != null && d.start !== sugStart) || (d.end != null && d.end !== sugEnd));
     let worked = null, over = null;
-    const s = toMin(start), e = toMin(end);
+    const s = toMin(start);
+    let e = toMin(end);
+    if (s != null && e != null && e < s) e += 24 * 60; // finished after midnight
     if (type !== "휴무" && s != null && e != null && e > s) {
       worked = Math.max(0, e - s - (Number(trip.breakMin) || 0));
       over = type === "근무" ? Math.max(0, worked - Math.round((Number(trip.stdHours) || 8) * 60)) : 0;
     }
-    return { type, start, end, startAuto, endAuto, worked, over, log: d.log || "", issues: Array.isArray(d.issues) ? d.issues : [], issueNote: d.issueNote || "" };
+    return { type, start, end, startAuto, endAuto, canReset, worked, over, log: d.log || "", issues: Array.isArray(d.issues) ? d.issues : [], issueNote: d.issueNote || "" };
   }
 
   // ---------- render ----------
@@ -545,7 +588,9 @@ tr.pick:hover td { background: var(--sunk); }
     const lim = limitCents();
 
     $("tripName").textContent = trip.name || "출장 경비 장부";
-    $("tripSub").textContent = `${trip.people}명 · 인당 $${trip.perPerson} · 팀 하루 ${usd(lim)} · 기준 ${trip.stdHours}시간`;
+    const first = dates[0];
+    const dayN = first && first <= t ? Math.round((Date.parse(t) - Date.parse(first)) / 864e5) + 1 : 0;
+    $("tripSub").textContent = [dayN ? `${dayN}일차` : "", `${trip.people}명`, `팀 하루 $${+(lim / 100).toFixed(2)}`].filter(Boolean).join(" · ");
 
     // strip
     const strip = $("strip");
@@ -561,7 +606,8 @@ tr.pick:hover td { background: var(--sunk); }
       const bar = el("span", "bar"); const bi = el("i"); bi.style.width = pct(free, lim); bar.append(bi);
       const amt = el("span", "amt");
       if (tab === "money") amt.textContent = list.length ? usd(free) : "—";
-      else amt.textContent = w.type === "휴무" ? "휴무" : w.worked != null ? hmShort(w.worked) : "—";
+      else amt.textContent = w.worked != null ? hmShort(w.worked) : w.type !== "근무" ? w.type : d === t && w.start ? "진행 중" : "—";
+      if (!/\d/.test(amt.textContent)) amt.classList.add("word");
       if (w.issues.length) { amt.append(" "); amt.append(el("span", "flag", "!")); }
       b.setAttribute("aria-label", `${dayLabel(d)} 근무 ${hm(w.worked)} 자유경비 ${usd(free)}${w.issues.length ? " 특이사항 있음" : ""}`);
       b.append(el("span", "wd", d === t ? "오늘" : p.wd), el("span", "dd", `${p.m}/${p.dd}`), bar, amt);
@@ -576,60 +622,98 @@ tr.pick:hover td { background: var(--sunk); }
     renderReport(days, dates);
   }
 
+  const nowMin = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
+  function setTile(kind, time, auto, sub) {
+    const K = kind === "start" ? "Start" : "End";
+    $("tile" + K).classList.toggle("blank", !time);
+    $("w" + K).textContent = time || "—:—";
+    const s = $("w" + K + "S"); s.textContent = sub; s.className = "s" + (auto ? " auto" : "");
+    const inp = $("in" + K); if (document.activeElement !== inp) inp.value = time || "";
+  }
+  function openTime(kind) {
+    const inp = $(kind === "start" ? "inStart" : "inEnd");
+    inp.focus({ preventScroll: false });
+    try { inp.showPicker(); } catch {}
+  }
+
   function renderDay(list) {
     const w = workOf(selectedDay, list);
-    const t = todayStr();
-    $("workLabel").textContent = (selectedDay === t ? "오늘" : dayLabel(selectedDay)) + " 근무";
+    const t = todayStr(), isToday = selectedDay === t;
+    $("workLabel").textContent = (isToday ? "오늘 · " : "") + dayLabel(selectedDay);
     for (const b of $("typeSeg").children) b.setAttribute("aria-pressed", String(b.dataset.type === w.type));
-    $("wChip").textContent = w.type === "근무" ? (w.over ? "초과근무" : "근무일") : w.type === "이동" ? "이동일" : "휴무";
-    $("wChip").className = "chip " + (w.type === "근무" ? (w.over ? "warn" : "work") : "muted");
     $("workBody").hidden = w.type === "휴무";
+    $("offHint").hidden = w.type !== "휴무";
     const std = Math.round((Number(trip.stdHours) || 8) * 60);
-    $("wHours").replaceChildren(document.createTextNode(w.worked != null ? hm(w.worked) : "—"));
-    if (w.worked != null) $("wHours").append(el("small", "", `/ 기준 ${hm(std)}`));
-    $("wMeter").firstElementChild.style.width = w.worked != null ? pct(Math.min(w.worked, std), Math.max(std, w.worked)) : "0%";
+
+    // big number: finished day → hours worked; today in progress → elapsed so far
+    const live = isToday && w.type !== "휴무" && w.worked == null && !w.end && toMin(w.start) != null ? Math.max(0, nowMin() - toMin(w.start)) : null;
+    const big = $("wHours");
+    big.className = "big-num hrs";
+    if (w.worked != null) { big.replaceChildren(document.createTextNode(hm(w.worked))); big.append(el("small", "", `/ 기준 ${hm(std)}`)); }
+    else if (live != null) { big.replaceChildren(document.createTextNode(hm(live))); big.append(el("small", "", "진행 중")); }
+    else { big.textContent = w.start ? "퇴근 시간이 없습니다" : "출근·퇴근 기록 없음"; big.className = "big-num hrs quiet"; }
+    const chip = $("wChip");
+    chip.hidden = false;
+    if (w.type === "이동") { chip.className = "chip muted"; chip.textContent = "이동일 · 초과 제외"; }
+    else if (w.over) { chip.className = "chip warn"; chip.textContent = "+" + hm(w.over) + " 초과"; }
+    else if (w.worked != null) { chip.className = "chip ok"; chip.textContent = "초과 없음"; }
+    else chip.hidden = true;
+    const shown = w.worked ?? live;
+    $("wMeter").className = "meter work" + (live != null ? " live" : "");
+    $("wMeter").firstElementChild.style.width = shown != null ? pct(Math.min(shown, std), Math.max(std, shown)) : "0%";
     const ot = $("wOt");
     if (w.over) { ot.hidden = false; ot.style.left = pct(std, w.worked); ot.style.right = "0"; } else ot.hidden = true;
-    $("wStart").textContent = w.start || "—";
-    $("wEnd").textContent = w.end || "—";
-    $("wOver").textContent = w.type !== "근무" ? "—" : w.over ? "+" + hm(w.over) : w.worked != null ? "없음" : "—";
-    $("wOver").className = w.over ? "warn" : "";
-    let hint = "";
-    if (w.startAuto || w.endAuto) hint = "Uber 영수증 시각으로 자동 계산했습니다. 다르면 타임라인에서 시간을 눌러 고치세요.";
-    else if (w.worked == null && w.type !== "휴무") hint = "출근·퇴근 시간을 타임라인에서 넣으면 근무 시간과 초과근무가 계산됩니다.";
-    if (w.worked != null && trip.breakMin) hint += (hint ? " " : "") + `휴게 ${trip.breakMin}분은 빼고 계산합니다.`;
-    $("wHint").textContent = hint;
+    setTile("start", w.start, w.startAuto, w.startAuto ? "Uber 기준 자동" : w.start ? "직접 입력" : "눌러서 입력");
+    const endNext = w.end && toMin(w.end) < toMin(w.start);
+    setTile("end", w.end, w.endAuto,
+      (w.endAuto ? "Uber 기준 자동" : w.end ? "직접 입력" : isToday ? "퇴근 Uber 올리면 자동" : "눌러서 입력") + (endNext ? " · 다음날" : ""));
+    $("wBrk").textContent = w.worked != null && trip.breakMin ? `휴게 ${trip.breakMin}분 제외` : "";
+    $("resetTimes").hidden = !w.canReset;
+
+    // what's still missing for this day (only for work days up to today)
+    const todo = $("todo");
+    const miss = [];
+    if (w.type === "근무" && selectedDay <= t) {
+      if (!w.start) miss.push(["출근 시간", () => openTime("start")]);
+      if (!w.end && !isToday) miss.push(["퇴근 시간", () => openTime("end")]);
+    }
+    if (w.type !== "휴무" && selectedDay <= t && !w.log && !logDirty) miss.push(["업무 일지", () => { $("logText").focus(); $("logText").scrollIntoView({ block: "center", behavior: "smooth" }); }]);
+    if (miss.length) {
+      todo.replaceChildren(el("span", "", "남은 기록"), ...miss.map(([label, fn]) => { const b = el("button", "", label); b.type = "button"; b.onclick = fn; return b; }));
+    } else if (w.type !== "휴무" && selectedDay <= t && w.log && (w.worked != null || w.type === "이동")) {
+      todo.replaceChildren(el("span", "done", "✓ 이 날 기록 완료"));
+    } else todo.replaceChildren();
+
     const { free } = sums(list);
     $("wMoney").textContent = usd(limitCents() - free);
+    $("wMoney").style.color = free > limitCents() ? "var(--over)" : "";
 
     // timeline
     const items = [];
-    if (w.type !== "휴무") items.push({ kind: "start", t: w.start, auto: w.startAuto });
+    if (w.type !== "휴무" && w.start) items.push({ kind: "start", t: w.start, auto: w.startAuto });
     for (const r of list) items.push({ kind: "r", t: r.time, r });
-    if (w.type !== "휴무") items.push({ kind: "end", t: w.end, auto: w.endAuto });
-    const order = (x) => (x.kind === "start" ? (toMin(x.t) ?? -1) - 0.5 : x.kind === "end" ? (toMin(x.t) ?? 9999) + 0.5 : toMin(x.t) ?? 5000);
+    if (w.type !== "휴무" && w.end) items.push({ kind: "end", t: w.end, auto: w.endAuto });
+    const order = (x) => (x.kind === "start" ? (toMin(x.t) ?? -1) - 0.5 : x.kind === "end" ? (endNext ? 9000 : toMin(x.t) ?? 9999) + 0.5 : toMin(x.t) ?? 5000);
     items.sort((a, b) => order(a) - order(b));
     const tl = $("timeline");
-    if (!items.length) tl.replaceChildren(el("div", "empty", "휴무일입니다. 이 날 쓴 영수증이 있으면 여기에 시간순으로 나옵니다."));
+    if (!items.length) tl.replaceChildren(el("div", "empty", w.type === "휴무" ? "휴무일입니다. 이 날 쓴 영수증이 있으면 시간순으로 나옵니다." : "아직 기록이 없습니다. 영수증을 올리면 시간순으로 쌓입니다."));
     else tl.replaceChildren(...items.map((x) => {
+      const b = el("button", "ti"); b.type = "button";
       if (x.kind === "r") {
         const r = x.r;
-        const b = el("button", "ti"); b.type = "button";
         const tx = el("div", "tx"); tx.append(el("div", "a", r.vendor), el("div", "b", [r.category === "교통" ? "교통 실비" : r.category, r.note].filter(Boolean).join(" · ")));
         b.append(el("span", "tt", r.time || "—"), el("span", "dot " + r.category, r.category === "식비" ? "식" : r.category === "교통" ? "교" : "기"), tx, el("span", "tr", usd(r.cents)));
         b.onclick = () => openSheet(r);
         return b;
       }
-      const row = el("div", "ti");
       const label = x.kind === "start" ? "출근" : "퇴근";
-      const tx = el("div", "tx");
-      const a = el("div", "a", label);
+      const tx = el("div", "tx"); const a = el("div", "a", label);
       if (x.auto) a.append(el("span", "auto-tag", "자동"));
       tx.append(a);
-      const inp = el("input", "time-in"); inp.type = "time"; inp.value = x.t || ""; inp.setAttribute("aria-label", label + " 시간");
-      inp.addEventListener("change", () => saveDay({ [x.kind]: inp.value || "" }));
-      row.append(el("span", "tt", x.t || "—"), el("span", "dot " + (x.t ? "work" : "gap"), ""), tx, inp);
-      return row;
+      b.append(el("span", "tt", x.t), el("span", "dot work", ""), tx, el("span", "tr", ""));
+      b.setAttribute("aria-label", `${label} ${x.t}, 눌러서 고치기`);
+      b.onclick = () => openTime(x.kind);
+      return b;
     }));
 
     // log (don't clobber what the viewer is typing)
@@ -711,29 +795,38 @@ tr.pick:hover td { background: var(--sunk); }
     const lim = limitCents();
     $("rHours").textContent = st.workDays ? `${hm(st.hours)} (${st.workDays}일)` : "—";
     $("rOver").textContent = st.over ? "+" + hm(st.over) : "없음";
-    $("rOver").className = st.over ? "warn" : "";
+    $("rOver").className = "hrs" + (st.over ? " warn" : "");
     $("rFree").textContent = `${usd(st.free)} / ${usd(st.limTotal)}`;
-    $("rFree").className = st.overDays ? "over" : "";
+    $("rFree").className = st.free > st.limTotal ? "over" : "";
+    $("rFreeSub").textContent = st.overDays ? `하루 한도 초과 ${st.overDays}일` : `누적 한도의 ${st.limTotal ? Math.round((st.free / st.limTotal) * 100) : 0}% · 초과한 날 없음`;
+    $("rFreeSub").style.color = st.overDays ? "var(--over)" : "";
+    const [rc] = status(st.free, st.limTotal);
+    $("rMeter").className = "meter thin " + rc;
+    $("rMeter").firstElementChild.style.width = pct(st.free, st.limTotal);
     $("rTrans").textContent = usd(st.trans);
     $("rIssues").textContent = st.issueDays ? `${st.issueDays}일` : "없음";
     $("rIssues").className = st.issueDays ? "warn" : "";
     $("rAll").textContent = usd(st.free + st.trans);
     const body = $("rBody");
-    if (!st.rows.length) { const tr = el("tr"); const td = el("td", "", "아직 기록이 없습니다."); td.colSpan = 6; tr.append(td); body.replaceChildren(tr); return; }
-    body.replaceChildren(...st.rows.map(({ d, w, s }) => {
-      const tr = el("tr", "pick"); tr.tabIndex = 0;
+    if (!st.rows.length) { const tr = el("tr"); const td = el("td", "", "아직 기록이 없습니다."); td.colSpan = 5; tr.append(td); body.replaceChildren(tr); return; }
+    body.replaceChildren(...st.rows.flatMap(({ d, w, s }) => {
       const go = () => { selectedDay = d; setTab("day"); };
+      const tr = el("tr", "pick"); tr.tabIndex = 0;
       tr.onclick = go; tr.onkeydown = (e) => { if (e.key === "Enter") go(); };
       const td0 = el("td"); td0.append(document.createTextNode(short(d))); if (w.type !== "근무") td0.append(el("span", "sub", w.type));
-      const tdW = el("td", "n", w.worked != null ? hmShort(w.worked) : w.type === "휴무" ? "휴무" : "—");
-      const tdO = el("td", "n" + (w.over ? " warn" : ""), w.over ? "+" + hmShort(w.over) : "—");
-      const tdF = el("td", "n" + (s.free > lim ? " over" : ""), usd(s.free));
-      const tdT = el("td", "n", usd(s.trans));
-      const tdL = el("td");
-      tdL.append(document.createTextNode(w.log || "—"));
-      if (w.issues.length) tdL.append(el("span", "sub", "특이: " + w.issues.join(", ") + (w.issueNote ? " — " + w.issueNote : "")));
-      tr.append(td0, tdW, tdO, tdF, tdT, tdL);
-      return tr;
+      tr.append(td0,
+        el("td", "n", w.worked != null ? hmShort(w.worked) : w.type === "휴무" ? "휴무" : "—"),
+        el("td", "n" + (w.over ? " warn" : ""), w.over ? "+" + hmShort(w.over) : "—"),
+        el("td", "n" + (s.free > lim ? " over" : ""), usd(s.free)),
+        el("td", "n", usd(s.trans)));
+      if (!w.log && !w.issues.length) return [tr];
+      tr.className = "pick main";
+      const tr2 = el("tr", "pick note"); tr2.onclick = go;
+      const td = el("td"); td.colSpan = 5;
+      if (w.log) td.append(el("span", "sub", "업무: " + w.log));
+      if (w.issues.length) { const sp = el("span", "sub", "특이: " + w.issues.join(", ") + (w.issueNote ? " — " + w.issueNote : "")); sp.style.color = "var(--warn)"; td.append(sp); }
+      tr2.append(td);
+      return [tr, tr2];
     }));
   }
 
@@ -787,6 +880,16 @@ tr.pick:hover td { background: var(--sunk); }
     return saveChain;
   }
   $("typeSeg").addEventListener("click", (e) => { const b = e.target.closest("[data-type]"); if (b) saveDay({ type: b.dataset.type }); });
+  for (const [id, key] of [["inStart", "start"], ["inEnd", "end"]]) {
+    const inp = $(id);
+    // an emptied field clears the override, so the Uber-based time comes back
+    inp.addEventListener("change", () => saveDay({ [key]: inp.value || null }));
+    inp.addEventListener("click", () => { try { inp.showPicker(); } catch {} });
+  }
+  $("resetTimes").onclick = () => saveDay({ start: null, end: null });
+  $("wMoneyBtn").onclick = () => setTab("money");
+  // keep "진행 중" hours current while today is on screen
+  setInterval(() => { if (tab === "day" && document.visibilityState === "visible") render(); }, 60000);
   $("issues").addEventListener("click", (e) => {
     const b = e.target.closest("[data-issue]"); if (!b) return;
     const cur = workOf(selectedDay, byDay().get(selectedDay)).issues;
@@ -847,6 +950,10 @@ tr.pick:hover td { background: var(--sunk); }
       $("fileLink").href = "/_blob/" + encodeURIComponent(attached.fileId);
       $("fileLabel").textContent = attached.fileType === "application/pdf" ? "영수증 PDF" : "영수증 사진";
     }
+    const isImg = !!attached && /^image\//.test(attached.fileType || "");
+    $("fileImgLink").hidden = !isImg;
+    if (isImg) { $("fileImgLink").href = "/_blob/" + encodeURIComponent(attached.fileId); $("fileImg").src = "/_blob/" + encodeURIComponent(attached.fileId); }
+    else $("fileImg").removeAttribute("src");
     $("fileWrap").hidden = !assets || !!attached;
     $("fDelete").hidden = !editingId;
     $("fDelete").textContent = "삭제"; $("fDelete").className = "danger";
@@ -1161,8 +1268,8 @@ Rules:
         const x = d.data() || {};
         const v = { log: String(x.log || ""), issues: Array.isArray(x.issues) ? x.issues.map(String).filter((i) => ISSUES.includes(i)) : [], issueNote: String(x.issueNote || "") };
         if (["근무", "이동", "휴무"].includes(x.type)) v.type = x.type;
-        if (typeof x.start === "string") v.start = x.start;
-        if (typeof x.end === "string") v.end = x.end;
+        if (typeof x.start === "string" && x.start) v.start = x.start;
+        if (typeof x.end === "string" && x.end) v.end = x.end;
         next.set(d.id, v);
       }
       dayDocs = next; render();
