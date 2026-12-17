@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
 <style>
-/* Layout: one narrow column (phone-first). Today's allowance meter on top, then the day ledger, then the add form. */
+/* Layout: one narrow column (phone-first). Upload drop zone first, then today's allowance meter, the day ledger, manual entry, totals. */
 :root {
   --bg: #eef1f4;
   --surface: #ffffff;
@@ -59,9 +59,30 @@ header .sub { color: var(--muted); font-size: .85rem; }
 
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
 
+/* Upload */
+.drop { position: relative; border: 2px dashed var(--accent); background: var(--accent-soft); border-radius: 12px; padding: 22px 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; cursor: pointer; }
+.drop.drag { border-style: solid; }
+.drop strong { font-size: 1.05rem; color: var(--accent); }
+.drop span { font-size: .82rem; color: var(--muted); }
+.drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.drop:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.queue { display: flex; flex-direction: column; gap: 8px; }
+.q { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); }
+.q .fn { font-size: .78rem; color: var(--muted); overflow-wrap: anywhere; }
+.q .res { font-size: .9rem; overflow-wrap: anywhere; }
+.q .res b { font-family: var(--mono); font-weight: 600; }
+.q .acts { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+.q.ok { border-color: var(--ok); }
+.q.dup { border-color: var(--warn); }
+.q.err { border-color: var(--over); }
+.small-btn { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 4px 10px; font-size: .8rem; }
+.small-btn.main { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.spin { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: sp .8s linear infinite; display: inline-block; vertical-align: -2px; margin-right: 6px; }
+@keyframes sp { to { transform: rotate(360deg); } }
+
 /* Today meter */
 .today-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.today-top select { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; font-size: .85rem; }
+.today-top select { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; font-size: .85rem; width: auto; }
 .big { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .big .spent { font-size: 2.2rem; font-weight: 600; line-height: 1.1; }
 .big .of { color: var(--muted); font-size: .95rem; }
@@ -111,7 +132,12 @@ a.file:hover { text-decoration: underline; }
 /* Totals */
 .totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 
-/* Form */
+/* Manual form */
+details.manual > summary { cursor: pointer; font-size: .8rem; font-weight: 600; letter-spacing: .06em; color: var(--muted); list-style: none; }
+details.manual > summary::-webkit-details-marker { display: none; }
+details.manual > summary::after { content: " ＋"; }
+details.manual[open] > summary::after { content: " －"; }
+details.manual[open] > summary { margin-bottom: 14px; }
 form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 form .full { grid-column: 1 / -1; }
 label { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; color: var(--muted); min-width: 0; }
@@ -120,7 +146,7 @@ input, select { background: var(--bg); border: 1px solid var(--line); border-rad
 .seg button { flex: 1; border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 8px 6px; font-size: .9rem; }
 .seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
 .hint { font-size: .78rem; color: var(--muted); margin: 0; }
-.actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; align-items: center; }
 .primary { background: var(--accent); color: var(--surface); border: none; border-radius: 8px; padding: 10px 18px; font-weight: 600; }
 .primary:disabled { opacity: .5; cursor: default; }
 .msg { font-size: .85rem; margin: 0; }
@@ -134,7 +160,7 @@ input, select { background: var(--bg); border: 1px solid var(--line); border-rad
   .settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .settings .full-sm { grid-column: 1 / -1; }
 }
-@media (prefers-reduced-motion: reduce) { .meter > i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .meter > i { transition: none; } .spin { animation-duration: 3s; } }
 </style>
 
 <div class="wrap">
@@ -160,6 +186,17 @@ input, select { background: var(--bg); border: 1px solid var(--line); border-rad
     </div>
   </section>
 
+  <section class="panel" aria-labelledby="upLabel">
+    <h2 id="upLabel">영수증 올리기</h2>
+    <label class="drop" id="drop">
+      <strong>사진 찍기 · 파일 선택</strong>
+      <span>영수증 사진이나 PDF를 올리면 Claude가 날짜, 업체, 금액을 읽고 교통/식비로 나눠 저장합니다. 여러 장을 한 번에 올려도 됩니다.</span>
+      <input id="upFile" type="file" multiple accept="image/*,application/pdf" aria-label="영수증 파일 선택">
+    </label>
+    <p class="msg" id="upMsg" role="status"></p>
+    <div class="queue" id="queue"></div>
+  </section>
+
   <section class="panel" aria-labelledby="todayLabel">
     <div class="today-top">
       <h2 id="todayLabel">하루 자유경비</h2>
@@ -178,36 +215,38 @@ input, select { background: var(--bg); border: 1px solid var(--line); border-rad
     </div>
   </section>
 
-  <section class="panel" aria-labelledby="addLabel">
-    <h2 id="addLabel">영수증 추가</h2>
-    <form id="form" novalidate>
-      <div class="full">
-        <div class="seg" role="group" aria-label="카테고리" id="catSeg">
-          <button type="button" data-cat="식비" aria-pressed="true">식비</button>
-          <button type="button" data-cat="교통" aria-pressed="false">교통 (실비)</button>
-          <button type="button" data-cat="기타" aria-pressed="false">기타</button>
-        </div>
-      </div>
-      <label>날짜<input id="fDate" type="date" required></label>
-      <label>시각<input id="fTime" type="time"></label>
-      <label>업체<input id="fVendor" type="text" placeholder="예: Starbucks" maxlength="60" required></label>
-      <label>금액 ($)<input id="fAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" required></label>
-      <label class="full">메모 (선택)<input id="fNote" type="text" maxlength="80" placeholder="예: 3명 저녁"></label>
-      <label class="full" id="fileWrap">영수증 사진 / PDF (선택)<input id="fFile" type="file" accept="image/*,application/pdf"></label>
-      <p class="hint full">교통은 실비라서 하루 한도에 넣지 않습니다. 식비와 기타는 팀 하루 한도에 들어갑니다.</p>
-      <div class="actions full">
-        <span class="msg" id="fMsg" role="status"></span>
-        <button class="ghost" type="button" id="fCancel" hidden>수정 취소</button>
-        <button class="primary" type="submit" id="fSubmit">추가</button>
-      </div>
-    </form>
-  </section>
-
-  <section aria-labelledby="daysLabel" style="display:flex;flex-direction:column;gap:10px">
+  <section style="display:flex;flex-direction:column;gap:10px" aria-labelledby="daysLabel">
     <h2 id="daysLabel">날짜별 내역</h2>
     <div class="days" id="days">
-      <div class="empty" id="emptyState">영수증을 불러오는 중입니다. 위 양식으로 첫 영수증을 추가하면 여기에 날짜별로 쌓입니다.</div>
+      <div class="empty">영수증을 불러오는 중입니다. 위에서 영수증을 올리면 여기에 날짜별로 쌓입니다.</div>
     </div>
+  </section>
+
+  <section class="panel">
+    <details class="manual" id="manual">
+      <summary id="manualSum">직접 입력 / 수정</summary>
+      <form id="form" novalidate>
+        <div class="full">
+          <div class="seg" role="group" aria-label="카테고리" id="catSeg">
+            <button type="button" data-cat="식비" aria-pressed="true">식비</button>
+            <button type="button" data-cat="교통" aria-pressed="false">교통 (실비)</button>
+            <button type="button" data-cat="기타" aria-pressed="false">기타</button>
+          </div>
+        </div>
+        <label>날짜<input id="fDate" type="date" required></label>
+        <label>시각<input id="fTime" type="time"></label>
+        <label>업체<input id="fVendor" type="text" placeholder="예: Starbucks" maxlength="60" required></label>
+        <label>금액 ($)<input id="fAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" required></label>
+        <label class="full">메모 (선택)<input id="fNote" type="text" maxlength="80" placeholder="예: 3명 저녁"></label>
+        <label class="full" id="fileWrap">영수증 사진 / PDF (선택)<input id="fFile" type="file" accept="image/*,application/pdf"></label>
+        <p class="hint full">교통은 실비라서 하루 한도에 넣지 않습니다. 식비와 기타는 팀 하루 한도에 들어갑니다.</p>
+        <div class="actions full">
+          <span class="msg" id="fMsg" role="status"></span>
+          <button class="ghost" type="button" id="fCancel" hidden>수정 취소</button>
+          <button class="primary" type="submit" id="fSubmit">추가</button>
+        </div>
+      </form>
+    </details>
   </section>
 
   <section class="panel" aria-labelledby="totLabel">
@@ -224,13 +263,15 @@ input, select { background: var(--bg); border: 1px solid var(--line); border-rad
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const usd = (c) => (c < 0 ? "-$" : "$") + (Math.abs(c) / 100).toFixed(2);
   const WD = ["일", "월", "화", "수", "목", "금", "토"];
   const dayLabel = (d) => { const [y, m, dd] = d.split("-").map(Number); return `${m}월 ${dd}일 (${WD[new Date(y, m - 1, dd).getDay()]})`; };
   const todayStr = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`; };
   const isFree = (r) => r.category !== "교통";
+  const CATS = ["식비", "교통", "기타"];
 
-  let db = null, assets = null;
+  let db = null, assets = null, sample = null, imgLimits = null;
   let receipts = new Map();
   let trip = { name: "출장 경비 장부", people: 3, perPerson: 80 };
   let selectedDay = null;
@@ -274,8 +315,8 @@ input, select { background: var(--bg); border: 1px solid var(--line); border-rad
     const t = todayStr();
     if (!dates.includes(t)) dates.unshift(t);
     dates.sort((a, b) => b.localeCompare(a));
-    if (!selectedDay || !dates.includes(selectedDay)) selectedDay = dates.includes(t) && days.has(t) ? t : (days.size ? [...days.keys()][0] : t);
-    sel.replaceChildren(...dates.map((d) => { const o = document.createElement("option"); o.value = d; o.textContent = dayLabel(d) + (d === t ? " · 오늘" : ""); return o; }));
+    if (!selectedDay || !dates.includes(selectedDay)) selectedDay = days.has(t) ? t : (days.size ? [...days.keys()][0] : t);
+    sel.replaceChildren(...dates.map((d) => { const o = el("option", "", dayLabel(d) + (d === t ? " · 오늘" : "")); o.value = d; return o; }));
     sel.value = selectedDay;
 
     const list = days.get(selectedDay) || [];
@@ -295,33 +336,30 @@ input, select { background: var(--bg); border: 1px solid var(--line); border-rad
   }
 
   function itemRow(r) {
-    const row = document.createElement("div");
-    row.className = "item";
-    const t = document.createElement("div"); t.className = "t"; t.textContent = r.time || "—";
-    const v = document.createElement("div"); v.className = "v";
-    const name = document.createElement("div"); name.textContent = r.vendor; v.append(name);
-    if (r.note) { const n = document.createElement("div"); n.className = "note"; n.textContent = r.note; v.append(n); }
+    const row = el("div", "item");
+    const t = el("div", "t", r.time || "—");
+    const v = el("div", "v");
+    v.append(el("div", "", r.vendor));
+    if (r.note) v.append(el("div", "note", r.note));
     if (r.fileId) {
-      const a = document.createElement("a"); a.className = "file"; a.href = "/_blob/" + encodeURIComponent(r.fileId);
-      a.target = "_blank"; a.rel = "noopener"; a.textContent = r.fileType === "application/pdf" ? "영수증 PDF 보기" : "영수증 사진 보기";
+      const a = el("a", "file", r.fileType === "application/pdf" ? "영수증 PDF 보기" : "영수증 사진 보기");
+      a.href = "/_blob/" + encodeURIComponent(r.fileId); a.target = "_blank"; a.rel = "noopener";
       v.append(a);
     }
-    const right = document.createElement("div"); right.className = "r";
+    const right = el("div", "r");
     if (pendingDelete === r.id) {
-      const c = document.createElement("span"); c.className = "confirm";
-      const q = document.createElement("span"); q.textContent = "삭제할까요?";
-      const yes = document.createElement("button"); yes.type = "button"; yes.className = "yes"; yes.textContent = "삭제";
+      const c = el("span", "confirm");
+      const yes = el("button", "yes", "삭제"); yes.type = "button";
       yes.onclick = (e) => { e.preventDefault(); removeReceipt(r); };
-      const no = document.createElement("button"); no.type = "button"; no.className = "icon-btn"; no.textContent = "취소";
+      const no = el("button", "icon-btn", "취소"); no.type = "button";
       no.onclick = (e) => { e.preventDefault(); pendingDelete = null; render(); };
-      c.append(q, yes, no); right.append(c);
+      c.append(el("span", "", "삭제할까요?"), yes, no); right.append(c);
     } else {
-      const amt = document.createElement("span"); amt.className = "amt"; amt.textContent = usd(r.cents);
-      const ed = document.createElement("button"); ed.type = "button"; ed.className = "icon-btn"; ed.textContent = "수정";
+      const ed = el("button", "icon-btn", "수정"); ed.type = "button";
       ed.onclick = (e) => { e.preventDefault(); startEdit(r); };
-      const del = document.createElement("button"); del.type = "button"; del.className = "icon-btn"; del.textContent = "삭제";
+      const del = el("button", "icon-btn", "삭제"); del.type = "button";
       del.onclick = (e) => { e.preventDefault(); pendingDelete = r.id; render(); };
-      right.append(amt, ed, del);
+      right.append(el("span", "amt", usd(r.cents)), ed, del);
     }
     row.append(t, v, right);
     return row;
@@ -331,40 +369,33 @@ input, select { background: var(--bg); border: 1px solid var(--line); border-rad
     const box = $("days");
     const open = new Set([...box.querySelectorAll("details[open]")].map((d) => d.dataset.date));
     if (!days.size) {
-      const e = document.createElement("div"); e.className = "empty";
-      e.textContent = loaded ? "아직 영수증이 없습니다. 위 양식으로 첫 영수증을 추가해 보세요." : "영수증을 불러오는 중입니다.";
-      box.replaceChildren(e); return;
+      box.replaceChildren(el("div", "empty", loaded ? "아직 영수증이 없습니다. 위에서 영수증을 올려 보세요." : "영수증을 불러오는 중입니다."));
+      return;
     }
     const lim = limitCents();
     const nodes = [];
     for (const [date, list] of days) {
       const { free, trans } = sums(list);
       const [cls, txt] = status(free, lim);
-      const d = document.createElement("details");
-      d.className = "day" + (cls === "over" ? " over" : ""); d.dataset.date = date;
+      const d = el("details", "day" + (cls === "over" ? " over" : "")); d.dataset.date = date;
       if (open.has(date)) d.open = true;
-      const s = document.createElement("summary");
-      const head = document.createElement("div"); head.className = "day-head";
-      const dl = document.createElement("span"); dl.className = "d"; dl.textContent = dayLabel(date);
-      const sm = document.createElement("small"); sm.textContent = list.length + "건"; dl.append(sm);
-      const chip = document.createElement("span"); chip.className = "chip " + cls; chip.textContent = txt;
-      head.append(dl, chip);
-      const m = document.createElement("div"); m.className = "meter " + cls;
-      const bar = document.createElement("i"); bar.style.width = Math.min(100, lim ? (free / lim) * 100 : 0) + "%"; m.append(bar);
-      const nums = document.createElement("div"); nums.className = "day-nums";
-      const a = document.createElement("span"); a.append("자유경비 "); const ab = document.createElement("b"); ab.textContent = `${usd(free)} / ${usd(lim)}`; a.append(ab);
-      const b = document.createElement("span"); b.append("남음 "); const bb = document.createElement("b"); bb.textContent = usd(lim - free); b.append(bb);
-      const c = document.createElement("span"); c.append("교통 실비 "); const cb = document.createElement("b"); cb.textContent = usd(trans); c.append(cb);
-      nums.append(a, b, c);
+      const s = el("summary");
+      const head = el("div", "day-head");
+      const dl = el("span", "d", dayLabel(date)); dl.append(el("small", "", list.length + "건"));
+      head.append(dl, el("span", "chip " + cls, txt));
+      const m = el("div", "meter " + cls);
+      const bar = el("i"); bar.style.width = Math.min(100, lim ? (free / lim) * 100 : 0) + "%"; m.append(bar);
+      const nums = el("div", "day-nums");
+      const pair = (label, val) => { const sp = el("span", "", label + " "); sp.append(el("b", "", val)); return sp; };
+      nums.append(pair("자유경비", `${usd(free)} / ${usd(lim)}`), pair("남음", usd(lim - free)), pair("교통 실비", usd(trans)));
       s.append(head, m, nums);
-      const items = document.createElement("div"); items.className = "items";
+      const items = el("div", "items");
       for (const cat of ["식비", "기타", "교통"]) {
         const rows = list.filter((r) => r.category === cat);
         if (!rows.length) continue;
-        const h = document.createElement("div"); h.className = "cat";
-        const hl = document.createElement("span"); hl.textContent = cat === "교통" ? "교통 · 실비" : cat + " · 한도 포함";
-        const hr = document.createElement("span"); hr.className = "num"; hr.textContent = usd(rows.reduce((x, r) => x + r.cents, 0));
-        h.append(hl, hr); items.append(h);
+        const h = el("div", "cat");
+        h.append(el("span", "", cat === "교통" ? "교통 · 실비" : cat + " · 한도 포함"), el("span", "num", usd(rows.reduce((x, r) => x + r.cents, 0))));
+        items.append(h);
         rows.forEach((r) => items.append(itemRow(r)));
       }
       d.append(s, items);
@@ -391,7 +422,9 @@ input, select { background: var(--bg); border: 1px solid var(--line); border-rad
     renderTotals(days);
   }
 
-  // ---- form ----
+  function msg(id, text, kind) { const m = $(id); m.textContent = text; m.className = "msg" + (kind ? " " + kind : ""); }
+
+  // ---- manual form ----
   function setCategory(c) {
     category = c;
     for (const b of $("catSeg").children) b.setAttribute("aria-pressed", String(b.dataset.cat === c));
@@ -403,18 +436,21 @@ input, select { background: var(--bg); border: 1px solid var(--line); border-rad
     $("fVendor").value = ""; $("fAmount").value = ""; $("fNote").value = ""; $("fFile").value = ""; $("fTime").value = "";
     $("fSubmit").textContent = "추가"; $("fCancel").hidden = true;
   }
+  function fillForm(r) {
+    setCategory(CATS.includes(r.category) ? r.category : "식비");
+    $("fDate").value = r.date || todayStr(); $("fTime").value = r.time || ""; $("fVendor").value = r.vendor || "";
+    $("fAmount").value = r.cents != null ? (r.cents / 100).toFixed(2) : ""; $("fNote").value = r.note || ""; $("fFile").value = "";
+    $("manual").open = true;
+    $("manual").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
   function startEdit(r) {
-    editingId = r.id; setCategory(r.category);
-    $("fDate").value = r.date; $("fTime").value = r.time || ""; $("fVendor").value = r.vendor;
-    $("fAmount").value = (r.cents / 100).toFixed(2); $("fNote").value = r.note || ""; $("fFile").value = "";
+    editingId = r.id;
+    fillForm(r);
     $("fSubmit").textContent = "수정 저장"; $("fCancel").hidden = false;
     msg("fMsg", "", "");
-    $("form").scrollIntoView({ behavior: "smooth", block: "start" });
   }
   $("fCancel").onclick = () => { resetForm(); msg("fMsg", "", ""); };
   $("fDate").value = todayStr();
-
-  function msg(id, text, kind) { const el = $(id); el.textContent = text; el.className = "msg" + (kind ? " " + kind : ""); }
 
   $("form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -426,7 +462,7 @@ input, select { background: var(--bg); border: 1px solid var(--line); border-rad
       const data = { date, time: $("fTime").value || "", category, vendor, cents: Math.round(amount * 100), note: $("fNote").value.trim(), updatedAt: new Date().toISOString() };
       const file = $("fFile").files[0];
       if (file) {
-        if (!assets) throw { message: "이 화면에서는 파일을 올릴 수 없습니다. 파일 없이 저장하거나 편집 권한으로 열어 주세요." };
+        if (!assets) throw { message: "이 화면에서는 파일을 올릴 수 없습니다. 파일 없이 저장해 주세요." };
         msg("fMsg", "영수증 파일 올리는 중…", "");
         const up = await assets.upload(file, { type: file.type || undefined });
         data.fileId = up.id; data.fileType = up.contentType;
@@ -438,10 +474,12 @@ input, select { background: var(--bg); border: 1px solid var(--line); border-rad
         await db.collection("receipts").doc(editingId).set(data);
         msg("fMsg", "수정했습니다.", "ok");
       } else {
+        if (pendingManualFile && !file && pendingManualFile.fileId) { data.fileId = pendingManualFile.fileId; data.fileType = pendingManualFile.fileType; }
         data.createdAt = data.updatedAt;
         await db.collection("receipts").add(data);
         msg("fMsg", "추가했습니다.", "ok");
       }
+      pendingManualFile = null;
       selectedDay = date;
       resetForm();
     } catch (err) {
@@ -472,15 +510,202 @@ input, select { background: var(--bg); border: 1px solid var(--line); border-rad
     } catch (err) { msg("setMsg", "저장하지 못했습니다: " + (err.message || ""), "err"); }
   };
 
+  // ---- auto analysis ----
+  let pendingManualFile = null; // an uploaded file waiting for manual entry
+  let pdfjsPromise = null;
+  function loadPdfJs() {
+    if (!pdfjsPromise) {
+      pdfjsPromise = new Promise((res, rej) => {
+        const s = document.createElement("script");
+        s.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+        s.onload = () => {
+          if (!window.pdfjsLib) return rej(new Error("PDF 도구를 불러오지 못했습니다."));
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+          res(window.pdfjsLib);
+        };
+        s.onerror = () => rej(new Error("PDF 도구를 불러오지 못했습니다."));
+        document.head.append(s);
+      });
+      pdfjsPromise.catch(() => { pdfjsPromise = null; });
+    }
+    return pdfjsPromise;
+  }
+
+  const canvasBlob = (c) => new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("이미지 변환 실패"))), "image/jpeg", 0.88));
+
+  async function pdfToImages(file, max) {
+    const pdfjs = await loadPdfJs();
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    const out = [];
+    for (let i = 1; i <= Math.min(doc.numPages, max); i++) {
+      const page = await doc.getPage(i);
+      const base = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: Math.min(2.5, 1600 / base.width) });
+      const c = document.createElement("canvas"); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+      const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      out.push(await canvasBlob(c));
+    }
+    return out;
+  }
+
+  async function imageToJpeg(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("decode")); i.src = url; });
+      const scale = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+      const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      return await canvasBlob(c);
+    } catch {
+      return file; // let the platform try the original
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  function buildPrompt(pages) {
+    return `You are reading ${pages > 1 ? pages + " page images of one receipt" : "one receipt image"} for a business-trip expense ledger. Today is ${todayStr()}.
+Extract the purchase and reply with ONLY one JSON object, no prose:
+{"is_receipt": true, "date": "YYYY-MM-DD", "time": "HH:MM", "vendor": "...", "category": "식비", "amount": 12.34, "currency": "USD", "note": ""}
+
+Rules:
+- date/time: when the purchase or ride happened (the receipt's header date/time, or the transaction time), 24-hour. If the year is missing use ${new Date().getFullYear()}. time "" if not shown.
+- amount: the final amount actually charged, INCLUDING tip and tax, AFTER discounts/promotions. If payment lines are listed, use their sum. Number only.
+- vendor: short merchant name. An Uber/Lyft ride → "Uber" / "Lyft". A delivery order → "<store> (Uber Eats)" or "<store> (DoorDash)". A restaurant → its name (e.g. "Chili's").
+- category: "교통" for rides, taxis, transit, parking, fuel, flights, car rental; "식비" for restaurants, cafes, food delivery, groceries/snacks; otherwise "기타".
+- note: very short Korean note only if useful (e.g. "팁 $14.10 포함", "프로모션 적용", "공항 → 숙소"), else "".
+- If the image is not a receipt, reply {"is_receipt": false}.`;
+  }
+
+  function normalize(x) {
+    if (!x || typeof x !== "object" || x.is_receipt === false) throw new Error("영수증으로 읽지 못했습니다.");
+    const date = String(x.date || "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("날짜를 읽지 못했습니다.");
+    let time = String(x.time || "");
+    if (!/^\d{2}:\d{2}$/.test(time)) time = "";
+    const amount = Number(String(x.amount ?? "").replace(/[^0-9.\-]/g, ""));
+    if (!(amount >= 0) || !isFinite(amount)) throw new Error("금액을 읽지 못했습니다.");
+    const vendor = String(x.vendor || "").trim().slice(0, 60) || "알 수 없음";
+    const category = CATS.includes(x.category) ? x.category : "기타";
+    let note = String(x.note || "").trim().slice(0, 80);
+    const cur = String(x.currency || "USD").toUpperCase();
+    if (cur && cur !== "USD") note = (note ? note + " · " : "") + cur + " 금액";
+    return { date, time, vendor, category, cents: Math.round(amount * 100), note };
+  }
+
+  function findDuplicate(r) {
+    for (const [id, x] of receipts) {
+      if (x.date === r.date && x.cents === r.cents && (x.time === r.time || x.vendor.toLowerCase() === r.vendor.toLowerCase())) return { id, ...x };
+    }
+    return null;
+  }
+
+  function summaryText(r) { return `${dayLabel(r.date)} ${r.time || ""} · ${r.category} · ${r.vendor} · `; }
+
+  function queueRow(file) {
+    const row = el("div", "q");
+    const left = el("div");
+    const res = el("div", "res");
+    const sp = el("span", "spin"); res.append(sp, document.createTextNode("분석 중…"));
+    left.append(el("div", "fn", file.name), res);
+    const acts = el("div", "acts");
+    row.append(left, el("span"), acts);
+    $("queue").prepend(row);
+    return {
+      set(kind, parts, buttons = []) {
+        row.className = "q " + (kind || "");
+        res.replaceChildren(...parts.map((p) => (typeof p === "string" ? document.createTextNode(p) : p)));
+        acts.replaceChildren(...buttons);
+      },
+    };
+  }
+
+  function btn(label, main, onClick) { const b = el("button", "small-btn" + (main ? " main" : ""), label); b.type = "button"; b.onclick = onClick; return b; }
+
+  async function saveAuto(r, upload) {
+    const now = new Date().toISOString();
+    const data = { ...r, source: "auto", createdAt: now, updatedAt: now };
+    if (upload) { data.fileId = upload.id; data.fileType = upload.contentType; }
+    const ref = await db.collection("receipts").add(data);
+    selectedDay = r.date;
+    return ref.id;
+  }
+
+  async function processFile(file) {
+    const row = queueRow(file);
+    let upload = null;
+    try {
+      if (!db) throw new Error("저장소에 연결되지 않았습니다.");
+      const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+      const uploading = assets ? assets.upload(file, { type: file.type || (isPdf ? "application/pdf" : undefined) }).catch(() => null) : Promise.resolve(null);
+      if (!sample || !imgLimits) throw new Error("이 화면에서는 자동 분석을 쓸 수 없습니다.");
+      const images = isPdf ? await pdfToImages(file, Math.min(2, imgLimits.maxCount || 1)) : [await imageToJpeg(file)];
+      const raw = await sample.json(buildPrompt(images.length), { images, modelTier: "default" });
+      const r = normalize(raw);
+      upload = await uploading;
+      const dup = findDuplicate(r);
+      const line = () => { const b = el("b", "", usd(r.cents)); return [summaryText(r), b]; };
+      if (dup) {
+        row.set("dup", ["이미 있는 영수증 같습니다: ", ...line()], [
+          btn("그래도 추가", true, async () => { try { const id = await saveAuto(r, upload); showSaved(row, r, id); } catch (e) { row.set("err", ["저장하지 못했습니다: " + (e.message || "")]); } }),
+          btn("건너뛰기", false, () => row.set("", ["건너뜀: ", ...line()])),
+        ]);
+        return;
+      }
+      const id = await saveAuto(r, upload);
+      showSaved(row, r, id);
+    } catch (e) {
+      upload = upload || null;
+      const reason = e && e.code ? errText(e) : (e && e.message) || "알 수 없는 오류";
+      row.set("err", ["자동 분석 실패: " + reason], [
+        btn("직접 입력", true, async () => {
+          if (!upload && assets) { try { upload = await assets.upload(file, { type: file.type || undefined }); } catch {} }
+          pendingManualFile = upload ? { fileId: upload.id, fileType: upload.contentType } : null;
+          resetForm(); fillForm({ date: todayStr() });
+          msg("fMsg", upload ? "올린 파일이 연결됩니다. 내용을 입력하고 추가를 누르세요." : "", "");
+        }),
+      ]);
+    }
+  }
+
+  function showSaved(row, r, id) {
+    const b = el("b", "", usd(r.cents));
+    row.set("ok", ["저장됨 · ", summaryText(r), b, r.note ? " · " + r.note : ""], [
+      btn("수정", false, () => { const x = receipts.get(id); startEdit(x ? { id, ...x } : { id, ...r }); }),
+    ]);
+  }
+
+  function errText(e) {
+    switch (e.code) {
+      case "not_granted": return "Claude 사용 허용이 필요합니다. 페이지의 권한 메뉴에서 허용해 주세요.";
+      case "rate_limited": return "사용량 한도에 걸렸습니다. 잠시 후 다시 올려 주세요.";
+      case "image_rejected": return "이 파일 형식은 읽을 수 없습니다. JPG나 PNG로 다시 올려 주세요.";
+      case "session_expired": return "다시 로그인해 주세요.";
+      case "invalid_json": return "결과를 해석하지 못했습니다. 다시 올려 주세요.";
+      default: return e.message || e.code;
+    }
+  }
+
+  let busy = Promise.resolve();
+  function enqueue(files) {
+    msg("upMsg", "", "");
+    for (const f of files) busy = busy.then(() => processFile(f));
+  }
+  $("upFile").addEventListener("change", (e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) enqueue(fs); });
+  const drop = $("drop");
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("drag"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("drag"));
+  drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("drag"); const fs = [...(e.dataTransfer?.files || [])]; if (fs.length) enqueue(fs); });
+
   render();
 
   // ---- data ----
   (async () => {
-    const timer = setTimeout(() => { if (!loaded) { loaded = true; render(); msg("fMsg", "저장소 응답이 늦습니다. 잠시 후 새로고침해 주세요.", "err"); } }, 10000);
+    const timer = setTimeout(() => { if (!loaded) { loaded = true; render(); msg("upMsg", "저장소 응답이 늦습니다. 잠시 후 새로고침해 주세요.", "err"); } }, 10000);
     db = await window.claude?.use?.("db");
     if (!db) {
       clearTimeout(timer); loaded = true; render();
-      msg("fMsg", "저장소를 쓸 수 없습니다. claude.ai에 로그인한 상태로 열어 주세요.", "err");
+      msg("upMsg", "저장소를 쓸 수 없습니다. claude.ai에 로그인한 상태로 열어 주세요.", "err");
       return;
     }
     db.doc("config/trip").onSnapshot((snap) => {
@@ -491,12 +716,18 @@ input, select { background: var(--bg); border: 1px solid var(--line); border-rad
       const next = new Map();
       for (const d of qs.docs) {
         const x = d.data() || {};
-        next.set(d.id, { date: String(x.date || ""), time: String(x.time || ""), category: ["식비", "교통", "기타"].includes(x.category) ? x.category : "기타", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: x.createdAt || "" });
+        next.set(d.id, { date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: x.createdAt || "" });
       }
       receipts = next; render();
-    }, (err) => { clearTimeout(timer); loaded = true; render(); msg("fMsg", "영수증을 불러오지 못했습니다: " + (err.message || ""), "err"); });
+    }, (err) => { clearTimeout(timer); loaded = true; render(); msg("upMsg", "영수증을 불러오지 못했습니다: " + (err.message || ""), "err"); });
+
     assets = await window.claude?.use?.("assets");
     if (!assets) $("fileWrap").hidden = true;
+
+    sample = await window.claude?.use?.("sample");
+    const lim = sample ? await sample.limits().catch(() => null) : null;
+    imgLimits = lim && lim.images ? lim.images : null;
+    if (!imgLimits) msg("upMsg", "이 화면에서는 자동 분석을 쓸 수 없어서, 올린 영수증은 직접 입력으로 넘어갑니다.", "");
   })();
 })();
 </script>
