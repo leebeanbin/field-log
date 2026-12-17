@@ -2,1257 +2,241 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+  // shadcn/ui token mapping: every color is an HSL triplet CSS variable, so light/dark swap at the token level.
+  const c = (v) => `hsl(var(--${v}) / <alpha-value>)`;
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          border: c("border"), input: c("input"), ring: c("ring"), background: c("background"), foreground: c("foreground"), page: c("page"),
+          primary: { DEFAULT: c("primary"), foreground: c("primary-foreground") },
+          secondary: { DEFAULT: c("secondary"), foreground: c("secondary-foreground") },
+          muted: { DEFAULT: c("muted"), foreground: c("muted-foreground") },
+          accent: { DEFAULT: c("accent"), foreground: c("accent-foreground") },
+          card: { DEFAULT: c("card"), foreground: c("card-foreground") },
+          destructive: c("destructive"), success: c("success"), warning: c("warning"),
+          brand: c("brand"), food: c("food"), ride: c("ride"),
+        },
+        borderRadius: { lg: "var(--radius)", md: "calc(var(--radius) - 2px)", sm: "calc(var(--radius) - 4px)", xl: "calc(var(--radius) + 4px)", "2xl": "calc(var(--radius) + 8px)" },
+        fontFamily: { sans: ["Geist", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "system-ui", "sans-serif"] },
+      },
+    },
+  };
+</script>
 <style>
-/* Linear-style: neutral grays, 1px hairlines, compact rows, color only for status.
-   Phone-first single column. Header → day strip → view switcher (하루 / 경비 / 보고) → panels.
-   A floating dock at the bottom holds the two frequent actions: 이슈, 영수증 올리기. */
+/* Layout: phone-first single column. Header → day strip → tabs (하루 / 경비 / 보고) → cards; a floating dock holds 이슈 + 영수증 올리기.
+   Components follow shadcn/ui (Card, Button, Badge, Tabs, Sheet, Input, Progress) on zinc neutrals with one indigo brand hue. */
 :root {
-  --bg: #f7f7f8;
-  --surface: #ffffff;
-  --sunk: #f3f3f5;
-  --hover: #f0f0f3;
-  --sel: #ecedfa;
-  --ink: #1c1d21;
-  --muted: #6b6f78;
-  --faint: #9a9ea6;
-  --line: #e7e7ea;
-  --line-2: #dcdde1;
-  --accent: #5e6ad2;
-  --accent-ink: #ffffff;
-  --accent-soft: #eceefb;
-  --food: #e0912f;
-  --food-soft: #fbefe0;
-  --ride: #3b8de0;
-  --ride-soft: #e3effb;
-  --etc: #8a8f98;
-  --etc-soft: #eeeff1;
-  --work: #5e6ad2;
-  --work-soft: #eceefb;
-  --ok: #3a9f6d;
-  --ok-soft: #e2f3ea;
-  --warn: #d9822b;
-  --warn-soft: #fbeedf;
-  --over: #dc4c4c;
-  --over-soft: #fbe5e5;
-  --track: #ececef;
-  --shadow-sm: 0 1px 2px rgba(16, 17, 20, .05);
-  --shadow: 0 8px 28px rgba(16, 17, 20, .12), 0 1px 3px rgba(16, 17, 20, .08);
-  --sans: "Inter", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
-  --mono: "Inter", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --page: 240 5% 97%;
+  --background: 0 0% 100%;
+  --foreground: 240 10% 3.9%;
+  --card: 0 0% 100%;
+  --card-foreground: 240 10% 3.9%;
+  --primary: 240 5.9% 10%;
+  --primary-foreground: 0 0% 98%;
+  --secondary: 240 4.8% 95.9%;
+  --secondary-foreground: 240 5.9% 10%;
+  --muted: 240 4.8% 95.9%;
+  --muted-foreground: 240 3.8% 46.1%;
+  --accent: 240 4.8% 95.9%;
+  --accent-foreground: 240 5.9% 10%;
+  --border: 240 5.9% 90%;
+  --input: 240 5.9% 88%;
+  --ring: 240 5.9% 10%;
+  --destructive: 0 72% 51%;
+  --success: 152 60% 34%;
+  --warning: 30 88% 44%;
+  --brand: 235 56% 58%;
+  --food: 30 85% 52%;
+  --ride: 211 78% 52%;
+  --radius: 0.625rem;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0e0f11; --surface: #16171a; --sunk: #1b1c20; --hover: #1f2024; --sel: #23253a;
-    --ink: #eeeff1; --muted: #8b8f98; --faint: #62666e; --line: #232428; --line-2: #2e3035;
-    --accent: #6e79e0; --accent-ink: #ffffff; --accent-soft: #23253a;
-    --food: #efa451; --food-soft: #2e2416; --ride: #5ea8f0; --ride-soft: #172534; --etc: #8b8f98; --etc-soft: #222327;
-    --work: #8a93ec; --work-soft: #23253a;
-    --ok: #4cb782; --ok-soft: #15281f; --warn: #f2994a; --warn-soft: #2f2216; --over: #eb5757; --over-soft: #321a1a;
-    --track: #24262b; --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3); --shadow: 0 10px 32px rgba(0, 0, 0, .55), 0 0 0 1px #2e3035;
+    --page: 240 10% 3.9%; --background: 240 10% 3.9%; --foreground: 0 0% 98%; --card: 240 6% 7%; --card-foreground: 0 0% 98%;
+    --primary: 0 0% 98%; --primary-foreground: 240 5.9% 10%; --secondary: 240 3.7% 15.9%; --secondary-foreground: 0 0% 98%;
+    --muted: 240 3.7% 15.9%; --muted-foreground: 240 5% 64.9%; --accent: 240 3.7% 15.9%; --accent-foreground: 0 0% 98%;
+    --border: 240 3.7% 15.9%; --input: 240 3.7% 20%; --ring: 240 4.9% 83.9%;
+    --destructive: 0 72% 62%; --success: 152 55% 52%; --warning: 35 92% 60%; --brand: 235 75% 72%; --food: 32 90% 62%; --ride: 211 85% 66%;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0e0f11; --surface: #16171a; --sunk: #1b1c20; --hover: #1f2024; --sel: #23253a;
-  --ink: #eeeff1; --muted: #8b8f98; --faint: #62666e; --line: #232428; --line-2: #2e3035;
-  --accent: #6e79e0; --accent-ink: #ffffff; --accent-soft: #23253a;
-  --food: #efa451; --food-soft: #2e2416; --ride: #5ea8f0; --ride-soft: #172534; --etc: #8b8f98; --etc-soft: #222327;
-  --work: #8a93ec; --work-soft: #23253a;
-  --ok: #4cb782; --ok-soft: #15281f; --warn: #f2994a; --warn-soft: #2f2216; --over: #eb5757; --over-soft: #321a1a;
-  --track: #24262b; --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3); --shadow: 0 10px 32px rgba(0, 0, 0, .55), 0 0 0 1px #2e3035;
+  --page: 240 10% 3.9%; --background: 240 10% 3.9%; --foreground: 0 0% 98%; --card: 240 6% 7%; --card-foreground: 0 0% 98%;
+  --primary: 0 0% 98%; --primary-foreground: 240 5.9% 10%; --secondary: 240 3.7% 15.9%; --secondary-foreground: 0 0% 98%;
+  --muted: 240 3.7% 15.9%; --muted-foreground: 240 5% 64.9%; --accent: 240 3.7% 15.9%; --accent-foreground: 0 0% 98%;
+  --border: 240 3.7% 15.9%; --input: 240 3.7% 20%; --ring: 240 4.9% 83.9%;
+  --destructive: 0 72% 62%; --success: 152 55% 52%; --warning: 35 92% 60%; --brand: 235 75% 72%; --food: 32 90% 62%; --ride: 211 85% 66%;
   color-scheme: dark;
 }
-* { box-sizing: border-box; }
+* { border-color: hsl(var(--border)); }
+html, body { background: hsl(var(--page)); color: hsl(var(--foreground)); }
 body {
-  background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.45; letter-spacing: -.003em;
-  font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased;
+  font-family: Geist, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; font-size: 14px; line-height: 1.5;
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 12px calc(104px + env(safe-area-inset-bottom, 0px));
-  -webkit-tap-highlight-color: transparent;
+  padding-block: 14px calc(96px + env(safe-area-inset-bottom, 0px));
 }
-.wrap { max-width: 620px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
-.num, .big-num, .kv b, .tile b, .ra, .tr, .tt, .itime, td.n, .amt, .dd { font-variant-numeric: tabular-nums; }
-h1 { font-size: 15px; margin: 0; font-weight: 600; letter-spacing: -.01em; }
-h2 { font-size: 12.5px; margin: 0; font-weight: 500; color: var(--muted); }
-button, input, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
-button { cursor: pointer; }
-:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 1px; }
-svg { display: block; flex: none; }
-.stack { display: flex; flex-direction: column; gap: 12px; }
-
-/* Header */
-.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 2px 0 4px; }
-.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.logo { width: 26px; height: 26px; border-radius: 7px; flex: none; display: grid; place-items: center; color: #fff;
-  background: linear-gradient(135deg, #7c86ea, #4f59c4); box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); }
-.top .sub { color: var(--muted); font-size: 12px; }
-.icon-btn { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 7px; border: 1px solid transparent; background: none; color: var(--muted); }
-.icon-btn:hover { background: var(--hover); color: var(--ink); }
-
-/* Day strip */
-.strip-wrap { margin-inline: -16px; padding-inline: 16px; overflow-x: auto; scrollbar-width: none; }
-.strip-wrap::-webkit-scrollbar { display: none; }
-.strip { display: flex; gap: 6px; padding: 1px 0 2px; width: max-content; }
-.dchip { width: 68px; flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 7px 9px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-sm); text-align: left; }
-.dchip:hover { border-color: var(--line-2); }
-.dchip .wd { font-size: 11px; color: var(--faint); font-weight: 500; }
-.dchip .dd { font-weight: 600; font-size: 14px; line-height: 1.1; }
-.dchip .bar { width: 100%; height: 3px; border-radius: 99px; background: var(--track); overflow: hidden; margin-top: 2px; }
-.dchip .bar i { display: block; height: 100%; background: var(--ok); }
-.dchip.warn .bar i { background: var(--warn); }
-.dchip.over .bar i { background: var(--over); }
-.dchip .amt { font-size: 11px; color: var(--muted); white-space: nowrap; display: flex; align-items: center; gap: 4px; }
-.dchip .flag { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); font-size: 0; }
-.dchip[aria-pressed="true"] { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--sel); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent); }
-.dchip[aria-pressed="true"] .wd { color: var(--accent); }
-
-/* View switcher */
-.tabs { display: flex; gap: 2px; padding: 0; border-bottom: 1px solid var(--line); }
-.tabs button { position: relative; border: none; background: none; padding: 8px 12px 10px; font-weight: 500; font-size: 13.5px; color: var(--muted); border-radius: 6px 6px 0 0; }
-.tabs button:hover { color: var(--ink); }
-.tabs button[aria-selected="true"] { color: var(--ink); }
-.tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--ink); }
-
-/* Panels */
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--shadow-sm); }
-.card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 26px; }
-.big-label { font-size: 12.5px; color: var(--muted); }
-.big-num { font-size: 30px; font-weight: 600; line-height: 1.1; letter-spacing: -.025em; }
-.big-num.over { color: var(--over); }
-.big-num small { font-size: 13px; color: var(--muted); font-weight: 500; letter-spacing: 0; margin-left: 6px; }
-.big-num.quiet { font-size: 15px; color: var(--muted); font-weight: 500; letter-spacing: 0; padding-block: 6px; }
-.meter { position: relative; height: 6px; background: var(--track); border-radius: 99px; overflow: hidden; }
-.meter > i { display: block; height: 100%; width: 0; border-radius: 99px; background: var(--ok); transition: width .35s ease; }
-.meter.warn > i { background: var(--warn); }
-.meter.over > i { background: var(--over); }
-.meter.work > i { background: var(--work); }
-.meter.live > i { background: repeating-linear-gradient(-45deg, var(--work) 0 6px, color-mix(in srgb, var(--work) 65%, transparent) 6px 12px); }
-.meter .ot { position: absolute; top: 0; bottom: 0; background: var(--warn); }
-.meter.thin { height: 4px; }
-.nums3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.kv { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.kv span { font-size: 12px; color: var(--muted); }
-.kv b { font-weight: 500; font-size: 14px; }
-.kv b.warn { color: var(--warn); }
-.kv b.over { color: var(--over); }
-.split-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 11px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
-.split-line b { color: var(--ink); font-weight: 500; }
-button.split-line { width: 100%; background: none; border: none; border-top: 1px solid var(--line); padding: 11px 0 0; text-align: left; }
-button.split-line:hover b { color: var(--accent); }
-
-/* Label pills: dot + text, like Linear labels */
-.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; padding: 2px 9px 2px 8px; border-radius: 99px; white-space: nowrap; border: 1px solid var(--line-2); color: var(--ink); background: var(--surface); }
-.chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--etc); }
-.chip.ok::before { background: var(--ok); }
-.chip.warn::before { background: var(--warn); }
-.chip.over::before { background: var(--over); }
-.chip.work::before { background: var(--work); }
-
-/* Segmented controls */
-.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 2px; background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; }
-.seg button { border: none; background: none; border-radius: 6px; padding: 6px 4px; font-size: 13px; color: var(--muted); font-weight: 500; }
-.seg button:hover { color: var(--ink); }
-.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm), 0 0 0 1px var(--line-2); }
-.seg.mini { display: inline-grid; grid-template-columns: repeat(3, auto); }
-.seg.mini button { padding: 3px 10px; font-size: 12px; }
-
-/* Work panel */
-.hero-num { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.tile { position: relative; display: flex; flex-direction: column; gap: 0; padding: 9px 12px; border-radius: 8px; background: var(--sunk); border: 1px solid var(--line); cursor: pointer; min-width: 0; }
-.tile:hover { border-color: var(--line-2); background: var(--hover); }
-.tile .k { font-size: 12px; color: var(--muted); }
-.tile b { font-size: 20px; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; }
-.tile.blank b { color: var(--faint); font-weight: 400; }
-.tile .s { font-size: 11.5px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tile .s.auto { color: var(--accent); font-weight: 500; }
-.tile input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; padding: 0; border: 0; cursor: pointer; }
-.tile:focus-within { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 1px; }
-.link-btn { align-self: flex-start; background: none; border: none; padding: 2px 0; color: var(--accent); font-size: 12.5px; font-weight: 500; }
-.link-btn:hover { text-decoration: underline; text-underline-offset: 2px; }
-.todo { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
-.todo:empty { display: none; }
-.todo button { display: inline-flex; align-items: center; gap: 6px; border: 1px dashed var(--line-2); background: none; color: var(--ink); border-radius: 99px; padding: 2px 10px 2px 8px; font-size: 12px; font-weight: 500; }
-.todo button::before { content: ""; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--warn); }
-.todo button:hover { background: var(--hover); }
-.todo .done { color: var(--ok); font-weight: 500; }
-
-/* Timeline */
-.tl { position: relative; display: flex; flex-direction: column; margin-inline: -8px; }
-.tl::before { content: ""; position: absolute; left: 66px; top: 18px; bottom: 18px; width: 1px; background: var(--line); }
-.ti { position: relative; display: grid; grid-template-columns: 40px 14px minmax(0, 1fr) auto; gap: 0 10px; align-items: center; padding: 7px 8px; background: none; border: none; border-radius: 6px; text-align: left; width: 100%; }
-.ti:hover { background: var(--hover); }
-.ti .tt { font-size: 12px; color: var(--faint); text-align: right; }
-.ti .dot { width: 9px; height: 9px; justify-self: center; border-radius: 50%; font-size: 0; z-index: 1; box-shadow: 0 0 0 3px var(--surface); }
-.ti:hover .dot { box-shadow: 0 0 0 3px var(--hover); }
-.ti .dot.식비 { background: var(--food); }
-.ti .dot.교통 { background: var(--ride); }
-.ti .dot.기타 { background: var(--etc); }
-.ti .dot.work { background: var(--surface); border: 2px solid var(--work); width: 11px; height: 11px; }
-.ti .tx { min-width: 0; }
-.ti .tx .a { font-weight: 500; overflow-wrap: anywhere; display: flex; align-items: center; gap: 6px; }
-.ti .tx .b { font-size: 12px; color: var(--muted); }
-.ti .tr { font-size: 13px; font-weight: 500; }
-.auto-tag { font-size: 11px; font-weight: 500; color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
-
-/* Inputs */
-textarea, input { background: var(--surface); border: 1px solid var(--line-2); border-radius: 7px; padding: 8px 10px; font-size: 16px; color: var(--ink); width: 100%; min-width: 0; box-shadow: var(--shadow-sm); }
-textarea:focus, input:focus { outline: none; border-color: color-mix(in srgb, var(--accent) 70%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
-textarea::placeholder, input::placeholder { color: var(--faint); }
-textarea { resize: vertical; min-height: 60px; line-height: 1.45; }
-.log-row { position: relative; }
-.log-row textarea { padding-right: 46px; }
-.mic { position: absolute; right: 7px; top: 7px; width: 30px; height: 30px; border-radius: 7px; border: 1px solid var(--line); background: var(--sunk); color: var(--muted); display: grid; place-items: center; }
-.mic:hover { color: var(--ink); }
-.mic[aria-pressed="true"] { background: var(--over); border-color: var(--over); color: #fff; animation: pulse 1.4s ease infinite; }
-@keyframes pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--over) 20%, transparent); } }
-.saved { font-size: 12px; color: var(--faint); min-height: 1em; }
-
-/* Kind picker (issue sheet) */
-.issues { display: flex; flex-wrap: wrap; gap: 6px; }
-.issues button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-2); background: var(--surface); border-radius: 99px; padding: 4px 11px 4px 9px; font-size: 13px; color: var(--muted); }
-.issues button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--etc)); }
-.issues button:hover { color: var(--ink); background: var(--hover); }
-.issues button[aria-pressed="true"] { color: var(--ink); background: var(--sel); border-color: color-mix(in srgb, var(--accent) 50%, transparent); font-weight: 500; }
-
-/* Issue rows */
-.ilist { display: flex; flex-direction: column; margin-inline: -8px; }
-.ilist:empty { display: none; }
-.irow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; padding: 8px; background: none; border: none; border-radius: 6px; text-align: left; }
-.irow:hover { background: var(--hover); }
-.itop { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.itime { font-size: 12px; color: var(--faint); }
-.kind { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 500; padding: 0 7px 0 6px; border-radius: 99px; border: 1px solid var(--line-2); color: var(--muted); white-space: nowrap; line-height: 18px; }
-.kind::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--c, var(--etc)); }
-.itext { margin-top: 2px; font-weight: 500; overflow-wrap: anywhere; }
-.thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); background: var(--sunk); }
-.thumb-lg { width: 80px; height: 80px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
-.photo-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.sheet label.btn { flex-direction: row; font-size: 13px; color: var(--ink); gap: 6px; }
-.photo-row .link-btn { align-self: center; }
-.ilist .empty-line { color: var(--faint); font-size: 13px; padding: 2px 8px 4px; }
-
-/* Processing queue */
-.queue { display: flex; flex-direction: column; gap: 6px; }
-.queue:empty { display: none; }
-.q { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: center; padding: 10px 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-sm); }
-.q .qi { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; background: var(--sunk); color: var(--muted); }
-.q .qi svg { width: 15px; height: 15px; }
-.q .qt { min-width: 0; }
-.q .qt .h { font-size: 13.5px; font-weight: 500; overflow-wrap: anywhere; }
-.q .qt .s { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
-.q .qa { grid-column: 1 / -1; display: flex; gap: 6px; justify-content: flex-end; }
-.q .qa:empty { display: none; }
-.q.ok .qi { background: var(--ok-soft); color: var(--ok); }
-.q.dup .qi { background: var(--warn-soft); color: var(--warn); }
-.q.err .qi { background: var(--over-soft); color: var(--over); }
-.sbtn { border: 1px solid var(--line-2); background: var(--surface); border-radius: 6px; padding: 4px 10px; font-size: 12.5px; font-weight: 500; white-space: nowrap; box-shadow: var(--shadow-sm); }
-.sbtn:hover { background: var(--hover); }
-.sbtn.main { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.sbtn.quiet { border-color: transparent; background: none; box-shadow: none; color: var(--muted); }
-.spin { width: 14px; height: 14px; border: 2px solid var(--line-2); border-top-color: var(--accent); border-radius: 50%; animation: sp .8s linear infinite; }
-@keyframes sp { to { transform: rotate(360deg); } }
-
-/* Receipt list */
-.list-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 2px 0; }
-.lh-r { display: inline-flex; align-items: center; gap: 12px; }
-.group { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; box-shadow: var(--shadow-sm); }
-.group-h { display: flex; justify-content: space-between; gap: 8px; padding: 7px 14px; font-size: 12px; font-weight: 500; color: var(--muted); background: var(--sunk); border-bottom: 1px solid var(--line); }
-.row { width: 100%; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 14px; background: none; border: none; text-align: left; }
-.row + .row { border-top: 1px solid var(--line); }
-.row:hover { background: var(--hover); }
-.row.fresh { animation: fresh 2.4s ease; }
-@keyframes fresh { 0%, 40% { background: var(--accent-soft); } 100% { background: transparent; } }
-.badge { width: 9px; height: 9px; border-radius: 50%; font-size: 0; }
-.badge.식비 { background: var(--food); }
-.badge.교통 { background: var(--ride); }
-.badge.기타 { background: var(--etc); }
-.row .mid { min-width: 0; }
-.row .vn { font-weight: 500; overflow-wrap: anywhere; }
-.row .meta { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
-.row .meta .clip { color: var(--faint); }
-.row .ra { font-weight: 500; }
-.empty { text-align: center; color: var(--faint); padding: 22px 16px; font-size: 13px; background: var(--surface); border: 1px dashed var(--line-2); border-radius: 10px; }
-.tl .empty { margin-inline: 8px; }
-
-/* Report */
-.grid2k { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
-.grid2k .kv b { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
-.grid2k .wide { grid-column: 1 / -1; gap: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
-.kv-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.kv .kv-row span.hint { font-size: 12px; }
-.table-wrap { overflow-x: auto; margin-inline: -16px; padding-inline: 16px; }
-table { border-collapse: collapse; width: 100%; min-width: 320px; font-size: 13px; }
-tr.main td { border-bottom: none; padding-bottom: 2px; }
-tr.note td { padding-top: 0; font-size: 12px; color: var(--muted); }
-th { text-align: left; font-size: 11.5px; color: var(--faint); font-weight: 500; padding: 6px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-td { padding: 9px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
-td.n { white-space: nowrap; text-align: right; }
-th.n { text-align: right; }
-td .sub { display: block; font-size: 12px; color: var(--muted); }
-td.warn { color: var(--warn); font-weight: 500; }
-td.over { color: var(--over); font-weight: 500; }
-tr.pick { cursor: pointer; }
-tr.pick:hover td { background: var(--hover); }
-.summary-box { white-space: pre-wrap; font-size: 13.5px; line-height: 1.6; background: var(--sunk); border-radius: 8px; padding: 12px 14px; border: 1px solid var(--line); }
-.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
-.btn { position: relative; overflow: hidden; border: 1px solid var(--line-2); background: var(--surface); border-radius: 7px; padding: 6px 12px; font-weight: 500; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; box-shadow: var(--shadow-sm); cursor: pointer; color: var(--ink); }
-.btn:hover { background: var(--hover); }
-.btn.main { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.btn.main:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
-.btn:disabled { opacity: .55; cursor: default; }
-.btn input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; padding: 0; border: 0; }
-
-/* Floating dock */
-.fab-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; justify-content: center;
-  padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
-  pointer-events: none; }
-.dock { pointer-events: auto; display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: color-mix(in srgb, var(--surface) 86%, transparent); border: 1px solid var(--line-2);
-  box-shadow: var(--shadow); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); }
-.fab, .fab2 { position: relative; display: inline-flex; flex-direction: row; align-items: center; gap: 7px; white-space: nowrap; padding: 9px 16px; border-radius: 9px; border: none; font-weight: 500; font-size: 14px; overflow: hidden; cursor: pointer; }
-.fab { background: var(--accent); color: var(--accent-ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.15); }
-.fab:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
-.fab input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
-.fab:focus-within { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; }
-.fab2 { background: none; color: var(--ink); }
-.fab2 svg { color: var(--warn); }
-.fab2:hover { background: var(--hover); }
-.drop-hint { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 14%, transparent); border: 2px dashed var(--accent); font-weight: 600; color: var(--accent); font-size: 15px; }
-
-/* Sheet */
-.scrim { position: fixed; inset: 0; z-index: 30; background: rgba(8, 9, 11, .42); display: flex; align-items: flex-end; justify-content: center; }
-.sheet { width: 100%; max-width: 540px; max-height: 92%; overflow-y: auto; background: var(--surface); border-radius: 14px 14px 0 0; box-shadow: var(--shadow); border: 1px solid var(--line-2); border-bottom: none;
-  padding: 14px max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
-  display: flex; flex-direction: column; gap: 12px; animation: up .2s cubic-bezier(.2, .8, .2, 1); }
-@keyframes up { from { transform: translateY(20px); opacity: .5; } }
-@media (min-width: 640px) { .scrim { align-items: center; } .sheet { border-radius: 14px; border-bottom: 1px solid var(--line-2); } }
-.sheet-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.sheet-h h3 { margin: 0; font-size: 15px; font-weight: 600; }
-.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.grid2 .full { grid-column: 1 / -1; }
-.sheet label, .lbl { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 500; color: var(--muted); min-width: 0; }
-.hint { font-size: 12px; color: var(--faint); margin: 0; }
-.file-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 7px; background: var(--sunk); border: 1px solid var(--line); font-size: 13px; }
-.file-line a { color: var(--accent); font-weight: 500; text-decoration: none; }
-.file-img { display: block; max-height: 220px; width: auto; max-width: 100%; margin: 0 auto; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
-.sheet-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding-top: 4px; }
-.sheet-actions .grow { flex: 1; }
-.primary { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); border-radius: 7px; padding: 8px 18px; font-weight: 500; font-size: 14px; box-shadow: inset 0 1px 0 rgba(255,255,255,.15); }
-.primary:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
-.primary:disabled { opacity: .5; cursor: default; }
-.danger { background: none; border: 1px solid var(--line-2); color: var(--over); border-radius: 7px; padding: 8px 12px; font-weight: 500; font-size: 13px; }
-.danger:hover { background: var(--over-soft); }
-.danger.solid { background: var(--over); border-color: var(--over); color: #fff; }
-.msg { font-size: 12.5px; margin: 0; color: var(--muted); }
-.msg:empty { display: none; }
-.msg.err { color: var(--over); }
-.msg.ok { color: var(--ok); }
-.banner { font-size: 13px; padding: 8px 12px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); }
-.banner:empty { display: none; }
-
-@media (max-width: 360px) { .nums3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .big-num { font-size: 26px; } }
-@media (prefers-reduced-motion: reduce) { .meter > i { transition: none; } .spin { animation-duration: 3s; } .row.fresh, .sheet, .mic[aria-pressed="true"] { animation: none; } }
+.no-bar { scrollbar-width: none; } .no-bar::-webkit-scrollbar { display: none; }
+.stripes { background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,.28) 0 6px, transparent 6px 12px); }
+@keyframes sheet-up { from { transform: translateY(24px); opacity: .4; } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes flash { 0%, 40% { background: hsl(var(--brand) / .12); } 100% { background: transparent; } }
+.sheet { animation: sheet-up .22s cubic-bezier(.2,.8,.2,1); padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+.scrim { animation: fade-in .15s ease; }
+.flash { animation: flash 2.4s ease; }
+.dock { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse-ring { 50% { box-shadow: 0 0 0 5px hsl(var(--destructive) / .2); } }
+.mic-on { animation: pulse-ring 1.4s ease infinite; }
+@media (prefers-reduced-motion: reduce) { .sheet, .scrim, .flash, .mic-on { animation: none; } .spin { animation-duration: 3s; } }
+#root:empty::before { content: "불러오는 중…"; display: block; padding: 40px 0; text-align: center; color: hsl(var(--muted-foreground)); }
 </style>
 
-<div class="wrap">
-  <header class="top">
-    <div class="brand">
-      <span class="logo" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span>
-      <div>
-        <h1 id="tripName">출장 경비 장부</h1>
-        <div class="sub" id="tripSub">불러오는 중…</div>
-      </div>
-    </div>
-    <button class="icon-btn" id="settingsBtn" type="button" aria-label="출장 설정">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-    </button>
-  </header>
+<div id="root"></div>
 
-  <div class="banner" id="banner" role="status"></div>
-
-  <div class="strip-wrap"><div class="strip" id="strip" role="group" aria-label="날짜 선택"></div></div>
-
-  <div class="tabs" role="tablist" id="tabs">
-    <button type="button" role="tab" data-tab="day" aria-selected="true">하루</button>
-    <button type="button" role="tab" data-tab="money" aria-selected="false">경비</button>
-    <button type="button" role="tab" data-tab="report" aria-selected="false">보고</button>
-  </div>
-
-  <div class="queue" id="queue" aria-live="polite"></div>
-
-  <!-- 하루 -->
-  <div class="stack" id="tab-day" role="tabpanel">
-    <section class="card hero" aria-labelledby="workLabel">
-      <div class="card-top">
-        <h2 id="workLabel">근무</h2>
-        <div class="seg mini" role="group" aria-label="날짜 종류" id="typeSeg">
-          <button type="button" data-type="근무" aria-pressed="true">근무</button>
-          <button type="button" data-type="이동" aria-pressed="false">이동</button>
-          <button type="button" data-type="휴무" aria-pressed="false">휴무</button>
-        </div>
-      </div>
-      <div id="workBody" class="stack">
-        <div class="hero-num">
-          <div class="big-num hrs" id="wHours">—</div>
-          <span class="chip" id="wChip" hidden></span><span class="hint" id="wBrk"></span>
-        </div>
-        <div class="meter work" id="wMeter"><i></i><span class="ot" id="wOt" hidden></span></div>
-        <div class="times">
-          <label class="tile" id="tileStart"><span class="k">출근</span><b id="wStart">—:—</b><span class="s" id="wStartS"></span><input type="time" id="inStart" aria-label="출근 시간"></label>
-          <label class="tile" id="tileEnd"><span class="k">퇴근</span><b id="wEnd">—:—</b><span class="s" id="wEndS"></span><input type="time" id="inEnd" aria-label="퇴근 시간"></label>
-        </div>
-        <button class="link-btn" type="button" id="resetTimes" hidden>Uber 시각으로 되돌리기</button>
-      </div>
-      <p class="hint" id="offHint" hidden>휴무일은 근무 시간과 초과근무에 넣지 않습니다.</p>
-      <div class="todo" id="todo"></div>
-      <button class="split-line" type="button" id="wMoneyBtn"><span>자유경비 남은 금액</span><span><b id="wMoney">$0.00</b> ›</span></button>
-    </section>
-
-    <section class="card" aria-labelledby="isLabel">
-      <div class="card-top"><h2 id="isLabel">이슈</h2><button class="link-btn" type="button" id="addIssue">+ 남기기</button></div>
-      <div class="ilist" id="ilist"></div>
-    </section>
-
-    <section class="card" aria-labelledby="tlLabel">
-      <div class="card-top"><h2 id="tlLabel">타임라인</h2><span class="hint">항목을 누르면 수정</span></div>
-      <div class="tl" id="timeline"></div>
-    </section>
-
-    <section class="card" aria-labelledby="logLabel">
-      <div class="card-top"><h2 id="logLabel">업무 일지</h2><span class="saved" id="logSaved"></span></div>
-      <div class="log-row">
-        <textarea id="logText" rows="2" maxlength="300" placeholder="오늘 한 일을 한 줄로. 예: A동 배관 점검 완료, B동 내일 진행" aria-label="오늘 한 일"></textarea>
-        <button class="mic" id="micBtn" type="button" aria-label="말로 입력" aria-pressed="false" hidden>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg>
-        </button>
-      </div>
-    </section>
-  </div>
-
-  <!-- 경비 -->
-  <div class="stack" id="tab-money" role="tabpanel" hidden>
-    <section class="card" aria-labelledby="allowLabel">
-      <div class="card-top">
-        <h2 id="allowLabel">오늘 자유경비</h2>
-        <span class="chip ok" id="dChip">여유</span>
-      </div>
-      <div>
-        <div class="big-label" id="leftLabel">남은 금액</div>
-        <div class="big-num" id="dLeft">$240.00</div>
-      </div>
-      <div class="meter" id="dMeter" role="img" aria-label="한도 사용률"><i></i></div>
-      <div class="nums3">
-        <div class="kv"><span>사용</span><b id="dSpent">$0.00</b></div>
-        <div class="kv"><span>팀 한도</span><b id="dLimit">$240.00</b></div>
-        <div class="kv"><span>인당 평균</span><b id="dPer">$0.00</b></div>
-      </div>
-      <div class="split-line"><span>교통 실비 · 한도 제외</span><b id="dTrans">$0.00</b></div>
-    </section>
-    <div class="list-head"><h2 id="listLabel">영수증</h2><span class="lh-r"><span class="hint" id="listCount"></span><button class="link-btn" type="button" id="manualBtn">+ 직접 입력</button></span></div>
-    <div id="list" class="stack"><div class="empty">영수증을 불러오는 중입니다.</div></div>
-  </div>
-
-  <!-- 보고 -->
-  <div class="stack" id="tab-report" role="tabpanel" hidden>
-    <section class="card" aria-labelledby="rLabel">
-      <h2 id="rLabel">출장 전체</h2>
-      <div class="grid2k">
-        <div class="kv"><span>총 근무</span><b id="rHours" class="hrs">—</b></div>
-        <div class="kv"><span>초과근무 합계</span><b id="rOver">—</b></div>
-        <div class="kv"><span>교통 실비 합계</span><b id="rTrans">—</b></div>
-        <div class="kv"><span>이슈</span><b id="rIssues">—</b></div>
-        <div class="kv wide">
-          <div class="kv-row"><span>자유경비</span><span class="hint" id="rFreeSub"></span></div>
-          <b id="rFree">—</b>
-          <div class="meter" id="rMeter"><i></i></div>
-        </div>
-      </div>
-      <div class="split-line"><span>전체 지출 (자유경비 + 교통)</span><b id="rAll">—</b></div>
-    </section>
-    <section class="card" aria-labelledby="rtLabel">
-      <div class="card-top"><h2 id="rtLabel">날짜별</h2><span class="hint">줄을 누르면 그날로 이동</span></div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>날짜</th><th class="n">근무</th><th class="n">초과</th><th class="n">자유경비</th><th class="n">교통</th></tr></thead>
-          <tbody id="rBody"></tbody>
-        </table>
-      </div>
-    </section>
-    <section class="card" aria-labelledby="riLabel">
-      <div class="card-top"><h2 id="riLabel">이슈 목록</h2><span class="hint" id="riSub"></span></div>
-      <div class="ilist" id="riList"></div>
-    </section>
-    <section class="card" aria-labelledby="rsLabel">
-      <h2 id="rsLabel">보고서</h2>
-      <p class="hint">근무·경비·이슈 목록을 보고용 텍스트로 만들어 복사합니다. Claude 요약은 업무 일지와 이슈를 몇 줄로 정리합니다.</p>
-      <div class="btn-row">
-        <button class="btn main" type="button" id="copyBtn">보고서 텍스트 복사</button>
-        <button class="btn" type="button" id="sumBtn" hidden>Claude로 요약</button>
-      </div>
-      <p class="msg" id="rMsg" role="status"></p>
-      <div class="summary-box" id="sumBox" hidden></div>
-      <textarea id="copyFallback" rows="8" readonly hidden aria-label="보고서 텍스트"></textarea>
-    </section>
-  </div>
-</div>
-
-<div class="fab-bar"><div class="dock">
-  <button class="fab2" id="issueBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg>이슈</button>
-  <label class="fab" id="fab">
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-    영수증 올리기
-    <input id="upFile" type="file" multiple accept="image/*,application/pdf" aria-label="영수증 사진 또는 PDF 올리기">
-  </label>
-</div></div>
-
-<div class="drop-hint" id="dropHint" hidden>여기에 놓으면 영수증을 분석합니다</div>
-
-<!-- Receipt sheet -->
-<div class="scrim" id="sheetScrim" hidden>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
-    <div class="sheet-h">
-      <h3 id="sheetTitle">영수증</h3>
-      <button class="icon-btn" type="button" id="sheetClose" aria-label="닫기">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-      </button>
-    </div>
-    <form id="form" class="grid2" novalidate>
-      <div class="full seg" role="group" aria-label="카테고리" id="catSeg">
-        <button type="button" data-cat="식비" aria-pressed="true">식비</button>
-        <button type="button" data-cat="교통" aria-pressed="false">교통</button>
-        <button type="button" data-cat="기타" aria-pressed="false">기타</button>
-      </div>
-      <p class="hint full" id="catHint">식비와 기타는 팀 하루 한도에 들어갑니다.</p>
-      <label>날짜<input id="fDate" type="date" required></label>
-      <label>시각<input id="fTime" type="time"></label>
-      <label class="full">업체<input id="fVendor" type="text" placeholder="예: Chili's" maxlength="60" autocomplete="off" required></label>
-      <label class="full">금액 (USD, 팁·세금 포함)<input id="fAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" required></label>
-      <label class="full">메모<input id="fNote" type="text" maxlength="80" placeholder="예: 3명 저녁" autocomplete="off"></label>
-      <a class="full" id="fileImgLink" href="#" target="_blank" rel="noopener" hidden><img class="file-img" id="fileImg" alt="영수증 사진"></a>
-      <div class="full file-line" id="fileLine" hidden><span id="fileLabel">영수증 파일</span><a id="fileLink" href="#" target="_blank" rel="noopener">보기</a></div>
-      <label class="full" id="fileWrap">영수증 파일 첨부<input id="fFile" type="file" accept="image/*,application/pdf"></label>
-      <p class="msg full" id="fMsg" role="status"></p>
-      <div class="full sheet-actions">
-        <button class="danger" type="button" id="fDelete" hidden>삭제</button>
-        <span class="grow"></span>
-        <button class="primary" type="submit" id="fSubmit">추가</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- Issue sheet -->
-<div class="scrim" id="isScrim" hidden>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="isTitle">
-    <div class="sheet-h">
-      <h3 id="isTitle">이슈 남기기</h3>
-      <button class="icon-btn" type="button" id="isClose" aria-label="닫기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-    </div>
-    <div class="log-row">
-      <textarea id="isText" rows="2" maxlength="200" placeholder="무슨 일인지 한 줄로. 예: B동 밸브 2개 누락, 내일 수령" aria-label="이슈 내용"></textarea>
-      <button class="mic" id="isMic" type="button" aria-label="말로 입력" aria-pressed="false" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg></button>
-    </div>
-    <div class="lbl">종류 (안 고르면 기타)</div>
-    <div class="issues" id="isKinds" role="group" aria-label="이슈 종류"></div>
-    <div class="grid2">
-      <label class="lbl">날짜<input id="isDate" type="date"></label>
-      <label class="lbl">시각<input id="isTime" type="time"></label>
-    </div>
-    <div class="photo-row" id="isPhotoRow">
-      <img class="thumb-lg" id="isImg" alt="첨부한 사진" hidden>
-      <label class="btn" id="isPhotoBtn">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-        <span id="isPhotoLabel">사진 첨부</span>
-        <input id="isFile" type="file" accept="image/*" aria-label="현장 사진 첨부">
-      </label>
-      <button class="link-btn" type="button" id="isPhotoDel" hidden>사진 빼기</button>
-    </div>
-    <p class="msg" id="isMsg" role="status"></p>
-    <div class="sheet-actions">
-      <button class="danger" type="button" id="isDelete" hidden>삭제</button>
-      <span class="grow"></span>
-      <button class="primary" type="button" id="isSave">저장</button>
-    </div>
-  </div>
-</div>
-
-<!-- Settings sheet -->
-<div class="scrim" id="setScrim" hidden>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setTitle">
-    <div class="sheet-h">
-      <h3 id="setTitle">출장 설정</h3>
-      <button class="icon-btn" type="button" id="setClose" aria-label="닫기">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-      </button>
-    </div>
-    <div class="grid2">
-      <label class="full">출장 이름<input id="setName" type="text" maxlength="40"></label>
-      <label>인원<input id="setPeople" type="number" min="1" step="1" inputmode="numeric"></label>
-      <label>인당 하루 한도 ($)<input id="setPer" type="number" min="0" step="1" inputmode="decimal"></label>
-      <label>기준 근무 (시간)<input id="setStd" type="number" min="1" max="16" step="0.5" inputmode="decimal"></label>
-      <label>휴게 시간 (분)<input id="setBreak" type="number" min="0" max="240" step="5" inputmode="numeric"></label>
-      <p class="hint full" id="setHint"></p>
-      <p class="msg full" id="setMsg"></p>
-      <div class="full sheet-actions"><span class="grow"></span><button class="primary" type="button" id="setSave">저장</button></div>
-    </div>
-  </div>
-</div>
-
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/htm@3.1.1/dist/htm.umd.js"></script>
 <script>
 (() => {
-  const $ = (id) => document.getElementById(id);
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const { useState, useEffect, useRef, useMemo, forwardRef } = React;
+  const html = htm.bind(React.createElement);
+  const cn = (...a) => a.filter(Boolean).join(" ");
+
+  // ================= domain helpers =================
   const usd = (c) => (c < 0 ? "-$" : "$") + (Math.abs(c) / 100).toFixed(2);
   const WD = ["일", "월", "화", "수", "목", "금", "토"];
   const parts = (d) => { const [y, m, dd] = d.split("-").map(Number); return { y, m, dd, wd: WD[new Date(y, m - 1, dd).getDay()] }; };
   const dayLabel = (d) => { const p = parts(d); return `${p.m}월 ${p.dd}일 (${p.wd})`; };
   const short = (d) => { const p = parts(d); return `${p.m}/${p.dd}(${p.wd})`; };
-  const todayStr = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`; };
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const todayStr = () => { const n = new Date(); return `${n.getFullYear()}-${pad2(n.getMonth() + 1)}-${pad2(n.getDate())}`; };
+  const nowHM = () => { const n = new Date(); return `${pad2(n.getHours())}:${pad2(n.getMinutes())}`; };
+  const nowMin = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
   const toMin = (t) => (/^\d{2}:\d{2}$/.test(t || "") ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : null);
   const hm = (m) => { if (m == null) return "—"; const h = Math.floor(m / 60), mm = m % 60; return h ? `${h}시간${mm ? " " + mm + "분" : ""}` : `${mm}분`; };
-  const hmShort = (m) => (m == null ? "—" : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`);
+  const hmShort = (m) => (m == null ? "—" : `${Math.floor(m / 60)}:${pad2(m % 60)}`);
+  const pct = (a, b) => Math.min(100, b ? (a / b) * 100 : 0);
+  const blobUrl = (id) => "/_blob/" + encodeURIComponent(id);
   const CATS = ["식비", "교통", "기타"];
+  const TYPES = ["근무", "이동", "휴무"];
   const ISSUES = ["일정 변경", "고객 요청", "자재·장비", "안전", "기타"];
-  const KIND_COLOR = { "일정 변경": "#4ea7fc", "고객 요청": "#a97ff0", "자재·장비": "#f2994a", "안전": "#eb5757", "기타": "#8b8f98" };
-  const kindEl = (k) => { const e = el("span", "kind", k); e.style.setProperty("--c", KIND_COLOR[k] || KIND_COLOR["기타"]); return e; };
+  const KIND_COLOR = { "일정 변경": "#4e8cf0", "고객 요청": "#9b6cf0", "자재·장비": "#e8892e", "안전": "#e5484d", "기타": "#8b8f98" };
+  const CAT_DOT = { 식비: "bg-food", 교통: "bg-ride", 기타: "bg-muted-foreground" };
   const isFree = (r) => r.category !== "교통";
+  const hasStr = (v) => typeof v === "string" && v !== "";
 
-  let db = null, assets = null, sample = null, imgLimits = null, dict = null;
-  let receipts = new Map();
-  let dayDocs = new Map();
-  let issues = new Map();
-  function issuesByDay() {
-    const m = new Map();
-    for (const [id, x] of issues) { if (!m.has(x.date)) m.set(x.date, []); m.get(x.date).push({ id, ...x }); }
-    for (const list of m.values()) list.sort((a, b) => (a.time || "99").localeCompare(b.time || "99") || (a.createdAt || "").localeCompare(b.createdAt || ""));
-    return m;
-  }
-  let trip = { name: "출장 경비 장부", people: 3, perPerson: 80, stdHours: 8, breakMin: 60 };
-  let selectedDay = null;
-  let tab = "day";
-  let loaded = false;
-  const fresh = new Set();
-  const markFresh = (id) => { fresh.add(id); setTimeout(() => fresh.delete(id), 2500); };
-
-  const limitCents = () => Math.round(trip.people * trip.perPerson * 100);
   function status(spent, limit) {
     if (spent > limit) return ["over", "초과"];
     if (spent >= limit * 0.8) return ["warn", "주의"];
     return ["ok", "여유"];
-  }
-  function byDay() {
-    const m = new Map();
-    for (const [id, r] of receipts) {
-      if (!m.has(r.date)) m.set(r.date, []);
-      m.get(r.date).push({ id, ...r });
-    }
-    for (const list of m.values()) list.sort((a, b) => (a.time || "99").localeCompare(b.time || "99"));
-    return m;
   }
   function sums(list) {
     let free = 0, trans = 0;
     for (const r of list) (isFree(r) ? (free += r.cents) : (trans += r.cents));
     return { free, trans };
   }
-  const pct = (a, b) => Math.min(100, b ? (a / b) * 100 : 0) + "%";
+  function groupByDate(map) {
+    const m = new Map();
+    for (const [id, x] of map) { if (!m.has(x.date)) m.set(x.date, []); m.get(x.date).push({ id, ...x }); }
+    for (const list of m.values()) list.sort((a, b) => (a.time || "99").localeCompare(b.time || "99") || (a.createdAt || "").localeCompare(b.createdAt || ""));
+    return m;
+  }
+  const limitOf = (trip) => Math.round(trip.people * trip.perPerson * 100);
 
-  // Work hours for a day: stored values win, otherwise first morning ride / last afternoon ride.
-  function workOf(date, list) {
-    const d = dayDocs.get(date) || {};
+  // Work hours: stored values win; otherwise first morning ride → start, last afternoon ride → end.
+  function workOf(list, d, trip) {
+    d = d || {};
     const type = d.type || "근무";
     const rides = (list || []).filter((r) => r.category === "교통" && r.time);
     const sugStart = rides.find((r) => toMin(r.time) < 12 * 60)?.time || "";
     const sugEnd = [...rides].reverse().find((r) => toMin(r.time) >= 15 * 60)?.time || "";
     const useAuto = type === "근무";
-    const start = d.start != null ? d.start : useAuto ? sugStart : "";
-    const end = d.end != null ? d.end : useAuto ? sugEnd : "";
-    const startAuto = d.start == null && !!start, endAuto = d.end == null && !!end;
-    const canReset = useAuto && ((d.start != null && d.start !== sugStart) || (d.end != null && d.end !== sugEnd));
-    let worked = null, over = null;
+    const hs = hasStr(d.start), he = hasStr(d.end);
+    const start = hs ? d.start : useAuto ? sugStart : "";
+    const end = he ? d.end : useAuto ? sugEnd : "";
+    const canReset = useAuto && ((hs && d.start !== sugStart) || (he && d.end !== sugEnd));
     const s = toMin(start);
     let e = toMin(end);
-    if (s != null && e != null && e < s) e += 24 * 60; // finished after midnight
+    const overnight = s != null && e != null && e < s;
+    if (overnight) e += 24 * 60;
+    let worked = null, over = null;
     if (type !== "휴무" && s != null && e != null && e > s) {
       worked = Math.max(0, e - s - (Number(trip.breakMin) || 0));
       over = type === "근무" ? Math.max(0, worked - Math.round((Number(trip.stdHours) || 8) * 60)) : 0;
     }
-    return { type, start, end, startAuto, endAuto, canReset, worked, over, log: d.log || "" };
+    return { type, start, end, startAuto: !hs && !!start, endAuto: !he && !!end, canReset, overnight, worked, over, log: d.log || "", plan: d.plan || "" };
   }
 
-  // ---------- render ----------
-  function render() {
-    const days = byDay();
-    const t = todayStr();
-    const iss = issuesByDay();
-    const dates = [...new Set([...days.keys(), ...dayDocs.keys(), ...iss.keys(), t])].filter(Boolean).sort();
-    if (!selectedDay || !dates.includes(selectedDay)) selectedDay = t;
-    const lim = limitCents();
-
-    $("tripName").textContent = trip.name || "출장 경비 장부";
-    const first = dates[0];
-    const dayN = first && first <= t ? Math.round((Date.parse(t) - Date.parse(first)) / 864e5) + 1 : 0;
-    $("tripSub").textContent = [dayN ? `${dayN}일차` : "", `${trip.people}명`, `팀 하루 $${+(lim / 100).toFixed(2)}`].filter(Boolean).join(" · ");
-
-    // strip
-    const strip = $("strip");
-    strip.replaceChildren(...dates.map((d) => {
-      const list = days.get(d) || [];
-      const { free } = sums(list);
-      const [cls] = status(free, lim);
-      const w = workOf(d, list);
-      const p = parts(d);
-      const b = el("button", "dchip " + cls);
-      b.type = "button"; b.dataset.date = d;
-      b.setAttribute("aria-pressed", String(d === selectedDay));
-      const bar = el("span", "bar"); const bi = el("i"); bi.style.width = pct(free, lim); bar.append(bi);
-      const amt = el("span", "amt");
-      if (tab === "money") amt.textContent = list.length ? usd(free) : "—";
-      else amt.textContent = w.worked != null ? hmShort(w.worked) : w.type !== "근무" ? w.type : d === t && w.start ? "진행 중" : "—";
-      if (!/\d/.test(amt.textContent)) amt.classList.add("word");
-      const ni = (iss.get(d) || []).length;
-      if (ni) { amt.append(" "); amt.append(el("span", "flag", "!")); }
-      b.setAttribute("aria-label", `${dayLabel(d)} 근무 ${hm(w.worked)} 자유경비 ${usd(free)}${ni ? ` 이슈 ${ni}건` : ""}`);
-      b.append(el("span", "wd", d === t ? "오늘" : p.wd), el("span", "dd", `${p.m}/${p.dd}`), bar, amt);
-      return b;
-    }));
-    const selBtn = strip.querySelector('[aria-pressed="true"]');
-    if (selBtn && !render.scrolled) { selBtn.scrollIntoView({ inline: "center", block: "nearest" }); render.scrolled = true; }
-
-    const list = days.get(selectedDay) || [];
-    renderDay(list, iss.get(selectedDay) || []);
-    renderMoney(list);
-    renderReport(days, dates);
-  }
-
-  const nowMin = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
-  function setTile(kind, time, auto, sub) {
-    const K = kind === "start" ? "Start" : "End";
-    $("tile" + K).classList.toggle("blank", !time);
-    $("w" + K).textContent = time || "—:—";
-    const s = $("w" + K + "S"); s.textContent = sub; s.className = "s" + (auto ? " auto" : "");
-    const inp = $("in" + K); if (document.activeElement !== inp) inp.value = time || "";
-  }
-  function openTime(kind) {
-    const inp = $(kind === "start" ? "inStart" : "inEnd");
-    inp.focus({ preventScroll: false });
-    try { inp.showPicker(); } catch {}
-  }
-
-  function issueRow(x, withDate) {
-    const b = el("button", "irow"); b.type = "button";
-    const body = el("div");
-    const top = el("div", "itop");
-    top.append(el("span", "itime", [withDate ? short(x.date) : "", x.time].filter(Boolean).join(" ") || "시각 없음"), kindEl(x.kind));
-    body.append(top, el("div", "itext", x.text || "(사진만)"));
-    b.append(body);
-    if (x.fileId) { const im = el("img", "thumb"); im.src = "/_blob/" + encodeURIComponent(x.fileId); im.alt = "현장 사진"; im.loading = "lazy"; b.append(im); }
-    b.onclick = () => openIssue(x);
-    return b;
-  }
-
-  function renderDay(list, dayIssues) {
-    const w = workOf(selectedDay, list);
-    const t = todayStr(), isToday = selectedDay === t;
-    $("workLabel").textContent = (isToday ? "오늘 · " : "") + dayLabel(selectedDay);
-    for (const b of $("typeSeg").children) b.setAttribute("aria-pressed", String(b.dataset.type === w.type));
-    $("workBody").hidden = w.type === "휴무";
-    $("offHint").hidden = w.type !== "휴무";
-    const std = Math.round((Number(trip.stdHours) || 8) * 60);
-
-    // big number: finished day → hours worked; today in progress → elapsed so far
-    const live = isToday && w.type !== "휴무" && w.worked == null && !w.end && toMin(w.start) != null ? Math.max(0, nowMin() - toMin(w.start)) : null;
-    const big = $("wHours");
-    big.className = "big-num hrs";
-    if (w.worked != null) { big.replaceChildren(document.createTextNode(hm(w.worked))); big.append(el("small", "", `/ 기준 ${hm(std)}`)); }
-    else if (live != null) { big.replaceChildren(document.createTextNode(hm(live))); big.append(el("small", "", "진행 중")); }
-    else { big.textContent = w.start ? "퇴근 시간이 없습니다" : "출근·퇴근 기록 없음"; big.className = "big-num hrs quiet"; }
-    const chip = $("wChip");
-    chip.hidden = false;
-    if (w.type === "이동") { chip.className = "chip"; chip.textContent = "이동일 · 초과 제외"; }
-    else if (w.over) { chip.className = "chip warn"; chip.textContent = "+" + hm(w.over) + " 초과"; }
-    else if (w.worked != null) { chip.className = "chip ok"; chip.textContent = "초과 없음"; }
-    else chip.hidden = true;
-    const shown = w.worked ?? live;
-    $("wMeter").className = "meter work" + (live != null ? " live" : "");
-    $("wMeter").firstElementChild.style.width = shown != null ? pct(Math.min(shown, std), Math.max(std, shown)) : "0%";
-    const ot = $("wOt");
-    if (w.over) { ot.hidden = false; ot.style.left = pct(std, w.worked); ot.style.right = "0"; } else ot.hidden = true;
-    setTile("start", w.start, w.startAuto, w.startAuto ? "Uber 기준 자동" : w.start ? "직접 입력" : "눌러서 입력");
-    const endNext = w.end && toMin(w.end) < toMin(w.start);
-    setTile("end", w.end, w.endAuto,
-      (w.endAuto ? "Uber 기준 자동" : w.end ? "직접 입력" : isToday ? "퇴근 Uber 올리면 자동" : "눌러서 입력") + (endNext ? " · 다음날" : ""));
-    $("wBrk").textContent = w.worked != null && trip.breakMin ? `휴게 ${trip.breakMin}분 제외` : "";
-    $("resetTimes").hidden = !w.canReset;
-
-    // what's still missing for this day (only for work days up to today)
-    const todo = $("todo");
-    const miss = [];
-    if (w.type === "근무" && selectedDay <= t) {
-      if (!w.start) miss.push(["출근 시간", () => openTime("start")]);
-      if (!w.end && !isToday) miss.push(["퇴근 시간", () => openTime("end")]);
-    }
-    if (w.type !== "휴무" && selectedDay <= t && !w.log && !logDirty) miss.push(["업무 일지", () => { $("logText").focus(); $("logText").scrollIntoView({ block: "center", behavior: "smooth" }); }]);
-    if (miss.length) {
-      todo.replaceChildren(el("span", "", "남은 기록"), ...miss.map(([label, fn]) => { const b = el("button", "", label); b.type = "button"; b.onclick = fn; return b; }));
-    } else if (w.type !== "휴무" && selectedDay <= t && w.log && (w.worked != null || w.type === "이동")) {
-      todo.replaceChildren(el("span", "done", "✓ 이 날 기록 완료"));
-    } else todo.replaceChildren();
-
-    const { free } = sums(list);
-    $("wMoney").textContent = usd(limitCents() - free);
-    $("wMoney").style.color = free > limitCents() ? "var(--over)" : "";
-
-    // timeline
-    const items = [];
-    if (w.type !== "휴무" && w.start) items.push({ kind: "start", t: w.start, auto: w.startAuto });
-    for (const r of list) items.push({ kind: "r", t: r.time, r });
-    if (w.type !== "휴무" && w.end) items.push({ kind: "end", t: w.end, auto: w.endAuto });
-    const order = (x) => (x.kind === "start" ? (toMin(x.t) ?? -1) - 0.5 : x.kind === "end" ? (endNext ? 9000 : toMin(x.t) ?? 9999) + 0.5 : toMin(x.t) ?? 5000);
-    items.sort((a, b) => order(a) - order(b));
-    const tl = $("timeline");
-    if (!items.length) tl.replaceChildren(el("div", "empty", w.type === "휴무" ? "휴무일입니다. 이 날 쓴 영수증이 있으면 시간순으로 나옵니다." : "아직 기록이 없습니다. 영수증을 올리면 시간순으로 쌓입니다."));
-    else tl.replaceChildren(...items.map((x) => {
-      const b = el("button", "ti"); b.type = "button";
-      if (x.kind === "r") {
-        const r = x.r;
-        const tx = el("div", "tx"); tx.append(el("div", "a", r.vendor), el("div", "b", [r.category === "교통" ? "교통 실비" : r.category, r.note].filter(Boolean).join(" · ")));
-        b.append(el("span", "tt", r.time || "—"), el("span", "dot " + r.category, r.category === "식비" ? "식" : r.category === "교통" ? "교" : "기"), tx, el("span", "tr", usd(r.cents)));
-        b.onclick = () => openSheet(r);
-        return b;
-      }
-      const label = x.kind === "start" ? "출근" : "퇴근";
-      const tx = el("div", "tx"); const a = el("div", "a", label);
-      if (x.auto) a.append(el("span", "auto-tag", "자동"));
-      tx.append(a);
-      b.append(el("span", "tt", x.t), el("span", "dot work", ""), tx, el("span", "tr", ""));
-      b.setAttribute("aria-label", `${label} ${x.t}, 눌러서 고치기`);
-      b.onclick = () => openTime(x.kind);
-      return b;
-    }));
-
-    // issues
-    $("ilist").replaceChildren(...(dayIssues.length ? dayIssues.map((x) => issueRow(x, false)) : [el("div", "empty-line", "이슈가 생기면 아래 ‘이슈’ 버튼으로 바로 남기세요. 시각은 자동으로 찍힙니다.")]));
-    $("isLabel").textContent = dayIssues.length ? `이슈 ${dayIssues.length}건` : "이슈";
-
-    // log (don't clobber what the viewer is typing)
-    if (document.activeElement !== $("logText") && !logDirty) $("logText").value = w.log;
-  }
-
-  function renderMoney(list) {
-    const { free, trans } = sums(list);
-    const lim = limitCents();
-    const [cls, txt] = status(free, lim);
-    const t = todayStr();
-    $("allowLabel").textContent = (selectedDay === t ? "오늘" : dayLabel(selectedDay)) + " 자유경비";
-    $("dChip").className = "chip " + cls; $("dChip").textContent = txt;
-    $("leftLabel").textContent = free > lim ? "한도 초과" : "남은 금액";
-    $("dLeft").textContent = usd(Math.abs(lim - free));
-    $("dLeft").className = "big-num" + (free > lim ? " over" : "");
-    $("dMeter").className = "meter " + cls;
-    $("dMeter").firstElementChild.style.width = pct(free, lim);
-    $("dMeter").setAttribute("aria-label", `한도 ${usd(lim)} 중 ${usd(free)} 사용`);
-    $("dSpent").textContent = usd(free);
-    $("dLimit").textContent = usd(lim);
-    $("dPer").textContent = usd(Math.round(free / Math.max(1, trip.people)));
-    $("dTrans").textContent = usd(trans);
-    $("listLabel").textContent = dayLabel(selectedDay) + " 영수증";
-    $("listCount").textContent = list.length ? list.length + "건" : "";
-    const box = $("list");
-    if (!list.length) {
-      box.replaceChildren(el("div", "empty", !loaded ? "영수증을 불러오는 중입니다." : "이 날짜에는 영수증이 없습니다. 아래 ‘영수증 올리기’로 사진이나 PDF를 올리면 Claude가 읽어서 자동으로 저장합니다."));
-      return;
-    }
-    const groups = [["자유경비 · 한도 포함", list.filter(isFree)], ["교통 · 실비", list.filter((r) => !isFree(r))]];
-    box.replaceChildren(...groups.filter(([, rows]) => rows.length).map(([title, rows]) => {
-      const g = el("div", "group");
-      const h = el("div", "group-h"); h.append(el("span", "", title), el("span", "num", usd(rows.reduce((a, r) => a + r.cents, 0))));
-      g.append(h, ...rows.map(rowEl));
-      return g;
-    }));
-  }
-
-  function rowEl(r) {
-    const b = el("button", "row" + (fresh.has(r.id) ? " fresh" : ""));
-    b.type = "button";
-    const meta = el("div", "meta");
-    meta.append(document.createTextNode([r.time, r.note].filter(Boolean).join(" · ") || r.category));
-    if (r.fileId) { meta.append(document.createTextNode(" ")); meta.append(el("span", "clip", "· 첨부")); }
-    const mid = el("div", "mid"); mid.append(el("div", "vn", r.vendor), meta);
-    b.append(el("span", "badge " + r.category, r.category === "식비" ? "식" : r.category === "교통" ? "교" : "기"), mid, el("span", "ra", usd(r.cents)));
-    b.onclick = () => openSheet(r);
-    return b;
-  }
-
-  function tripStats(days, dates) {
-    const lim = limitCents();
+  function tripStats(rDays, iDays, days, trip, dates) {
+    const lim = limitOf(trip);
     const rows = [];
     let hours = 0, over = 0, free = 0, trans = 0, issueDays = 0, issueCount = 0, workDays = 0, overDays = 0;
-    const iss = issuesByDay();
     for (const d of dates) {
-      const list = days.get(d) || [];
-      const w = workOf(d, list);
+      const list = rDays.get(d) || [], di = iDays.get(d) || [];
+      const w = workOf(list, days.get(d), trip);
       const s = sums(list);
-      const di = iss.get(d) || [];
-      const hasAny = list.length || dayDocs.has(d) || di.length || w.worked != null;
-      if (!hasAny) continue;
+      if (!list.length && !days.has(d) && !di.length && w.worked == null) continue;
       rows.push({ d, w, s, di });
       if (w.worked != null) { hours += w.worked; workDays++; }
-      over += w.over || 0;
-      free += s.free; trans += s.trans;
+      over += w.over || 0; free += s.free; trans += s.trans;
       if (di.length) { issueDays++; issueCount += di.length; }
       if (s.free > lim) overDays++;
     }
     return { rows, hours, over, free, trans, issueDays, issueCount, workDays, overDays, limTotal: lim * rows.length };
   }
 
-  function renderReport(days, dates) {
-    const st = tripStats(days, dates);
-    const lim = limitCents();
-    $("rHours").textContent = st.workDays ? `${hm(st.hours)} (${st.workDays}일)` : "—";
-    $("rOver").textContent = st.over ? "+" + hm(st.over) : "없음";
-    $("rOver").className = "hrs" + (st.over ? " warn" : "");
-    $("rFree").textContent = `${usd(st.free)} / ${usd(st.limTotal)}`;
-    $("rFree").className = st.free > st.limTotal ? "over" : "";
-    $("rFreeSub").textContent = st.overDays ? `하루 한도 초과 ${st.overDays}일` : `누적 한도의 ${st.limTotal ? Math.round((st.free / st.limTotal) * 100) : 0}% · 초과한 날 없음`;
-    $("rFreeSub").style.color = st.overDays ? "var(--over)" : "";
-    const [rc] = status(st.free, st.limTotal);
-    $("rMeter").className = "meter thin " + rc;
-    $("rMeter").firstElementChild.style.width = pct(st.free, st.limTotal);
-    $("rTrans").textContent = usd(st.trans);
-    $("rIssues").textContent = st.issueCount ? `${st.issueCount}건 (${st.issueDays}일)` : "없음";
-    $("rIssues").className = st.issueCount ? "warn" : "";
-    const allIss = st.rows.flatMap((r) => r.di);
-    const byKind = ISSUES.map((k) => [k, allIss.filter((x) => x.kind === k).length]).filter(([, n]) => n);
-    $("riSub").textContent = byKind.map(([k, n]) => `${k} ${n}`).join(" · ");
-    $("riList").replaceChildren(...(allIss.length ? allIss.map((x) => issueRow(x, true)) : [el("div", "empty-line", "남긴 이슈가 없습니다.")]));
-    $("rAll").textContent = usd(st.free + st.trans);
-    const body = $("rBody");
-    if (!st.rows.length) { const tr = el("tr"); const td = el("td", "", "아직 기록이 없습니다."); td.colSpan = 5; tr.append(td); body.replaceChildren(tr); return; }
-    body.replaceChildren(...st.rows.flatMap(({ d, w, s, di }) => {
-      const go = () => { selectedDay = d; setTab("day"); };
-      const tr = el("tr", "pick"); tr.tabIndex = 0;
-      tr.onclick = go; tr.onkeydown = (e) => { if (e.key === "Enter") go(); };
-      const td0 = el("td"); td0.append(document.createTextNode(short(d))); if (w.type !== "근무") td0.append(el("span", "sub", w.type));
-      tr.append(td0,
-        el("td", "n", w.worked != null ? hmShort(w.worked) : w.type === "휴무" ? "휴무" : "—"),
-        el("td", "n" + (w.over ? " warn" : ""), w.over ? "+" + hmShort(w.over) : "—"),
-        el("td", "n" + (s.free > lim ? " over" : ""), usd(s.free)),
-        el("td", "n", usd(s.trans)));
-      if (!w.log && !di.length) return [tr];
-      tr.className = "pick main";
-      const tr2 = el("tr", "pick note"); tr2.onclick = go;
-      const td = el("td"); td.colSpan = 5;
-      if (w.log) td.append(el("span", "sub", "업무: " + w.log));
-      if (di.length) { const sp = el("span", "sub", `이슈 ${di.length}건: ` + di.map((x) => x.kind).join(", ")); sp.style.color = "var(--warn)"; td.append(sp); }
-      tr2.append(td);
-      return [tr, tr2];
-    }));
+  const lines = (s) => String(s || "").split("\n").map((x) => x.replace(/^\s*[-•·*]\s*/, "").trim()).filter(Boolean);
+  const issueLines = (x, withDate) => {
+    const L = [`- ${withDate ? short(x.date) + " " : ""}${x.time ? x.time + " " : ""}[${x.kind}] ${x.text || "(사진)"}${x.fileId ? " [사진]" : ""}`];
+    for (const u of x.updates || []) L.push(`  → ${u.date !== x.date ? short(u.date) + " " : ""}${u.time} ${u.text}`);
+    return L;
+  };
+
+  // One day's report in a fixed shape: hours → work done → issues (with follow-ups) → tomorrow → spend.
+  function dailyText(date, w, list, di, trip) {
+    const { free, trans } = sums(list);
+    const L = [`[일일 보고] ${dayLabel(date)} · ${trip.name || "출장"} · ${trip.people}명`];
+    if (w.type === "휴무") L.push("■ 근무: 휴무");
+    else if (w.worked != null) L.push(`■ 근무: ${w.type} ${w.start}–${w.end}${w.overnight ? "(다음날)" : ""} · ${hm(w.worked)}${w.over ? ` (초과 ${hm(w.over)})` : ""}`);
+    else L.push(`■ 근무: ${w.type}${w.start ? ` ${w.start}–${w.end || "진행 중"}` : ""}`);
+    const done = lines(w.log), plan = lines(w.plan);
+    L.push("", "■ 오늘 한 일", ...(done.length ? done.map((x) => "- " + x) : ["- (기록 없음)"]));
+    L.push("", `■ 이슈 ${di.length ? di.length + "건" : "없음"}`, ...di.flatMap((x) => issueLines(x, false)));
+    if (plan.length) L.push("", "■ 내일 할 일", ...plan.map((x) => "- " + x));
+    L.push("", `■ 경비: 자유경비 ${usd(free)} / 팀 한도 ${usd(limitOf(trip))} · 교통 실비 ${usd(trans)}`);
+    return L.join("\n");
   }
 
-  function reportText() {
-    const days = byDay();
-    const dates = [...new Set([...days.keys(), ...dayDocs.keys()])].sort();
-    const st = tripStats(days, dates);
+  function reportText(st, trip) {
     if (!st.rows.length) return "";
     const first = st.rows[0].d, last = st.rows[st.rows.length - 1].d;
-    const lines = [];
-    lines.push(`[${trip.name || "출장"} 보고] ${short(first)} ~ ${short(last)} · ${st.rows.length}일 · ${trip.people}명`);
-    lines.push(`- 총 근무 ${hm(st.hours)} (근무 기록 ${st.workDays}일), 초과근무 ${st.over ? hm(st.over) : "없음"} (기준 하루 ${trip.stdHours}시간, 휴게 ${trip.breakMin}분 제외)`);
-    lines.push(`- 자유경비 ${usd(st.free)} / 누적 한도 ${usd(st.limTotal)} (팀 하루 ${usd(limitCents())}), 한도 초과 ${st.overDays ? st.overDays + "일" : "없음"}`);
-    lines.push(`- 교통 실비 ${usd(st.trans)} · 전체 지출 ${usd(st.free + st.trans)}`);
-    lines.push(`- 이슈 ${st.issueCount ? st.issueCount + "건" : "없음"}`);
-    lines.push("");
-    lines.push("[날짜별]");
+    const L = [];
+    L.push(`[${trip.name || "출장"} 보고] ${short(first)} ~ ${short(last)} · ${st.rows.length}일 · ${trip.people}명`);
+    L.push(`- 총 근무 ${hm(st.hours)} (근무 기록 ${st.workDays}일), 초과근무 ${st.over ? hm(st.over) : "없음"} (기준 하루 ${trip.stdHours}시간, 휴게 ${trip.breakMin}분 제외)`);
+    L.push(`- 자유경비 ${usd(st.free)} / 누적 한도 ${usd(st.limTotal)} (팀 하루 ${usd(limitOf(trip))}), 한도 초과 ${st.overDays ? st.overDays + "일" : "없음"}`);
+    L.push(`- 교통 실비 ${usd(st.trans)} · 전체 지출 ${usd(st.free + st.trans)}`);
+    L.push(`- 이슈 ${st.issueCount ? st.issueCount + "건" : "없음"}`);
+    L.push("", "[날짜별]");
     for (const { d, w, s } of st.rows) {
       const work = w.type === "휴무" ? "휴무" : w.worked != null ? `${w.type} ${w.start}–${w.end} (${hm(w.worked)}${w.over ? ", 초과 " + hm(w.over) : ""})` : w.type;
-      lines.push(`${short(d)} ${work} · 자유경비 ${usd(s.free)} · 교통 ${usd(s.trans)}`);
-      if (w.log) lines.push(`  업무: ${w.log}`);
+      L.push(`${short(d)} ${work} · 자유경비 ${usd(s.free)} · 교통 ${usd(s.trans)}`);
+      for (const x of lines(w.log)) L.push(`  - ${x}`);
     }
-    const allIss = st.rows.flatMap((r) => r.di);
-    if (allIss.length) {
-      lines.push("");
-      lines.push(`[이슈 ${allIss.length}건]`);
-      for (const x of allIss) lines.push(`- ${short(x.date)}${x.time ? " " + x.time : ""} ${x.kind}: ${x.text || "(사진)"}${x.fileId ? " [사진]" : ""}`);
+    const all = st.rows.flatMap((r) => r.di);
+    if (all.length) {
+      L.push("", `[이슈 ${all.length}건]`);
+      for (const x of all) L.push(...issueLines(x, true));
     }
-    return lines.join("\n");
+    return L.join("\n");
   }
 
-  // ---------- tabs / strip ----------
-  function setTab(name) {
-    tab = name;
-    for (const b of $("tabs").children) b.setAttribute("aria-selected", String(b.dataset.tab === name));
-    for (const n of ["day", "money", "report"]) $("tab-" + n).hidden = n !== name;
-    try { localStorage.setItem("tab", name); } catch {}
-    render();
-  }
-  $("tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) setTab(b.dataset.tab); });
-  $("strip").addEventListener("click", (e) => { const b = e.target.closest(".dchip"); if (b) { flushLog(); selectedDay = b.dataset.date; logDirty = false; render(); } });
-
-  function banner(text) { $("banner").textContent = text || ""; }
-  function msg(id, text, kind) { const m = $(id); m.textContent = text; m.className = "msg" + (id === "rMsg" ? "" : " full") + (kind ? " " + kind : ""); }
-
-  // ---------- day doc ----------
-  let saveChain = Promise.resolve();
-  function saveDay(patch, date = selectedDay) {
-    if (!db) { banner("저장소에 연결되지 않았습니다."); return Promise.resolve(); }
-    const next = { ...(dayDocs.get(date) || {}), ...patch, updatedAt: new Date().toISOString() };
-    dayDocs.set(date, next); render();
-    saveChain = saveChain.then(() => db.collection("days").doc(date).set(next)).then(() => {
-      $("logSaved").textContent = "저장됨";
-      clearTimeout(saveDay.t); saveDay.t = setTimeout(() => ($("logSaved").textContent = ""), 1800);
-    }).catch((err) => banner("저장하지 못했습니다: " + (err.message || "")));
-    return saveChain;
-  }
-  $("typeSeg").addEventListener("click", (e) => { const b = e.target.closest("[data-type]"); if (b) saveDay({ type: b.dataset.type }); });
-  for (const [id, key] of [["inStart", "start"], ["inEnd", "end"]]) {
-    const inp = $(id);
-    // an emptied field clears the override, so the Uber-based time comes back
-    inp.addEventListener("change", () => saveDay({ [key]: inp.value || null }));
-    inp.addEventListener("click", () => { try { inp.showPicker(); } catch {} });
-  }
-  $("resetTimes").onclick = () => saveDay({ start: null, end: null });
-  $("wMoneyBtn").onclick = () => setTab("money");
-  // keep "진행 중" hours current while today is on screen
-  setInterval(() => { if (tab === "day" && document.visibilityState === "visible") render(); }, 60000);
-  let logDirty = false, logTimer = null;
-  function flushLog() {
-    const patch = {};
-    if (logDirty) { patch.log = $("logText").value.trim(); logDirty = false; }
-    clearTimeout(logTimer);
-    if (Object.keys(patch).length) saveDay(patch);
-  }
-  $("logText").addEventListener("input", () => { logDirty = true; $("logSaved").textContent = "입력 중…"; clearTimeout(logTimer); logTimer = setTimeout(flushLog, 900); });
-  $("logText").addEventListener("blur", flushLog);
-
-  // dictation: one recognizer, pointed at whichever box the mic was pressed for
-  let dictBase = "", dictTarget = null, dictBtn = null;
-  function toggleDict(btn, target) {
-    if (!dict) return;
-    if (dict.active()) { dict.stop().catch(() => {}); return; }
-    dictTarget = target; dictBtn = btn; dictBase = target.value.trim();
-    dict.start({ language: "ko" }).catch((e) => {
-      if (e && e.code === "not_granted") { $("micBtn").hidden = true; $("isMic").hidden = true; }
-      btn.setAttribute("aria-pressed", "false");
-    });
-  }
-  $("micBtn").addEventListener("click", () => toggleDict($("micBtn"), $("logText")));
-  $("isMic").addEventListener("click", () => toggleDict($("isMic"), $("isText")));
-
-  // ---------- receipt sheet ----------
-  let editingId = null, attached = null, category = "식비", confirmDel = false, lastFocus = null;
-  function setCategory(c) {
-    category = c;
-    for (const b of $("catSeg").children) b.setAttribute("aria-pressed", String(b.dataset.cat === c));
-    $("catHint").textContent = c === "교통" ? "교통은 실비라서 하루 한도에 넣지 않습니다." : "식비와 기타는 팀 하루 한도에 들어갑니다.";
-  }
-  $("catSeg").addEventListener("click", (e) => { const b = e.target.closest("button[data-cat]"); if (b) setCategory(b.dataset.cat); });
-  function showScrim(id, focusId) { lastFocus = document.activeElement; $(id).hidden = false; setTimeout(() => $(focusId)?.focus({ preventScroll: true }), 30); }
-  function hideScrim(id) { $(id).hidden = true; lastFocus?.focus?.({ preventScroll: true }); }
-
-  function openSheet(r, file) {
-    editingId = r && r.id ? r.id : null;
-    attached = file || (r && r.fileId ? { fileId: r.fileId, fileType: r.fileType } : null);
-    confirmDel = false;
-    $("sheetTitle").textContent = editingId ? "영수증 수정" : "영수증 직접 입력";
-    setCategory(r && CATS.includes(r.category) ? r.category : "식비");
-    $("fDate").value = (r && r.date) || selectedDay || todayStr();
-    $("fTime").value = (r && r.time) || "";
-    $("fVendor").value = r && r.vendor && r.vendor !== "업체 미확인" ? r.vendor : "";
-    $("fAmount").value = r && r.cents != null ? (r.cents / 100).toFixed(2) : "";
-    $("fNote").value = (r && r.note) || "";
-    $("fFile").value = "";
-    $("fileLine").hidden = !attached;
-    if (attached) {
-      $("fileLink").href = "/_blob/" + encodeURIComponent(attached.fileId);
-      $("fileLabel").textContent = attached.fileType === "application/pdf" ? "영수증 PDF" : "영수증 사진";
-    }
-    const isImg = !!attached && /^image\//.test(attached.fileType || "");
-    $("fileImgLink").hidden = !isImg;
-    if (isImg) { $("fileImgLink").href = "/_blob/" + encodeURIComponent(attached.fileId); $("fileImg").src = "/_blob/" + encodeURIComponent(attached.fileId); }
-    else $("fileImg").removeAttribute("src");
-    $("fileWrap").hidden = !assets || !!attached;
-    $("fDelete").hidden = !editingId;
-    $("fDelete").textContent = "삭제"; $("fDelete").className = "danger";
-    $("fSubmit").textContent = editingId ? "저장" : "추가";
-    msg("fMsg", "", "");
-    showScrim("sheetScrim", editingId && r.vendor !== "업체 미확인" ? "fAmount" : "fVendor");
-  }
-  const closeSheet = () => hideScrim("sheetScrim");
-  $("sheetClose").onclick = closeSheet;
-  $("sheetScrim").addEventListener("click", (e) => { if (e.target === e.currentTarget) closeSheet(); });
-  $("manualBtn").onclick = () => openSheet(null);
-
-  $("form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const date = $("fDate").value, vendor = $("fVendor").value.trim(), amount = parseFloat($("fAmount").value);
-    if (!date || !vendor || !(amount >= 0)) { msg("fMsg", "날짜, 업체, 금액을 입력해 주세요.", "err"); return; }
-    if (!db) { msg("fMsg", "저장소에 연결되지 않았습니다. claude.ai에 로그인한 상태로 열어 주세요.", "err"); return; }
-    const btn = $("fSubmit"); btn.disabled = true;
-    try {
-      const now = new Date().toISOString();
-      const data = { date, time: $("fTime").value || "", category, vendor, cents: Math.round(amount * 100), note: $("fNote").value.trim(), updatedAt: now };
-      const file = $("fFile").files[0];
-      if (file) {
-        msg("fMsg", "파일 올리는 중…", "");
-        const up = await assets.upload(file, { type: file.type || undefined });
-        data.fileId = up.id; data.fileType = up.contentType;
-      } else if (attached) { data.fileId = attached.fileId; data.fileType = attached.fileType || ""; }
-      let id = editingId;
-      if (editingId) {
-        const prev = receipts.get(editingId) || {};
-        data.createdAt = prev.createdAt || now;
-        if (prev.source) data.source = prev.source;
-        await db.collection("receipts").doc(editingId).set(data);
-      } else {
-        data.createdAt = now; data.source = "manual";
-        id = (await db.collection("receipts").add(data)).id;
-      }
-      markFresh(id); selectedDay = date;
-      closeSheet(); render();
-    } catch (err) {
-      msg("fMsg", "저장하지 못했습니다: " + (err && err.message ? err.message : "알 수 없는 오류"), "err");
-    } finally { btn.disabled = false; }
-  });
-  $("fDelete").onclick = async () => {
-    if (!confirmDel) { confirmDel = true; $("fDelete").textContent = "한 번 더 누르면 삭제"; $("fDelete").className = "danger solid"; return; }
-    try { await db.collection("receipts").doc(editingId).delete(); closeSheet(); }
-    catch (err) { msg("fMsg", "삭제하지 못했습니다: " + (err.message || ""), "err"); }
-  };
-
-  // ---------- issue sheet ----------
-  let issueId = null, issueKind = "", issueFile = null, issueKeep = null, issueDel = false, issueUrl = null;
-  $("isKinds").append(...ISSUES.map((name) => { const b = el("button", "", name); b.type = "button"; b.dataset.kind = name; b.style.setProperty("--c", KIND_COLOR[name]); return b; }));
-  function setKind(k) { issueKind = k; for (const b of $("isKinds").children) b.setAttribute("aria-pressed", String(b.dataset.kind === k)); }
-  $("isKinds").addEventListener("click", (e) => { const b = e.target.closest("[data-kind]"); if (b) setKind(issueKind === b.dataset.kind ? "" : b.dataset.kind); });
-  function setPhoto(src) {
-    $("isImg").hidden = !src; if (src) $("isImg").src = src; else $("isImg").removeAttribute("src");
-    $("isPhotoDel").hidden = !src;
-    $("isPhotoLabel").textContent = src ? "사진 바꾸기" : "사진 첨부";
-  }
-  function openIssue(x) {
-    issueId = x && x.id ? x.id : null;
-    issueFile = null; issueDel = false;
-    issueKeep = x && x.fileId ? { fileId: x.fileId, fileType: x.fileType } : null;
-    if (issueUrl) { URL.revokeObjectURL(issueUrl); issueUrl = null; }
-    const t = todayStr(), n = new Date();
-    const date = (x && x.date) || selectedDay || t;
-    $("isTitle").textContent = issueId ? "이슈 수정" : "이슈 남기기";
-    $("isText").value = (x && x.text) || "";
-    setKind((x && x.kind) || "");
-    $("isDate").value = date;
-    $("isTime").value = x ? x.time || "" : date === t ? `${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}` : "";
-    setPhoto(issueKeep ? "/_blob/" + encodeURIComponent(issueKeep.fileId) : "");
-    $("isPhotoRow").hidden = !assets && !issueKeep;
-    $("isPhotoBtn").hidden = !assets;
-    $("isFile").value = "";
-    $("isDelete").hidden = !issueId; $("isDelete").textContent = "삭제"; $("isDelete").className = "danger";
-    $("isSave").textContent = issueId ? "저장" : "남기기";
-    $("isMsg").textContent = "";
-    showScrim("isScrim", "isText");
-  }
-  function closeIssue() { if (dict && dictTarget === $("isText") && dict.active()) dict.stop().catch(() => {}); hideScrim("isScrim"); }
-  $("issueBtn").onclick = () => openIssue(null);
-  $("addIssue").onclick = () => openIssue(null);
-  $("isClose").onclick = closeIssue;
-  $("isScrim").addEventListener("click", (e) => { if (e.target === e.currentTarget) closeIssue(); });
-  $("isFile").addEventListener("change", () => {
-    const f = $("isFile").files[0]; if (!f) return;
-    issueFile = f;
-    if (issueUrl) URL.revokeObjectURL(issueUrl);
-    issueUrl = URL.createObjectURL(f); setPhoto(issueUrl);
-  });
-  $("isPhotoDel").onclick = () => { issueFile = null; issueKeep = null; $("isFile").value = ""; setPhoto(""); };
-  $("isSave").onclick = async () => {
-    const text = $("isText").value.trim(), date = $("isDate").value;
-    const m = $("isMsg");
-    if (!text && !issueFile && !issueKeep) { m.textContent = "내용을 한 줄 적거나 사진을 붙여 주세요."; m.className = "msg err"; return; }
-    if (!date) { m.textContent = "날짜를 넣어 주세요."; m.className = "msg err"; return; }
-    if (!db) { m.textContent = "저장소에 연결되지 않았습니다."; m.className = "msg err"; return; }
-    const btn = $("isSave"); btn.disabled = true;
-    try {
-      const now = new Date().toISOString();
-      const data = { date, time: $("isTime").value || "", kind: issueKind || "기타", text, updatedAt: now };
-      if (issueFile) {
-        m.textContent = "사진 올리는 중…"; m.className = "msg";
-        const blob = await imageToJpeg(issueFile);
-        const up = await assets.upload(blob, { type: blob.type || "image/jpeg" });
-        data.fileId = up.id; data.fileType = up.contentType;
-      } else if (issueKeep) { data.fileId = issueKeep.fileId; data.fileType = issueKeep.fileType || ""; }
-      if (issueId) { data.createdAt = (issues.get(issueId) || {}).createdAt || now; await db.collection("issues").doc(issueId).set(data); }
-      else { data.createdAt = now; await db.collection("issues").add(data); }
-      selectedDay = date;
-      closeIssue(); render();
-    } catch (err) {
-      m.textContent = "저장하지 못했습니다: " + (err && err.message ? err.message : "알 수 없는 오류"); m.className = "msg err";
-    } finally { btn.disabled = false; }
-  };
-  $("isDelete").onclick = async () => {
-    if (!issueDel) { issueDel = true; $("isDelete").textContent = "한 번 더 누르면 삭제"; $("isDelete").className = "danger solid"; return; }
-    try { await db.collection("issues").doc(issueId).delete(); closeIssue(); }
-    catch (err) { $("isMsg").textContent = "삭제하지 못했습니다: " + (err.message || ""); $("isMsg").className = "msg err"; }
-  };
-
-  // ---------- settings ----------
-  $("settingsBtn").onclick = () => {
-    $("setName").value = trip.name; $("setPeople").value = trip.people; $("setPer").value = trip.perPerson;
-    $("setStd").value = trip.stdHours; $("setBreak").value = trip.breakMin;
-    $("setHint").textContent = `팀 하루 한도 ${usd(limitCents())}. 교통은 실비라 한도에 들어가지 않습니다. 초과근무 = 퇴근 − 출근 − 휴게 − 기준 근무.`;
-    msg("setMsg", "", "");
-    showScrim("setScrim", "setPeople");
-  };
-  $("setClose").onclick = () => hideScrim("setScrim");
-  $("setScrim").addEventListener("click", (e) => { if (e.target === e.currentTarget) hideScrim("setScrim"); });
-  $("setSave").onclick = async () => {
-    const people = parseInt($("setPeople").value, 10), per = parseFloat($("setPer").value);
-    const std = parseFloat($("setStd").value), brk = parseInt($("setBreak").value, 10);
-    if (!(people >= 1) || !(per >= 0) || !(std > 0) || !(brk >= 0)) { msg("setMsg", "숫자를 모두 입력해 주세요.", "err"); return; }
-    if (!db) { msg("setMsg", "저장소에 연결되지 않았습니다.", "err"); return; }
-    try {
-      await db.doc("config/trip").set({ name: $("setName").value.trim() || "출장 경비 장부", people, perPerson: per, stdHours: std, breakMin: brk });
-      hideScrim("setScrim");
-    } catch (err) { msg("setMsg", "저장하지 못했습니다: " + (err.message || ""), "err"); }
-  };
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape") return;
-    if (!$("isScrim").hidden) closeIssue();
-    else if (!$("sheetScrim").hidden) closeSheet();
-    else if (!$("setScrim").hidden) hideScrim("setScrim");
-  });
-
-  // ---------- report actions ----------
-  $("copyBtn").addEventListener("click", () => {
-    const text = reportText();
-    if (!text) { msg("rMsg", "아직 보고할 기록이 없습니다.", "err"); return; }
-    const fb = $("copyFallback");
-    const showFallback = () => { fb.hidden = false; fb.value = text; fb.focus(); fb.select(); msg("rMsg", "자동 복사가 막혀 있습니다. 아래 글을 길게 눌러 복사하세요.", ""); };
-    try {
-      navigator.clipboard.writeText(text).then(() => { fb.hidden = true; msg("rMsg", "보고서 텍스트를 복사했습니다.", "ok"); }, showFallback);
-    } catch { showFallback(); }
-  });
-  $("sumBtn").addEventListener("click", async () => {
-    const text = reportText();
-    if (!text) { msg("rMsg", "아직 요약할 기록이 없습니다.", "err"); return; }
-    const btn = $("sumBtn"); btn.disabled = true; msg("rMsg", "Claude가 요약하는 중…", "");
-    const box = $("sumBox"); box.hidden = false; box.textContent = "";
-    try {
-      const res = await sample(`아래는 출장 팀의 근무·경비 기록이다. 상사에게 보낼 보고 요약을 한국어로 5줄 이내로 써라.
-첫 줄은 기간·인원·총 근무·초과근무·경비 합계. 다음 줄들은 업무 진행 핵심과 이슈(종류별로 묶어서). 기록에 없는 내용은 지어내지 말 것. 숫자는 기록 그대로. 머리말·꾸밈 없이 본문만.
-
-${text}`, { onText: ({ text: t }) => { box.textContent = t; }, cache: false });
-      box.textContent = res.text;
-      msg("rMsg", "", "");
-      const copy = el("button", "btn", "요약 복사"); copy.type = "button";
-      copy.onclick = () => { try { navigator.clipboard.writeText(res.text).then(() => msg("rMsg", "요약을 복사했습니다.", "ok"), () => msg("rMsg", "길게 눌러 복사하세요.", "")); } catch {} };
-      $("rMsg").replaceChildren(copy);
-    } catch (e) {
-      msg("rMsg", "요약하지 못했습니다: " + errText(e), "err");
-      if (!box.textContent) box.hidden = true;
-    } finally { btn.disabled = false; }
-  });
-
-  // ---------- auto analysis ----------
+  // ================= receipt analysis =================
   let pdfjsPromise = null;
   function loadPdfJs() {
     if (!pdfjsPromise) {
@@ -1271,7 +255,7 @@ ${text}`, { onText: ({ text: t }) => { box.textContent = t; }, cache: false });
     }
     return pdfjsPromise;
   }
-  const canvasBlob = (c) => new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("이미지 변환 실패"))), "image/jpeg", 0.88));
+  const canvasBlob = (cv) => new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error("이미지 변환 실패"))), "image/jpeg", 0.88));
   async function pdfToImages(file, max) {
     const pdfjs = await loadPdfJs();
     const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
@@ -1280,10 +264,10 @@ ${text}`, { onText: ({ text: t }) => { box.textContent = t; }, cache: false });
       const page = await doc.getPage(i);
       const base = page.getViewport({ scale: 1 });
       const vp = page.getViewport({ scale: Math.min(2.5, 1600 / base.width) });
-      const c = document.createElement("canvas"); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
-      const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+      const cv = document.createElement("canvas"); cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height);
+      const ctx = cv.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
       await page.render({ canvasContext: ctx, viewport: vp }).promise;
-      out.push(await canvasBlob(c));
+      out.push(await canvasBlob(cv));
     }
     return out;
   }
@@ -1292,14 +276,13 @@ ${text}`, { onText: ({ text: t }) => { box.textContent = t; }, cache: false });
     try {
       const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("decode")); i.src = url; });
       const scale = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
-      const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
-      const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
-      ctx.drawImage(img, 0, 0, c.width, c.height);
-      return await canvasBlob(c);
+      const cv = document.createElement("canvas"); cv.width = Math.round(img.naturalWidth * scale); cv.height = Math.round(img.naturalHeight * scale);
+      const ctx = cv.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      return await canvasBlob(cv);
     } catch { return file; }
     finally { URL.revokeObjectURL(url); }
   }
-
   function buildPrompt(pages) {
     return `You are reading ${pages > 1 ? pages + " page images of one receipt" : "one receipt image"} for a business-trip expense ledger. Today is ${todayStr()}.
 Extract the purchase and reply with ONLY one JSON object, no prose:
@@ -1329,57 +312,11 @@ Rules:
     if (cur && cur !== "USD") note = (note ? note + " · " : "") + cur + " 금액";
     return { date, time, vendor, category, cents: Math.round(amount * 100), note };
   }
-  function findDuplicate(r) {
+  function findDuplicate(receipts, r) {
     for (const [id, x] of receipts) {
       if (x.date === r.date && x.cents === r.cents && (x.time === r.time || x.vendor.toLowerCase() === r.vendor.toLowerCase())) return { id, ...x };
     }
     return null;
-  }
-
-  const ICONS = {
-    ok: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
-    warn: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg>',
-  };
-  function sbtn(label, cls, onClick) { const b = el("button", "sbtn " + (cls || ""), label); b.type = "button"; b.onclick = onClick; return b; }
-  function queueCard(name) {
-    const card = el("div", "q");
-    const qi = el("div", "qi"); qi.append(el("div", "spin"));
-    const qt = el("div", "qt"); const h = el("div", "h", "분석 중…"); const s = el("div", "s", name); qt.append(h, s);
-    const qa = el("div", "qa");
-    card.append(qi, qt, qa);
-    $("queue").prepend(card);
-    return {
-      set(kind, head, sub, buttons = []) {
-        card.className = "q " + kind;
-        qi.innerHTML = kind === "ok" ? ICONS.ok : ICONS.warn;
-        h.textContent = head; s.textContent = sub;
-        qa.replaceChildren(...buttons);
-      },
-      remove() { card.remove(); },
-    };
-  }
-  const describe = (r) => `${dayLabel(r.date)}${r.time ? " " + r.time : ""} · ${r.category}${r.note ? " · " + r.note : ""}`;
-  async function saveAuto(r, upload) {
-    const now = new Date().toISOString();
-    const data = { ...r, source: "auto", createdAt: now, updatedAt: now };
-    if (upload) { data.fileId = upload.id; data.fileType = upload.contentType; }
-    const ref = await db.collection("receipts").add(data);
-    markFresh(ref.id);
-    selectedDay = r.date;
-    render();
-    return ref.id;
-  }
-  function showSaved(card, r, id) {
-    const edit = () => { const x = receipts.get(id); openSheet(x ? { id, ...x } : { id, ...r }); };
-    const undo = async () => { try { await db.collection("receipts").doc(id).delete(); card.remove(); } catch {} };
-    if (r.vendor === "업체 미확인") {
-      card.set("dup", `${usd(r.cents)} 저장됨 · 업체명을 넣어 주세요`, describe(r) + " · 영수증에 가게 이름이 없습니다", [
-        sbtn("되돌리기", "quiet", undo), sbtn("업체명 입력", "main", () => { edit(); card.remove(); }),
-      ]);
-      return;
-    }
-    card.set("ok", `${r.vendor} ${usd(r.cents)} 저장됨`, describe(r), [sbtn("되돌리기", "quiet", undo), sbtn("수정", "", edit)]);
-    setTimeout(() => card.remove(), 12000);
   }
   function errText(e) {
     switch (e && e.code) {
@@ -1391,113 +328,1061 @@ Rules:
       default: return (e && (e.message || e.code)) || "알 수 없는 오류";
     }
   }
-  async function processFile(file) {
-    const card = queueCard(file.name);
-    let upload = null, uploading = Promise.resolve(null);
-    try {
-      if (!db) throw new Error("저장소에 연결되지 않았습니다.");
-      const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
-      uploading = assets ? assets.upload(file, { type: file.type || (isPdf ? "application/pdf" : undefined) }).catch(() => null) : Promise.resolve(null);
-      if (!sample || !imgLimits) throw new Error("이 화면에서는 자동 분석을 쓸 수 없습니다.");
-      const images = isPdf ? await pdfToImages(file, Math.min(2, imgLimits.maxCount || 1)) : [await imageToJpeg(file)];
-      const raw = await sample.json(buildPrompt(images.length), { images, modelTier: "default" });
-      const r = normalize(raw);
-      upload = await uploading;
-      if (findDuplicate(r)) {
-        card.set("dup", "이미 있는 영수증 같습니다", `${r.vendor} ${usd(r.cents)} · ${describe(r)}`, [
-          sbtn("건너뛰기", "", () => card.remove()),
-          sbtn("그래도 추가", "main", async () => { try { showSaved(card, r, await saveAuto(r, upload)); } catch (e) { card.set("err", "저장하지 못했습니다", e.message || "", []); } }),
-        ]);
+
+  // ================= ui primitives (shadcn/ui) =================
+  const ICONS = {
+    settings: ["M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z", "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0"],
+    camera: ["M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z", "M15 13a3 3 0 1 1-6 0 3 3 0 0 1 6 0"],
+    alert: ["M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0", "M12 8v4", "M12 16h.01"],
+    plus: ["M5 12h14", "M12 5v14"],
+    x: ["M18 6 6 18", "m6 6 12 12"],
+    mic: ["M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z", "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3"],
+    check: ["M20 6 9 17l-5-5"],
+    chevron: ["m9 18 6-6-6-6"],
+    clock: ["M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0", "M12 6v6l4 2"],
+    copy: ["M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z", "M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"],
+    sparkles: ["M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.13a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.13 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.13a.5.5 0 0 1-.96 0z", "M20 3v4", "M22 5h-4"],
+    loader: ["M21 12a9 9 0 1 1-6.22-8.56"],
+    receipt: ["M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z", "M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8", "M12 17.5v-11"],
+    image: ["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M9 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4", "m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"],
+    undo: ["M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5"],
+    file: ["M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z", "M14 2v4a2 2 0 0 0 2 2h4"],
+  };
+  const Icon = ({ n, size = 16, className, sw = 2 }) => html`<svg width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth=${sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className=${cn("shrink-0", className)}>${ICONS[n].map((d, i) => html`<path key=${i} d=${d} />`)}</svg>`;
+
+  const BTN_BASE = "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 select-none";
+  const BTN_V = {
+    default: "bg-primary text-primary-foreground shadow hover:bg-primary/90",
+    outline: "border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground",
+    secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+    ghost: "hover:bg-accent hover:text-accent-foreground",
+    destructive: "bg-destructive text-white shadow-sm hover:bg-destructive/90",
+    "destructive-outline": "border border-input bg-background text-destructive shadow-sm hover:bg-destructive/10",
+    link: "text-brand underline-offset-4 hover:underline",
+  };
+  const BTN_S = { default: "h-9 px-4", sm: "h-8 px-3 text-[13px]", xs: "h-7 px-2.5 text-xs", lg: "h-10 px-5", icon: "h-9 w-9", "icon-sm": "h-8 w-8", none: "" };
+  const Button = forwardRef(({ variant = "default", size = "default", className, children, ...p }, ref) =>
+    html`<button ref=${ref} type="button" ...${p} className=${cn(BTN_BASE, BTN_V[variant], BTN_S[size], className)}>${children}</button>`);
+
+  const Card = ({ className, children, ...p }) => html`<section ...${p} className=${cn("rounded-xl border bg-card text-card-foreground shadow-sm", className)}>${children}</section>`;
+  const CardHeader = ({ title, desc, action, id }) => html`
+    <div className="flex items-start justify-between gap-3 p-4 pb-3">
+      <div className="min-w-0">
+        <h2 id=${id} className="text-[15px] font-semibold leading-tight tracking-tight">${title}</h2>
+        ${desc && html`<p className="mt-1 text-[13px] text-muted-foreground">${desc}</p>`}
+      </div>
+      ${action}
+    </div>`;
+  const CardContent = ({ className, children }) => html`<div className=${cn("px-4 pb-4", className)}>${children}</div>`;
+
+  const BADGE_V = {
+    secondary: "border-transparent bg-secondary text-secondary-foreground",
+    outline: "text-foreground",
+    success: "border-transparent bg-success/10 text-success",
+    warning: "border-transparent bg-warning/10 text-warning",
+    destructive: "border-transparent bg-destructive/10 text-destructive",
+    brand: "border-transparent bg-brand/10 text-brand",
+  };
+  const Badge = ({ variant = "secondary", dot, className, children }) => html`
+    <span className=${cn("inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap", BADGE_V[variant], className)}>
+      ${dot && html`<span className="h-1.5 w-1.5 rounded-full" style=${{ background: dot }} />`}${children}
+    </span>`;
+
+  const FIELD = "flex w-full rounded-md border border-input bg-transparent px-3 text-base shadow-sm transition-colors placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:border-ring/60 focus-visible:ring-2 focus-visible:ring-ring/15 disabled:opacity-50";
+  const Input = forwardRef(({ className, ...p }, ref) => html`<input ref=${ref} ...${p} className=${cn(FIELD, "h-10 py-1", className)} />`);
+  const Textarea = forwardRef(({ className, ...p }, ref) => html`<textarea ref=${ref} ...${p} className=${cn(FIELD, "min-h-[76px] py-2 leading-relaxed resize-none", className)} />`);
+  const Field = ({ label, htmlFor, className, children }) => html`<div className=${cn("grid min-w-0 gap-1.5", className)}><label htmlFor=${htmlFor} className="text-[13px] font-medium">${label}</label>${children}</div>`;
+
+  const Progress = ({ value, tone = "bg-primary", striped, children, className }) => html`
+    <div className=${cn("relative h-2 w-full overflow-hidden rounded-full bg-secondary", className)} role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow=${Math.round(value)}>
+      <div className=${cn("h-full rounded-full transition-[width] duration-300", tone, striped && "stripes")} style=${{ width: value + "%" }} />
+      ${children}
+    </div>`;
+
+  const Segmented = ({ value, options, onChange, size = "default", label, id, className }) => html`
+    <div id=${id} role="group" aria-label=${label} className=${cn("inline-flex items-center rounded-lg bg-muted p-[3px] text-muted-foreground", className)}>
+      ${options.map((o) => html`<button key=${o} type="button" aria-pressed=${value === o} data-v=${o} onClick=${() => onChange(o)}
+        className=${cn("inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-md font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+          size === "sm" ? "h-7 px-2.5 text-xs" : "h-8 px-3 text-sm", value === o ? "bg-background text-foreground shadow-sm" : "hover:text-foreground")}>${o}</button>`)}
+    </div>`;
+
+  // Open/closed state per card, remembered on this device.
+  function useOpen(id, def) {
+    const [open, setOpen] = useState(() => { try { const v = localStorage.getItem("open:" + id); return v == null ? def : v === "1"; } catch { return def; } });
+    const set = (v) => { setOpen(v); try { localStorage.setItem("open:" + id, v ? "1" : "0"); } catch {} };
+    return [open, set];
+  }
+  // shadcn Collapsible inside a Card: the header toggles; `summary` stays visible, `children` only when open.
+  const Fold = ({ id, title, desc, action, open, onToggle, summary, children }) => html`
+    <${Card} aria-labelledby=${id + "T"} id=${id}>
+      <div className="flex items-start gap-2 p-4 pb-3">
+        <button type="button" aria-expanded=${open} aria-controls=${id + "B"} onClick=${() => onToggle(!open)}
+          className="group -m-1 flex min-w-0 flex-1 items-start gap-2 rounded-md p-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30">
+          <span className="min-w-0 flex-1">
+            <h2 id=${id + "T"} className="text-[15px] font-semibold leading-tight tracking-tight">${title}</h2>
+            ${desc && html`<span className="mt-1 block text-[13px] text-muted-foreground">${desc}</span>`}
+          </span>
+          <${Icon} n="chevron" size=${16} className=${cn("mt-0.5 text-muted-foreground transition-transform duration-200 group-hover:text-foreground", open && "rotate-90")} />
+        </button>
+        ${action}
+      </div>
+      ${summary}
+      ${open && html`<div id=${id + "B"}>${children}</div>`}
+    <//>`;
+
+  const Separator = ({ className }) => html`<div role="separator" className=${cn("h-px w-full bg-border", className)} />`;
+
+  function Sheet({ onClose, title, desc, children, footer, id }) {
+    const closeRef = useRef(onClose); closeRef.current = onClose;
+    useEffect(() => {
+      const prev = document.activeElement;
+      const key = (e) => { if (e.key === "Escape") closeRef.current(); };
+      document.addEventListener("keydown", key);
+      return () => { document.removeEventListener("keydown", key); prev?.focus?.({ preventScroll: true }); };
+    }, []);
+    return html`
+      <div className="scrim fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onMouseDown=${(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        <div role="dialog" aria-modal="true" aria-labelledby=${id + "-t"} id=${id}
+          className="sheet relative flex max-h-[92%] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-t-2xl border bg-background p-5 shadow-2xl sm:rounded-2xl">
+          <div className="mx-auto -mt-2 h-1 w-10 shrink-0 rounded-full bg-muted sm:hidden" />
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3 id=${id + "-t"} className="text-base font-semibold tracking-tight">${title}</h3>
+              ${desc && html`<p className="mt-1 text-[13px] text-muted-foreground">${desc}</p>`}
+            </div>
+            <${Button} variant="ghost" size="icon-sm" className="-mr-2 -mt-1" aria-label="닫기" onClick=${onClose}><${Icon} n="x" /><//>
+          </div>
+          ${children}
+          ${footer && html`<div className="flex items-center gap-2 pt-1">${footer}</div>`}
+        </div>
+      </div>`;
+  }
+
+  const Msg = ({ m }) => (m && m[0] ? html`<p role="status" className=${cn("text-[13px]", m[1] === "err" ? "text-destructive" : m[1] === "ok" ? "text-success" : "text-muted-foreground")}>${m[0]}</p>` : null);
+
+  const MicButton = ({ on, onClick, id }) => html`
+    <${Button} id=${id} variant=${on ? "destructive" : "outline"} size="icon-sm" className=${cn("absolute right-2 top-2", on && "mic-on")} aria-label=${on ? "말로 입력 멈추기" : "말로 입력"} aria-pressed=${!!on} onClick=${onClick}>
+      <${Icon} n="mic" size=${15} />
+    <//>`;
+
+  // A file picker that looks like a Button: the real input covers it so the tap opens the picker on phones.
+  const FileButton = ({ id, accept, multiple, onFiles, variant = "outline", size = "sm", className, children, label }) => html`
+    <label className=${cn(BTN_BASE, BTN_V[variant], BTN_S[size], "relative cursor-pointer overflow-hidden focus-within:ring-2 focus-within:ring-ring/40", className)}>
+      ${children}
+      <input id=${id} type="file" accept=${accept} multiple=${multiple} aria-label=${label}
+        className="absolute inset-0 cursor-pointer text-[0px] opacity-0"
+        onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) onFiles(fs); }} />
+    </label>`;
+
+  // ================= feature components =================
+  function TimeTile({ id, label, time, auto, sub, onPick }) {
+    const ref = useRef(null);
+    const pickRef = useRef(onPick); pickRef.current = onPick;
+    useEffect(() => {
+      const el = ref.current;
+      const h = () => pickRef.current(el.value || null);
+      el.addEventListener("change", h);
+      return () => el.removeEventListener("change", h);
+    }, []);
+    useEffect(() => { if (document.activeElement !== ref.current) ref.current.value = time || ""; }, [time]);
+    return html`
+      <label className="relative flex min-w-0 cursor-pointer flex-col rounded-lg border bg-muted/40 px-3 py-2.5 transition-colors hover:bg-muted focus-within:ring-2 focus-within:ring-ring/20">
+        <span className="text-xs font-medium text-muted-foreground">${label}</span>
+        <span className=${cn("text-xl font-semibold tabular-nums tracking-tight", !time && "font-normal text-muted-foreground/60")}>${time || "--:--"}</span>
+        <span className=${cn("truncate text-[11.5px]", auto ? "font-medium text-brand" : "text-muted-foreground")}>${sub}</span>
+        <input ref=${ref} id=${id} type="time" aria-label=${label + " 시간"} className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          onClick=${(e) => { try { e.currentTarget.showPicker(); } catch {} }} />
+      </label>`;
+  }
+
+  function WorkCard({ date, isToday, w, trip, onType, onTime, onReset, onFocusLog }) {
+    const [open, setOpen] = useOpen("work", false);
+    const std = Math.round((Number(trip.stdHours) || 8) * 60);
+    const live = isToday && w.type !== "휴무" && w.worked == null && !w.end && toMin(w.start) != null ? Math.max(0, nowMin() - toMin(w.start)) : null;
+    const shown = w.worked ?? live;
+    const t = todayStr();
+    const openTime = (k) => { const el = document.getElementById(k === "start" ? "inStart" : "inEnd"); el?.focus(); try { el?.showPicker(); } catch {} };
+    const miss = [];
+    if (date <= t && w.type === "근무") {
+      if (!w.start) miss.push(["출근 시간", () => openTime("start")]);
+      if (!w.end && !isToday) miss.push(["퇴근 시간", () => openTime("end")]);
+    }
+    if (date <= t && w.type !== "휴무" && !w.log) miss.push(["오늘 한 일", onFocusLog]);
+    const done = !miss.length && date <= t && w.type !== "휴무" && w.log && (w.worked != null || w.type === "이동");
+
+    let badge = null;
+    if (w.type === "이동") badge = html`<${Badge}>이동일 · 초과 제외<//>`;
+    else if (w.over) badge = html`<${Badge} variant="warning">+${hm(w.over)} 초과<//>`;
+    else if (w.worked != null) badge = html`<${Badge} variant="success">초과 없음<//>`;
+    else if (live != null) badge = html`<${Badge} variant="brand">진행 중<//>`;
+    const endSub = w.endAuto ? "Uber 기준 자동" : w.end ? "직접 입력" : "눌러서 시간 선택";
+
+    const summary = w.type === "휴무"
+      ? html`<${CardContent}><p className="text-sm text-muted-foreground">휴무일은 근무 시간과 초과근무에 넣지 않습니다.</p><//>`
+      : html`<${CardContent} className="grid gap-3">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <span id="wHours" className=${cn("tabular-nums tracking-tight", shown != null ? "text-3xl font-semibold" : "text-base font-medium text-muted-foreground")}>
+              ${shown != null ? hm(shown) : w.start ? "퇴근 시간이 없습니다" : "출근·퇴근 기록 없음"}
+            </span>
+            ${w.worked != null && html`<span className="text-sm text-muted-foreground">/ 기준 ${hm(std)}</span>`}
+            <span className="ml-auto self-center">${badge}</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <${TimeTile} id="inStart" label="출근" time=${w.start} auto=${w.startAuto}
+              sub=${w.startAuto ? "Uber 기준 자동" : w.start ? "직접 입력" : "눌러서 시간 선택"} onPick=${(v) => onTime("start", v)} />
+            <${TimeTile} id="inEnd" label="퇴근" time=${w.end} auto=${w.endAuto} sub=${endSub + (w.overnight ? " · 다음날" : "")} onPick=${(v) => onTime("end", v)} />
+          </div>
+          ${isToday && !w.start && html`<${Button} id="startNow" variant="outline" size="sm" className="justify-self-start" onClick=${() => onTime("start", nowHM())}><${Icon} n="clock" size=${14} />지금 출근으로 기록<//>`}
+          ${isToday && w.start && !w.end && html`<${Button} id="endNow" variant="outline" size="sm" className="justify-self-start" onClick=${() => onTime("end", nowHM())}><${Icon} n="clock" size=${14} />지금 퇴근으로 기록 (${nowHM()})<//>`}
+        <//>`;
+
+    return html`
+      <${Fold} id="workCard" title=${isToday ? "오늘 근무" : "근무"} desc=${dayLabel(date) + (w.type !== "근무" ? " · " + w.type + "일" : "")}
+        open=${open} onToggle=${setOpen}
+        summary=${html`${summary}
+          ${(miss.length > 0 || done) && html`
+            <div id="todo" className="mx-4 mb-4 flex flex-wrap items-center gap-1.5 border-t pt-3">
+              ${done
+                ? html`<span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-success"><${Icon} n="check" size=${14} />이 날 기록 완료</span>`
+                : html`<span className="mr-1 text-[13px] text-muted-foreground">남은 기록</span>
+                  ${miss.map(([label, fn]) => html`<${Button} key=${label} variant="outline" size="xs" className="border-dashed" onClick=${fn}>
+                    <span className="h-1.5 w-1.5 rounded-full bg-warning" />${label}<//>`)}`}
+            </div>`}`}>
+        <${CardContent} className="grid gap-3 border-t pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[13px] font-medium">날짜 종류</span>
+            <${Segmented} id="typeSeg" size="sm" label="날짜 종류" value=${w.type} options=${TYPES} onChange=${onType} />
+          </div>
+          ${w.type !== "휴무" && html`
+            <div className="grid gap-1.5">
+              <${Progress} value=${shown != null ? pct(Math.min(shown, std), Math.max(std, shown)) : 0} tone="bg-brand" striped=${live != null}>
+                ${w.over > 0 && html`<span className="absolute inset-y-0 right-0 bg-warning" style=${{ left: pct(std, w.worked) + "%" }} />`}
+              <//>
+              <p className="text-xs text-muted-foreground">기준 ${hm(std)}${trip.breakMin > 0 ? ` · 휴게 ${trip.breakMin}분 제외` : ""}. 출근·퇴근 칸을 누르면 Uber 기록이 없어도 시간을 직접 넣을 수 있습니다.</p>
+            </div>`}
+          ${w.canReset && html`<${Button} id="resetTimes" variant="link" size="none" className="justify-self-start text-[13px]" onClick=${onReset}><${Icon} n="undo" size=${14} />Uber 시각으로 되돌리기<//>`}
+        <//>
+      <//>`;
+  }
+
+  // One time-ordered list for the day: receipts and issues together.
+  function DayTimeline({ receipts, issues, onReceipt, onIssue, fresh }) {
+    const [open, setOpen] = useOpen("timeline", false);
+    const all = [...receipts.map((r) => ({ k: "r", t: r.time, x: r })), ...issues.map((i) => ({ k: "i", t: i.time, x: i }))]
+      .sort((a, b) => (a.t || "99").localeCompare(b.t || "99"));
+    const items = open ? all : all.slice(-3);
+    const desc = [receipts.length && `영수증 ${receipts.length}`, issues.length && `이슈 ${issues.length}`].filter(Boolean).join(" · ");
+    return html`
+      <${Fold} id="tlCard" title="타임라인" desc=${(desc || "영수증과 이슈가 시간순으로 쌓입니다") + (!open && all.length > 3 ? " · 최근 3개" : "")} open=${open} onToggle=${setOpen}
+        summary=${html`<${CardContent} className="px-2 pb-2">
+          ${!items.length
+            ? html`<p className="mx-2 mb-2 rounded-lg border border-dashed px-4 py-6 text-center text-[13px] text-muted-foreground">아직 기록이 없습니다. 아래 ‘이슈’나 ‘영수증 올리기’로 남기면 여기에 시간순으로 나옵니다.</p>`
+            : html`<ol id="timeline" className="relative">
+              <span aria-hidden="true" className="absolute bottom-5 left-[66px] top-5 w-px bg-border" />
+              ${items.map(({ k, x }) => k === "r"
+                ? html`<li key=${"r" + x.id}><button type="button" onClick=${() => onReceipt(x)} className=${cn("ti grid w-full grid-cols-[44px_14px_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-accent", fresh.has(x.id) && "flash")}>
+                    <span className="text-right text-xs tabular-nums text-muted-foreground">${x.time || "—"}</span>
+                    <span className=${cn("relative z-10 mx-auto h-2 w-2 rounded-full ring-4 ring-card", CAT_DOT[x.category])} />
+                    <span className="min-w-0"><span className="block truncate font-medium">${x.vendor}</span>
+                      <span className="block truncate text-xs text-muted-foreground">${[x.category === "교통" ? "교통 실비" : x.category, x.note].filter(Boolean).join(" · ")}</span></span>
+                    <span className="text-sm font-medium tabular-nums">${usd(x.cents)}</span>
+                  </button></li>`
+                : html`<li key=${"i" + x.id}><button type="button" onClick=${() => onIssue(x)} className="ti irow grid w-full grid-cols-[44px_14px_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-accent">
+                    <span className="text-right text-xs tabular-nums text-muted-foreground">${x.time || "—"}</span>
+                    <span className="relative z-10 mx-auto grid h-4 w-4 place-items-center rounded-full bg-card text-warning"><${Icon} n="alert" size=${14} /></span>
+                    <span className="min-w-0"><span className="block font-medium [overflow-wrap:anywhere]">${x.text || "(사진만)"}</span>
+                      ${x.updates.length > 0 && html`<span className="mt-0.5 block text-xs text-muted-foreground [overflow-wrap:anywhere]">→ ${x.updates[x.updates.length - 1].time} ${x.updates[x.updates.length - 1].text}${x.updates.length > 1 ? ` (후속 ${x.updates.length}건)` : ""}</span>`}
+                      <span className="mt-1 flex"><${Badge} variant="outline" dot=${KIND_COLOR[x.kind]} className="py-0 text-[11px] font-normal text-muted-foreground">${x.kind}<//></span></span>
+                    ${x.fileId ? html`<img src=${blobUrl(x.fileId)} alt="현장 사진" loading="lazy" className="h-10 w-10 rounded-md border object-cover" />` : html`<span />`}
+                  </button></li>`)}
+            </ol>`}
+          ${!open && all.length > 3 && html`<${Button} variant="ghost" size="sm" className="mt-1 w-full text-muted-foreground" onClick=${() => setOpen(true)}>전체 ${all.length}개 보기<//>`}
+        <//>`} />`;
+  }
+
+  // A textarea that saves itself shortly after typing stops, and on blur / unmount.
+  function AutoText({ id, label, hint, initial, onSave, mic, micOn, placeholder, rows = 3 }) {
+    const [val, setVal] = useState(initial);
+    const [state, setState] = useState("");
+    const valRef = useRef(val);
+    const dirty = useRef(false), timer = useRef(null), ref = useRef(null);
+    const saveRef = useRef(onSave); saveRef.current = onSave;
+    const flush = () => {
+      clearTimeout(timer.current);
+      if (!dirty.current) return;
+      dirty.current = false;
+      Promise.resolve(saveRef.current(valRef.current.replace(/\n{3,}/g, "\n\n").trim())).then((ok) => setState(ok === false ? "" : "저장됨"));
+    };
+    useEffect(() => { if (!dirty.current && document.activeElement !== ref.current) { setVal(initial); valRef.current = initial; } }, [initial]);
+    useEffect(() => () => flush(), []);
+    const change = (v) => { setVal(v); valRef.current = v; dirty.current = true; setState("입력 중…"); clearTimeout(timer.current); timer.current = setTimeout(flush, 900); };
+    return html`
+      <div className="grid gap-1.5">
+        <div className="flex items-baseline justify-between gap-2">
+          <label htmlFor=${id} className="text-[13px] font-medium">${label} ${hint && html`<span className="font-normal text-muted-foreground">${hint}</span>`}</label>
+          <span id=${id + "Saved"} className="text-xs text-muted-foreground">${state}</span>
+        </div>
+        <div className="relative">
+          <${Textarea} id=${id} ref=${ref} rows=${rows} maxLength="1200" value=${val} placeholder=${placeholder} className=${mic ? "pr-12" : ""}
+            onChange=${(e) => change(e.target.value)} onBlur=${flush} />
+          ${mic && html`<${MicButton} id=${id + "Mic"} on=${micOn} onClick=${() => mic(valRef.current, (text, final) => {
+            setVal(text); valRef.current = text; if (final) { dirty.current = true; flush(); } })} />`}
+        </div>
+      </div>`;
+  }
+
+  function WorkLog({ w, onSave, mic, micOn, onReport, open, setOpen }) {
+    // Dictated phrases go on their own line so each becomes one report bullet.
+    const lineMic = (key) => mic && ((base, apply) => mic(key, base, apply, "\n"));
+    const done = lines(w.log), plan = lines(w.plan);
+    // An empty log opens itself, and stays open while it is being filled in until the viewer folds it.
+    const [autoOpen, setAutoOpen] = useState(!done.length && !plan.length);
+    const isOpen = open || autoOpen;
+    const toggle = (v) => { setOpen(v); if (!v) setAutoOpen(false); };
+    return html`
+      <${Fold} id="logCard" title="업무 일지" desc=${isOpen ? "한 줄에 하나씩 적으면 보고서에 항목으로 들어갑니다." : `오늘 한 일 ${done.length}개${plan.length ? ` · 내일 ${plan.length}개` : ""}`}
+        open=${isOpen} onToggle=${toggle}
+        action=${html`<${Button} id="toDaily" variant="outline" size="sm" onClick=${onReport}><${Icon} n="file" size=${14} />일일 보고<//>`}
+        summary=${!isOpen && html`<${CardContent}>
+          <ul id="logPreview" className="grid gap-1 text-sm">
+            ${done.slice(0, 4).map((x, i) => html`<li key=${i} className="flex gap-2"><span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-muted-foreground" /><span className="min-w-0 [overflow-wrap:anywhere]">${x}</span></li>`)}
+            ${done.length > 4 && html`<li className="pl-3 text-xs text-muted-foreground">외 ${done.length - 4}개</li>`}
+            ${plan.length > 0 && html`<li className="mt-1 text-xs text-muted-foreground">내일: ${plan.join(" · ")}</li>`}
+          </ul>
+        <//>`}>
+        <${CardContent} className="grid gap-4">
+          <${AutoText} id="logText" label="오늘 한 일" initial=${w.log} onSave=${(v) => onSave({ log: v })} mic=${lineMic("log")} micOn=${micOn === "log"}
+            placeholder=${"A동 배관 점검 완료\nB동 자재 수량 확인"} />
+          <${AutoText} id="planText" label="내일 할 일" hint="(선택)" rows=${2} initial=${w.plan} onSave=${(v) => onSave({ plan: v })} mic=${lineMic("plan")} micOn=${micOn === "plan"}
+            placeholder="B동 배관 연결" />
+        <//>
+      <//>`;
+  }
+
+  function MoneyCard({ date, list, trip }) {
+    const { free, trans } = sums(list);
+    const lim = limitOf(trip);
+    const [cls, txt] = status(free, lim);
+    const tone = cls === "over" ? "bg-destructive" : cls === "warn" ? "bg-warning" : "bg-success";
+    return html`
+      <${Card} aria-labelledby="moneyTitle">
+        <${CardHeader} id="moneyTitle" title="자유경비" desc=${dayLabel(date) + " · 식비와 기타"}
+          action=${html`<${Badge} variant=${cls === "over" ? "destructive" : cls === "warn" ? "warning" : "success"}>${txt}<//>`} />
+        <${CardContent} className="grid gap-3">
+          <div>
+            <p className="text-[13px] text-muted-foreground">${free > lim ? "한도 초과" : "남은 금액"}</p>
+            <p id="dLeft" className=${cn("text-3xl font-semibold tabular-nums tracking-tight", free > lim && "text-destructive")}>${usd(Math.abs(lim - free))}</p>
+          </div>
+          <${Progress} value=${pct(free, lim)} tone=${tone} />
+          <div className="flex flex-wrap justify-between gap-2 text-[13px] text-muted-foreground">
+            <span>사용 <b className="font-medium tabular-nums text-foreground">${usd(free)}</b> / 팀 한도 <span className="tabular-nums">${usd(lim)}</span></span>
+            <span>인당 <span className="tabular-nums">${usd(Math.round(free / Math.max(1, trip.people)))}</span></span>
+          </div>
+          <${Separator} />
+          <div className="flex justify-between text-[13px]"><span className="text-muted-foreground">교통 실비 · 한도 제외</span><span className="font-medium tabular-nums">${usd(trans)}</span></div>
+        <//>
+      <//>`;
+  }
+
+  function ReceiptList({ list, loaded, onOpen, onManual, fresh }) {
+    const [rideOpen, setRideOpen] = useOpen("rides", false);
+    const groups = [["자유경비 · 한도 포함", list.filter(isFree)], ["교통 · 실비", list.filter((r) => !isFree(r))]].filter(([, rows]) => rows.length);
+    return html`
+      <${Card} aria-labelledby="listTitle">
+        <${CardHeader} id="listTitle" title="영수증" desc=${list.length ? `${list.length}건` : "이 날짜에는 아직 없습니다"}
+          action=${html`<${Button} id="manualBtn" variant="outline" size="sm" onClick=${onManual}><${Icon} n="plus" size=${14} />직접 입력<//>`} />
+        <${CardContent} className="px-2 pb-2">
+          ${!list.length
+            ? html`<p className="mx-2 mb-2 rounded-lg border border-dashed px-4 py-6 text-center text-[13px] text-muted-foreground">${loaded ? "아래 ‘영수증 올리기’로 사진이나 PDF를 올리면 Claude가 읽어서 자동으로 저장합니다." : "영수증을 불러오는 중입니다."}</p>`
+            : groups.map(([title, rows]) => {
+              const ride = title.startsWith("교통");
+              const shut = ride && !rideOpen && !rows.some((r) => fresh.has(r.id));
+              return html`
+              <div key=${title} className="mb-1 last:mb-0">
+                ${ride
+                  ? html`<button type="button" id="rideToggle" aria-expanded=${!shut} onClick=${() => setRideOpen(shut)} className="flex w-full items-center justify-between rounded-md px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground hover:text-foreground">
+                      <span className="inline-flex items-center gap-1"><${Icon} n="chevron" size=${13} className=${cn("transition-transform", !shut && "rotate-90")} />${title} · ${rows.length}건</span><span className="tabular-nums">${usd(rows.reduce((a, r) => a + r.cents, 0))}</span></button>`
+                  : html`<div className="flex justify-between px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground"><span>${title}</span><span className="tabular-nums">${usd(rows.reduce((a, r) => a + r.cents, 0))}</span></div>`}
+                ${!shut && rows.map((r) => html`
+                  <button key=${r.id} type="button" onClick=${() => onOpen(r)} className=${cn("row grid w-full grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-accent", fresh.has(r.id) && "flash")}>
+                    <span className=${cn("h-2 w-2 rounded-full", CAT_DOT[r.category])} />
+                    <span className="min-w-0"><span className="block truncate font-medium">${r.vendor}</span>
+                      <span className="block truncate text-xs text-muted-foreground">${[r.time, r.note].filter(Boolean).join(" · ") || r.category}${r.fileId ? " · 첨부" : ""}</span></span>
+                    <span className="text-sm font-medium tabular-nums">${usd(r.cents)}</span>
+                  </button>`)}
+              </div>`; })}
+        <//>
+      <//>`;
+  }
+
+  const Stat = ({ label, value, tone, id }) => html`<div className="min-w-0"><p className="text-xs text-muted-foreground">${label}</p><p id=${id} className=${cn("mt-0.5 text-lg font-semibold tabular-nums tracking-tight", tone)}>${value}</p></div>`;
+
+  function DailyReport({ date, text, w, onEdit, sampleOk, sample }) {
+    const [msg, setMsg] = useState(["", ""]);
+    const [copied, setCopied] = useState(false);
+    const [polish, setPolish] = useState({ text: "", busy: false });
+    const [fallback, setFallback] = useState("");
+    useEffect(() => { setPolish({ text: "", busy: false }); setFallback(""); setMsg(["", ""]); }, [date]);
+    const copy = (t, what) => {
+      const fail = () => { setFallback(t); setMsg(["자동 복사가 막혀 있습니다. 아래 글을 길게 눌러 복사하세요.", ""]); };
+      try { navigator.clipboard.writeText(t).then(() => { setFallback(""); setCopied(what); setTimeout(() => setCopied(false), 2000); }, fail); } catch { fail(); }
+    };
+    const run = async () => {
+      setPolish({ text: "", busy: true }); setMsg(["", ""]);
+      try {
+        const res = await sample(`아래는 출장 현장의 하루 기록이다. 상사에게 보낼 일일 업무 보고로 다듬어라.
+형식은 그대로 유지: ■ 근무 / ■ 오늘 한 일 / ■ 이슈 / ■ 내일 할 일 / ■ 경비. 각 항목은 "- "로 시작하는 짧은 문장, 보고체("~함", "~완료", "~예정")로 통일.
+이슈는 [종류] 내용 다음 줄에 "→ 조치/진행" 형태 유지. 기록에 없는 사실·원인·수치는 절대 추가하지 말 것. 비어 있는 섹션은 "(기록 없음)"으로 둘 것. 머리말·맺음말 없이 본문만.
+
+${text}`, { onText: ({ text: t }) => setPolish({ text: t, busy: true }), cache: false });
+        setPolish({ text: res.text, busy: false });
+      } catch (e) { setPolish({ text: "", busy: false }); setMsg(["다듬지 못했습니다: " + errText(e), "err"]); }
+    };
+    const gaps = [!lines(w.log).length && "오늘 한 일", w.type === "근무" && w.worked == null && "근무 시간"].filter(Boolean);
+    return html`
+      <${Card} aria-labelledby="dTitle">
+        <${CardHeader} id="dTitle" title="일일 보고" desc=${dayLabel(date) + " · 위 날짜를 바꾸면 그날 보고가 나옵니다"} />
+        <${CardContent} className="grid gap-3">
+          ${gaps.length > 0 && html`<div className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[13px] text-warning">
+            <${Icon} n="alert" size=${15} />${gaps.join(", ")} 기록이 비어 있습니다.
+            <${Button} variant="link" size="none" className="text-[13px] text-warning underline" onClick=${onEdit}>채우러 가기<//></div>`}
+          <pre id="dailyBox" className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-lg border bg-muted/40 p-3 font-sans text-[13.5px] leading-relaxed">${polish.text || text}</pre>
+          ${polish.text && !polish.busy && html`<p className="text-xs text-muted-foreground">Claude가 다듬은 글입니다. 숫자와 사실은 원래 기록과 맞는지 한 번 확인하세요.</p>`}
+          <div className="flex flex-wrap gap-2">
+            <${Button} id="dailyCopy" onClick=${() => copy(polish.text || text, "d")}><${Icon} n=${copied === "d" ? "check" : "copy"} size=${15} />${copied === "d" ? "복사했습니다" : "일일 보고 복사"}<//>
+            ${sampleOk && html`<${Button} id="dailyPolish" variant="outline" disabled=${polish.busy} onClick=${run}>
+              <${Icon} n=${polish.busy ? "loader" : "sparkles"} size=${15} className=${polish.busy ? "spin" : "text-brand"} />${polish.busy ? "다듬는 중…" : polish.text ? "다시 다듬기" : "Claude로 다듬기"}<//>`}
+            ${polish.text && !polish.busy && html`<${Button} variant="ghost" onClick=${() => setPolish({ text: "", busy: false })}>원래 기록 보기<//>`}
+          </div>
+          <${Msg} m=${msg} />
+          ${fallback && html`<${Textarea} id="dailyFallback" rows="8" readOnly value=${fallback} aria-label="일일 보고 텍스트" onFocus=${(e) => e.target.select()} />`}
+        <//>
+      <//>`;
+  }
+
+  function ReportView({ st, trip, onDay, onIssue, sampleOk, sample }) {
+    const [msg, setMsg] = useState(["", ""]);
+    const [copied, setCopied] = useState(false);
+    const [fallback, setFallback] = useState("");
+    const [sum, setSum] = useState({ text: "", busy: false });
+    const [tblOpen, setTblOpen] = useOpen("rtable", false);
+    const [issOpen, setIssOpen] = useOpen("rissues", false);
+    const lim = limitOf(trip);
+    const allIss = st.rows.flatMap((r) => r.di);
+    const byKind = ISSUES.map((k) => [k, allIss.filter((x) => x.kind === k).length]).filter(([, n]) => n);
+    const [fc] = status(st.free, st.limTotal);
+    const copy = (text, what) => {
+      const fail = () => { setFallback(text); setMsg(["자동 복사가 막혀 있습니다. 아래 글을 길게 눌러 복사하세요.", ""]); };
+      try {
+        navigator.clipboard.writeText(text).then(() => { setFallback(""); setCopied(what); setMsg(["", ""]); setTimeout(() => setCopied(false), 2000); }, fail);
+      } catch { fail(); }
+    };
+    const summarize = async () => {
+      const text = reportText(st, trip);
+      if (!text) { setMsg(["아직 요약할 기록이 없습니다.", "err"]); return; }
+      setSum({ text: "", busy: true }); setMsg(["", ""]);
+      try {
+        const res = await sample(`아래는 출장 팀의 근무·경비 기록이다. 상사에게 보낼 보고 요약을 한국어로 5줄 이내로 써라.
+첫 줄은 기간·인원·총 근무·초과근무·경비 합계. 다음 줄들은 업무 진행 핵심과 이슈(종류별로 묶고, → 로 적힌 진행 기록이 있으면 현재 상태까지). 기록에 없는 내용은 지어내지 말 것. 숫자는 기록 그대로. 머리말·꾸밈 없이 본문만.
+
+${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: false });
+        setSum({ text: res.text, busy: false });
+      } catch (e) { setSum({ text: "", busy: false }); setMsg(["요약하지 못했습니다: " + errText(e), "err"]); }
+    };
+    return html`
+      <div className="grid grid-cols-1 gap-3">
+        <${Card} aria-labelledby="rTitle">
+          <${CardHeader} id="rTitle" title="출장 전체" desc=${st.rows.length ? `${short(st.rows[0].d)} ~ ${short(st.rows[st.rows.length - 1].d)} · ${st.rows.length}일 · ${trip.people}명` : "아직 기록이 없습니다"} />
+          <${CardContent} className="grid gap-4">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-3">
+              <${Stat} id="rHours" label="총 근무" value=${st.workDays ? `${hm(st.hours)}` : "—"} />
+              <${Stat} id="rOver" label="초과근무" value=${st.over ? "+" + hm(st.over) : "없음"} tone=${st.over && "text-warning"} />
+              <${Stat} id="rTrans" label="교통 실비" value=${usd(st.trans)} />
+              <${Stat} id="rIssues" label="이슈" value=${st.issueCount ? `${st.issueCount}건` : "없음"} tone=${st.issueCount && "text-warning"} />
+            </div>
+            <div className="grid gap-2 rounded-lg border bg-muted/40 p-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="text-xs text-muted-foreground">자유경비 / 누적 한도</span>
+                <span className=${cn("text-xs", st.overDays ? "text-destructive" : "text-muted-foreground")}>${st.overDays ? `하루 한도 초과 ${st.overDays}일` : `${Math.round(pct(st.free, st.limTotal))}% 사용 · 초과한 날 없음`}</span>
+              </div>
+              <p id="rFree" className=${cn("text-lg font-semibold tabular-nums tracking-tight", st.free > st.limTotal && "text-destructive")}>${usd(st.free)} <span className="text-sm font-normal text-muted-foreground">/ ${usd(st.limTotal)}</span></p>
+              <${Progress} value=${pct(st.free, st.limTotal)} tone=${fc === "over" ? "bg-destructive" : fc === "warn" ? "bg-warning" : "bg-success"} className="h-1.5" />
+            </div>
+            <div className="flex justify-between text-[13px]"><span className="text-muted-foreground">전체 지출 (자유경비 + 교통)</span><span id="rAll" className="font-semibold tabular-nums">${usd(st.free + st.trans)}</span></div>
+          <//>
+        <//>
+
+        <${Fold} id="rtCard" title="날짜별" desc=${tblOpen ? "줄을 누르면 그날로 이동합니다" : `${st.rows.length}일${st.over ? ` · 초과근무 ${st.rows.filter((r) => r.w.over).length}일` : ""}${st.overDays ? ` · 한도 초과 ${st.overDays}일` : ""}`} open=${tblOpen} onToggle=${setTblOpen}>
+          <div className="overflow-x-auto px-4 pb-3">
+            <table className="w-full min-w-[320px] text-[13px]">
+              <thead><tr className="border-b text-xs text-muted-foreground">
+                <th className="py-2 pr-2 text-left font-medium">날짜</th><th className="px-2 py-2 text-right font-medium">근무</th><th className="px-2 py-2 text-right font-medium">초과</th>
+                <th className="px-2 py-2 text-right font-medium">자유경비</th><th className="py-2 pl-2 text-right font-medium">교통</th></tr></thead>
+              <tbody id="rBody">
+                ${st.rows.map(({ d, w, s, di }) => html`
+                  <tr key=${d} tabIndex="0" onClick=${() => onDay(d)} onKeyDown=${(e) => e.key === "Enter" && onDay(d)} className="cursor-pointer border-b align-top transition-colors last:border-0 hover:bg-muted/50">
+                    <td className="py-2.5 pr-2">
+                      <div className="flex flex-wrap items-center gap-1.5 font-medium">${short(d)}${w.type !== "근무" && html`<${Badge} className="py-0 text-[11px]">${w.type}<//>`}${di.length > 0 && html`<${Badge} variant="warning" className="py-0 text-[11px]">이슈 ${di.length}<//>`}</div>
+                      ${w.log && html`<div className="mt-0.5 max-w-[13rem] truncate text-xs text-muted-foreground">${lines(w.log).join(" · ")}</div>`}
+                    </td>
+                    <td className="px-2 py-2.5 text-right tabular-nums">${w.worked != null ? hmShort(w.worked) : "—"}</td>
+                    <td className=${cn("px-2 py-2.5 text-right tabular-nums", w.over && "font-medium text-warning")}>${w.over ? "+" + hmShort(w.over) : "—"}</td>
+                    <td className=${cn("px-2 py-2.5 text-right tabular-nums", s.free > lim && "font-medium text-destructive")}>${usd(s.free)}</td>
+                    <td className="py-2.5 pl-2 text-right tabular-nums">${usd(s.trans)}</td>
+                  </tr>`)}
+              </tbody>
+            </table>
+          </div>
+        <//>
+
+        <${Fold} id="riCard" title=${`이슈 목록${allIss.length ? ` ${allIss.length}건` : ""}`} desc=${byKind.length ? byKind.map(([k, n]) => `${k} ${n}`).join(" · ") : "남긴 이슈가 없습니다"} open=${issOpen} onToggle=${setIssOpen}>
+          ${allIss.length > 0 && html`<${CardContent} className="px-2 pb-2"><ul id="riList">
+            ${allIss.map((x) => html`<li key=${x.id}><button type="button" onClick=${() => onIssue(x)} className="irow grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-accent">
+              <span className="min-w-0"><span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="tabular-nums">${short(x.date)} ${x.time}</span>
+                <${Badge} variant="outline" dot=${KIND_COLOR[x.kind]} className="py-0 text-[11px] font-normal text-muted-foreground">${x.kind}<//></span>
+                <span className="mt-0.5 block font-medium [overflow-wrap:anywhere]">${x.text || "(사진만)"}</span>
+                ${x.updates.length > 0 && html`<span className="mt-0.5 block text-xs text-muted-foreground">→ ${x.updates[x.updates.length - 1].text}</span>`}</span>
+              ${x.fileId ? html`<img src=${blobUrl(x.fileId)} alt="현장 사진" loading="lazy" className="h-10 w-10 rounded-md border object-cover" />` : html`<span />`}
+            </button></li>`)}
+          </ul><//>`}
+        <//>
+
+        <${Card} aria-labelledby="rsTitle">
+          <${CardHeader} id="rsTitle" title="보고서" desc="근무·경비·이슈를 보고용 글로 만들어 복사합니다" />
+          <${CardContent} className="grid gap-3">
+            <div className="flex flex-wrap gap-2">
+              <${Button} id="copyBtn" onClick=${() => { const t = reportText(st, trip); if (!t) setMsg(["아직 보고할 기록이 없습니다.", "err"]); else copy(t, "report"); }}>
+                <${Icon} n=${copied === "report" ? "check" : "copy"} size=${15} />${copied === "report" ? "복사했습니다" : "보고서 텍스트 복사"}<//>
+              ${sampleOk && html`<${Button} id="sumBtn" variant="outline" disabled=${sum.busy} onClick=${summarize}>
+                <${Icon} n=${sum.busy ? "loader" : "sparkles"} size=${15} className=${sum.busy ? "spin" : "text-brand"} />${sum.busy ? "요약하는 중…" : "Claude로 요약"}<//>`}
+            </div>
+            <${Msg} m=${msg} />
+            ${sum.text && html`<div className="grid gap-2 rounded-lg border bg-muted/40 p-3">
+              <p id="sumBox" className="whitespace-pre-wrap text-sm leading-relaxed">${sum.text}</p>
+              ${!sum.busy && html`<${Button} variant="ghost" size="xs" className="justify-self-end" onClick=${() => copy(sum.text, "sum")}><${Icon} n=${copied === "sum" ? "check" : "copy"} size=${13} />${copied === "sum" ? "복사했습니다" : "요약 복사"}<//>`}
+            </div>`}
+            ${fallback && html`<${Textarea} id="copyFallback" rows="8" readOnly value=${fallback} aria-label="보고서 텍스트" onFocus=${(e) => e.target.select()} />`}
+          <//>
+        <//>
+      </div>`;
+  }
+
+  // ---------- sheets ----------
+  function ReceiptSheet({ init, onClose, ctx }) {
+    const r = init.r || {};
+    const editing = !!r.id;
+    const [cat, setCat] = useState(CATS.includes(r.category) ? r.category : "식비");
+    const [date, setDate] = useState(r.date || init.date);
+    const [time, setTime] = useState(r.time || "");
+    const [vendor, setVendor] = useState(r.vendor && r.vendor !== "업체 미확인" ? r.vendor : "");
+    const [amount, setAmount] = useState(r.cents != null ? (r.cents / 100).toFixed(2) : "");
+    const [note, setNote] = useState(r.note || "");
+    const [file, setFile] = useState(null);
+    const attached = init.file || (r.fileId ? { fileId: r.fileId, fileType: r.fileType } : null);
+    const [msg, setMsg] = useState(["", ""]);
+    const [busy, setBusy] = useState(false);
+    const [confirm, setConfirm] = useState(false);
+    const save = async () => {
+      const amt = parseFloat(amount);
+      if (!date || !vendor.trim() || !(amt >= 0)) { setMsg(["날짜, 업체, 금액을 입력해 주세요.", "err"]); return; }
+      const db = ctx.db();
+      if (!db) { setMsg(["저장소에 연결되지 않았습니다. claude.ai에 로그인한 상태로 열어 주세요.", "err"]); return; }
+      setBusy(true);
+      try {
+        const now = new Date().toISOString();
+        const data = { date, time: time || "", category: cat, vendor: vendor.trim(), cents: Math.round(amt * 100), note: note.trim(), updatedAt: now };
+        if (file) {
+          setMsg(["파일 올리는 중…", ""]);
+          const up = await ctx.assets().upload(file, { type: file.type || undefined });
+          data.fileId = up.id; data.fileType = up.contentType;
+        } else if (attached) { data.fileId = attached.fileId; data.fileType = attached.fileType || ""; }
+        let id = r.id;
+        if (editing) {
+          const prev = ctx.receipt(r.id) || {};
+          data.createdAt = prev.createdAt || now;
+          if (prev.source) data.source = prev.source;
+          await db.collection("receipts").doc(r.id).set(data);
+        } else {
+          data.createdAt = now; data.source = "manual";
+          id = (await db.collection("receipts").add(data)).id;
+        }
+        ctx.saved(id, date); onClose();
+      } catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || "알 수 없는 오류"), "err"]); }
+      finally { setBusy(false); }
+    };
+    const del = async () => {
+      if (!confirm) { setConfirm(true); return; }
+      try { await ctx.db().collection("receipts").doc(r.id).delete(); onClose(); }
+      catch (e) { setMsg(["삭제하지 못했습니다: " + (e?.message || ""), "err"]); }
+    };
+    const isImg = attached && /^image\//.test(attached.fileType || "");
+    return html`
+      <${Sheet} id="receiptSheet" onClose=${onClose} title=${editing ? "영수증 수정" : "영수증 직접 입력"}
+        desc=${cat === "교통" ? "교통은 실비라서 하루 한도에 넣지 않습니다." : "식비와 기타는 팀 하루 한도에 들어갑니다."}
+        footer=${html`
+          ${editing && html`<${Button} id="fDelete" variant=${confirm ? "destructive" : "destructive-outline"} onClick=${del}>${confirm ? "한 번 더 누르면 삭제" : "삭제"}<//>`}
+          <span className="flex-1" />
+          <${Button} variant="ghost" onClick=${onClose}>취소<//>
+          <${Button} id="fSubmit" disabled=${busy} onClick=${save}>${busy && html`<${Icon} n="loader" className="spin" />`}${editing ? "저장" : "추가"}<//>`}>
+        <form className="grid grid-cols-2 gap-3" onSubmit=${(e) => { e.preventDefault(); save(); }}>
+          <${Segmented} id="catSeg" className="col-span-2 flex" label="카테고리" value=${cat} options=${CATS} onChange=${setCat} />
+          <${Field} label="날짜" htmlFor="fDate"><${Input} id="fDate" type="date" value=${date} onChange=${(e) => setDate(e.target.value)} /><//>
+          <${Field} label="시각" htmlFor="fTime"><${Input} id="fTime" type="time" value=${time} onChange=${(e) => setTime(e.target.value)} /><//>
+          <${Field} className="col-span-2" label="업체" htmlFor="fVendor"><${Input} id="fVendor" autoFocus=${!editing || r.vendor === "업체 미확인"} maxLength="60" autoComplete="off" placeholder="예: Chili's" value=${vendor} onChange=${(e) => setVendor(e.target.value)} /><//>
+          <${Field} className="col-span-2" label="금액 (USD, 팁·세금 포함)" htmlFor="fAmount"><${Input} id="fAmount" autoFocus=${editing && r.vendor !== "업체 미확인"} type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" value=${amount} onChange=${(e) => setAmount(e.target.value)} /><//>
+          <${Field} className="col-span-2" label="메모" htmlFor="fNote"><${Input} id="fNote" maxLength="80" autoComplete="off" placeholder="예: 3명 저녁" value=${note} onChange=${(e) => setNote(e.target.value)} /><//>
+          ${isImg && html`<a className="col-span-2" href=${blobUrl(attached.fileId)} target="_blank" rel="noopener"><img src=${blobUrl(attached.fileId)} alt="영수증 사진" className="mx-auto max-h-56 rounded-lg border bg-white" /></a>`}
+          ${attached
+            ? html`<div id="fileLine" className="col-span-2 flex items-center justify-between rounded-lg border bg-muted/40 px-3 py-2 text-[13px]">
+                <span className="inline-flex items-center gap-2"><${Icon} n=${isImg ? "image" : "file"} size=${15} className="text-muted-foreground" />${attached.fileType === "application/pdf" ? "영수증 PDF" : "영수증 사진"}</span>
+                <a href=${blobUrl(attached.fileId)} target="_blank" rel="noopener" className="font-medium text-brand">보기</a></div>`
+            : ctx.hasAssets && html`<${Field} className="col-span-2" label="영수증 파일 첨부" htmlFor="fFile"><input id="fFile" type="file" accept="image/*,application/pdf" className="text-[13px] file:mr-3 file:rounded-md file:border file:border-solid file:border-input file:bg-background file:px-3 file:py-1.5 file:text-[13px] file:font-medium" onChange=${(e) => setFile(e.target.files[0] || null)} /><//>`}
+          <div className="col-span-2"><${Msg} m=${msg} /></div>
+          <button type="submit" hidden />
+        </form>
+      <//>`;
+  }
+
+  function IssueSheet({ init, onClose, ctx }) {
+    const x = init.x || {};
+    const editing = !!x.id;
+    const [text, setText] = useState(x.text || "");
+    const [kind, setKind] = useState(x.kind || "");
+    const [date, setDate] = useState(x.date || init.date);
+    const [time, setTime] = useState(editing ? x.time || "" : init.date === todayStr() ? nowHM() : "");
+    const [file, setFile] = useState(null);
+    const [keep, setKeep] = useState(x.fileId ? { fileId: x.fileId, fileType: x.fileType } : null);
+    const [preview, setPreview] = useState(x.fileId ? blobUrl(x.fileId) : "");
+    const [msg, setMsg] = useState(["", ""]);
+    const [busy, setBusy] = useState(false);
+    const [confirm, setConfirm] = useState(false);
+    const [updates, setUpdates] = useState(x.updates || []);
+    const [follow, setFollow] = useState("");
+    const textRef = useRef(text); textRef.current = text;
+    useEffect(() => () => { if (preview.startsWith("blob:")) URL.revokeObjectURL(preview); }, [preview]);
+    useEffect(() => () => ctx.stopMic("issue"), []);
+    const pick = (fs) => { setFile(fs[0]); setPreview(URL.createObjectURL(fs[0])); };
+    const save = async () => {
+      if (!text.trim() && !file && !keep) { setMsg(["내용을 한 줄 적거나 사진을 붙여 주세요.", "err"]); return; }
+      if (!date) { setMsg(["날짜를 넣어 주세요.", "err"]); return; }
+      const db = ctx.db();
+      if (!db) { setMsg(["저장소에 연결되지 않았습니다.", "err"]); return; }
+      setBusy(true);
+      try {
+        const now = new Date().toISOString();
+        const ups = follow.trim() ? [...updates, { date: todayStr(), time: nowHM(), text: follow.trim() }] : updates;
+        const data = { date, time: time || "", kind: kind || "기타", text: text.trim(), updates: ups, updatedAt: now };
+        if (file) {
+          setMsg(["사진 올리는 중…", ""]);
+          const blob = await imageToJpeg(file);
+          const up = await ctx.assets().upload(blob, { type: blob.type || "image/jpeg" });
+          data.fileId = up.id; data.fileType = up.contentType;
+        } else if (keep) { data.fileId = keep.fileId; data.fileType = keep.fileType || ""; }
+        if (editing) { data.createdAt = ctx.issue(x.id)?.createdAt || now; await db.collection("issues").doc(x.id).set(data); }
+        else { data.createdAt = now; await db.collection("issues").add(data); }
+        ctx.issueSaved(date); onClose();
+      } catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || "알 수 없는 오류"), "err"]); }
+      finally { setBusy(false); }
+    };
+    const del = async () => {
+      if (!confirm) { setConfirm(true); return; }
+      try { await ctx.db().collection("issues").doc(x.id).delete(); onClose(); }
+      catch (e) { setMsg(["삭제하지 못했습니다: " + (e?.message || ""), "err"]); }
+    };
+    return html`
+      <${Sheet} id="issueSheet" onClose=${onClose} title=${editing ? "이슈 수정" : "이슈 남기기"} desc=${editing ? null : "시각은 자동으로 찍힙니다. 한 줄이면 충분합니다."}
+        footer=${html`
+          ${editing && html`<${Button} id="isDelete" variant=${confirm ? "destructive" : "destructive-outline"} onClick=${del}>${confirm ? "한 번 더 누르면 삭제" : "삭제"}<//>`}
+          <span className="flex-1" />
+          <${Button} variant="ghost" onClick=${onClose}>취소<//>
+          <${Button} id="isSave" disabled=${busy} onClick=${save}>${busy && html`<${Icon} n="loader" className="spin" />`}${editing ? "저장" : "남기기"}<//>`}>
+        <div className="relative">
+          <${Textarea} id="isText" autoFocus rows="2" maxLength="200" value=${text} aria-label="이슈 내용" className=${ctx.hasDict ? "pr-12" : ""}
+            placeholder="무슨 일인지 한 줄로. 예: B동 밸브 2개 누락, 내일 수령" onChange=${(e) => setText(e.target.value)} />
+          ${ctx.hasDict && html`<${MicButton} id="isMic" on=${ctx.micOn === "issue"} onClick=${() => ctx.mic("issue", textRef.current, (t) => setText(t))} />`}
+        </div>
+        <div className="grid gap-2">
+          <span className="text-[13px] font-medium">종류 <span className="font-normal text-muted-foreground">(안 고르면 기타)</span></span>
+          <div id="isKinds" role="group" aria-label="이슈 종류" className="flex flex-wrap gap-1.5">
+            ${ISSUES.map((k) => html`<button key=${k} type="button" aria-pressed=${kind === k} onClick=${() => setKind(kind === k ? "" : k)}
+              className=${cn("inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors", kind === k ? "border-foreground/30 bg-accent font-medium text-foreground" : "border-input text-muted-foreground hover:bg-accent hover:text-foreground")}>
+              <span className="h-2 w-2 rounded-full" style=${{ background: KIND_COLOR[k] }} />${k}</button>`)}
+          </div>
+        </div>
+        ${editing && html`
+          <div className="grid gap-2 rounded-lg border bg-muted/40 p-3">
+            <span className="text-[13px] font-medium">진행 기록 <span className="font-normal text-muted-foreground">(어떻게 됐는지 이어 적기)</span></span>
+            ${updates.length > 0 && html`<ol id="isUpdates" className="grid gap-1.5">
+              ${updates.map((u, i) => html`<li key=${i} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 text-[13px]">
+                <span><span className="tabular-nums text-muted-foreground">${u.date !== x.date ? short(u.date) + " " : ""}${u.time}</span> ${u.text}</span>
+                <button type="button" aria-label="이 기록 지우기" className="rounded p-0.5 text-muted-foreground hover:text-destructive" onClick=${() => setUpdates(updates.filter((_, j) => j !== i))}><${Icon} n="x" size=${13} /></button>
+              </li>`)}
+            </ol>`}
+            <${Input} id="isFollow" value=${follow} maxLength="160" onChange=${(e) => setFollow(e.target.value)} placeholder="예: 14시 조립 완료, 오후부터 사용" className="h-9 bg-background text-[15px]" />
+          </div>`}
+        <div className="grid grid-cols-2 gap-3">
+          <${Field} label="날짜" htmlFor="isDate"><${Input} id="isDate" type="date" value=${date} onChange=${(e) => setDate(e.target.value)} /><//>
+          <${Field} label="시각" htmlFor="isTime"><${Input} id="isTime" type="time" value=${time} onChange=${(e) => setTime(e.target.value)} /><//>
+        </div>
+        ${(ctx.hasAssets || preview) && html`
+          <div className="flex items-center gap-3">
+            ${preview && html`<img id="isImg" src=${preview} alt="첨부한 사진" className="h-20 w-20 rounded-lg border object-cover" />`}
+            ${ctx.hasAssets && html`<${FileButton} id="isFile" accept="image/*" label="현장 사진 첨부" onFiles=${pick}><${Icon} n="camera" size=${15} /><span id="isPhotoLabel">${preview ? "사진 바꾸기" : "사진 첨부"}</span><//>`}
+            ${preview && html`<${Button} id="isPhotoDel" variant="ghost" size="sm" className="text-muted-foreground" onClick=${() => { setFile(null); setKeep(null); setPreview(""); }}>사진 빼기<//>`}
+          </div>`}
+        <${Msg} m=${msg} />
+      <//>`;
+  }
+
+  function SettingsSheet({ trip, onClose, ctx }) {
+    const [f, setF] = useState({ name: trip.name, people: String(trip.people), per: String(trip.perPerson), std: String(trip.stdHours), brk: String(trip.breakMin) });
+    const [msg, setMsg] = useState(["", ""]);
+    const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+    const save = async () => {
+      const people = parseInt(f.people, 10), per = parseFloat(f.per), std = parseFloat(f.std), brk = parseInt(f.brk, 10);
+      if (!(people >= 1) || !(per >= 0) || !(std > 0) || !(brk >= 0)) { setMsg(["숫자를 모두 입력해 주세요.", "err"]); return; }
+      const db = ctx.db(); if (!db) { setMsg(["저장소에 연결되지 않았습니다.", "err"]); return; }
+      try { await db.doc("config/trip").set({ name: f.name.trim() || "출장 경비 장부", people, perPerson: per, stdHours: std, breakMin: brk }); onClose(); }
+      catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || ""), "err"]); }
+    };
+    return html`
+      <${Sheet} id="setSheet" onClose=${onClose} title="출장 설정" desc="교통은 실비라 한도에 들어가지 않습니다. 초과근무 = 퇴근 − 출근 − 휴게 − 기준 근무."
+        footer=${html`<span className="flex-1" /><${Button} variant="ghost" onClick=${onClose}>취소<//><${Button} id="setSave" onClick=${save}>저장<//>`}>
+        <div className="grid grid-cols-2 gap-3">
+          <${Field} className="col-span-2" label="출장 이름" htmlFor="setName"><${Input} id="setName" maxLength="40" value=${f.name} onChange=${set("name")} /><//>
+          <${Field} label="인원" htmlFor="setPeople"><${Input} id="setPeople" autoFocus type="number" min="1" step="1" inputMode="numeric" value=${f.people} onChange=${set("people")} /><//>
+          <${Field} label="인당 하루 한도 ($)" htmlFor="setPer"><${Input} id="setPer" type="number" min="0" step="1" inputMode="decimal" value=${f.per} onChange=${set("per")} /><//>
+          <${Field} label="기준 근무 (시간)" htmlFor="setStd"><${Input} id="setStd" type="number" min="1" max="16" step="0.5" inputMode="decimal" value=${f.std} onChange=${set("std")} /><//>
+          <${Field} label="휴게 시간 (분)" htmlFor="setBreak"><${Input} id="setBreak" type="number" min="0" max="240" step="5" inputMode="numeric" value=${f.brk} onChange=${set("brk")} /><//>
+          <p className="col-span-2 text-[13px] text-muted-foreground">팀 하루 한도 ${usd((parseInt(f.people, 10) || 0) * (parseFloat(f.per) || 0) * 100)}</p>
+          <div className="col-span-2"><${Msg} m=${msg} /></div>
+        </div>
+      <//>`;
+  }
+
+  function QueueItem({ q }) {
+    const tone = { busy: "text-muted-foreground bg-muted", ok: "text-success bg-success/10", dup: "text-warning bg-warning/10", err: "text-destructive bg-destructive/10" }[q.kind];
+    return html`
+      <div className=${cn("q grid grid-cols-[28px_minmax(0,1fr)] items-start gap-3 rounded-xl border bg-card p-3 shadow-sm", "q-" + q.kind)}>
+        <span className=${cn("grid h-7 w-7 place-items-center rounded-md", tone)}>
+          <${Icon} n=${q.kind === "busy" ? "loader" : q.kind === "ok" ? "check" : "alert"} size=${15} className=${q.kind === "busy" ? "spin" : ""} />
+        </span>
+        <div className="min-w-0">
+          <p className="qh text-sm font-medium [overflow-wrap:anywhere]">${q.head}</p>
+          <p className="qs text-xs text-muted-foreground [overflow-wrap:anywhere]">${q.sub}</p>
+        </div>
+        ${q.actions?.length > 0 && html`<div className="col-span-2 flex justify-end gap-1.5">
+          ${q.actions.map((a) => html`<${Button} key=${a.label} variant=${a.variant || "default"} size="xs" onClick=${a.onClick}>${a.label}<//>`)}
+        </div>`}
+      </div>`;
+  }
+
+  // ================= app =================
+  const DEFAULT_TRIP = { name: "출장 경비 장부", people: 3, perPerson: 80, stdHours: 8, breakMin: 60 };
+
+  function App() {
+    const [receipts, setReceipts] = useState(() => new Map());
+    const [days, setDays] = useState(() => new Map());
+    const [issues, setIssues] = useState(() => new Map());
+    const [trip, setTrip] = useState(DEFAULT_TRIP);
+    const [loaded, setLoaded] = useState(false);
+    const [banner, setBanner] = useState("");
+    const [caps, setCaps] = useState({ assets: false, sample: false, dict: false });
+    const [tab, setTabState] = useState(() => { try { const t = localStorage.getItem("tab"); return ["day", "money", "report"].includes(t) ? t : "day"; } catch { return "day"; } });
+    const [sel, setSel] = useState(todayStr);
+    const [queue, setQueue] = useState([]);
+    const [fresh, setFresh] = useState(() => new Set());
+    const [sheet, setSheet] = useState(null);
+    const [micOn, setMicOn] = useState(null);
+    const [drag, setDrag] = useState(false);
+    const [logOpen, setLogOpen] = useOpen("log", false);
+    const [rMode, setRModeState] = useState(() => { try { return localStorage.getItem("rMode") === "trip" ? "trip" : "daily"; } catch { return "daily"; } });
+    const setRMode = (m) => { setRModeState(m); try { localStorage.setItem("rMode", m); } catch {} };
+    const [, setTick] = useState(0);
+
+    // Long-lived handles that async callbacks read without re-subscribing.
+    const R = useRef({ db: null, assets: null, sample: null, img: null, dict: null, dictTarget: null, chain: Promise.resolve(), saveChain: Promise.resolve(), qid: 0 }).current;
+    R.receipts = receipts; R.issues = issues; R.days = days;
+
+    const setTab = (k) => { setTabState(k); try { localStorage.setItem("tab", k); } catch {} };
+
+    // ---------- data ----------
+    useEffect(() => {
+      let done = false;
+      const timer = setTimeout(() => { if (!done) { setLoaded(true); setBanner("저장소 응답이 늦습니다. 잠시 후 새로고침해 주세요."); } }, 10000);
+      (async () => {
+        const db = await window.claude?.use?.("db");
+        R.db = db;
+        if (!db) { clearTimeout(timer); setLoaded(true); setBanner("저장소를 쓸 수 없습니다. claude.ai에 로그인한 상태로 열어 주세요."); return; }
+        db.doc("config/trip").onSnapshot((snap) => {
+          if (!snap.exists) return;
+          const d = snap.data();
+          setTrip({ name: d.name || DEFAULT_TRIP.name, people: Number(d.people) || 3, perPerson: Number(d.perPerson) || 0, stdHours: Number(d.stdHours) || 8, breakMin: d.breakMin != null ? Number(d.breakMin) : 60 });
+        });
+        db.collection("receipts").onSnapshot((qs) => {
+          done = true; clearTimeout(timer); setLoaded(true); setBanner((b) => (b.startsWith("저장소") ? "" : b));
+          const next = new Map();
+          for (const d of qs.docs) {
+            const x = d.data() || {};
+            next.set(d.id, { date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: x.createdAt || "", source: x.source || "" });
+          }
+          setReceipts(next);
+        }, (err) => { done = true; clearTimeout(timer); setLoaded(true); setBanner("영수증을 불러오지 못했습니다: " + (err?.message || "")); });
+        db.collection("days").onSnapshot((qs) => {
+          const next = new Map();
+          for (const d of qs.docs) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(d.id)) continue;
+            const x = d.data() || {};
+            const v = { log: String(x.log || ""), plan: String(x.plan || "") };
+            if (TYPES.includes(x.type)) v.type = x.type;
+            if (hasStr(x.start)) v.start = x.start;
+            if (hasStr(x.end)) v.end = x.end;
+            next.set(d.id, v);
+          }
+          R.days = next; setDays(next);
+        });
+        db.collection("issues").onSnapshot((qs) => {
+          const next = new Map();
+          for (const d of qs.docs) {
+            const x = d.data() || {};
+            const date = String(x.date || "");
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+            const time = String(x.time || "");
+            next.set(d.id, { date, time: /^\d{2}:\d{2}$/.test(time) ? time : "", kind: ISSUES.includes(x.kind) ? x.kind : "기타", text: String(x.text || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: String(x.createdAt || ""),
+              updates: Array.isArray(x.updates) ? x.updates.filter((u) => u && u.text).map((u) => ({ date: String(u.date || date), time: String(u.time || ""), text: String(u.text) })) : [] });
+          }
+          setIssues(next);
+        });
+
+        R.assets = await window.claude?.use?.("assets");
+        R.sample = await window.claude?.use?.("sample");
+        const lim = R.sample ? await R.sample.limits().catch(() => null) : null;
+        R.img = lim && lim.images ? lim.images : null;
+        if (!R.img) setBanner("이 화면에서는 자동 분석을 쓸 수 없습니다. 올린 영수증은 직접 입력으로 이어집니다.");
+        R.dict = await window.claude?.use?.("dictation");
+        if (R.dict) {
+          R.dict.onPartial(({ text }) => R.dictTarget?.partial(text));
+          R.dict.onFinal(({ text }) => R.dictTarget?.final(text));
+          R.dict.onState(({ state }) => setMicOn(state === "listening" || state === "starting" ? R.dictTarget?.key || null : null));
+        }
+        setCaps({ assets: !!R.assets, sample: !!R.sample, dict: !!R.dict });
+      })();
+    }, []);
+
+    useEffect(() => { const id = setInterval(() => { if (document.visibilityState === "visible") setTick((x) => x + 1); }, 60000); return () => clearInterval(id); }, []);
+
+    // ---------- derived ----------
+    const t = todayStr();
+    const rDays = useMemo(() => groupByDate(receipts), [receipts]);
+    const iDays = useMemo(() => groupByDate(issues), [issues]);
+    const dates = useMemo(() => [...new Set([...rDays.keys(), ...days.keys(), ...iDays.keys(), t])].filter(Boolean).sort(), [rDays, days, iDays, t]);
+    const day = dates.includes(sel) ? sel : t;
+    const list = rDays.get(day) || [];
+    const dayIssues = iDays.get(day) || [];
+    const w = workOf(list, days.get(day), trip);
+    const lim = limitOf(trip);
+    const st = useMemo(() => tripStats(rDays, iDays, days, trip, dates), [rDays, iDays, days, trip, dates]);
+    const dayN = dates[0] && dates[0] <= t ? Math.round((Date.parse(t) - Date.parse(dates[0])) / 864e5) + 1 : 0;
+
+    // ---------- writes ----------
+    const saveDay = (date, patch) => {
+      const db = R.db;
+      if (!db) { setBanner("저장소에 연결되지 않았습니다."); return Promise.resolve(false); }
+      const next = { ...(R.days.get(date) || {}), ...patch, updatedAt: new Date().toISOString() };
+      R.days = new Map(R.days).set(date, next);
+      setDays(R.days);
+      R.saveChain = R.saveChain.then(() => db.collection("days").doc(date).set(next)).then(() => true)
+        .catch((e) => { setBanner("저장하지 못했습니다: " + (e?.message || "")); return false; });
+      return R.saveChain;
+    };
+    const markFresh = (id) => { setFresh((s) => new Set(s).add(id)); setTimeout(() => setFresh((s) => { const n = new Set(s); n.delete(id); return n; }), 2600); };
+
+    // ---------- dictation: one recognizer, pointed at whichever box asked ----------
+    const mic = (key, base, apply, joiner = " ") => {
+      const d = R.dict; if (!d) return;
+      if (d.active()) { d.stop().catch(() => {}); return; }
+      let b = (base || "").trim();
+      R.dictTarget = { key, partial: (x) => apply((b ? b + joiner : "") + x, false), final: (x) => { b = (b ? b + joiner : "") + x; apply(b, true); } };
+      d.start({ language: "ko" }).catch((e) => { if (e?.code === "not_granted") setCaps((c) => ({ ...c, dict: false })); setMicOn(null); });
+    };
+    const stopMic = (key) => { if (R.dict && R.dictTarget?.key === key && R.dict.active()) R.dict.stop().catch(() => {}); };
+
+    // ---------- upload queue ----------
+    const qAdd = (name) => { const id = ++R.qid; setQueue((q) => [{ id, kind: "busy", head: "분석 중…", sub: name }, ...q]); return id; };
+    const qSet = (id, patch) => setQueue((q) => q.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+    const qDel = (id) => setQueue((q) => q.filter((x) => x.id !== id));
+    const describe = (r) => `${dayLabel(r.date)}${r.time ? " " + r.time : ""} · ${r.category}${r.note ? " · " + r.note : ""}`;
+    const openReceipt = (r, file) => setSheet({ type: "receipt", key: Date.now(), r, file, date: day });
+    const openIssue = (x) => setSheet({ type: "issue", key: Date.now(), x, date: day });
+
+    async function saveAuto(r, upload) {
+      const now = new Date().toISOString();
+      const data = { ...r, source: "auto", createdAt: now, updatedAt: now };
+      if (upload) { data.fileId = upload.id; data.fileType = upload.contentType; }
+      const ref = await R.db.collection("receipts").add(data);
+      markFresh(ref.id); setSel(r.date);
+      return ref.id;
+    }
+    function showSaved(qid, r, id) {
+      const edit = () => { const x = R.receipts.get(id); openReceipt(x ? { id, ...x } : { id, ...r }); };
+      const undo = async () => { try { await R.db.collection("receipts").doc(id).delete(); qDel(qid); } catch {} };
+      if (r.vendor === "업체 미확인") {
+        qSet(qid, { kind: "dup", head: `${usd(r.cents)} 저장됨 · 업체명을 넣어 주세요`, sub: describe(r) + " · 영수증에 가게 이름이 없습니다",
+          actions: [{ label: "되돌리기", variant: "ghost", onClick: undo }, { label: "업체명 입력", onClick: () => { edit(); qDel(qid); } }] });
         return;
       }
-      showSaved(card, r, await saveAuto(r, upload));
-    } catch (e) {
-      upload = upload || await uploading;
-      card.set("err", "자동으로 읽지 못했습니다", errText(e) + " · " + file.name, [
-        sbtn("닫기", "quiet", () => card.remove()),
-        sbtn("직접 입력", "main", () => openSheet(null, upload ? { fileId: upload.id, fileType: upload.contentType } : null)),
-      ]);
+      qSet(qid, { kind: "ok", head: `${r.vendor} ${usd(r.cents)} 저장됨`, sub: describe(r), actions: [{ label: "되돌리기", variant: "ghost", onClick: undo }, { label: "수정", variant: "outline", onClick: edit }] });
+      setTimeout(() => qDel(qid), 12000);
     }
+    async function processFile(file) {
+      const qid = qAdd(file.name);
+      let upload = null, uploading = Promise.resolve(null);
+      try {
+        if (!R.db) throw new Error("저장소에 연결되지 않았습니다.");
+        const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+        uploading = R.assets ? R.assets.upload(file, { type: file.type || (isPdf ? "application/pdf" : undefined) }).catch(() => null) : Promise.resolve(null);
+        if (!R.sample || !R.img) throw new Error("이 화면에서는 자동 분석을 쓸 수 없습니다.");
+        const images = isPdf ? await pdfToImages(file, Math.min(2, R.img.maxCount || 1)) : [await imageToJpeg(file)];
+        const r = normalize(await R.sample.json(buildPrompt(images.length), { images, modelTier: "default" }));
+        upload = await uploading;
+        if (findDuplicate(R.receipts, r)) {
+          qSet(qid, { kind: "dup", head: "이미 있는 영수증 같습니다", sub: `${r.vendor} ${usd(r.cents)} · ${describe(r)}`, actions: [
+            { label: "건너뛰기", variant: "ghost", onClick: () => qDel(qid) },
+            { label: "그래도 추가", onClick: async () => { try { showSaved(qid, r, await saveAuto(r, upload)); } catch (e) { qSet(qid, { kind: "err", head: "저장하지 못했습니다", sub: e?.message || "", actions: [] }); } } },
+          ] });
+          return;
+        }
+        showSaved(qid, r, await saveAuto(r, upload));
+      } catch (e) {
+        upload = upload || await uploading;
+        qSet(qid, { kind: "err", head: "자동으로 읽지 못했습니다", sub: errText(e) + " · " + file.name, actions: [
+          { label: "닫기", variant: "ghost", onClick: () => qDel(qid) },
+          { label: "직접 입력", onClick: () => openReceipt(null, upload ? { fileId: upload.id, fileType: upload.contentType } : null) },
+        ] });
+      }
+    }
+    const enqueue = (files) => { for (const f of files) R.chain = R.chain.then(() => processFile(f)); };
+    R.enqueue = enqueue;
+
+    useEffect(() => {
+      let depth = 0;
+      const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+      const enter = (e) => { if (hasFiles(e)) { depth++; setDrag(true); } };
+      const leave = () => { depth = Math.max(0, depth - 1); if (!depth) setDrag(false); };
+      const over = (e) => e.preventDefault();
+      const drop = (e) => { e.preventDefault(); depth = 0; setDrag(false); const fs = [...(e.dataTransfer?.files || [])]; if (fs.length) R.enqueue(fs); };
+      window.addEventListener("dragenter", enter); window.addEventListener("dragleave", leave); window.addEventListener("dragover", over); window.addEventListener("drop", drop);
+      return () => { window.removeEventListener("dragenter", enter); window.removeEventListener("dragleave", leave); window.removeEventListener("dragover", over); window.removeEventListener("drop", drop); };
+    }, []);
+
+    // keep the selected day chip in view
+    const stripRef = useRef(null);
+    useEffect(() => { stripRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: "center", block: "nearest" }); }, [day, dates.length]);
+
+    const ctx = {
+      db: () => R.db, assets: () => R.assets, receipt: (id) => R.receipts.get(id), issue: (id) => R.issues.get(id),
+      hasAssets: caps.assets, hasDict: caps.dict, micOn, mic, stopMic,
+      saved: (id, date) => { markFresh(id); setSel(date); },
+      issueSaved: (date) => setSel(date),
+    };
+    const closeSheet = () => setSheet(null);
+    const focusLog = () => { setLogOpen(true); setTimeout(() => { const el = document.getElementById("logText"); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.focus({ preventScroll: true }); }, 60); };
+
+    // ---------- render ----------
+    return html`
+      <div className="mx-auto flex max-w-xl flex-col gap-4">
+        <header className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground shadow-sm"><${Icon} n="receipt" size=${17} /></span>
+            <div className="min-w-0">
+              <h1 id="tripName" className="truncate text-base font-semibold tracking-tight">${trip.name}</h1>
+              <p id="tripSub" className="text-[13px] text-muted-foreground">${[dayN ? `${dayN}일차` : "", `${trip.people}명`, `팀 하루 $${+(lim / 100).toFixed(2)}`].filter(Boolean).join(" · ")}</p>
+            </div>
+          </div>
+          <${Button} id="settingsBtn" variant="ghost" size="icon" aria-label="출장 설정" onClick=${() => setSheet({ type: "settings", key: Date.now() })}><${Icon} n="settings" size=${18} /><//>
+        </header>
+
+        ${banner && html`<div id="banner" role="status" className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2.5 text-[13px] text-warning"><${Icon} n="alert" size=${16} className="mt-px" />${banner}</div>`}
+
+        <div className="no-bar -mx-4 overflow-x-auto px-4" ref=${stripRef}>
+          <div id="strip" role="group" aria-label="날짜 선택" className="flex w-max gap-2 py-0.5">
+            ${dates.map((d) => {
+              const dl = rDays.get(d) || [];
+              const { free } = sums(dl);
+              const [cls] = status(free, lim);
+              const dw = workOf(dl, days.get(d), trip);
+              const ni = (iDays.get(d) || []).length;
+              const p = parts(d);
+              const metric = tab === "money" ? (dl.length ? usd(free) : "—") : dw.worked != null ? hmShort(dw.worked) : dw.type !== "근무" ? dw.type : d === t && dw.start ? "진행 중" : "—";
+              const on = d === day;
+              return html`<button key=${d} type="button" data-date=${d} aria-pressed=${on} onClick=${() => setSel(d)}
+                aria-label=${`${dayLabel(d)} 근무 ${hm(dw.worked)} 자유경비 ${usd(free)}${ni ? ` 이슈 ${ni}건` : ""}`}
+                className=${cn("dchip relative flex w-[76px] flex-col items-start gap-0.5 rounded-lg border px-2.5 py-2 text-left shadow-sm transition-colors",
+                  on ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-accent")}>
+                <span className=${cn("text-[11px] font-medium", on ? "text-primary-foreground/70" : "text-muted-foreground")}>${d === t ? "오늘" : p.wd + "요일"}</span>
+                <span className="text-[15px] font-semibold tabular-nums leading-tight">${p.m}/${p.dd}</span>
+                <span className=${cn("mt-1 h-[3px] w-full overflow-hidden rounded-full", on ? "bg-primary-foreground/20" : "bg-secondary")}>
+                  <span className=${cn("block h-full rounded-full", cls === "over" ? "bg-destructive" : cls === "warn" ? "bg-warning" : "bg-success")} style=${{ width: pct(free, lim) + "%" }} />
+                </span>
+                <span className=${cn("amt text-[11px] tabular-nums", on ? "text-primary-foreground/80" : "text-muted-foreground")}>${metric}</span>
+                ${ni > 0 && html`<span className="flag absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-warning" />`}
+              </button>`;
+            })}
+          </div>
+        </div>
+
+        <div id="tabs" role="tablist" className="grid h-10 grid-cols-3 items-center rounded-lg bg-muted p-1 text-muted-foreground">
+          ${[["day", "하루"], ["money", "경비"], ["report", "보고"]].map(([k, label]) => html`
+            <button key=${k} type="button" role="tab" data-tab=${k} aria-selected=${tab === k} onClick=${() => setTab(k)}
+              className=${cn("inline-flex h-full items-center justify-center rounded-md text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                tab === k ? "bg-background text-foreground shadow-sm" : "hover:text-foreground")}>${label}</button>`)}
+        </div>
+
+        ${queue.length > 0 && html`<div id="queue" aria-live="polite" className="grid gap-2">${queue.map((q) => html`<${QueueItem} key=${q.id} q=${q} />`)}</div>`}
+
+        ${tab === "day" && html`
+          <div id="tab-day" role="tabpanel" className="grid grid-cols-1 gap-3">
+            <${WorkCard} date=${day} isToday=${day === t} w=${w} trip=${trip}
+              onType=${(type) => saveDay(day, { type })} onTime=${(k, v) => saveDay(day, { [k]: v })}
+              onReset=${() => saveDay(day, { start: null, end: null })} onFocusLog=${focusLog} />
+            <${DayTimeline} receipts=${list} issues=${dayIssues} fresh=${fresh} onReceipt=${(r) => openReceipt(r)} onIssue=${openIssue} />
+            <${WorkLog} key=${day} w=${w} onSave=${(patch) => saveDay(day, patch)} mic=${caps.dict ? mic : null} micOn=${micOn} open=${logOpen} setOpen=${setLogOpen}
+              onReport=${() => { setRMode("daily"); setTab("report"); window.scrollTo({ top: 0 }); }} />
+          </div>`}
+
+        ${tab === "money" && html`
+          <div id="tab-money" role="tabpanel" className="grid grid-cols-1 gap-3">
+            <${MoneyCard} date=${day} list=${list} trip=${trip} />
+            <${ReceiptList} list=${list} loaded=${loaded} fresh=${fresh} onOpen=${(r) => openReceipt(r)} onManual=${() => openReceipt(null)} />
+          </div>`}
+
+        ${tab === "report" && html`
+          <div id="tab-report" role="tabpanel" className="grid grid-cols-1 gap-3">
+            <${Segmented} id="rMode" className="flex" label="보고 종류" value=${rMode === "daily" ? "일일 보고" : "출장 전체"} options=${["일일 보고", "출장 전체"]}
+              onChange=${(v) => setRMode(v === "일일 보고" ? "daily" : "trip")} />
+            ${rMode === "daily" ? html`<${DailyReport} date=${day} w=${w} text=${dailyText(day, w, list, dayIssues, trip)} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)}
+              onEdit=${() => { setTab("day"); setTimeout(focusLog, 50); }} />` : html`<${ReportView} st=${st} trip=${trip} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)}
+              onDay=${(d) => { setSel(d); setTab("day"); window.scrollTo({ top: 0 }); }} onIssue=${openIssue} />`}
+          </div>`}
+      </div>
+
+      <div className="dock pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center pt-3">
+        <div className="pointer-events-auto flex gap-1 rounded-xl border bg-background/85 p-1 shadow-lg backdrop-blur-md">
+          <${Button} id="issueBtn" variant="ghost" className="h-10 px-4" onClick=${() => openIssue(null)}><${Icon} n="alert" size=${17} className="text-warning" />이슈<//>
+          <${FileButton} id="upFile" variant="default" size="none" className="h-10 px-4" accept="image/*,application/pdf" multiple label="영수증 사진 또는 PDF 올리기" onFiles=${enqueue}>
+            <${Icon} n="camera" size=${17} />영수증 올리기
+          <//>
+        </div>
+      </div>
+
+      ${drag && html`<div className="fixed inset-0 z-[60] grid place-items-center border-2 border-dashed border-brand bg-brand/10 text-base font-semibold text-brand">여기에 놓으면 영수증을 분석합니다</div>`}
+
+      ${sheet?.type === "receipt" && html`<${ReceiptSheet} key=${sheet.key} init=${sheet} ctx=${ctx} onClose=${closeSheet} />`}
+      ${sheet?.type === "issue" && html`<${IssueSheet} key=${sheet.key} init=${sheet} ctx=${ctx} onClose=${closeSheet} />`}
+      ${sheet?.type === "settings" && html`<${SettingsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
+    `;
   }
-  let chain = Promise.resolve();
-  function enqueue(files) { for (const f of files) chain = chain.then(() => processFile(f)); }
-  $("upFile").addEventListener("change", (e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) enqueue(fs); });
-  let dragDepth = 0;
-  window.addEventListener("dragenter", (e) => { if ([...(e.dataTransfer?.types || [])].includes("Files")) { dragDepth++; $("dropHint").hidden = false; } });
-  window.addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $("dropHint").hidden = true; });
-  window.addEventListener("dragover", (e) => e.preventDefault());
-  window.addEventListener("drop", (e) => { e.preventDefault(); dragDepth = 0; $("dropHint").hidden = true; const fs = [...(e.dataTransfer?.files || [])]; if (fs.length) enqueue(fs); });
 
-  try { const saved = localStorage.getItem("tab"); if (saved && ["day", "money", "report"].includes(saved)) tab = saved; } catch {}
-  for (const b of $("tabs").children) b.setAttribute("aria-selected", String(b.dataset.tab === tab));
-  for (const n of ["day", "money", "report"]) $("tab-" + n).hidden = n !== tab;
-  render();
-
-  // ---------- data ----------
-  (async () => {
-    const timer = setTimeout(() => { if (!loaded) { loaded = true; render(); banner("저장소 응답이 늦습니다. 잠시 후 새로고침해 주세요."); } }, 10000);
-    db = await window.claude?.use?.("db");
-    if (!db) { clearTimeout(timer); loaded = true; render(); banner("저장소를 쓸 수 없습니다. claude.ai에 로그인한 상태로 열어 주세요."); return; }
-    db.doc("config/trip").onSnapshot((snap) => {
-      if (!snap.exists) return;
-      const d = snap.data();
-      trip = { name: d.name || trip.name, people: Number(d.people) || 3, perPerson: Number(d.perPerson) || 0, stdHours: Number(d.stdHours) || 8, breakMin: d.breakMin != null ? Number(d.breakMin) : 60 };
-      render();
-    });
-    db.collection("receipts").onSnapshot((qs) => {
-      clearTimeout(timer); loaded = true; banner("");
-      const next = new Map();
-      for (const d of qs.docs) {
-        const x = d.data() || {};
-        next.set(d.id, { date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: x.createdAt || "", source: x.source || "" });
-      }
-      receipts = next; render();
-    }, (err) => { clearTimeout(timer); loaded = true; render(); banner("영수증을 불러오지 못했습니다: " + (err.message || "")); });
-    db.collection("days").onSnapshot((qs) => {
-      const next = new Map();
-      for (const d of qs.docs) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(d.id)) continue;
-        const x = d.data() || {};
-        const v = { log: String(x.log || "") };
-        if (["근무", "이동", "휴무"].includes(x.type)) v.type = x.type;
-        if (typeof x.start === "string" && x.start) v.start = x.start;
-        if (typeof x.end === "string" && x.end) v.end = x.end;
-        next.set(d.id, v);
-      }
-      dayDocs = next; render();
-    });
-
-    db.collection("issues").onSnapshot((qs) => {
-      const next = new Map();
-      for (const d of qs.docs) {
-        const x = d.data() || {};
-        const date = String(x.date || "");
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
-        const time = String(x.time || "");
-        next.set(d.id, { date, time: /^\d{2}:\d{2}$/.test(time) ? time : "", kind: ISSUES.includes(x.kind) ? x.kind : "기타", text: String(x.text || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: String(x.createdAt || "") });
-      }
-      issues = next; render();
-    });
-
-    assets = await window.claude?.use?.("assets");
-    sample = await window.claude?.use?.("sample");
-    const lim = sample ? await sample.limits().catch(() => null) : null;
-    imgLimits = lim && lim.images ? lim.images : null;
-    if (sample) $("sumBtn").hidden = false;
-    if (!imgLimits) banner("이 화면에서는 자동 분석을 쓸 수 없습니다. 올린 영수증은 직접 입력으로 이어집니다.");
-
-    dict = await window.claude?.use?.("dictation");
-    if (dict) {
-      $("micBtn").hidden = false;
-      $("isMic").hidden = false;
-      dict.onPartial(({ text }) => { if (dictTarget) dictTarget.value = (dictBase ? dictBase + " " : "") + text; });
-      dict.onFinal(({ text }) => {
-        if (!dictTarget) return;
-        dictBase = (dictBase ? dictBase + " " : "") + text; dictTarget.value = dictBase;
-        if (dictTarget === $("logText")) { logDirty = true; flushLog(); }
-      });
-      dict.onState(({ state }) => { if (dictBtn) dictBtn.setAttribute("aria-pressed", String(state === "listening" || state === "starting")); });
-    }
-  })();
+  ReactDOM.createRoot(document.getElementById("root")).render(html`<${App} />`);
 })();
 </script>
