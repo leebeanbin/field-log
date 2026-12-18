@@ -2,7 +2,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
 <script>
   // KWCAG 2.2 · 기본 언어 표시: the publish skeleton has no lang, so set it before anything renders.
   document.documentElement.lang = "ko";
@@ -37,65 +37,53 @@
           lg: ["1.1875rem", "1.6rem"], xl: ["1.3125rem", "1.7rem"], "2xl": ["1.5rem", "1.9rem"], "3xl": ["1.875rem", "2.2rem"],
         },
         borderRadius: { lg: "var(--radius)", md: "calc(var(--radius) - 2px)", sm: "calc(var(--radius) - 4px)", xl: "calc(var(--radius) + 2px)", "2xl": "calc(var(--radius) + 6px)" },
-        fontFamily: { sans: ["IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "system-ui", "sans-serif"] },
+        fontFamily: { sans: ["Inter", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "system-ui", "sans-serif"] },
       },
     },
   };
 </script>
 <style>
-/* Layout: phone-first single column, a site-ledger for a field crew. Header → day ledger tabs → cards; bottom bar in thumb reach.
-   Type: IBM Plex Sans KR for Korean text, IBM Plex Mono for money and clock figures (reads like a printed receipt).
+/* Visual language: Uber's public Base design system — black/white with the mono gray ramp (F6 · EE · E2 · 75 · 54),
+   one accent blue, black primary buttons, pill chips, gray tiles, bold tight headings, sheets for detail.
+   Layout: the 오늘 screen fits one phone screen (status panel, shortcuts, swipeable stat cards, recent activity);
+   detail opens in sheets instead of a long scroll. (Earlier notes:) phone-first single column, a site-ledger for a field crew. Header → day ledger tabs → cards; bottom bar in thumb reach.
+   Type: Inter for Latin and figures (tabular), IBM Plex Sans KR for Korean.
    Color: cool paper neutrals with one ink-blue; every text pair ≥ 4.5:1, controls and borders ≥ 3:1 (KWCAG 2.2 · WCAG 2.2 AA). */
 :root {
-  --page: 214 33% 96%;
-  --background: 0 0% 100%;
-  --foreground: 216 42% 11%;
-  --card: 0 0% 100%;
-  --card-foreground: 216 42% 11%;
-  --primary: 218 78% 40%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 214 34% 93%;
-  --secondary-foreground: 216 42% 14%;
-  --muted: 214 34% 94%;
-  --muted-foreground: 215 20% 33%;
-  --accent: 214 45% 93%;
-  --accent-foreground: 216 42% 11%;
-  --border: 214 24% 84%;
-  --input: 215 16% 50%;
-  --ring: 218 90% 44%;
-  --destructive: 356 74% 41%;
-  --success: 153 72% 25%;
-  --warning: 27 96% 31%;
-  --brand: 218 78% 40%;
-  --food: 22 88% 44%;
-  --ride: 199 88% 33%;
+  --page: 0 0% 100.0%;
+  --background: 0 0% 100.0%;
+  --foreground: 0 0% 0.0%;
+  --card: 0 0% 96.5%;
+  --card-foreground: 0 0% 0.0%;
+  --primary: 0 0% 0.0%;
+  --primary-foreground: 0 0% 100.0%;
+  --secondary: 0 0% 93.3%;
+  --secondary-foreground: 0 0% 0.0%;
+  --muted: 0 0% 96.5%;
+  --muted-foreground: 0 0% 32.9%;
+  --accent: 0 0% 88.6%;
+  --accent-foreground: 0 0% 0.0%;
+  --border: 0 0% 88.6%;
+  --input: 0 0% 45.9%;
+  --ring: 219 88% 54.9%;
+  --destructive: 7 100% 33.5%;
+  --success: 151 95% 22.5%;
+  --warning: 44 100% 23.9%;
+  --brand: 219 72% 41.8%;
+  --food: 219 72% 41.8%;
+  --ride: 219 72% 41.8%;
   --radius: 0.5rem;
-  --font-num: "IBM Plex Mono", "IBM Plex Sans KR", ui-monospace, monospace;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --page: 216 32% 7%; --background: 216 30% 9%; --foreground: 210 33% 95%; --card: 216 26% 12%; --card-foreground: 210 33% 95%;
-    --primary: 214 96% 72%; --primary-foreground: 218 50% 10%; --secondary: 216 22% 19%; --secondary-foreground: 210 33% 95%;
-    --muted: 216 22% 17%; --muted-foreground: 214 20% 74%; --accent: 216 26% 20%; --accent-foreground: 210 33% 95%;
-    --border: 216 18% 25%; --input: 215 14% 52%; --ring: 214 96% 72%;
-    --destructive: 356 92% 74%; --success: 150 58% 60%; --warning: 34 96% 64%; --brand: 214 96% 72%; --food: 26 95% 64%; --ride: 195 86% 62%;
-    color-scheme: dark;
-  }
+  :root:not([data-theme="light"]) { --page: 0 0% 0.0%; --background: 0 0% 0.0%; --foreground: 0 0% 100.0%; --card: 0 0% 11.0%; --card-foreground: 0 0% 100.0%; --primary: 0 0% 100.0%; --primary-foreground: 0 0% 0.0%; --secondary: 0 0% 18.0%; --secondary-foreground: 0 0% 100.0%; --muted: 0 0% 11.0%; --muted-foreground: 0 0% 79.6%; --accent: 0 0% 22.0%; --accent-foreground: 0 0% 100.0%; --border: 0 0% 20.0%; --input: 0 0% 54.9%; --ring: 219 89% 65.9%; --destructive: 7 78% 75.1%; --success: 151 94% 39.0%; --warning: 40 100% 63.1%; --brand: 219 89% 65.9%; --food: 219 89% 65.9%; --ride: 219 89% 65.9%; color-scheme: dark; }
 }
-:root[data-theme="dark"] {
-  --page: 216 32% 7%; --background: 216 30% 9%; --foreground: 210 33% 95%; --card: 216 26% 12%; --card-foreground: 210 33% 95%;
-  --primary: 214 96% 72%; --primary-foreground: 218 50% 10%; --secondary: 216 22% 19%; --secondary-foreground: 210 33% 95%;
-  --muted: 216 22% 17%; --muted-foreground: 214 20% 74%; --accent: 216 26% 20%; --accent-foreground: 210 33% 95%;
-  --border: 216 18% 25%; --input: 215 14% 52%; --ring: 214 96% 72%;
-  --destructive: 356 92% 74%; --success: 150 58% 60%; --warning: 34 96% 64%; --brand: 214 96% 72%; --food: 26 95% 64%; --ride: 195 86% 62%;
-  color-scheme: dark;
-}
+:root[data-theme="dark"] { --page: 0 0% 0.0%; --background: 0 0% 0.0%; --foreground: 0 0% 100.0%; --card: 0 0% 11.0%; --card-foreground: 0 0% 100.0%; --primary: 0 0% 100.0%; --primary-foreground: 0 0% 0.0%; --secondary: 0 0% 18.0%; --secondary-foreground: 0 0% 100.0%; --muted: 0 0% 11.0%; --muted-foreground: 0 0% 79.6%; --accent: 0 0% 22.0%; --accent-foreground: 0 0% 100.0%; --border: 0 0% 20.0%; --input: 0 0% 54.9%; --ring: 219 89% 65.9%; --destructive: 7 78% 75.1%; --success: 151 94% 39.0%; --warning: 40 100% 63.1%; --brand: 219 89% 65.9%; --food: 219 89% 65.9%; --ride: 219 89% 65.9%; color-scheme: dark; }
 /* 고대비: secondary text as strong as body text, every border as visible as a control. */
-:root[data-contrast="high"] { --page: 0 0% 100%; --muted-foreground: 216 42% 16%; --border: 216 26% 40%; --input: 216 42% 20%; --secondary: 214 30% 90%; --muted: 214 30% 92%; }
+:root[data-contrast="high"] { --muted-foreground: 0 0% 15%; --border: 0 0% 46%; --input: 0 0% 20%; --card: 0 0% 100%; --muted: 0 0% 100%; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"])[data-contrast="high"] { --page: 0 0% 0%; --background: 0 0% 0%; --card: 216 30% 6%; --muted-foreground: 210 30% 92%; --border: 214 18% 62%; --input: 214 20% 78%; }
+  :root:not([data-theme="light"])[data-contrast="high"] { --muted-foreground: 0 0% 92%; --border: 0 0% 60%; --input: 0 0% 80%; --card: 0 0% 0%; --muted: 0 0% 0%; }
 }
-:root[data-theme="dark"][data-contrast="high"] { --page: 0 0% 0%; --background: 0 0% 0%; --card: 216 30% 6%; --muted-foreground: 210 30% 92%; --border: 214 18% 62%; --input: 214 20% 78%; }
+:root[data-theme="dark"][data-contrast="high"] { --muted-foreground: 0 0% 92%; --border: 0 0% 60%; --input: 0 0% 80%; --card: 0 0% 0%; --muted: 0 0% 0%; }
 
 /* 글자 크기: rem-based, so everything scales together. */
 html { font-size: 100%; }
@@ -105,7 +93,7 @@ html[data-fs="xl"] { font-size: 125%; }
 * { border-color: hsl(var(--border)); }
 html, body { background: hsl(var(--page)); color: hsl(var(--foreground)); }
 body {
-  font-family: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; font-size: 1rem; line-height: 1.6;
+  font-family: Inter, "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; font-size: 1rem; line-height: 1.55; font-feature-settings: "tnum" 0, "cv11" 1;
   word-break: keep-all; overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
@@ -113,7 +101,7 @@ body {
   padding-block: 0 calc(6.5rem + env(safe-area-inset-bottom, 0px));
 }
 h1, h2, h3 { text-wrap: balance; }
-.tabular-nums:not(.font-sans) { font-family: var(--font-num); } .tabular-nums { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.tabular-nums { font-variant-numeric: tabular-nums; }
 
 /* 초점 이동과 표시: one strong, always-visible keyboard focus ring for every control. */
 :focus { outline: none; }
@@ -567,6 +555,8 @@ Rules:
     dots: ["M12 12h.01", "M19 12h.01", "M5 12h.01"],
     pause: ["M14 4h4v16h-4z", "M6 4h4v16H6z"],
     search: ["m21 21-4.34-4.34", "M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0"],
+    chart: ["M3 3v16a2 2 0 0 0 2 2h16", "M18 17V9", "M13 17V5", "M8 17v-3"],
+    list: ["M8 6h13", "M8 12h13", "M8 18h13", "M3 6h.01", "M3 12h.01", "M3 18h.01"],
     flag: ["M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"],
   };
   const Icon = ({ n, size = 16, className, sw = 2 }) => html`<svg width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth=${sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className=${cn("shrink-0", className)}>${ICONS[n].map((d, i) => html`<path key=${i} d=${d} />`)}</svg>`;
@@ -593,7 +583,7 @@ Rules:
   const Button = forwardRef(({ variant = "default", size = "default", className, children, ...p }, ref) =>
     html`<button ref=${ref} type="button" ...${p} className=${cn(BTN_BASE, BTN_V[variant], BTN_S[size], className)}>${children}</button>`);
 
-  const Card = ({ className, children, ...p }) => html`<section ...${p} className=${cn("overflow-hidden rounded-2xl border bg-card text-card-foreground", className)}>${children}</section>`;
+  const Card = ({ className, children, ...p }) => html`<section ...${p} className=${cn("overflow-hidden rounded-2xl bg-card text-card-foreground", className)}>${children}</section>`;
   const CardHeader = ({ title, desc, action, id }) => html`
     <div className="flex items-start justify-between gap-3 px-4 pb-3 pt-4">
       <div className="min-w-0">
@@ -646,8 +636,9 @@ Rules:
     </div>`;
 
   // Category / kind mark: a tinted square with an icon, so a row's type reads by shape as well as color.
-  const CAT_MARK = { 식비: ["food", "bg-food/15 text-food"], 교통: ["car", "bg-ride/15 text-ride"], 숙박: ["bed", "bg-brand/15 text-brand"], 기타: ["dots", "bg-secondary text-secondary-foreground"] };
-  const Mark = ({ icon, tone, small }) => html`<span aria-hidden="true" className=${cn("grid shrink-0 place-items-center rounded-xl", small ? "h-9 w-9" : "h-10 w-10", tone)}><${Icon} n=${icon} size=${small ? 17 : 19} sw=${icon === "dots" ? 3.2 : 2} className=${icon === "loader" ? "spin" : ""} /></span>`;
+  // Monochrome like the rest of Base: the icon tells the category, color is kept for status.
+  const CAT_MARK = { 식비: ["food", "bg-background text-foreground"], 교통: ["car", "bg-background text-foreground"], 숙박: ["bed", "bg-background text-foreground"], 기타: ["dots", "bg-background text-foreground"] };
+  const Mark = ({ icon, tone, small }) => html`<span aria-hidden="true" className=${cn("grid shrink-0 place-items-center rounded-full", small ? "h-9 w-9" : "h-10 w-10", tone)}><${Icon} n=${icon} size=${small ? 17 : 19} sw=${icon === "dots" ? 3.2 : 2} className=${icon === "loader" ? "spin" : ""} /></span>`;
   const CatMark = ({ cat, small }) => html`<${Mark} icon=${(CAT_MARK[cat] || CAT_MARK.기타)[0]} tone=${(CAT_MARK[cat] || CAT_MARK.기타)[1]} small=${small} />`;
 
   // One list row for everything that opens a record: receipts, issues, trips, exports.
@@ -664,8 +655,8 @@ Rules:
   const ListRow = ({ className, onClick, id, disabled, label, ...b }) => html`
     <button type="button" id=${id} disabled=${disabled} aria-label=${label} onClick=${onClick} className=${cn(ROW, className)}><${RowBody} ...${b} /></button>`;
   const List = ({ id, children, className }) => html`<ul id=${id} className=${cn("divide-y border-t", className)}>${children}</ul>`;
-  const Group = ({ children }) => html`<div className="overflow-hidden rounded-xl border bg-card">${children}</div>`;
-  const Empty = ({ children }) => html`<p className="mx-4 mb-4 rounded-xl bg-secondary/60 px-4 py-6 text-center text-sm text-muted-foreground">${children}</p>`;
+  const Group = ({ children }) => html`<div className="overflow-hidden rounded-2xl bg-card">${children}</div>`;
+  const Empty = ({ children }) => html`<p className="mx-4 mb-4 rounded-xl bg-background px-4 py-6 text-center text-sm text-muted-foreground">${children}</p>`;
 
   // Open/closed state per card, remembered on this device.
   function useOpen(id, def) {
@@ -759,7 +750,7 @@ Rules:
             <${Button} variant="secondary" size="icon" className="-mr-1 shrink-0 rounded-full" aria-label="닫기" onClick=${onClose}><${Icon} n="x" size=${18} sw=${2.4} /><//>
           </div>
           ${children}
-          ${footer ? html`<div className="sheet-foot sticky bottom-0 -mx-5 mt-auto flex items-center gap-2 border-t bg-background px-5 pt-3">${footer}</div>` : html`<div className="sheet-foot" />`}
+          ${footer ? html`<div className="sheet-foot sticky bottom-0 z-10 -mx-5 mt-auto flex items-center gap-2 border-t bg-background px-5 pt-3">${footer}</div>` : html`<div className="sheet-foot" />`}
         </div>
       </div>`;
   }
@@ -972,7 +963,8 @@ Rules:
       <//>`, document.body);
   }
 
-  function WorkCard({ date, isToday, w, trip, week, onType, onPatch, onReset, onFocusLog, onDay }) {
+  // Full attendance detail. In the 근무 기록 sheet (inSheet) the headline and clock buttons live on the home panel instead.
+  function WorkCard({ date, isToday, w, trip, week, onType, onPatch, onReset, onFocusLog, onDay, inSheet }) {
     const [open, setOpen] = useOpen("work", false);
     const [pick, setPick] = useState(null);   // "start" | "end" while the time picker is open
     const [brk, setBrk] = useState(null);     // { i, s, e } while the break sheet is open (i = -1 for a new one)
@@ -1024,7 +1016,12 @@ Rules:
       lead=${html`<${Mark} small icon=${icon} tone=${tone} />`} title=${title} meta=${meta} value=${value} /></li>`;
 
     return html`
-      <${Card} id="workCard" aria-labelledby="workT">
+      <${Card} id="workCard" aria-labelledby="workT" className=${inSheet ? "rounded-none bg-transparent" : ""}>
+        ${inSheet ? html`<h3 id="workT" className="sr-only">근무 기록</h3>
+          <div className="grid gap-3 px-5 pb-4">
+            <p className="text-sm"><span className="font-semibold">${STATE[w.state][0]}</span><span className="text-muted-foreground"> · ${big != null && typeof big === "string" ? big : sofar != null ? hm(sofar) : ""} ${sub ? "· " + sub : ""}</span></p>
+            ${w.state !== "휴무" && w.start && html`<${DayBar} w=${w} nowM=${nowM} />`}
+          </div>` : html`
         <div className="flex items-start justify-between gap-3 px-4 pb-1 pt-4">
           <div className="min-w-0">
             <h2 id="workT" className="text-base font-bold leading-snug">${isToday ? "오늘 근무" : "근무"}</h2>
@@ -1053,14 +1050,15 @@ Rules:
           </div>`}
         </div>
 
+`}
         ${w.state !== "휴무" && html`
           <div className="flex items-center justify-between border-t px-4 pb-1 pt-3"><${Eyebrow} id="recT">기록 · 눌러서 고치기<//></div>
           <ul id="records" aria-labelledby="recT" className="divide-y">
-            ${recRow("inStart", "clock", "bg-brand/15 text-brand", "출근", srcOf("start") || "눌러서 입력", w.start || "--:--", () => setPick("start"), `출근 ${w.start || "없음"}, ${srcOf("start") || "기록 없음"}. 눌러서 바꾸기`)}
-            ${w.breaks.map((b, i) => recRow("brk" + i, "pause", "bg-secondary text-secondary-foreground", "휴게",
+            ${recRow("inStart", "clock", "bg-secondary text-foreground", "출근", srcOf("start") || "눌러서 입력", w.start || "--:--", () => setPick("start"), `출근 ${w.start || "없음"}, ${srcOf("start") || "기록 없음"}. 눌러서 바꾸기`)}
+            ${w.breaks.map((b, i) => recRow("brk" + i, "pause", "bg-secondary text-foreground", "휴게",
               b.e ? `${b.s}–${b.e} · ${hm(((toMin(b.e) - toMin(b.s)) + 1440) % 1440)}` : `${b.s}부터 쉬는 중`, b.e ? hm(((toMin(b.e) - toMin(b.s)) + 1440) % 1440) : "진행 중",
               () => setBrk({ i, s: b.s, e: b.e }), `휴게 ${b.s}부터 ${b.e || "진행 중"}. 눌러서 고치기`))}
-            ${recRow("inEnd", "home", "bg-success/15 text-success", "퇴근", (srcOf("end") || (w.start ? "눌러서 입력" : "")) + (w.overnight ? " · 다음날" : ""), w.end || "--:--", () => setPick("end"), `퇴근 ${w.end || "없음"}. 눌러서 바꾸기`)}
+            ${recRow("inEnd", "home", "bg-secondary text-foreground", "퇴근", (srcOf("end") || (w.start ? "눌러서 입력" : "")) + (w.overnight ? " · 다음날" : ""), w.end || "--:--", () => setPick("end"), `퇴근 ${w.end || "없음"}. 눌러서 바꾸기`)}
           </ul>
           <div className="flex flex-wrap items-center gap-2 border-t px-4 py-2.5">
             <${Button} id="addBreak" variant="ghost" className="-ml-2" onClick=${() => setBrk({ i: -1 })}><${Icon} n="plus" size=${17} />휴게 추가<//>
@@ -2133,6 +2131,123 @@ Rules:
       <//>`;
   }
 
+  // ================= 오늘 (home) =================
+  // One phone screen, like a ride app's home: a status panel with the one action that matters now, shortcut tiles,
+  // swipeable stat cards and the last few things that happened. Detail opens in sheets or other tabs, not below.
+  function StatusPanel({ w, isToday, date, onAct, onOpen }) {
+    const live = isToday && (w.state === "working" || w.state === "break");
+    const [, tick] = useState(0);
+    useEffect(() => {
+      if (!live) return;
+      const id = setInterval(() => { if (document.visibilityState === "visible") tick((x) => x + 1); }, 1000);
+      return () => clearInterval(id);
+    }, [live]);
+    const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
+    const sofar = live ? liveWork(w, nowM) : null;
+    const [label] = STATE[w.state];
+    let big, sub;
+    if (w.state === "휴무") { big = "휴무"; sub = "근무 시간에 넣지 않는 날"; }
+    else if (live) {
+      big = html`<span id="wTimer">${hms(sofar, w.state === "break" ? 0 : now.getSeconds())}</span>`;
+      const left = w.std - sofar;
+      sub = w.state === "break" ? `${w.onBreak.s}부터 휴게 중 · 근무 시간 멈춤` : w.type !== "근무" ? `${w.start} 출근 · ${w.type}일`
+        : left > 0 ? `${w.start} 출근 · 기준까지 ${hm(left)}` : `${w.start} 출근 · 연장 ${hm(-left)}째`;
+    } else if (w.worked != null) { big = hm(w.worked); sub = `${w.start}–${w.end} · 휴게 ${hm(w.breakUsed)} 제외${w.over ? ` · 연장 ${hm(w.over)}` : ""}`; }
+    else if (isToday) { big = nowHM(); sub = "아직 출근 전입니다"; }
+    else { big = "기록 없음"; sub = dayLabel(date); }
+    const solid = "bg-primary-foreground text-primary hover:bg-primary-foreground/90";
+    const soft = "bg-primary-foreground/15 text-primary-foreground hover:bg-primary-foreground/25";
+    return html`
+      <section id="hero" aria-labelledby="heroT" className="rounded-2xl bg-primary p-4 text-primary-foreground">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="heroT" className="flex items-center gap-2 text-sm font-semibold">
+            <span aria-hidden="true" className=${cn("h-2 w-2 rounded-full", w.state === "working" ? "animate-pulse bg-[hsl(var(--success))]" : w.state === "break" ? "bg-[hsl(var(--warning))]" : "bg-primary-foreground/50")} />
+            <span id="wState">${label}</span>${!isToday && html`<span className="font-normal opacity-80">· ${short(date)}</span>`}
+          </h2>
+          <button id="heroMore" type="button" aria-haspopup="dialog" onClick=${onOpen} className="-mr-1.5 inline-flex h-9 items-center gap-0.5 rounded-full px-2.5 text-sm font-semibold hover:bg-primary-foreground/15">
+            근무 기록<${Icon} n="chevron" size=${16} sw=${2.4} /></button>
+        </div>
+        <p id="wHours" className=${cn("mt-2 text-[2.75rem] font-bold leading-none tracking-tight tabular-nums", w.state === "break" && "opacity-60")}>${big}</p>
+        <p id="wSub" className="mt-2 text-sm opacity-80">${sub}</p>
+        ${w.state !== "휴무" && w.start && html`<div className="mt-3 [&_.bg-secondary]:bg-primary-foreground/20 [&_.text-muted-foreground]:text-primary-foreground/70 [&_.bg-brand]:bg-primary-foreground"><${DayBar} w=${w} nowM=${nowM} /></div>`}
+        ${isToday && w.state === "before" && html`<button id="startNow" type="button" onClick=${() => onAct("start")} className=${cn(BTN_BASE, solid, "mt-4 h-12 w-full text-base")}><${Icon} n="clock" size=${19} />출근하기</button>`}
+        ${isToday && w.state === "working" && html`<div className="mt-4 grid grid-cols-[2fr_3fr] gap-2">
+          <button id="breakNow" type="button" onClick=${() => onAct("breakStart")} className=${cn(BTN_BASE, soft, "h-12 text-base")}><${Icon} n="pause" size=${18} />휴게<//>
+          <button id="endNow" type="button" onClick=${() => onAct("end")} className=${cn(BTN_BASE, solid, "h-12 text-base")}><${Icon} n="home" size=${19} />퇴근하기<//>
+        </div>`}
+        ${isToday && w.state === "break" && html`<div className="mt-4 grid grid-cols-[3fr_2fr] gap-2">
+          <button id="breakEndNow" type="button" onClick=${() => onAct("breakEnd")} className=${cn(BTN_BASE, solid, "h-12 text-base")}><${Icon} n="clock" size=${19} />휴게 끝내기<//>
+          <button id="endNow" type="button" onClick=${() => onAct("end")} className=${cn(BTN_BASE, soft, "h-12 text-base")}><${Icon} n="home" size=${18} />퇴근<//>
+        </div>`}
+      </section>`;
+  }
+
+  // Four big targets for what people add during the day.
+  function Shortcuts({ onFiles, onIssue, onCollect, hasAssets }) {
+    const tile = "relative flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-card px-1 py-3.5 text-center text-xs font-semibold transition-colors hover:bg-accent active:bg-accent";
+    const file = (id, label, icon, props) => html`<li><label className=${cn(tile, "cursor-pointer focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-[hsl(var(--ring))]")}>
+      <${Icon} n=${icon} size=${24} sw=${1.8} />${label}
+      <input id=${id} type="file" ...${props} className="absolute inset-0 cursor-pointer opacity-0" onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) onFiles(fs); }} /></label></li>`;
+    return html`
+      <section aria-labelledby="scT">
+        <h2 id="scT" className="sr-only">바로 기록하기</h2>
+        <ul className="grid grid-cols-4 gap-2">
+          ${file("scCam", "영수증 촬영", "camera", { accept: "image/*", capture: "environment", "aria-label": "영수증 촬영" })}
+          ${file("scFile", "사진·PDF", "image", { accept: "image/*,application/pdf", multiple: true, "aria-label": "영수증 사진 또는 PDF 올리기" })}
+          <li><button id="issueTab" type="button" aria-haspopup="dialog" onClick=${onIssue} className=${cn(tile, "w-full")}><${Icon} n="flag" size=${24} sw=${1.8} />이슈</button></li>
+          <li><button id="scCollect" type="button" aria-haspopup="dialog" onClick=${onCollect} className=${cn(tile, "w-full")}><${Icon} n="chart" size=${24} sw=${1.8} />수집 입력</button></li>
+        </ul>
+      </section>`;
+  }
+
+  // Swipeable stat cards; each opens where that number comes from.
+  function StatCards({ s, free, lim, weekTotal, std, onCollect, onChart, onIssues, onMoney, onWork }) {
+    const card = "flex h-full w-full flex-col items-start rounded-2xl bg-card p-3.5 text-left transition-colors hover:bg-accent";
+    const effTone = s.eff == null ? "text-muted-foreground" : s.eff >= 0.7 ? "text-success" : s.eff >= 0.4 ? "text-warning" : "text-destructive";
+    const Item = ({ id, label, value, valueId, tone, sub, onClick, aria, bar }) => html`<li className="w-[9.25rem] shrink-0 snap-start">
+      <button id=${id} type="button" onClick=${onClick} aria-label=${aria} className=${card}>
+        <span className="flex w-full items-center justify-between text-xs font-semibold text-muted-foreground">${label}<${Icon} n="chevron" size=${14} sw=${2.4} /></span>
+        <span id=${valueId} className=${cn("mt-1.5 text-2xl font-bold leading-none tabular-nums", tone)}>${value}</span>
+        ${bar != null && html`<span aria-hidden="true" className="mt-2 h-1 w-full overflow-hidden rounded-full bg-secondary"><span className=${cn("block h-full rounded-full", bar.tone)} style=${{ width: Math.min(100, bar.v * 100) + "%" }} /></span>`}
+        <span className="mt-1.5 text-xs text-muted-foreground">${sub}</span>
+      </button></li>`;
+    return html`
+      <section aria-labelledby="statsT" className="grid gap-2">
+        <h2 id="statsT" className="text-lg font-bold tracking-tight">오늘 숫자</h2>
+        <ul className="no-swipe no-bar -mx-[16px] flex snap-x gap-2 overflow-x-auto scroll-px-[16px] px-[16px] pb-1">
+          <${Item} id="kCollect" label="수집" valueId="kCollectV" value=${s.collect != null ? hmShort(s.collect) : "–:––"} tone=${s.collect == null && "text-muted-foreground"}
+            sub=${s.collect != null ? "눌러서 고치기" : "눌러서 입력"} onClick=${onCollect} aria=${`수집 ${s.collect != null ? hm(s.collect) : "입력 안 함"}. 눌러서 입력`} />
+          <${Item} id="kEffCard" label="효율" valueId="kEff" value=${pctStr(s.eff)} tone=${effTone} bar=${{ v: s.eff || 0, tone: s.eff >= 0.7 ? "bg-success" : s.eff >= 0.4 ? "bg-warning" : "bg-destructive" }}
+            sub="수집 ÷ 순수 업무" onClick=${onChart} aria=${`효율 ${pctStr(s.eff)}. 일자별 그래프 보기`} />
+          <${Item} id="kIssueCard" label="이슈 시간" valueId="kIssue" value=${hmShort(s.issue)} tone=${s.issue ? "text-warning" : "text-muted-foreground"}
+            sub=${s.work ? `근무의 ${Math.round((s.issue / s.work) * 100)}%` : "근무 기록 없음"} onClick=${onIssues} aria=${`이슈로 멈춘 시간 ${hm(s.issue)}. 활동 보기`} />
+          <${Item} id="kMoney" label="한도 경비" value=${money(free)} tone=${lim && free > lim ? "text-destructive" : ""} bar=${lim ? { v: free / lim, tone: free > lim ? "bg-destructive stripes" : free >= lim * 0.8 ? "bg-warning" : "bg-success" } : null}
+            sub=${lim ? `팀 한도 ${money(lim)}` : "한도 없음"} onClick=${onMoney} aria=${`한도 경비 ${money(free)}${lim ? `, 팀 한도 ${money(lim)}` : ""}. 경비 보기`} />
+          <${Item} id="kWeek" label="이번 주 근무" value=${hmShort(weekTotal)} sub=${`기준 ${hm(std * 5)} · 52시간까지 ${hm(Math.max(0, 52 * 60 - weekTotal))}`} onClick=${onWork} aria=${`이번 주 근무 ${hm(weekTotal)}. 근무 기록 보기`} />
+        </ul>
+        <p id="kFormula" className="text-xs text-muted-foreground">
+          ${s.work != null ? html`근무 <b className="font-semibold text-foreground tabular-nums">${hmShort(s.work)}</b> − 이슈 <b className="font-semibold text-foreground tabular-nums">${hmShort(s.issue)}</b> = 순수 업무 <b className="font-semibold text-foreground tabular-nums">${hmShort(s.pure)}</b>${s.live ? " (진행 중)" : ""}` : "출근을 기록하면 순수 업무 시간과 효율이 계산됩니다."}
+        </p>
+      </section>`;
+  }
+
+  // The last three things that happened today, newest first.
+  function Recent({ receipts, issues, onReceipt, onIssue, onAll, fresh }) {
+    const all = [...receipts.map((r) => ({ k: "r", t: r.time, x: r })), ...issues.map((i) => ({ k: "i", t: i.time, x: i }))].sort((a, b) => (b.t || "").localeCompare(a.t || ""));
+    return html`
+      <section aria-labelledby="recentT" className="grid gap-2">
+        <div className="flex items-center justify-between">
+          <h2 id="recentT" className="text-lg font-bold tracking-tight">최근 활동</h2>
+          ${all.length > 0 && html`<${Button} id="recentAll" variant="ghost" size="sm" className="-mr-2" onClick=${onAll}>모두 보기 ${all.length}<//>`}
+        </div>
+        ${!all.length ? html`<p className="rounded-2xl bg-card px-4 py-5 text-sm text-muted-foreground">아직 기록이 없습니다. 위 바로가기로 영수증이나 이슈를 남겨 보세요.</p>`
+          : html`<${Group}><ul className="divide-y">${all.slice(0, 3).map(({ k, x }) => k === "r"
+            ? html`<li key=${"r" + x.id}><${ListRow} className=${cn("ti", fresh.has(x.id) && "flash")} onClick=${() => onReceipt(x)} lead=${html`<${CatMark} cat=${x.category} small />`}
+                title=${x.vendor} meta=${[x.time, isFree(x) ? x.category : x.category + " 실비", x.note].filter(Boolean).join(" · ")} value=${money(x.cents)} /></li>`
+            : html`<li key=${"i" + x.id}><${IssueRow} x=${x} onOpen=${onIssue} /></li>`)}</ul><//>`}
+      </section>`;
+  }
+
   // ---------- search ----------
   // Every record of this trip in one box: words in any order (all must match), case and spacing ignored,
   // Korean initial consonants work too (ㅂㄹㅂ → 밸브), and dates match as 12/16, 12월 16일 or 2026-12-16.
@@ -2229,7 +2344,7 @@ Rules:
     const [online, setOnline] = useState(() => navigator.onLine !== false);
     const [lastPayer, setLastPayerState] = useState(() => { try { return localStorage.getItem("payer") || ""; } catch { return ""; } });
     const setLastPayer = (v) => { setLastPayerState(v); try { localStorage.setItem("payer", v); } catch {} };
-    const [tab, setTabState] = useState(() => { try { const t = localStorage.getItem("tab"); return ["day", "money", "report"].includes(t) ? t : "day"; } catch { return "day"; } });
+    const [tab, setTabState] = useState(() => { try { const t = localStorage.getItem("tab"); return ["day", "act", "money", "report"].includes(t) ? t : "day"; } catch { return "day"; } });
     const [sel, setSel] = useState(todayStr);
     const [queue, setQueue] = useState([]);
     const [fresh, setFresh] = useState(() => new Set());
@@ -2528,85 +2643,79 @@ Rules:
     const focusLog = () => { setLogOpen(true); setTimeout(() => { const el = document.getElementById("logText"); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.focus({ preventScroll: true }); }, 60); };
 
     // ---------- render ----------
+    const TITLES = { day: day === t ? "오늘" : short(day), act: "활동", money: "경비", report: "보고" };
+    const openWork = () => setSheet({ type: "work", key: Date.now() });
+    const goTab = (k) => { setTab(k); window.scrollTo({ top: 0 }); };
     return html`<${IssueCtx.Provider} value=${issueAct}>
       <a href="#main" className="skip" onClick=${(e) => { e.preventDefault(); const m = document.getElementById("main"); m?.focus(); m?.scrollIntoView(); }}>본문 바로가기</a>
-      <div id="shell" className="mx-auto flex min-h-[70vh] max-w-xl flex-col gap-4 pt-3" onTouchStart=${swStart} onTouchEnd=${swEnd}>
-        <header className="grid gap-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.06em] text-brand"><${Icon} n="receipt" size=${14} />출장 경비 장부${dayN ? html`<span className="font-normal text-muted-foreground">· ${dayN}일차</span>` : ""}</p>
-              <h1 className="mt-0.5 text-xl font-bold tracking-tight">
-                <button id="tripName" type="button" aria-haspopup="dialog" onClick=${() => setSheet({ type: "trips", key: Date.now() })} className="-ml-1 flex min-h-11 max-w-full items-center gap-1 rounded px-1 text-left">
-                  <span className="truncate">${trip.name}</span><${Icon} n="chevron" size=${18} className="rotate-90 text-muted-foreground" /><span className="sr-only">(출장 바꾸기)</span>
-                </button>
-              </h1>
-              <p id="tripSub" className="text-sm text-muted-foreground">${[`${trip.people}명`, lim ? `팀 하루 ${money(lim)}` : "한도 없음", trip.currency].filter(Boolean).join(" · ")}</p>
-            </div>
-            <div className="-mr-2 flex shrink-0 items-center">
-              <${Button} id="searchBtn" variant="ghost" size="icon" aria-label="검색: 이슈·영수증·업무 일지" aria-haspopup="dialog" onClick=${() => setSheet({ type: "search", key: Date.now() })}><${Icon} n="search" size=${22} /><//>
-              <${Button} id="helpBtn" variant="ghost" size="icon" aria-label="도움말과 화면 설정 (글자 크기·고대비)" aria-haspopup="dialog" onClick=${() => setSheet({ type: "help", key: Date.now() })}><${Icon} n="help" size=${22} /><//>
-              <${Button} id="settingsBtn" variant="ghost" size="icon" aria-label="출장 설정" aria-haspopup="dialog" onClick=${() => setSheet({ type: "settings", key: Date.now() })}><${Icon} n="settings" size=${22} /><//>
-            </div>
-          </div>
-          <div className="tear" aria-hidden="true" />
-        </header>
-        <main id="main" tabIndex="-1" className="grid gap-4 outline-none">
-        ${!online && html`<div id="offline" role="status" className="flex items-center gap-2.5 rounded-xl bg-secondary px-3.5 py-3 text-sm font-medium text-foreground"><${Icon} n="alert" size=${16} />오프라인입니다. 연결되면 다시 저장해 주세요.</div>`}
-
-        ${banner && html`<div id="banner" role="status" className="flex items-start gap-2.5 rounded-xl bg-warning/10 px-3.5 py-3 text-sm font-medium text-warning"><${Icon} n="alert" size=${16} className="mt-0.5" />${banner}</div>`}
-
-        <section aria-labelledby="stripT" className="grid gap-2">
+      <div id="shell" className="mx-auto flex min-h-[70vh] max-w-xl flex-col gap-4 pt-2" onTouchStart=${swStart} onTouchEnd=${swEnd}>
+        <header className="grid grid-cols-1 gap-3">
           <div className="flex items-center justify-between gap-2">
-            <h2 id="stripT" className="text-sm font-semibold">${dayLabel(day)}${day === t ? html` <span className="font-normal text-muted-foreground">오늘</span>` : ""}</h2>
-            <div className="-mr-1 flex items-center gap-1">
-              ${day !== t && html`<${Button} id="toToday" variant="secondary" size="sm" onClick=${() => goDay(t)}>오늘로<//>`}
-              <${Button} id="prevDay" variant="ghost" size="icon" aria-label="이전 날짜" disabled=${dates.indexOf(day) <= 0} onClick=${() => setSel(dates[dates.indexOf(day) - 1])}><${Icon} n="left" size=${20} /><//>
-              <${Button} id="nextDay" variant="ghost" size="icon" aria-label="다음 날짜" disabled=${dates.indexOf(day) >= dates.length - 1} onClick=${() => setSel(dates[dates.indexOf(day) + 1])}><${Icon} n="chevron" size=${20} /><//>
+            <button id="tripName" type="button" aria-haspopup="dialog" onClick=${() => setSheet({ type: "trips", key: Date.now() })}
+              className="-ml-0.5 inline-flex h-9 min-w-0 max-w-[60%] items-center gap-1 rounded-full bg-card pl-3.5 pr-2.5 text-sm font-semibold hover:bg-accent">
+              <span className="truncate">${trip.name}</span><${Icon} n="chevron" size=${15} sw=${2.6} className="rotate-90" /><span className="sr-only">(출장 바꾸기)</span>
+            </button>
+            <div className="-mr-1 flex shrink-0 items-center gap-0.5">
+              <${Button} id="helpBtn" variant="ghost" size="icon" className="rounded-full" aria-label="도움말과 화면 설정 (글자 크기·고대비)" aria-haspopup="dialog" onClick=${() => setSheet({ type: "help", key: Date.now() })}><${Icon} n="help" size=${21} /><//>
+              <${Button} id="settingsBtn" variant="ghost" size="icon" className="rounded-full" aria-label="출장 설정" aria-haspopup="dialog" onClick=${() => setSheet({ type: "settings", key: Date.now() })}><${Icon} n="settings" size=${21} /><//>
+              <button id="addBtn" type="button" aria-label="기록하기: 영수증·이슈·출퇴근" aria-haspopup="dialog" onClick=${() => setSheet({ type: "quick", key: Date.now() })}
+                className="relative ml-1 grid h-10 w-10 place-items-center rounded-full bg-primary text-primary-foreground active:scale-95">
+                <${Icon} n="plus" size=${21} sw=${2.6} />
+                ${queue.some((q) => q.kind === "busy") && html`<span className="absolute inset-0 animate-ping rounded-full bg-brand/40" />`}
+              </button>
             </div>
           </div>
-        <div className="no-bar no-swipe -mx-[16px] overflow-x-auto px-[16px]" ref=${stripRef}>
-          <div id="strip" role="group" aria-label="날짜 선택" className="flex w-max gap-2 py-1">
-            ${dates.map((d) => {
-              const dl = rDays.get(d) || [];
-              const { free } = sums(dl);
-              const [cls] = status(free, lim);
-              const dw = workOf(dl, days.get(d), trip);
-              const ni = (iDays.get(d) || []).length;
-              const p = parts(d);
-              const metric = tab === "money" ? (dl.length ? money(free) : "—") : dw.worked != null ? hmShort(dw.worked) : dw.type !== "근무" ? dw.type : d === t && dw.start ? "진행 중" : "—";
-              const on = d === day;
-              return html`<button key=${d} type="button" data-date=${d} aria-pressed=${on} onClick=${() => setSel(d)}
-                aria-label=${`${dayLabel(d)}${d === t ? " 오늘" : ""}, 근무 ${hm(dw.worked)}, 한도 경비 ${money(free)}${cls === "over" ? " 한도 초과" : ""}${ni ? `, 이슈 ${ni}건` : ""}`}
-                className=${cn("dchip relative flex w-[5.25rem] flex-col items-start gap-0.5 rounded-lg border px-2.5 py-2 text-left transition-colors",
-                  on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:bg-accent")}>
-                <span className=${cn("text-xs font-medium", on ? "text-primary-foreground" : "text-muted-foreground")}>${d === t ? "오늘" : p.wd + "요일"}</span>
-                <span className="text-base font-semibold tabular-nums leading-tight">${p.m}/${p.dd}</span>
-                <span aria-hidden="true" className=${cn("mt-1 h-1.5 w-full overflow-hidden rounded-full", on ? "bg-primary-foreground/25" : "bg-secondary")}>
-                  <span className=${cn("block h-full rounded-full", cls === "over" ? "stripes bg-destructive" : cls === "warn" ? "bg-warning" : "bg-success")} style=${{ width: pct(free, lim) + "%" }} />
-                </span>
-                <span className=${cn("amt text-xs tabular-nums", HANGUL.test(metric) && "font-sans", on ? "text-primary-foreground" : "text-muted-foreground")}>${metric}</span>
-                ${ni > 0 && html`<span aria-hidden="true" className=${cn("flag absolute right-1.5 top-1.5", on ? "text-primary-foreground" : "text-warning")}><${Icon} n="alert" size=${14} sw=${2.4} /></span>`}
-              </button>`;
-            })}
+          <div>
+            <h1 className="text-[2rem] font-extrabold leading-tight tracking-tight">${TITLES[tab]}</h1>
+            <p id="tripSub" className="text-sm text-muted-foreground">${[dayLabel(day), dayN ? `${dayN}일차` : "", `${trip.people}명`, lim ? `팀 하루 ${money(lim)}` : "한도 없음"].filter(Boolean).join(" · ")}</p>
           </div>
-        </div>
-        </section>
-
+          ${(tab === "day" || tab === "act") && html`<button id="searchBtn" type="button" aria-haspopup="dialog" aria-label="검색: 이슈·영수증·업무 일지" onClick=${() => setSheet({ type: "search", key: Date.now() })}
+            className="flex h-12 w-full items-center gap-3 rounded-full bg-card px-4 text-left text-base font-semibold text-muted-foreground hover:bg-accent">
+            <${Icon} n="search" size=${20} sw=${2.4} className="text-foreground" />이슈·영수증·업무 일지 검색</button>`}
+          ${tab !== "report" && html`<div className="flex items-center gap-1">
+            <${Button} id="prevDay" variant="ghost" size="icon-sm" className="shrink-0 rounded-full" aria-label="이전 날짜" disabled=${dates.indexOf(day) <= 0} onClick=${() => setSel(dates[dates.indexOf(day) - 1])}><${Icon} n="left" size=${18} sw=${2.4} /><//>
+            <div className="no-bar no-swipe min-w-0 flex-1 overflow-x-auto" ref=${stripRef}>
+              <div id="strip" role="group" aria-label="날짜 선택" className="flex w-max gap-1.5 py-0.5">
+                ${dates.map((d) => {
+                  const dl = rDays.get(d) || [], { free } = sums(dl), [cls] = status(free, lim);
+                  const ni = (iDays.get(d) || []).length, p = parts(d), on = d === day;
+                  return html`<button key=${d} type="button" data-date=${d} aria-pressed=${on} onClick=${() => setSel(d)}
+                    aria-label=${`${dayLabel(d)}${d === t ? " 오늘" : ""}${cls === "over" ? ", 한도 초과" : ""}${ni ? `, 이슈 ${ni}건` : ""}`}
+                    className=${cn("dchip relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm tabular-nums transition-colors", on ? "bg-primary font-bold text-primary-foreground" : "bg-card font-semibold hover:bg-accent")}>
+                    ${d === t ? "오늘" : `${p.m}/${p.dd} ${p.wd}`}
+                    ${cls === "over" && html`<span aria-hidden="true" className=${cn("h-1.5 w-1.5 rounded-full", on ? "bg-primary-foreground" : "bg-destructive")} />`}
+                    ${ni > 0 && html`<span aria-hidden="true" className=${cn("flag", on ? "text-primary-foreground" : "text-warning")}><${Icon} n="flag" size=${12} sw=${2.6} /></span>`}
+                  </button>`;
+                })}
+              </div>
+            </div>
+            <${Button} id="nextDay" variant="ghost" size="icon-sm" className="shrink-0 rounded-full" aria-label="다음 날짜" disabled=${dates.indexOf(day) >= dates.length - 1} onClick=${() => setSel(dates[dates.indexOf(day) + 1])}><${Icon} n="chevron" size=${18} sw=${2.4} /><//>
+            ${day !== t && html`<${Button} id="toToday" variant="secondary" size="sm" className="shrink-0 rounded-full" onClick=${() => goDay(t)}>오늘<//>`}
+          </div>`}
+        </header>
+        <main id="main" tabIndex="-1" className="grid grid-cols-1 gap-5 outline-none">
+        ${!online && html`<div id="offline" role="status" className="flex items-center gap-2.5 rounded-2xl bg-card px-4 py-3 text-sm font-medium"><${Icon} n="alert" size=${16} />오프라인입니다. 연결되면 다시 저장해 주세요.</div>`}
+        ${banner && html`<div id="banner" role="status" className="flex items-start gap-2.5 rounded-2xl bg-warning/10 px-4 py-3 text-sm font-medium text-warning"><${Icon} n="alert" size=${16} className="mt-0.5" />${banner}</div>`}
         <div id="queue" aria-live="polite" className=${queue.length ? "grid gap-2" : ""}>${queue.map((q) => html`<${QueueItem} key=${q.id} q=${q} />`)}</div>
 
         ${tab === "day" && html`
-          <div id="tab-day" className="grid grid-cols-1 gap-3">
-            ${w.type !== "휴무" && html`<${TodayStats} s=${daySt} onCollect=${() => setSheet({ type: "collect", key: Date.now() })} />`}
-            <${WorkCard} date=${day} isToday=${day === t} w=${w} trip=${trip}
-              week=${week} onDay=${(d) => setSel(d)}
-              onType=${(type) => saveDay(day, { type })} onPatch=${(patch) => { saveDay(day, patch); if (day === t) say(clockMsg(patch, w)); }}
-              onReset=${() => saveDay(day, { start: null, end: null })} onFocusLog=${focusLog} />
-            <${Fold} id="chartCard" title="일자별 수집" desc=${cRows.length ? `${cRows.length}일 · 평균 효율 ${pctStr(sumStats(cRows).eff)}` : "기록이 쌓이면 그래프가 나옵니다"} open=${chartOpen} onToggle=${setChartOpen}>
-              <div className="border-t px-3 pb-4 pt-4"><${CollectChart} rows=${cRows} sel=${day} onDay=${(d) => setSel(d)} /></div>
-            <//>
+          <div id="tab-day" className="grid grid-cols-1 gap-5">
+            <${StatusPanel} w=${w} isToday=${day === t} date=${day} onAct=${clock} onOpen=${openWork} />
+            ${day === t && html`<${Shortcuts} onFiles=${enqueue} onIssue=${() => openIssue(null)} onCollect=${() => setSheet({ type: "collect", key: Date.now() })} />`}
+            ${w.type !== "휴무" && html`<${StatCards} s=${daySt} free=${sums(list).free} lim=${lim} weekTotal=${week.reduce((a, x) => a + (x.m || 0), 0)} std=${w.std}
+              onCollect=${() => setSheet({ type: "collect", key: Date.now() })} onChart=${() => setSheet({ type: "chart", key: Date.now() })}
+              onIssues=${() => goTab("act")} onMoney=${() => goTab("money")} onWork=${openWork} />`}
+            <${Recent} receipts=${list} issues=${dayIssues} fresh=${fresh} onReceipt=${(r) => openReceipt(r)} onIssue=${openIssue} onAll=${() => goTab("act")} />
+          </div>`}
+
+        ${tab === "act" && html`
+          <div id="tab-act" className="grid grid-cols-1 gap-3">
             <${DayTimeline} receipts=${list} issues=${dayIssues} carried=${carried} fresh=${fresh} onReceipt=${(r) => openReceipt(r)} onIssue=${openIssue} />
             <${WorkLog} key=${day} w=${w} onSave=${(patch) => saveDay(day, patch)} mic=${caps.dict ? mic : null} micOn=${micOn} open=${logOpen} setOpen=${setLogOpen}
-              onReport=${() => { setRMode("daily"); setTab("report"); window.scrollTo({ top: 0 }); }} />
+              onReport=${() => { setRMode("daily"); goTab("report"); }} />
+            <${Fold} id="chartCard" title="일자별 수집" desc=${cRows.length ? `${cRows.length}일 · 평균 효율 ${pctStr(sumStats(cRows).eff)}` : "기록이 쌓이면 그래프가 나옵니다"} open=${chartOpen} onToggle=${setChartOpen}>
+              <div className="px-3 pb-4 pt-1"><${CollectChart} rows=${cRows} sel=${day} onDay=${(d) => setSel(d)} /></div>
+            <//>
           </div>`}
 
         ${tab === "money" && html`
@@ -2620,31 +2729,19 @@ Rules:
             <${Segmented} id="rMode" className="flex" label="보고 종류" value=${rMode === "daily" ? "일일 보고" : "출장 전체"} options=${["일일 보고", "출장 전체"]}
               onChange=${(v) => setRMode(v === "일일 보고" ? "daily" : "trip")} />
             ${rMode === "daily" ? html`<${DailyReport} date=${day} w=${w} text=${dailyText(day, w, list, dayIssues, trip, daySt)} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)} ctx=${ctx} saved=${reports.get("d-" + day)}
-              onEdit=${() => { setTab("day"); setTimeout(focusLog, 50); }} />` : html`<${ReportView} st=${st} trip=${trip} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)}
-              downloads=${caps.downloads ? R.downloads : null} onDay=${(d) => { setSel(d); setTab("day"); window.scrollTo({ top: 0 }); }} onIssue=${openIssue} onSearch=${() => setSheet({ type: "search", key: Date.now(), scope: "이슈" })} ctx=${ctx} savedTrip=${reports.get("trip")} sel=${day} />`}
+              onEdit=${() => { goTab("act"); setTimeout(focusLog, 50); }} />` : html`<${ReportView} st=${st} trip=${trip} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)}
+              downloads=${caps.downloads ? R.downloads : null} onDay=${(d) => { setSel(d); goTab("day"); }} onIssue=${openIssue} onSearch=${() => setSheet({ type: "search", key: Date.now(), scope: "이슈" })} ctx=${ctx} savedTrip=${reports.get("trip")} sel=${day} />`}
           </div>`}
         </main>
       </div>
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">${toast ? toast.text : ""}</div>
 
-      <nav id="tabs" aria-label="주요 메뉴" className="nav fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur-md">
-        <div className="mx-auto grid h-[4.5rem] max-w-xl grid-cols-5 items-center px-2">
-          ${[["day", "하루", "home"], ["money", "경비", "wallet"], null, ["report", "보고", "file"], ["issue", "이슈", "alert"]].map((it, i) => {
-            if (!it) return html`<div key="add" className="flex justify-center">
-              <button id="addBtn" type="button" aria-label="기록하기: 영수증·이슈·출퇴근" aria-haspopup="dialog" onClick=${() => setSheet({ type: "quick", key: Date.now() })}
-                className="relative grid h-14 w-14 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg ring-4 ring-background transition-transform active:scale-95">
-                <${Icon} n="plus" size=${24} sw=${2.4} />
-                ${queue.some((q) => q.kind === "busy") && html`<span className="absolute h-14 w-14 animate-ping rounded-2xl bg-brand/30" />`}
-              </button></div>`;
-            const [k, label, icon] = it;
-            if (k === "issue") return html`<button key=${k} id="issueTab" type="button" aria-label="이슈 남기기" aria-haspopup="dialog" onClick=${() => openIssue(null)}
-              className="flex h-full flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium text-muted-foreground active:text-foreground">
-              <${Icon} n=${icon} size=${22} className="text-warning" />${label}</button>`;
-            return html`<button key=${k} type="button" data-tab=${k} aria-current=${tab === k ? "page" : undefined} onClick=${() => { if (tab === k) window.scrollTo({ top: 0, behavior: "smooth" }); setTab(k); }}
-              className=${cn("relative flex h-full flex-col items-center justify-center gap-0.5 rounded-lg text-xs transition-colors", tab === k ? "font-bold text-primary" : "font-medium text-muted-foreground")}>
-              ${tab === k && html`<span aria-hidden="true" className="absolute top-0 h-[3px] w-8 rounded-b-full bg-primary" />`}
-              <${Icon} n=${icon} size=${22} sw=${tab === k ? 2.4 : 1.8} />${label}</button>`;
-          })}
+      <nav id="tabs" aria-label="주요 메뉴" className="nav fixed inset-x-0 bottom-0 z-40 bg-background/95 shadow-[0_-1px_0_hsl(var(--border)),0_-4px_16px_rgb(0_0_0/0.06)]">
+        <div className="mx-auto grid h-16 max-w-xl grid-cols-4 items-center px-2">
+          ${[["day", "오늘", "home"], ["act", "활동", "list"], ["money", "경비", "wallet"], ["report", "보고", "file"]].map(([k, label, icon]) => html`
+            <button key=${k} type="button" data-tab=${k} aria-current=${tab === k ? "page" : undefined} onClick=${() => { if (tab === k) window.scrollTo({ top: 0, behavior: "smooth" }); setTab(k); }}
+              className=${cn("flex h-full flex-col items-center justify-center gap-1 rounded-lg text-xs transition-colors", tab === k ? "font-bold text-foreground" : "font-medium text-muted-foreground")}>
+              <${Icon} n=${icon} size=${22} sw=${tab === k ? 2.5 : 1.8} />${label}</button>`)}
         </div>
       </nav>
 
@@ -2659,10 +2756,19 @@ Rules:
       ${sheet?.type === "trips" && html`<${TripsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "settings" && html`<${SettingsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "help" && html`<${HelpSheet} key=${sheet.key} onClose=${closeSheet} />`}
+      ${sheet?.type === "work" && html`<${Sheet} key=${sheet.key} id="workSheet" title=${day === t ? "오늘 근무 기록" : `${short(day)} 근무 기록`} desc="출근·휴게·퇴근을 눌러 고칩니다" onClose=${closeSheet}>
+        <div className="-mx-5 -mt-1"><${WorkCard} inSheet date=${day} isToday=${day === t} w=${w} trip=${trip} week=${week} onDay=${(d) => setSel(d)}
+          onType=${(type) => saveDay(day, { type })} onPatch=${(patch) => { saveDay(day, patch); if (day === t) say(clockMsg(patch, w)); }}
+          onReset=${() => saveDay(day, { start: null, end: null })} onFocusLog=${() => { closeSheet(); goTab("act"); setTimeout(focusLog, 80); }} /></div>
+      <//>`}
+      ${sheet?.type === "chart" && html`<${Sheet} key=${sheet.key} id="chartSheet" title="수집과 효율" desc=${cRows.length ? `${cRows.length}일 · 평균 효율 ${pctStr(sumStats(cRows).eff)} · 막대를 누르면 그날로` : "기록이 쌓이면 그래프가 나옵니다"} onClose=${closeSheet}>
+        <${CollectChart} id="collectChart" rows=${cRows} sel=${day} onDay=${(d) => { setSel(d); }} />
+        <div className="pb-3 text-xs text-muted-foreground">효율 = 수집 ÷ 순수 업무 · 순수 업무 = 근무 − 휴게 − 작업이 멈춘 이슈 시간</div>
+      <//>`}
       ${sheet?.type === "collect" && html`<${DurationSheet} key=${sheet.key} date=${day} value=${days.get(day)?.collect ?? null} pure=${daySt.pure}
         onSave=${(v) => { saveDay(day, { collect: v }); say(v == null ? "수집 시간을 지웠습니다" : `수집 ${hm(v)} 기록했습니다${daySt.pure ? ` · 효율 ${pctStr(v / daySt.pure)}` : ""}`); }} onClose=${closeSheet} />`}
       ${sheet?.type === "search" && html`<${SearchSheet} key=${sheet.key} init=${sheet} ctx=${ctx} receipts=${receipts} issues=${issues} days=${days} onClose=${closeSheet}
-        onDay=${(d) => { setSel(d); setTab("day"); window.scrollTo({ top: 0 }); }} />`}
+        onDay=${(d) => { setSel(d); goTab("act"); }} />`}
     <//>`;
   }
 
