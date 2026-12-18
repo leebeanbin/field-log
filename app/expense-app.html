@@ -255,6 +255,39 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     return { type, start, end, startAuto: !hs && !!start, endAuto: !he && !!end, canReset, overnight, worked, over, std,
       breaks, onBreak, breakRec, breakUsed, breakDefault, state, log: d.log || "", plan: d.plan || "" };
   }
+  // ---------- collection efficiency ----------
+  // 이슈 시간: minutes of the day's work span covered by at least one work-stopping issue (overlapping issues counted once;
+  // an open issue runs to now; an old issue without an end time is left out because its length is unknown).
+  const at = (d, t) => Date.parse(`${d}T${t}`);
+  function issueMinutes(d, w, issues) {
+    if (!w.start) return 0;
+    const S = at(d, w.start);
+    const E = w.end ? at(d, w.end) + (w.overnight ? 864e5 : 0) : d === todayStr() ? Date.now() : NaN;
+    if (!(E > S)) return 0;
+    const iv = [];
+    for (const x of issues) {
+      if (!x.time || x.blocking === false) continue;
+      const a = at(x.date, x.time), b = x.endTime ? at(x.endDate || x.date, x.endTime) : issueSpan(x).open ? Date.now() : NaN;
+      const lo = Math.max(a, S), hi = Math.min(b, E);
+      if (hi > lo) iv.push([lo, hi]);
+    }
+    iv.sort((p, q) => p[0] - q[0]);
+    let sum = 0, cs = -Infinity, ce = -Infinity;
+    for (const [a, b] of iv) { if (a > ce) { if (ce > cs) sum += ce - cs; cs = a; ce = b; } else ce = Math.max(ce, b); }
+    if (ce > cs) sum += ce - cs;
+    return Math.round(sum / 60000);
+  }
+  // One day's numbers: 근무 (after breaks; live today), 이슈, 순수 업무 = 근무 − 이슈, 수집 (typed total), 효율 = 수집 ÷ 순수 업무.
+  function dayStats(d, w, issues, collect) {
+    const live = d === todayStr() && (w.state === "working" || w.state === "break");
+    const work = w.worked ?? (live ? liveWork(w) : null);
+    const issue = work != null ? Math.min(work, issueMinutes(d, w, issues)) : 0;
+    const pure = work != null ? Math.max(0, work - issue) : null;
+    const c = Number.isFinite(collect) ? collect : null;
+    return { d, work, issue, pure, collect: c, eff: c != null && pure ? c / pure : null, live };
+  }
+  const pctStr = (r) => (r == null ? "—" : Math.round(r * 100) + "%");
+
   // Toast text for an attendance change.
   function clockMsg(p, w) {
     if (p.end) return `퇴근 ${p.end} 기록했습니다`;
@@ -324,7 +357,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   };
 
   // One day's report in a fixed shape: hours → work done → issues (with follow-ups) → tomorrow → spend.
-  function dailyText(date, w, list, di, trip) {
+  function dailyText(date, w, list, di, trip, cs) {
     const { free, trans } = sums(list);
     const L = [`[일일 보고] ${dayLabel(date)} · ${trip.name || "출장"} · ${trip.people}명`];
     if (w.type === "휴무") L.push("■ 근무: 휴무");
@@ -332,6 +365,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     else L.push(`■ 근무: ${w.type}${w.start ? ` ${w.start}–${w.end || "진행 중"}` : ""}`);
     const done = lines(w.log), plan = lines(w.plan);
     L.push("", "■ 오늘 한 일", ...(done.length ? done.map((x) => "- " + x) : ["- (기록 없음)"]));
+    if (cs && cs.work != null) L.push("", `■ 수집: ${cs.collect != null ? hm(cs.collect) : "(입력 안 함)"} · 순수 업무 ${hm(cs.pure)} (근무 ${hm(cs.work)} − 이슈 ${hm(cs.issue)}) · 효율 ${pctStr(cs.eff)}`);
     L.push("", `■ 이슈 ${di.length ? di.length + "건" : "없음"}`, ...di.flatMap((x) => issueLines(x, false)));
     if (plan.length) L.push("", "■ 내일 할 일", ...plan.map((x) => "- " + x));
     L.push("", `■ 경비: ${limitLabel()} ${money(free)}${limitOf(trip) ? ` / 팀 한도 ${money(limitOf(trip))}` : ""} · ${costLabel()} 실비 ${money(trans)}${homeOf(trip, free + trans) ? ` (≈ ${homeOf(trip, free + trans)})` : ""}`);
@@ -350,10 +384,15 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     if (st.payers.length) L.push(`- 결제자별: ${st.payers.map(([k, c]) => `${k || "미지정"} ${money(c)}`).join(" · ")}`);
     const openN = st.rows.flatMap((r) => r.di).filter((x) => issueSpan(x).open).length;
     L.push(`- 이슈 ${st.issueCount ? `${st.issueCount}건 (해결 ${st.issueCount - openN} · 진행 중 ${openN})` : "없음"}`);
+    if (st.cRows?.length) {
+      const c = sumStats(st.cRows);
+      L.push(`- 수집 ${hm(c.collect)} (입력 ${c.days}일) · 순수 업무 ${hm(c.pure)} · 이슈로 멈춘 시간 ${hm(c.issue)} · 평균 효율 ${pctStr(c.eff)}`);
+    }
     L.push("", "[날짜별]");
     for (const { d, w, s } of st.rows) {
       const work = w.type === "휴무" ? "휴무" : w.worked != null ? `${w.type} ${w.start}–${w.end} (${hm(w.worked)}${w.over ? ", 초과 " + hm(w.over) : ""})` : w.type;
-      L.push(`${short(d)} ${work} · ${limitLabel()} ${money(s.free)} · 실비 ${money(s.trans)}`);
+      const c = st.cRows?.find((r) => r.d === d);
+      L.push(`${short(d)} ${work} · ${limitLabel()} ${money(s.free)} · 실비 ${money(s.trans)}${c && c.collect != null ? ` · 수집 ${hm(c.collect)} (효율 ${pctStr(c.eff)})` : ""}`);
       for (const x of lines(w.log)) L.push(`  - ${x}`);
     }
     const all = st.rows.flatMap((r) => r.di);
@@ -535,7 +574,7 @@ Rules:
   // ---------- design rules (every screen uses only these pieces) ----------
   // Surface   page → Card (16px radius, hairline border, no shadow). A card = header row + blocks split by hairlines.
   // Action    primary = filled ink-blue, at most one per card · secondary = tinted · ghost = text · danger = tinted red.
-  //           44px tall everywhere, 48px in sheet footers.
+  //           40px tall (36px small), 44px in sheet footers; never under 32px.
   // Choice    segments, chips, date tabs: the chosen one is always filled ink-blue with white bold text.
   // List      ListRow — leading mark, title + one meta line, trailing figure, chevron when it opens something.
   // Label     Eyebrow — small bold muted text above a group.  Status — Badge pill with an icon, never color alone.
@@ -550,7 +589,7 @@ Rules:
     warning: "bg-warning/10 text-warning hover:bg-warning/15",
     link: "text-brand underline underline-offset-4",
   };
-  const BTN_S = { default: "h-11 px-4", sm: "h-11 px-3.5", xs: "h-10 px-3", lg: "h-12 px-5 text-base", icon: "h-11 w-11", "icon-sm": "h-11 w-11", none: "min-h-11" };
+  const BTN_S = { default: "h-10 px-4", sm: "h-9 px-3", xs: "h-8 px-2.5 text-xs", lg: "h-11 px-5", icon: "h-10 w-10", "icon-sm": "h-9 w-9", none: "min-h-9" };
   const Button = forwardRef(({ variant = "default", size = "default", className, children, ...p }, ref) =>
     html`<button ref=${ref} type="button" ...${p} className=${cn(BTN_BASE, BTN_V[variant], BTN_S[size], className)}>${children}</button>`);
 
@@ -581,7 +620,7 @@ Rules:
     </span>`;
 
   const FIELD = "flex w-full min-w-0 rounded-lg border border-input bg-background px-3.5 text-base transition-colors placeholder:text-muted-foreground disabled:opacity-50 aria-[invalid=true]:border-2 aria-[invalid=true]:border-destructive";
-  const Input = forwardRef(({ className, ...p }, ref) => html`<input ref=${ref} ...${p} className=${cn(FIELD, "h-12 py-1", className)} />`);
+  const Input = forwardRef(({ className, ...p }, ref) => html`<input ref=${ref} ...${p} className=${cn(FIELD, "h-11 py-1", className)} />`);
   const Textarea = forwardRef(({ className, ...p }, ref) => html`<textarea ref=${ref} ...${p} className=${cn(FIELD, "min-h-[76px] py-2.5 leading-relaxed resize-none", className)} />`);
   const Field = ({ label, htmlFor, className, children, req }) => html`<div className=${cn("grid min-w-0 gap-1.5", className)}><label htmlFor=${htmlFor} className="text-sm font-semibold">${label}${req && html` <span className="font-medium text-destructive">(필수)</span>`}</label>${children}</div>`;
 
@@ -596,13 +635,13 @@ Rules:
     <div id=${id} role="group" aria-label=${label} className=${cn("inline-flex items-center gap-1 rounded-xl bg-secondary p-1", className)}>
       ${options.map((o) => html`<button key=${o} type="button" aria-pressed=${value === o} data-v=${o} onClick=${() => onChange(o)}
         className=${cn("inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-lg px-3 text-sm transition-colors",
-          size === "sm" ? "h-10" : "h-11", value === o ? CHOSEN : "font-medium text-secondary-foreground hover:bg-background")}>${o}</button>`)}
+          size === "sm" ? "h-8" : "h-9", value === o ? CHOSEN : "font-medium text-secondary-foreground hover:bg-background")}>${o}</button>`)}
     </div>`;
 
   const Chips = ({ id, label, value, options, onChange, color, multi }) => html`
     <div id=${id} role="group" aria-label=${label} className="flex flex-wrap gap-2">
       ${options.map((k) => { const on = multi ? value.includes(k) : value === k; return html`<button key=${k} type="button" aria-pressed=${on} data-v=${k} onClick=${() => onChange(multi ? k : on ? "" : k)}
-        className=${cn("inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm transition-colors", on ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent")}>
+        className=${cn("inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm transition-colors", on ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent")}>
         ${on ? html`<${Icon} n="check" size=${15} sw=${2.6} />` : color && html`<span className="h-2.5 w-2.5 rounded-full" style=${{ background: color(k) }} />`}${k}</button>`; })}
     </div>`;
 
@@ -621,7 +660,7 @@ Rules:
     </span>
     ${value != null && html`<span className="shrink-0 text-right"><span className="block text-sm font-semibold tabular-nums">${value}</span>${valueSub && html`<span className="block text-xs text-muted-foreground">${valueSub}</span>`}</span>`}
     ${chevron !== false && html`<${Icon} n="chevron" size=${16} className="text-muted-foreground" />`}`;
-  const ROW = "flex min-h-[3.75rem] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-accent/70 active:bg-accent disabled:opacity-50";
+  const ROW = "flex min-h-[3.5rem] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-accent/70 active:bg-accent disabled:opacity-50";
   const ListRow = ({ className, onClick, id, disabled, label, ...b }) => html`
     <button type="button" id=${id} disabled=${disabled} aria-label=${label} onClick=${onClick} className=${cn(ROW, className)}><${RowBody} ...${b} /></button>`;
   const List = ({ id, children, className }) => html`<ul id=${id} className=${cn("divide-y border-t", className)}>${children}</ul>`;
@@ -784,7 +823,7 @@ Rules:
     const hh = pad2(Math.floor(t / 60)), mm = pad2(t % 60), cur = hh + ":" + mm;
     const nudge = (d) => setT((x) => wrap(x + d));
     const chip = (label, onClick, on, aria) => html`<button key=${aria || label} type="button" aria-label=${aria} aria-pressed=${on == null ? undefined : on} onClick=${onClick}
-      className=${cn("inline-flex h-11 items-center justify-center rounded-full px-4 text-sm tabular-nums transition-colors", on ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent")}>${label}</button>`;
+      className=${cn("inline-flex h-9 items-center justify-center rounded-full px-3.5 text-sm tabular-nums transition-colors", on ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent")}>${label}</button>`;
     const n = nowHM();
     return ReactDOM.createPortal(html`
       <${Sheet} id="timeSheet" onClose=${onClose} title=${title} desc=${desc}
@@ -801,7 +840,7 @@ Rules:
           <${Eyebrow}>조금씩 옮기기<//>
           <div className="grid grid-cols-6 gap-1.5">
             ${[-30, -15, -5, 5, 15, 30].map((d) => html`<button key=${d} type="button" aria-label=${`${Math.abs(d)}분 ${d < 0 ? "앞으로" : "뒤로"}`} onClick=${() => nudge(d)}
-              className="h-11 rounded-lg bg-secondary text-sm font-semibold tabular-nums text-secondary-foreground hover:bg-accent">${d > 0 ? "+" : "−"}${Math.abs(d)}</button>`)}
+              className="h-10 rounded-lg bg-secondary text-sm font-semibold tabular-nums text-secondary-foreground hover:bg-accent">${d > 0 ? "+" : "−"}${Math.abs(d)}</button>`)}
           </div>
         </div>
         <div className="grid gap-2 pb-1">
@@ -819,7 +858,7 @@ Rules:
     return html`
       <button id=${id} type="button" aria-haspopup="dialog" aria-label=${`${label} ${value || "선택 안 함"}. 눌러서 바꾸기`} onClick=${() => setOpen(true)}
         aria-invalid=${invalid ? "true" : undefined} aria-describedby=${invalid ? describedBy : undefined}
-        className=${cn(FIELD, "h-12 items-center justify-between text-left tabular-nums hover:bg-accent/60")}>
+        className=${cn(FIELD, "h-11 items-center justify-between text-left tabular-nums hover:bg-accent/60")}>
         <span className=${value ? "" : "font-sans text-muted-foreground"}>${value || "시각 선택"}</span><${Icon} n="clock" size=${18} className="text-muted-foreground" />
       </button>
       ${open && html`<${TimeSheet} title=${label} value=${value} presets=${presets} allowClear onSave=${(v) => onChange(v || "")} onClose=${() => setOpen(false)} />`}`;
@@ -1003,14 +1042,14 @@ Rules:
 
           ${w.state !== "휴무" && w.start && html`<${DayBar} w=${w} nowM=${nowM} />`}
 
-          ${isToday && w.state === "before" && html`<${Button} id="startNow" size="lg" className="h-14 w-full text-lg" onClick=${act.start}><${Icon} n="clock" size=${20} />출근하기<//>`}
+          ${isToday && w.state === "before" && html`<${Button} id="startNow" size="lg" className="h-12 w-full text-base" onClick=${act.start}><${Icon} n="clock" size=${20} />출근하기<//>`}
           ${isToday && w.state === "working" && html`<div className="grid grid-cols-[2fr_3fr] gap-2">
-            <${Button} id="breakNow" variant="secondary" size="lg" className="h-14" onClick=${act.breakStart}><${Icon} n="pause" size=${18} />휴게 시작<//>
-            <${Button} id="endNow" size="lg" className="h-14 text-lg" onClick=${act.end}><${Icon} n="home" size=${20} />퇴근하기<//>
+            <${Button} id="breakNow" variant="secondary" size="lg" className="h-12" onClick=${act.breakStart}><${Icon} n="pause" size=${18} />휴게 시작<//>
+            <${Button} id="endNow" size="lg" className="h-12 text-base" onClick=${act.end}><${Icon} n="home" size=${20} />퇴근하기<//>
           </div>`}
           ${isToday && w.state === "break" && html`<div className="grid grid-cols-[3fr_2fr] gap-2">
-            <${Button} id="breakEndNow" size="lg" className="h-14 text-lg" onClick=${act.breakEnd}><${Icon} n="clock" size=${20} />휴게 끝내기<//>
-            <${Button} id="endNow" variant="secondary" size="lg" className="h-14" onClick=${act.end}><${Icon} n="home" size=${18} />퇴근하기<//>
+            <${Button} id="breakEndNow" size="lg" className="h-12 text-base" onClick=${act.breakEnd}><${Icon} n="clock" size=${20} />휴게 끝내기<//>
+            <${Button} id="endNow" variant="secondary" size="lg" className="h-12" onClick=${act.end}><${Icon} n="home" size=${18} />퇴근하기<//>
           </div>`}
         </div>
 
@@ -1232,6 +1271,166 @@ Rules:
   const HANGUL = /[가-힣]/;
   const Stat = ({ label, value, tone, id, sub }) => html`<div className="min-w-0"><${Eyebrow}>${label}<//><p id=${id} className=${cn("mt-0.5 text-xl font-bold tabular-nums tracking-tight", HANGUL.test(value) && "font-sans", tone)}>${value}</p>${sub && html`<p className="text-xs text-muted-foreground">${sub}</p>`}</div>`;
 
+  // ---------- data collection ----------
+  // 하루 수집 시간(총합) 입력: hours and minutes, steppers, nudges, and presets including "순수 업무만큼".
+  function DurationSheet({ date, value, pure, onSave, onClose }) {
+    const [m, setM] = useState(value ?? 0);
+    const max = 23 * 60 + 59, clamp = (x) => Math.max(0, Math.min(max, x));
+    const hh = pad2(Math.floor(m / 60)), mm = pad2(m % 60);
+    const chip = (label, v, aria) => html`<button key=${aria || label} type="button" aria-label=${aria} aria-pressed=${m === v} onClick=${() => setM(v)}
+      className=${cn("inline-flex h-9 items-center rounded-full px-3.5 text-sm transition-colors", m === v ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent")}>${label}</button>`;
+    return ReactDOM.createPortal(html`
+      <${Sheet} id="collectSheet" onClose=${onClose} title="수집 시간" desc=${`${dayLabel(date)} · 이날 데이터를 수집한 시간의 합계`}
+        footer=${html`<${SheetFoot} onCancel=${onClose}
+          danger=${value != null && html`<${Button} id="cClear" variant="destructive-outline" size="lg" onClick=${() => { onSave(null); onClose(); }}>지우기<//>`}
+          primary=${html`<${Button} id="cOk" size="lg" className="min-w-[7rem]" onClick=${() => { onSave(m); onClose(); }}>${hm(m)} 저장<//>`} />`}>
+        <div className="flex items-end justify-center gap-2" role="group" aria-label=${"수집 시간 " + hm(m)}>
+          <${TimeUnit} id="cHour" label="시간" value=${hh} max=${23} onType=${(v) => setM((x) => clamp(v * 60 + (x % 60)))} onStep=${(d) => setM((x) => clamp(x + d * 60))} />
+          <span aria-hidden="true" className="pb-[4.6rem] text-sm font-semibold text-muted-foreground">시간</span>
+          <${TimeUnit} id="cMin" label="분" value=${mm} max=${59} onType=${(v) => setM((x) => clamp(Math.floor(x / 60) * 60 + v))} onStep=${(d) => setM((x) => clamp(x + d))} />
+          <span aria-hidden="true" className="pb-[4.6rem] text-sm font-semibold text-muted-foreground">분</span>
+        </div>
+        <div className="grid gap-2">
+          <${Eyebrow}>조금씩 옮기기<//>
+          <div className="grid grid-cols-4 gap-1.5">
+            ${[-30, -10, 10, 30].map((d) => html`<button key=${d} type="button" aria-label=${`${Math.abs(d)}분 ${d < 0 ? "빼기" : "더하기"}`} onClick=${() => setM((x) => clamp(x + d))}
+              className="h-10 rounded-lg bg-secondary text-sm font-semibold tabular-nums text-secondary-foreground hover:bg-accent">${d > 0 ? "+" : "−"}${Math.abs(d)}분</button>`)}
+          </div>
+        </div>
+        <div className="grid gap-2 pb-1">
+          <${Eyebrow}>빠른 선택<//>
+          <div className="flex flex-wrap gap-2">
+            ${pure > 0 && chip(html`순수 업무만큼 <span className="ml-1 tabular-nums">${hmShort(pure)}</span>`, pure, "순수 업무 시간만큼 " + hm(pure))}
+            ${[1, 2, 3, 4, 5, 6, 7, 8].map((h) => chip(h + "시간", h * 60))}
+          </div>
+        </div>
+      <//>`, document.body);
+  }
+
+  // Today at a glance: 수집 · 효율 · 이슈, with the arithmetic spelled out underneath.
+  function TodayStats({ s, onCollect }) {
+    const tile = "flex min-w-0 flex-col items-start rounded-2xl border bg-card px-3.5 py-3 text-left";
+    const effTone = s.eff == null ? "" : s.eff >= 0.7 ? "text-success" : s.eff >= 0.4 ? "text-warning" : "text-destructive";
+    return html`
+      <section aria-labelledby="kpiT" className="grid gap-2">
+        <h2 id="kpiT" className="sr-only">오늘 지표</h2>
+        <div className="grid grid-cols-3 gap-2">
+          <button id="kCollect" type="button" aria-haspopup="dialog" onClick=${onCollect}
+            aria-label=${`수집 ${s.collect != null ? hm(s.collect) : "아직 입력 안 함"}. 눌러서 입력`} className=${cn(tile, "transition-colors hover:bg-accent/60")}>
+            <span className="flex w-full items-center justify-between"><${Eyebrow}>수집<//><${Icon} n="pen" size=${13} className="text-muted-foreground" /></span>
+            <span className=${cn("mt-1 text-2xl font-bold leading-none tabular-nums", s.collect == null && "text-muted-foreground")}>${s.collect != null ? hmShort(s.collect) : "–:––"}</span>
+            <span className="mt-1.5 text-xs text-muted-foreground">${s.collect != null ? "하루 합계" : "눌러서 입력"}</span>
+          </button>
+          <div className=${tile} aria-label=${`효율 ${pctStr(s.eff)}`}>
+            <${Eyebrow}>효율<//>
+            <span id="kEff" className=${cn("mt-1 text-2xl font-bold leading-none tabular-nums", effTone || "text-muted-foreground")}>${pctStr(s.eff)}</span>
+            <span aria-hidden="true" className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary"><span className=${cn("block h-full rounded-full", s.eff >= 0.7 ? "bg-success" : s.eff >= 0.4 ? "bg-warning" : "bg-destructive")} style=${{ width: Math.min(100, (s.eff || 0) * 100) + "%" }} /></span>
+          </div>
+          <div className=${tile} aria-label=${`이슈로 멈춘 시간 ${hm(s.issue)}`}>
+            <${Eyebrow}>이슈<//>
+            <span id="kIssue" className=${cn("mt-1 text-2xl font-bold leading-none tabular-nums", s.issue ? "text-warning" : "text-muted-foreground")}>${hmShort(s.issue)}</span>
+            <span className="mt-1.5 text-xs text-muted-foreground">${s.work ? `근무의 ${Math.round((s.issue / s.work) * 100)}%` : "근무 기록 없음"}</span>
+          </div>
+        </div>
+        <p id="kFormula" className="px-1 text-xs text-muted-foreground">
+          ${s.work != null ? html`근무 <b className="font-semibold text-foreground tabular-nums">${hmShort(s.work)}</b> − 이슈 <b className="font-semibold text-foreground tabular-nums">${hmShort(s.issue)}</b> = 순수 업무 <b className="font-semibold text-foreground tabular-nums">${hmShort(s.pure)}</b>${s.live ? " (진행 중)" : ""} · 효율 = 수집 ÷ 순수 업무` : "출근을 기록하면 순수 업무 시간과 효율이 계산됩니다."}
+        </p>
+      </section>`;
+  }
+
+  // Day-by-day bars: each bar is the day's work — 수집 (solid), the rest of 순수 업무 (light), 이슈 (hatched amber) —
+  // with the day's efficiency on top. Drawn to one scale; the axis marks every 2 or 4 hours.
+  function CollectChart({ rows, sel, onDay, id = "collectChart" }) {
+    if (!rows.length) return html`<${Empty}>근무나 수집 시간을 기록하면 일자별 그래프가 나옵니다.<//>`;
+    const top = Math.max(8 * 60, ...rows.map((r) => Math.max(r.work || 0, r.collect || 0)));
+    const step = top > 12 * 60 ? 240 : 120, max = Math.ceil(top / step) * step;
+    const ticks = Array.from({ length: max / step + 1 }, (_, i) => i * step);
+    const H = 160, y = (m) => (m / max) * 100;
+    return html`
+      <div className="grid gap-3">
+        <div className="no-swipe flex overflow-x-auto pb-1" id=${id}>
+          <div className="relative w-9 shrink-0" style=${{ height: H + "px" }} aria-hidden="true">
+            ${ticks.map((t) => html`<span key=${t} className="absolute right-1.5 -translate-y-1/2 text-[0.6875rem] tabular-nums text-muted-foreground" style=${{ bottom: `calc(${y(t)}% - 0.5em)` }}>${t / 60}h</span>`)}
+          </div>
+          <ol className="relative flex min-w-0 flex-1 gap-1.5" aria-label="일자별 수집 시간과 효율">
+            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0" style=${{ height: H + "px" }}>
+              ${ticks.map((t) => html`<span key=${t} className=${cn("absolute inset-x-0 border-t", t ? "border-dashed border-border" : "border-input")} style=${{ bottom: y(t) + "%" }} />`)}
+            </span>
+            ${rows.map((r) => {
+              const c = Math.min(r.collect || 0, r.pure ?? r.collect ?? 0), rest = Math.max(0, (r.pure || 0) - c), extra = Math.max(0, (r.collect || 0) - (r.pure || 0));
+              const p = parts(r.d), on = r.d === sel;
+              return html`<li key=${r.d} className="flex min-w-[2.75rem] flex-1 flex-col items-center">
+                <button type="button" onClick=${() => onDay?.(r.d)} aria-pressed=${on}
+                  aria-label=${`${dayLabel(r.d)}: 근무 ${hm(r.work)}, 이슈 ${hm(r.issue)}, 순수 업무 ${hm(r.pure)}, 수집 ${r.collect != null ? hm(r.collect) : "입력 안 함"}, 효율 ${pctStr(r.eff)}`}
+                  className=${cn("group flex w-full flex-col items-center rounded-lg pt-0.5 transition-colors", on ? "bg-secondary" : "hover:bg-accent/60")}>
+                  <span className="relative flex w-full justify-center" style=${{ height: H + "px" }}>
+                    <span className="absolute bottom-0 flex w-5 flex-col-reverse overflow-hidden rounded-t-md" style=${{ height: y((r.work || 0) + extra) + "%" }}>
+                      <span className="w-full bg-brand" style=${{ height: (((c + extra) / ((r.work || 0) + extra || 1)) * 100) + "%" }} />
+                      <span className="w-full bg-brand/20" style=${{ height: ((rest / ((r.work || 0) + extra || 1)) * 100) + "%" }} />
+                      <span className="stripes w-full bg-warning" style=${{ height: (((r.issue || 0) / ((r.work || 0) + extra || 1)) * 100) + "%" }} />
+                    </span>
+                    <span className="absolute w-full text-center text-[0.6875rem] font-bold tabular-nums" style=${{ bottom: `calc(${y((r.work || 0) + extra)}% + 4px)` }}>${r.eff != null ? pctStr(r.eff) : ""}</span>
+                  </span>
+                  <span className=${cn("mt-1.5 text-xs tabular-nums", on ? "font-bold" : "font-medium text-muted-foreground")}>${p.m}/${p.dd}</span>
+                  <span className="text-[0.6875rem] text-muted-foreground">${r.d === todayStr() ? "오늘" : p.wd}</span>
+                </button>
+              </li>`; })}
+          </ol>
+        </div>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 pl-9 text-xs text-muted-foreground" aria-hidden="true">
+          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-brand" />수집</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-brand/20" />그 밖의 순수 업무</span>
+          <span className="inline-flex items-center gap-1.5"><span className="stripes h-2.5 w-2.5 rounded-sm bg-warning" />이슈</span>
+          <span>막대 위 % = 효율</span>
+        </div>
+      </div>`;
+  }
+
+  const sumStats = (rows) => {
+    const t = rows.reduce((a, r) => ({ work: a.work + (r.work || 0), issue: a.issue + (r.issue || 0), pure: a.pure + (r.pure || 0),
+      collect: a.collect + (r.collect || 0), cPure: a.cPure + (r.collect != null ? r.pure || 0 : 0), days: a.days + (r.collect != null ? 1 : 0) }),
+      { work: 0, issue: 0, pure: 0, collect: 0, cPure: 0, days: 0 });
+    return { ...t, eff: t.cPure ? t.collect / t.cPure : null };
+  };
+
+  // Trip-wide collection numbers for the report tab.
+  function CollectCard({ rows, sel, onDay }) {
+    const t = sumStats(rows);
+    const Big = ({ label, value, sub, tone, id }) => html`<div className="min-w-0 rounded-xl bg-secondary/60 px-3.5 py-3"><${Eyebrow}>${label}<//>
+      <p id=${id} className=${cn("mt-1 text-xl font-bold tabular-nums", tone)}>${value}</p>${sub && html`<p className="text-xs text-muted-foreground">${sub}</p>`}</div>`;
+    return html`
+      <${Card} aria-labelledby="ccT" id="collectCard">
+        <${CardHeader} id="ccT" title="수집 통계" desc=${rows.length ? `${rows.length}일 · 수집 입력 ${t.days}일` : "아직 기록이 없습니다"} />
+        <div className="grid gap-4 px-4 pb-4">
+          <div className="grid grid-cols-2 gap-2">
+            <${Big} id="ccCollect" label="총 수집" value=${hmShort(t.collect)} sub=${t.days ? `하루 평균 ${hm(Math.round(t.collect / t.days))}` : "입력한 날 없음"} />
+            <${Big} id="ccEff" label="평균 효율" value=${pctStr(t.eff)} sub="수집 합 ÷ 순수 업무 합" tone=${t.eff == null ? "text-muted-foreground" : t.eff >= 0.7 ? "text-success" : "text-warning"} />
+            <${Big} id="ccPure" label="순수 업무" value=${hmShort(t.pure)} sub=${`근무 ${hmShort(t.work)} 중`} />
+            <${Big} id="ccIssue" label="이슈로 멈춘 시간" value=${hmShort(t.issue)} sub=${t.work ? `근무의 ${Math.round((t.issue / t.work) * 100)}%` : ""} tone=${t.issue ? "text-warning" : ""} />
+          </div>
+          <${CollectChart} id="ccChart" rows=${rows} sel=${sel} onDay=${onDay} />
+          <div className="no-swipe overflow-x-auto" tabIndex="0" aria-label="일자별 수집 표">
+            <table className="w-full min-w-[22rem] text-sm">
+              <caption className="sr-only">일자별 근무, 이슈, 순수 업무, 수집 시간과 효율</caption>
+              <thead><tr className="border-b text-xs text-muted-foreground">
+                ${["날짜", "근무", "이슈", "순수 업무", "수집", "효율"].map((h, i) => html`<th key=${h} scope="col" className=${cn("py-2 font-semibold", i ? "px-1.5 text-right" : "pr-2 text-left")}>${h}</th>`)}
+              </tr></thead>
+              <tbody id="ccBody">
+                ${rows.map((r) => html`<tr key=${r.d} className="border-b last:border-0">
+                  <th scope="row" className="py-2.5 pr-2 text-left font-semibold">${short(r.d)}</th>
+                  <td className="px-1.5 text-right tabular-nums">${hmShort(r.work)}</td>
+                  <td className=${cn("px-1.5 text-right tabular-nums", r.issue && "text-warning")}>${r.issue ? hmShort(r.issue) : "–"}</td>
+                  <td className="px-1.5 text-right tabular-nums">${hmShort(r.pure)}</td>
+                  <td className="px-1.5 text-right tabular-nums">${r.collect != null ? hmShort(r.collect) : "–"}</td>
+                  <td className="pl-1.5 text-right font-bold tabular-nums">${pctStr(r.eff)}</td>
+                </tr>`)}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      <//>`;
+  }
+
   // ---------- report editor ----------
   // A report is a draft the writer owns: start from the records as they are, or have Claude draft it with the writer's
   // notes (첨언), then edit freely. The draft and notes are saved per trip (reports/{id}) and survive reloads.
@@ -1348,7 +1547,7 @@ Rules:
       <//>`;
   }
 
-  function ReportView({ st, trip, onDay, onIssue, onSearch, sampleOk, sample, downloads, ctx, savedTrip }) {
+  function ReportView({ st, trip, sel, onDay, onIssue, onSearch, sampleOk, sample, downloads, ctx, savedTrip }) {
     const [ex, setEx] = useState({ busy: "", msg: ["", ""] });
     const [msg, setMsg] = useState(["", ""]);
     const [copied, setCopied] = useState(false);
@@ -1428,6 +1627,7 @@ Rules:
           <//>
         <//>
 
+        <${CollectCard} rows=${st.cRows} sel=${sel} onDay=${onDay} />
         <${AutoCard} st=${st} />
 
         <${Fold} id="rtCard" title="날짜별" desc=${tblOpen ? "줄을 누르면 그날로 이동합니다" : `${st.rows.length}일${st.over ? ` · 초과근무 ${st.rows.filter((r) => r.w.over).length}일` : ""}${st.overDays ? ` · 한도 초과 ${st.overDays}일` : ""}`} open=${tblOpen} onToggle=${setTblOpen}>
@@ -1576,6 +1776,7 @@ Rules:
     const [time, setTime] = useState(editing ? x.time || "" : init.date === todayStr() ? nowHM() : "");
     // Resolved issues carry an end (date + time); open ones have none.
     const [done, setDone] = useState(!!x.endTime || !!x.legacyDone);
+    const [blocking, setBlocking] = useState(x.blocking !== false);
     const [endDate, setEndDate] = useState(x.endTime ? x.endDate || x.date : "");
     const [endTime, setEndTime] = useState(x.endTime || "");
     const markDone = (v) => {
@@ -1611,7 +1812,7 @@ Rules:
         const now = new Date().toISOString();
         const ups = follow.trim() ? [...updates, { date: todayStr(), time: nowHM(), text: follow.trim() }] : updates;
         const keepLegacy = done && x.legacyDone && !endTime; // still no end time: leave the fields out so it stays 해결
-        const data = { date, time: time || "", ...(keepLegacy ? {} : { endDate: done ? endDate : "", endTime: done ? endTime : "" }), kind: kind || "기타", text: text.trim(), updates: ups, updatedAt: now };
+        const data = { date, time: time || "", ...(keepLegacy ? {} : { endDate: done ? endDate : "", endTime: done ? endTime : "" }), blocking, kind: kind || "기타", text: text.trim(), updates: ups, updatedAt: now };
         if (file) {
           setMsg(["사진 올리는 중…", ""]);
           const blob = await imageToJpeg(file);
@@ -1660,6 +1861,10 @@ Rules:
             <${Field} label="시작 날짜" htmlFor="isDate"><${Input} id="isDate" ...${inv("isDate")} type="date" value=${date} onChange=${(e) => setDate(e.target.value)} /><//>
             <${Field} label="시작 시각" htmlFor="isTime"><${TimeField} id="isTime" label="이슈 시작 시각" value=${time} onChange=${setTime} /><//>
           </div>
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-input p-3.5">
+            <input id="isBlocking" type="checkbox" checked=${blocking} onChange=${(e) => setBlocking(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+            <span className="text-sm"><span className="block font-semibold">이 이슈로 작업이 멈췄음</span><span className="text-muted-foreground">켜 두면 이 기간이 ‘이슈 시간’으로 잡혀 순수 업무와 효율에서 빠집니다. 기다리기만 하는 이슈면 끄세요.</span></span>
+          </label>
           ${!done ? html`
             <div id="isStatus" className="flex flex-wrap items-center gap-2 rounded-xl bg-warning/10 px-3.5 py-3">
               <${Badge} variant="warning">진행 중<//>
@@ -1723,7 +1928,7 @@ Rules:
             <${Field} className="col-span-2" label="출장 이름" htmlFor="setName"><${Input} id="setName" maxLength="40" value=${f.name} onChange=${set("name")} /><//>
             <${Field} label="인원" htmlFor="setPeople"><${Input} id="setPeople" ...${inv("setPeople")} type="number" min="1" step="1" inputMode="numeric" value=${f.people} onChange=${set("people")} /><//>
             <${Field} label="통화" htmlFor="setCur">
-              <select id="setCur" value=${f.currency} onChange=${set("currency")} className=${cn(FIELD, "h-12 py-1")}>${CURRENCIES.map((c) => html`<option key=${c} value=${c}>${c} (${curSym(c)})</option>`)}</select><//>
+              <select id="setCur" value=${f.currency} onChange=${set("currency")} className=${cn(FIELD, "h-11 py-1")}>${CURRENCIES.map((c) => html`<option key=${c} value=${c}>${c} (${curSym(c)})</option>`)}</select><//>
             <${Field} className="col-span-2" label="팀원 이름 (선택, 쉼표로 구분)" htmlFor="setMembers"><${Input} id="setMembers" maxLength="200" autoComplete="off" placeholder="예: 홍길동, 김철수, 이영희" value=${f.members} onChange=${set("members")} /><//>
             <p className="col-span-2 -mt-1 text-xs text-muted-foreground">넣으면 영수증마다 ‘결제한 사람’을 고를 수 있고, 보고서에 사람별 결제 합계가 나옵니다.</p>
           <//>
@@ -1890,7 +2095,7 @@ Rules:
           <p>한국형 웹 콘텐츠 접근성 지침 <b>KWCAG 2.2</b>(KS X OT0003:2022)를 기준으로 만들었습니다.</p>
           <ul className="grid list-disc gap-1 pl-5 text-muted-foreground">
             <li>글자와 배경의 명도 대비 4.5:1 이상, 입력칸 테두리 3:1 이상</li>
-            <li>누르는 곳은 가로세로 44px 이상</li>
+            <li>누르는 곳은 최소 32px, 주요 버튼 40px 이상 (KWCAG 2.2 · WCAG 2.2 기준 24px보다 넉넉하게)</li>
             <li>모든 기능을 키보드로 쓸 수 있고, 초점 위치가 굵은 테두리로 보입니다</li>
             <li>상태는 색만이 아니라 글자·아이콘·무늬로도 표시합니다</li>
             <li>밀기·끌기 동작은 모두 버튼으로도 할 수 있습니다</li>
@@ -1986,7 +2191,7 @@ Rules:
             <${Input} id="searchQ" type="search" autoFocus enterKeyHint="search" autoComplete="off" value=${q} onChange=${(e) => { setQ(e.target.value); setMore({}); }}
               placeholder="예: 밸브, 12/16, Uber, ㅂㄹㅂ" className="pl-11 pr-12" aria-describedby="searchCount" />
             ${q && html`<button type="button" aria-label="검색어 지우기" onClick=${() => { setQ(""); document.getElementById("searchQ")?.focus(); }}
-              className="absolute right-0.5 top-0.5 grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:bg-accent"><${Icon} n="x" size=${17} /></button>`}
+              className="absolute right-0.5 top-0.5 grid h-10 w-10 place-items-center rounded-lg text-muted-foreground hover:bg-accent"><${Icon} n="x" size=${17} /></button>`}
           </div>
           <${Segmented} id="searchScope" className="flex" label="찾을 곳" value=${scope} options=${["전체", "이슈", "영수증", "업무 일지"]} onChange=${(v) => { setScope(v); setMore({}); }} />
           ${show("이슈") && html`<${Chips} id="searchSt" label="이슈 상태" value=${st} options=${["전체", "진행 중", "해결"]} onChange=${(v) => setSt(v || "전체")} />`}
@@ -2032,6 +2237,7 @@ Rules:
     const [micOn, setMicOn] = useState(null);
     const [drag, setDrag] = useState(false);
     const [logOpen, setLogOpen] = useOpen("log", false);
+    const [chartOpen, setChartOpen] = useOpen("chart", true);
     const [rMode, setRModeState] = useState(() => { try { return localStorage.getItem("rMode") === "trip" ? "trip" : "daily"; } catch { return "daily"; } });
     const setRMode = (m) => { setRModeState(m); try { localStorage.setItem("rMode", m); } catch {} };
     const [, setTick] = useState(0);
@@ -2105,6 +2311,7 @@ Rules:
             if (TYPES.includes(x.type)) v.type = x.type;
             if (hasStr(x.start)) v.start = x.start;
             if (hasStr(x.end)) v.end = x.end;
+            if (Number.isFinite(Number(x.collect)) && x.collect !== "" && x.collect != null) v.collect = Math.max(0, Math.round(Number(x.collect)));
             if (Array.isArray(x.breaks)) v.breaks = x.breaks.filter((b) => b && /^\d{2}:\d{2}$/.test(b.s)).map((b) => ({ s: b.s, e: /^\d{2}:\d{2}$/.test(b.e || "") ? b.e : "" }));
             next.set(d.id, v);
           }
@@ -2119,8 +2326,9 @@ Rules:
             const time = String(x.time || "");
             const endTime = /^\d{2}:\d{2}$/.test(String(x.endTime || "")) ? String(x.endTime) : "";
             const endDate = endTime && /^\d{4}-\d{2}-\d{2}$/.test(String(x.endDate || "")) ? String(x.endDate) : endTime ? date : "";
-            const legacyDone = x.endTime === undefined; // made before issues had an end: the team closed these without a time
-            next.set(d.id, { date, time: /^\d{2}:\d{2}$/.test(time) ? time : "", endDate, endTime, legacyDone, kind: String(x.kind || "기타").slice(0, 20), text: String(x.text || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: String(x.createdAt || ""),
+            const legacyDone = x.endTime === undefined;
+            const blocking = x.blocking !== false; // 작업이 멈춘 이슈만 이슈 시간으로 셉니다 (기본: 멈춤) // made before issues had an end: the team closed these without a time
+            next.set(d.id, { date, time: /^\d{2}:\d{2}$/.test(time) ? time : "", endDate, endTime, legacyDone, blocking, kind: String(x.kind || "기타").slice(0, 20), text: String(x.text || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: String(x.createdAt || ""),
               updates: Array.isArray(x.updates) ? x.updates.filter((u) => u && u.text).map((u) => ({ date: String(u.date || date), time: String(u.time || ""), text: String(u.text) })) : [] });
           }
           setIssues(next);
@@ -2169,7 +2377,13 @@ Rules:
     }).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), [issues, day, t]);
     const w = workOf(list, days.get(day), trip);
     const lim = limitOf(trip);
-    const st = useMemo(() => tripStats(rDays, iDays, days, trip, dates), [rDays, iDays, days, trip, dates]);
+    const issueList = useMemo(() => [...issues].map(([id, x]) => ({ id, ...x })), [issues]);
+    const minuteNow = Math.floor(Date.now() / 60000);
+    // Collection stats for every day that has work or a collection total (today keeps counting while at work).
+    const cRows = useMemo(() => dates.map((d) => dayStats(d, workOf(rDays.get(d) || [], days.get(d), trip), issueList, days.get(d)?.collect))
+      .filter((r) => r.work != null || r.collect != null), [dates, rDays, days, trip, issueList, minuteNow]);
+    const daySt = dayStats(day, w, issueList, days.get(day)?.collect);
+    const st = useMemo(() => ({ ...tripStats(rDays, iDays, days, trip, dates), cRows }), [rDays, iDays, days, trip, dates, cRows]);
     const dayN = dates[0] && dates[0] <= t ? Math.round((Date.parse(t) - Date.parse(dates[0])) / 864e5) + 1 : 0;
 
     // ---------- writes ----------
@@ -2382,10 +2596,14 @@ Rules:
 
         ${tab === "day" && html`
           <div id="tab-day" className="grid grid-cols-1 gap-3">
+            ${w.type !== "휴무" && html`<${TodayStats} s=${daySt} onCollect=${() => setSheet({ type: "collect", key: Date.now() })} />`}
             <${WorkCard} date=${day} isToday=${day === t} w=${w} trip=${trip}
               week=${week} onDay=${(d) => setSel(d)}
               onType=${(type) => saveDay(day, { type })} onPatch=${(patch) => { saveDay(day, patch); if (day === t) say(clockMsg(patch, w)); }}
               onReset=${() => saveDay(day, { start: null, end: null })} onFocusLog=${focusLog} />
+            <${Fold} id="chartCard" title="일자별 수집" desc=${cRows.length ? `${cRows.length}일 · 평균 효율 ${pctStr(sumStats(cRows).eff)}` : "기록이 쌓이면 그래프가 나옵니다"} open=${chartOpen} onToggle=${setChartOpen}>
+              <div className="border-t px-3 pb-4 pt-4"><${CollectChart} rows=${cRows} sel=${day} onDay=${(d) => setSel(d)} /></div>
+            <//>
             <${DayTimeline} receipts=${list} issues=${dayIssues} carried=${carried} fresh=${fresh} onReceipt=${(r) => openReceipt(r)} onIssue=${openIssue} />
             <${WorkLog} key=${day} w=${w} onSave=${(patch) => saveDay(day, patch)} mic=${caps.dict ? mic : null} micOn=${micOn} open=${logOpen} setOpen=${setLogOpen}
               onReport=${() => { setRMode("daily"); setTab("report"); window.scrollTo({ top: 0 }); }} />
@@ -2401,9 +2619,9 @@ Rules:
           <div id="tab-report" className="grid grid-cols-1 gap-3">
             <${Segmented} id="rMode" className="flex" label="보고 종류" value=${rMode === "daily" ? "일일 보고" : "출장 전체"} options=${["일일 보고", "출장 전체"]}
               onChange=${(v) => setRMode(v === "일일 보고" ? "daily" : "trip")} />
-            ${rMode === "daily" ? html`<${DailyReport} date=${day} w=${w} text=${dailyText(day, w, list, dayIssues, trip)} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)} ctx=${ctx} saved=${reports.get("d-" + day)}
+            ${rMode === "daily" ? html`<${DailyReport} date=${day} w=${w} text=${dailyText(day, w, list, dayIssues, trip, daySt)} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)} ctx=${ctx} saved=${reports.get("d-" + day)}
               onEdit=${() => { setTab("day"); setTimeout(focusLog, 50); }} />` : html`<${ReportView} st=${st} trip=${trip} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)}
-              downloads=${caps.downloads ? R.downloads : null} onDay=${(d) => { setSel(d); setTab("day"); window.scrollTo({ top: 0 }); }} onIssue=${openIssue} onSearch=${() => setSheet({ type: "search", key: Date.now(), scope: "이슈" })} ctx=${ctx} savedTrip=${reports.get("trip")} />`}
+              downloads=${caps.downloads ? R.downloads : null} onDay=${(d) => { setSel(d); setTab("day"); window.scrollTo({ top: 0 }); }} onIssue=${openIssue} onSearch=${() => setSheet({ type: "search", key: Date.now(), scope: "이슈" })} ctx=${ctx} savedTrip=${reports.get("trip")} sel=${day} />`}
           </div>`}
         </main>
       </div>
@@ -2441,6 +2659,8 @@ Rules:
       ${sheet?.type === "trips" && html`<${TripsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "settings" && html`<${SettingsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "help" && html`<${HelpSheet} key=${sheet.key} onClose=${closeSheet} />`}
+      ${sheet?.type === "collect" && html`<${DurationSheet} key=${sheet.key} date=${day} value=${days.get(day)?.collect ?? null} pure=${daySt.pure}
+        onSave=${(v) => { saveDay(day, { collect: v }); say(v == null ? "수집 시간을 지웠습니다" : `수집 ${hm(v)} 기록했습니다${daySt.pure ? ` · 효율 ${pctStr(v / daySt.pure)}` : ""}`); }} onClose=${closeSheet} />`}
       ${sheet?.type === "search" && html`<${SearchSheet} key=${sheet.key} init=${sheet} ctx=${ctx} receipts=${receipts} issues=${issues} days=${days} onClose=${closeSheet}
         onDay=${(d) => { setSel(d); setTab("day"); window.scrollTo({ top: 0 }); }} />`}
     <//>`;
