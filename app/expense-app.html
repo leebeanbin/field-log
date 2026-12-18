@@ -98,7 +98,7 @@ body {
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 0 calc(11rem + env(safe-area-inset-bottom, 0px));
+  padding-block: 0 calc(9.5rem + env(safe-area-inset-bottom, 0px));
 }
 h1, h2, h3 { text-wrap: balance; }
 .tabular-nums { font-variant-numeric: tabular-nums; }
@@ -107,6 +107,9 @@ h1, h2, h3 { text-wrap: balance; }
 :focus { outline: none; }
 :focus-visible { outline: 3px solid hsl(var(--ring)) !important; outline-offset: 2px !important; border-radius: 6px; }
 input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offset: 0 !important; }
+/* iPhone (HIG) touch targets: controls drawn at 36–40pt get an invisible hit area that reaches 44×44pt. */
+.hit { position: relative; }
+.hit::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 /* 반복 영역 건너뛰기 */
 .skip:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
@@ -247,10 +250,8 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   // 이슈 시간: minutes of the day's work span covered by at least one work-stopping issue (overlapping issues counted once;
   // an open issue runs to now; an old issue without an end time is left out because its length is unknown).
   const at = (d, t) => Date.parse(`${d}T${t}`);
-  function issueMinutes(d, w, issues) {
-    if (!w.start) return 0;
-    const S = at(d, w.start);
-    const E = w.end ? at(d, w.end) + (w.overnight ? 864e5 : 0) : d === todayStr() ? Date.now() : NaN;
+  // Minutes of [S, E] (epoch ms) covered by at least one work-stopping issue; overlaps count once.
+  function issueMinutesIn(S, E, issues) {
     if (!(E > S)) return 0;
     const iv = [];
     for (const x of issues) {
@@ -261,18 +262,59 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     }
     iv.sort((p, q) => p[0] - q[0]);
     let sum = 0, cs = -Infinity, ce = -Infinity;
-    for (const [a, b] of iv) { if (a > ce) { if (ce > cs) sum += ce - cs; cs = a; ce = b; } else ce = Math.max(ce, b); }
+    for (const [p, q] of iv) { if (p > ce) { if (ce > cs) sum += ce - cs; cs = p; ce = q; } else ce = Math.max(ce, q); }
     if (ce > cs) sum += ce - cs;
     return Math.round(sum / 60000);
   }
-  // One day's numbers: 근무 (after breaks; live today), 이슈, 순수 업무 = 근무 − 이슈, 수집 (typed total), 효율 = 수집 ÷ 순수 업무.
-  function dayStats(d, w, issues, collect) {
+  function issueMinutes(d, w, issues) {
+    if (!w.start) return 0;
+    const S = at(d, w.start);
+    const E = w.end ? at(d, w.end) + (w.overnight ? 864e5 : 0) : d === todayStr() ? Date.now() : NaN;
+    return issueMinutesIn(S, E, issues);
+  }
+  // Work, issue time and pure work from 출근 up to clock time t (capped at 퇴근). Recorded breaks inside the window are
+  // subtracted; the default break only once the whole finished day is inside the window.
+  function pureAt(d, w, issues, t) {
+    if (!w.start || !t) return null;
+    const S = at(d, w.start), fix = (x) => { const v = at(d, x); return v < S ? v + 864e5 : v; };
+    const endAbs = w.end ? at(d, w.end) + (w.overnight ? 864e5 : 0) : null;
+    const E = endAbs != null ? Math.min(fix(t), endAbs) : fix(t);
+    if (!(E > S)) return { work: 0, issue: 0, pure: 0 };
+    let brk = 0;
+    for (const b of w.breaks) { const p = fix(b.s), q = b.e ? fix(b.e) : E; brk += Math.max(0, Math.min(q, E) - Math.max(p, S)); }
+    brk /= 60000;
+    if (!w.breaks.length && endAbs != null && E >= endAbs) brk = w.breakUsed || 0;
+    const work = Math.max(0, Math.round((E - S) / 60000 - brk));
+    const issue = Math.min(work, issueMinutesIn(S, E, issues));
+    return { work, issue, pure: Math.max(0, work - issue) };
+  }
+  // 수집 확인 기록 (t = clock time, m = minutes collected so far): cumulative efficiency at each check, and the
+  // efficiency of each interval since the previous check (new collection ÷ new pure work).
+  function checkpoints(d, w, issues, log) {
+    const S = toMin(w.start), key = (t) => { const m = toMin(t); return S != null && m < S ? m + 1440 : m; };
+    let prev = { m: 0, pure: 0 };
+    return (log || []).slice().sort((p, q) => key(p.t) - key(q.t)).map((c) => {
+      const p = pureAt(d, w, issues, c.t);
+      const dm = c.m - prev.m, dp = p ? p.pure - prev.pure : null;
+      const row = { t: c.t, m: c.m, work: p?.work ?? null, issue: p?.issue ?? null, pure: p?.pure ?? null,
+        eff: p && p.pure ? c.m / p.pure : null, dm, dp, ieff: dp > 0 ? dm / dp : null };
+      prev = { m: c.m, pure: p ? p.pure : prev.pure };
+      return row;
+    });
+  }
+  // One day's numbers: 근무 (after breaks; live today), 이슈, 순수 업무 = 근무 − 이슈, 수집, 효율 = 수집 ÷ 순수 업무.
+  // With 수집 확인 records, 수집 is the latest check; until the day is closed, 효율 is measured at that check's time.
+  function dayStats(d, w, issues, collect, log) {
     const live = d === todayStr() && (w.state === "working" || w.state === "break");
     const work = w.worked ?? (live ? liveWork(w) : null);
     const issue = work != null ? Math.min(work, issueMinutes(d, w, issues)) : 0;
     const pure = work != null ? Math.max(0, work - issue) : null;
-    const c = Number.isFinite(collect) ? collect : null;
-    return { d, work, issue, pure, collect: c, eff: c != null && pure ? c / pure : null, live };
+    const cps = log && log.length ? checkpoints(d, w, issues, log) : [];
+    const last = cps[cps.length - 1];
+    const c = last ? last.m : Number.isFinite(collect) ? collect : null;
+    const closed = !!w.end && w.worked != null;
+    const eff = last && !closed ? last.eff : c != null && pure ? c / pure : null;
+    return { d, work, issue, pure, collect: c, eff, live, cps, asOf: last && !closed ? last.t : null };
   }
   const pctStr = (r) => (r == null ? "—" : Math.round(r * 100) + "%");
 
@@ -353,7 +395,10 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     else L.push(`■ 근무: ${w.type}${w.start ? ` ${w.start}–${w.end || "진행 중"}` : ""}`);
     const done = lines(w.log), plan = lines(w.plan);
     L.push("", "■ 오늘 한 일", ...(done.length ? done.map((x) => "- " + x) : ["- (기록 없음)"]));
-    if (cs && cs.work != null) L.push("", `■ 수집: ${cs.collect != null ? hm(cs.collect) : "(입력 안 함)"} · 순수 업무 ${hm(cs.pure)} (근무 ${hm(cs.work)} − 이슈 ${hm(cs.issue)}) · 효율 ${pctStr(cs.eff)}`);
+    if (cs && cs.work != null) {
+      L.push("", `■ 수집: ${cs.collect != null ? hm(cs.collect) : "(입력 안 함)"} · 순수 업무 ${hm(cs.pure)} (근무 ${hm(cs.work)} − 이슈 ${hm(cs.issue)}) · 효율 ${pctStr(cs.eff)}${cs.asOf ? ` (${cs.asOf} 기준)` : ""}`);
+      for (const c of cs.cps || []) L.push(`- ${c.t} 누적 ${hm(c.m)} · 효율 ${pctStr(c.eff)}${c.ieff != null ? ` · 직전 이후 ${pctStr(c.ieff)}` : ""}`);
+    }
     L.push("", `■ 이슈 ${di.length ? di.length + "건" : "없음"}`, ...di.flatMap((x) => issueLines(x, false)));
     if (plan.length) L.push("", "■ 내일 할 일", ...plan.map((x) => "- " + x));
     L.push("", `■ 경비: ${limitLabel()} ${money(free)}${limitOf(trip) ? ` / 팀 한도 ${money(limitOf(trip))}` : ""} · ${costLabel()} 실비 ${money(trans)}${homeOf(trip, free + trans) ? ` (≈ ${homeOf(trip, free + trans)})` : ""}`);
@@ -568,7 +613,7 @@ Rules:
   // Choice    segments, chips, date tabs: the chosen one is always filled ink-blue with white bold text.
   // List      ListRow — leading mark, title + one meta line, trailing figure, chevron when it opens something.
   // Label     Eyebrow — small bold muted text above a group.  Status — Badge pill with an icon, never color alone.
-  const BTN_BASE = "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 select-none";
+  const BTN_BASE = "hit inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 select-none";
   const BTN_V = {
     default: "bg-primary text-primary-foreground hover:bg-primary/90",
     secondary: "bg-secondary text-secondary-foreground hover:bg-accent",
@@ -627,14 +672,14 @@ Rules:
   const Segmented = ({ value, options, onChange, size = "default", label, id, className }) => html`
     <div id=${id} role="group" aria-label=${label} className=${cn("inline-flex items-center gap-1 rounded-xl bg-secondary p-1", className)}>
       ${options.map((o) => html`<button key=${o} type="button" aria-pressed=${value === o} data-v=${o} onClick=${() => onChange(o)}
-        className=${cn("inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-lg px-3 text-sm transition-colors",
+        className=${cn("hit inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-lg px-3 text-sm transition-colors",
           size === "sm" ? "h-8" : "h-9", value === o ? CHOSEN : "font-medium text-secondary-foreground hover:bg-background")}>${o}</button>`)}
     </div>`;
 
   const Chips = ({ id, label, value, options, onChange, color, multi }) => html`
     <div id=${id} role="group" aria-label=${label} className="flex flex-wrap gap-2">
       ${options.map((k) => { const on = multi ? value.includes(k) : value === k; return html`<button key=${k} type="button" aria-pressed=${on} data-v=${k} onClick=${() => onChange(multi ? k : on ? "" : k)}
-        className=${cn("inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm transition-colors", on ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent")}>
+        className=${cn("hit inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm transition-colors", on ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent")}>
         ${on ? html`<${Icon} n="check" size=${15} sw=${2.6} />` : color && html`<span className="h-2.5 w-2.5 rounded-full" style=${{ background: color(k) }} />`}${k}</button>`; })}
     </div>`;
 
@@ -723,7 +768,7 @@ Rules:
       box.addEventListener("focusin", focus);
       document.documentElement.style.overflow = "hidden";
       // Everything under this dialog is inert: no focus, no screen-reader browsing, no taps.
-      const behind = under ? [under] : ["shell", "tabs", "dock"].map((x) => document.getElementById(x)).filter(Boolean);
+      const behind = under ? [under] : ["shell", "bottomBar"].map((x) => document.getElementById(x)).filter(Boolean);
       behind.forEach((el) => (el.inert = true));
       // Base: never stack overlays. A sheet opened from a sheet takes its place; the one below comes back on close.
       const underScrim = under?.parentElement;
@@ -823,7 +868,7 @@ Rules:
     const hh = pad2(Math.floor(t / 60)), mm = pad2(t % 60), cur = hh + ":" + mm;
     const nudge = (d) => setT((x) => wrap(x + d));
     const chip = (label, onClick, on, aria) => html`<button key=${aria || label} type="button" aria-label=${aria} aria-pressed=${on == null ? undefined : on} onClick=${onClick}
-      className=${cn("inline-flex h-9 items-center justify-center rounded-full px-3.5 text-sm tabular-nums transition-colors", on ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent")}>${label}</button>`;
+      className=${cn("hit inline-flex h-9 items-center justify-center rounded-full px-3.5 text-sm tabular-nums transition-colors", on ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent")}>${label}</button>`;
     const n = nowHM();
     return ReactDOM.createPortal(html`
       <${Sheet} id="timeSheet" onClose=${onClose} title=${title} desc=${desc}
@@ -840,7 +885,7 @@ Rules:
           <h3 className="text-base font-bold">조금씩 옮기기</h3>
           <div className="grid grid-cols-6 gap-1.5">
             ${[-30, -15, -5, 5, 15, 30].map((d) => html`<button key=${d} type="button" aria-label=${`${Math.abs(d)}분 ${d < 0 ? "앞으로" : "뒤로"}`} onClick=${() => nudge(d)}
-              className="h-10 rounded-lg bg-secondary text-sm font-semibold tabular-nums text-secondary-foreground hover:bg-accent">${d > 0 ? "+" : "−"}${Math.abs(d)}</button>`)}
+              className="hit h-10 rounded-lg bg-secondary text-sm font-semibold tabular-nums text-secondary-foreground hover:bg-accent">${d > 0 ? "+" : "−"}${Math.abs(d)}</button>`)}
           </div>
         </div>
         <div className="grid gap-2 pb-1">
@@ -1281,39 +1326,121 @@ Rules:
   const Stat = ({ label, value, tone, id, sub }) => html`<div className="min-w-0"><${Eyebrow}>${label}<//><p id=${id} className=${cn("mt-0.5 text-xl font-bold tabular-nums tracking-tight", HANGUL.test(value) && "font-sans", tone)}>${value}</p>${sub && html`<p className="text-xs text-muted-foreground">${sub}</p>`}</div>`;
 
   // ---------- data collection ----------
-  // 하루 수집 시간(총합) 입력: hours and minutes, steppers, nudges, and presets including "순수 업무만큼".
-  function DurationSheet({ date, value, pure, onSave, onClose }) {
-    const [m, setM] = useState(value ?? 0);
+  // 수집 확인: at any moment, note the collection time gathered so far. Each check gets its own efficiency
+  // (so far, and since the previous check); the latest check is the day's 수집.
+  function CollectSheet({ date, w, issues, log, legacy, onSave, onClose }) {
+    const isToday = date === todayStr();
+    // A day total saved before checks existed is only the starting value; the first check replaces it.
+    const items = log || [];
+    const cps = checkpoints(date, w, issues, items);
+    const last = cps[cps.length - 1];
+    const [t, setT] = useState(isToday ? nowHM() : w.end || "18:00");
+    const [m, setM] = useState(last ? last.m : legacy ?? 0);
+    const [msg, setMsg] = useState(["", ""]);
     const max = 23 * 60 + 59, clamp = (x) => Math.max(0, Math.min(max, x));
     const hh = pad2(Math.floor(m / 60)), mm = pad2(m % 60);
+    const others = items.filter((c) => c.t !== t);
+    const preview = checkpoints(date, w, issues, [...others, { t, m }]).find((c) => c.t === t);
+    const S = toMin(w.start), key = (x) => { const v = toMin(x); return S != null && v < S ? v + 1440 : v; };
+    const before = others.filter((c) => key(c.t) < key(t)).sort((p, q) => key(q.t) - key(p.t))[0];
+    const after = others.filter((c) => key(c.t) > key(t)).sort((p, q) => key(p.t) - key(q.t))[0];
+    const save = () => {
+      if (before && m < before.m) { setMsg([`${before.t}에 이미 ${hm(before.m)} 모였습니다. 누적 시간은 그보다 적을 수 없습니다.`, "err"]); document.getElementById("cHour")?.focus(); return; }
+      if (after && m > after.m) { setMsg([`${after.t} 확인(${hm(after.m)})보다 많습니다. 시각이나 시간을 확인해 주세요.`, "err"]); document.getElementById("cHour")?.focus(); return; }
+      onSave([...others, { t, m }], `수집 ${hm(m)} 기록 (${t} 기준)${preview?.eff != null ? ` · 효율 ${pctStr(preview.eff)}` : ""}`);
+      onClose();
+    };
     const chip = (label, v, aria) => html`<button key=${aria || label} type="button" aria-label=${aria} aria-pressed=${m === v} onClick=${() => setM(v)}
-      className=${cn("inline-flex h-9 items-center rounded-full px-3.5 text-sm transition-colors", m === v ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent")}>${label}</button>`;
+      className=${cn("hit inline-flex h-9 items-center rounded-full px-3.5 text-sm transition-colors", m === v ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent")}>${label}</button>`;
     return ReactDOM.createPortal(html`
-      <${Sheet} id="collectSheet" onClose=${onClose} title="수집 시간" desc=${`${dayLabel(date)} · 이날 데이터를 수집한 시간의 합계`}
+      <${Sheet} id="collectSheet" onClose=${onClose} title="수집 확인" desc=${`${dayLabel(date)} · 지금까지 모인 수집 시간을 적으면 그 시각 기준으로 효율을 계산합니다`}
         footer=${html`<${SheetFoot} onCancel=${onClose}
-          danger=${value != null && html`<${Button} id="cClear" variant="destructive-outline" size="lg" onClick=${() => { onSave(null); onClose(); }}>지우기<//>`}
-          primary=${html`<${Button} id="cOk" size="lg" onClick=${() => { onSave(m); onClose(); }}>저장<//>`} />`}>
-        <div className="flex items-end justify-center gap-2" role="group" aria-label=${"수집 시간 " + hm(m)}>
-          <${TimeUnit} id="cHour" label="시간" value=${hh} max=${23} onType=${(v) => setM((x) => clamp(v * 60 + (x % 60)))} onStep=${(d) => setM((x) => clamp(x + d * 60))} />
-          <span aria-hidden="true" className="pb-[4.6rem] text-sm font-semibold text-muted-foreground">시간</span>
-          <${TimeUnit} id="cMin" label="분" value=${mm} max=${59} onType=${(v) => setM((x) => clamp(Math.floor(x / 60) * 60 + v))} onStep=${(d) => setM((x) => clamp(x + d))} />
-          <span aria-hidden="true" className="pb-[4.6rem] text-sm font-semibold text-muted-foreground">분</span>
-        </div>
-        <div className="grid gap-2">
-          <h3 className="text-base font-bold">조금씩 옮기기</h3>
+          danger=${items.length > 0 && html`<${Button} id="cClear" variant="destructive-outline" size="lg" onClick=${() => { onSave([], "수집 기록을 모두 지웠습니다"); onClose(); }}>전체 지우기<//>`}
+          primary=${html`<${Button} id="cOk" size="lg" onClick=${save}>저장<//>`} />`}>
+        <${SheetSection} id="cAtT" title="확인한 시각">
+          <${TimeField} id="cAt" label="수집 확인 시각" value=${t} onChange=${(v) => v && setT(v)} />
+        <//>
+        <${SheetSection} id="cAmtT" title="지금까지 모인 수집 시간" hint="(누적)">
+          <div className="flex items-end justify-center gap-2" role="group" aria-label=${"수집 시간 " + hm(m)}>
+            <${TimeUnit} id="cHour" label="시간" value=${hh} max=${23} onType=${(v) => setM((x) => clamp(v * 60 + (x % 60)))} onStep=${(d) => setM((x) => clamp(x + d * 60))} />
+            <span aria-hidden="true" className="pb-[4.6rem] text-sm font-semibold text-muted-foreground">시간</span>
+            <${TimeUnit} id="cMin" label="분" value=${mm} max=${59} onType=${(v) => setM((x) => clamp(Math.floor(x / 60) * 60 + v))} onStep=${(d) => setM((x) => clamp(x + d))} />
+            <span aria-hidden="true" className="pb-[4.6rem] text-sm font-semibold text-muted-foreground">분</span>
+          </div>
           <div className="grid grid-cols-4 gap-1.5">
             ${[-30, -10, 10, 30].map((d) => html`<button key=${d} type="button" aria-label=${`${Math.abs(d)}분 ${d < 0 ? "빼기" : "더하기"}`} onClick=${() => setM((x) => clamp(x + d))}
-              className="h-10 rounded-lg bg-secondary text-sm font-semibold tabular-nums text-secondary-foreground hover:bg-accent">${d > 0 ? "+" : "−"}${Math.abs(d)}분</button>`)}
+              className="hit h-10 rounded-lg bg-secondary text-sm font-semibold tabular-nums text-secondary-foreground hover:bg-accent">${d > 0 ? "+" : "−"}${Math.abs(d)}분</button>`)}
           </div>
-        </div>
-        <div className="grid gap-2 pb-1">
-          <h3 className="text-base font-bold">빠른 선택</h3>
           <div className="flex flex-wrap gap-2">
-            ${pure > 0 && chip(html`순수 업무만큼 <span className="ml-1 tabular-nums">${hmShort(pure)}</span>`, pure, "순수 업무 시간만큼 " + hm(pure))}
-            ${[1, 2, 3, 4, 5, 6, 7, 8].map((h) => chip(h + "시간", h * 60))}
+            ${preview?.pure > 0 && chip(html`순수 업무만큼 <span className="ml-1 tabular-nums">${hmShort(preview.pure)}</span>`, preview.pure, "순수 업무 시간만큼 " + hm(preview.pure))}
+            ${before && chip(html`직전 확인 <span className="ml-1 tabular-nums">${hmShort(before.m)}</span>`, before.m, "직전 확인 값 " + hm(before.m))}
           </div>
-        </div>
+        <//>
+        <${SheetSection} id="cPrevT" title="이 시각 기준">
+          ${preview && preview.pure != null ? html`<dl id="cPreview" className="grid grid-cols-3 gap-2">
+            ${[["순수 업무", hmShort(preview.pure)], ["누적 효율", pctStr(preview.eff)], ["직전 이후", preview.ieff != null ? pctStr(preview.ieff) : "—"]].map(([k, v]) => html`
+              <div key=${k} className="rounded-xl bg-card px-3 py-2.5"><dt className="text-xs font-semibold text-muted-foreground">${k}</dt><dd className="text-lg font-bold tabular-nums">${v}</dd></div>`)}
+          </dl>
+          <p className="text-xs text-muted-foreground">순수 업무 = 출근부터 이 시각까지 − 휴게 − 작업이 멈춘 이슈. ‘직전 이후’는 직전 확인부터 새로 모인 수집 ÷ 새로 늘어난 순수 업무.</p>`
+            : html`<p className="text-sm text-muted-foreground">출근 시간이 있어야 효율을 계산할 수 있습니다.</p>`}
+        <//>
+        ${cps.length > 0 && html`<${SheetSection} id="cListT" title="이날 확인 기록" hint=${`${cps.length}번`}>
+          <ol id="cList" className="divide-y border-y">
+            ${cps.map((c) => html`<li key=${c.t} className="flex min-h-11 items-center gap-3 text-sm">
+              <span className="w-12 shrink-0 font-semibold tabular-nums">${c.t}</span>
+              <span className="min-w-0 flex-1 tabular-nums">${hmShort(c.m)} <span className="text-muted-foreground">· 효율 ${pctStr(c.eff)}</span></span>
+              <button type="button" aria-label=${`${c.t} 확인 기록 지우기`} onClick=${() => onSave(items.filter((x) => x.t !== c.t), `${c.t} 확인 기록을 지웠습니다`)}
+                className="hit grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-destructive"><${Icon} n="x" size=${15} /></button>
+            </li>`)}
+          </ol>
+        <//>`}
+        <${Msg} m=${msg} />
       <//>`, document.body);
+  }
+
+  // The day's checks: cumulative efficiency as a line, each interval's efficiency as a bar, and the numbers in a table.
+  function CheckpointPanel({ cps, onAdd }) {
+    if (!cps.length) return html`<div className="grid gap-3">
+      <p className="text-sm text-muted-foreground">이날 수집 확인 기록이 없습니다. 중간중간 모인 시간을 적으면 그때마다 효율이 계산됩니다.</p>
+      ${onAdd && html`<${Button} variant="secondary" className="justify-self-start" onClick=${onAdd}><${Icon} n="plus" size=${16} />수집 확인<//>`}</div>`;
+    const W = 320, H = 120, P = 16;
+    const vals = cps.flatMap((c) => [c.eff, c.ieff]).filter((v) => v != null);
+    const top = Math.max(1, Math.ceil(Math.max(...vals, 0.5) * 4) / 4);
+    const x = (i) => (cps.length === 1 ? W / 2 : P + (i * (W - P * 2)) / (cps.length - 1));
+    const y = (v) => H - 18 - (v / top) * (H - 34);
+    const line = cps.map((c, i) => (c.eff != null ? `${x(i)},${y(c.eff)}` : null)).filter(Boolean).join(" ");
+    const bw = Math.min(26, (W - P * 2) / Math.max(1, cps.length) - 8);
+    return html`
+      <div className="grid gap-3">
+        <svg viewBox=${`0 0 ${W} ${H}`} className="w-full" role="img" aria-label=${`수집 확인 ${cps.length}번의 효율: ` + cps.map((c) => `${c.t} 누적 ${pctStr(c.eff)}, 구간 ${pctStr(c.ieff)}`).join("; ")}>
+          ${[0, 0.5, 1].filter((g) => g <= top).map((g) => html`<g key=${g}><line x1="0" x2=${W} y1=${y(g)} y2=${y(g)} className="stroke-border" strokeDasharray=${g ? "3 3" : ""} />
+            <text x=${W - 2} y=${y(g) - 3} textAnchor="end" className="fill-muted-foreground text-[9px]">${g * 100}%</text></g>`)}
+          ${cps.map((c, i) => c.ieff != null && html`<rect key=${"b" + i} x=${x(i) - bw / 2} y=${y(Math.min(c.ieff, top))} width=${bw} height=${y(0) - y(Math.min(c.ieff, top))} rx="3" className="fill-accent" />`)}
+          ${line && html`<polyline points=${line} fill="none" className="stroke-foreground" strokeWidth="2.5" strokeLinejoin="round" />`}
+          ${cps.map((c, i) => c.eff != null && html`<g key=${"p" + i}><circle cx=${x(i)} cy=${y(Math.min(c.eff, top))} r="4" className="fill-foreground stroke-background" strokeWidth="2" />
+            <text x=${x(i)} y=${y(Math.min(c.eff, top)) - 8} textAnchor="middle" className="fill-foreground text-[10px] font-bold">${pctStr(c.eff)}</text></g>`)}
+          ${cps.map((c, i) => html`<text key=${"t" + i} x=${x(i)} y=${H - 3} textAnchor="middle" className="fill-muted-foreground text-[10px] font-semibold">${c.t}</text>`)}
+        </svg>
+        <div className="flex flex-wrap gap-x-4 text-xs text-muted-foreground" aria-hidden="true">
+          <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-foreground" />누적 효율</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-accent" />직전 확인 이후 효율</span>
+        </div>
+        <div className="no-swipe overflow-x-auto" tabIndex="0" aria-label="수집 확인 표">
+          <table className="w-full text-sm">
+            <caption className="sr-only">수집 확인 시각별 누적 수집, 순수 업무, 누적 효율, 직전 이후 효율</caption>
+            <thead><tr className="border-b text-xs text-muted-foreground">
+              ${["시각", "누적 수집", "순수 업무", "누적", "직전 이후"].map((h, i) => html`<th key=${h} scope="col" className=${cn("py-2 font-semibold", i ? "px-1.5 text-right" : "pr-2 text-left")}>${h}</th>`)}
+            </tr></thead>
+            <tbody id="cpBody">${cps.map((c) => html`<tr key=${c.t} className="border-b last:border-0">
+              <th scope="row" className="py-2.5 pr-2 text-left font-semibold tabular-nums">${c.t}</th>
+              <td className="px-1.5 text-right tabular-nums">${hmShort(c.m)}${c.dm > 0 ? html`<span className="block text-xs text-muted-foreground">+${hmShort(c.dm)}</span>` : ""}</td>
+              <td className="px-1.5 text-right tabular-nums">${hmShort(c.pure)}</td>
+              <td className="px-1.5 text-right font-bold tabular-nums">${pctStr(c.eff)}</td>
+              <td className="pl-1.5 text-right tabular-nums">${pctStr(c.ieff)}</td>
+            </tr>`)}</tbody>
+          </table>
+        </div>
+      </div>`;
   }
 
   // Today at a glance: 수집 · 효율 · 이슈, with the arithmetic spelled out underneath.
@@ -1907,7 +2034,7 @@ Rules:
             ${updates.map((u, i) => html`<li key=${i} className="flex min-h-11 items-center gap-3 text-sm">
               <span className="w-11 shrink-0 font-semibold tabular-nums text-muted-foreground">${u.date !== x.date ? short(u.date) : u.time}</span>
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">${u.text}</span>
-              <button type="button" aria-label=${"진행 기록 지우기: " + u.text} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-destructive" onClick=${() => setUpdates(updates.filter((_, j) => j !== i))}><${Icon} n="x" size=${15} /></button>
+              <button type="button" aria-label=${"진행 기록 지우기: " + u.text} className="hit grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-destructive" onClick=${() => setUpdates(updates.filter((_, j) => j !== i))}><${Icon} n="x" size=${15} /></button>
             </li>`)}
           </ol>`}
           <label htmlFor="isFollow" className="sr-only">진행 기록 추가</label><${Input} id="isFollow" value=${follow} maxLength="160" onChange=${(e) => setFollow(e.target.value)} placeholder="예: 14시 조립 완료, 오후부터 사용" />
@@ -2062,7 +2189,7 @@ Rules:
     const hold = () => clearTimeout(timer.current);
     useEffect(() => { run(); return hold; }, [t.key]);
     return html`
-      <div className="pointer-events-none fixed inset-x-0 z-[45] flex justify-center px-4" style=${{ bottom: "calc(9.75rem + env(safe-area-inset-bottom, 0px))" }}>
+      <div className="pointer-events-none fixed inset-x-0 z-[45] flex justify-center px-4" style=${{ bottom: "calc(8.75rem + env(safe-area-inset-bottom, 0px))" }}>
         <div id="toast" onMouseEnter=${hold} onMouseLeave=${run} onTouchStart=${hold} onFocus=${hold} onBlur=${run}
           className="toast pointer-events-auto flex max-w-md items-center gap-3 rounded-xl bg-foreground py-1.5 pl-4 pr-1.5 text-sm text-background shadow-lg">
           <span className="min-w-0 flex-1 py-1.5 [overflow-wrap:anywhere]">${t.text}</span>
@@ -2193,8 +2320,8 @@ Rules:
     const primary = cn(BTN_BASE, "h-12 rounded-xl bg-primary px-4 text-primary-foreground hover:bg-primary/90");
     const secondary = cn(BTN_BASE, "h-12 rounded-xl bg-secondary px-3.5 text-secondary-foreground hover:bg-accent");
     return html`
-      <section id="dock" aria-label="출퇴근 기록하기" className="fixed inset-x-0 z-40 px-3" style=${{ bottom: "calc(4rem + env(safe-area-inset-bottom, 0px))" }}>
-        <div className="mx-auto flex max-w-xl items-center gap-2 rounded-2xl bg-background py-2 pl-4 pr-2 shadow-[0_0_0_1px_hsl(var(--border)),0_8px_24px_rgb(0_0_0/0.12)]">
+      <section id="dock" aria-label="출퇴근 기록하기" className="border-b">
+        <div className="mx-auto flex max-w-xl items-center gap-2 py-2 pl-4 pr-3">
           <button id="heroMore" type="button" aria-haspopup="dialog" onClick=${onOpen} className="flex min-w-0 flex-1 flex-col items-start rounded-lg py-1 text-left">
             <span className="flex items-center gap-1.5">
               <span id="wHours" className="truncate text-lg font-bold leading-tight tabular-nums">${big}</span>
@@ -2299,7 +2426,7 @@ Rules:
           ${file("scCam", "영수증 촬영", "camera", { accept: "image/*", capture: "environment", "aria-label": "영수증 촬영" })}
           ${file("scFile", "사진·PDF", "image", { accept: "image/*,application/pdf", multiple: true, "aria-label": "영수증 사진 또는 PDF 올리기" })}
           <li><button id="issueTab" type="button" aria-haspopup="dialog" onClick=${onIssue} className=${cn(tile, "w-full")}><${Icon} n="flag" size=${24} sw=${1.8} />이슈</button></li>
-          <li><button id="scCollect" type="button" aria-haspopup="dialog" onClick=${onCollect} className=${cn(tile, "w-full")}><${Icon} n="chart" size=${24} sw=${1.8} />수집 입력</button></li>
+          <li><button id="scCollect" type="button" aria-haspopup="dialog" onClick=${onCollect} className=${cn(tile, "w-full")}><${Icon} n="chart" size=${24} sw=${1.8} />수집 확인</button></li>
         </ul>
       </section>`;
   }
@@ -2320,9 +2447,11 @@ Rules:
         <h2 id="statsT" className="text-lg font-bold tracking-tight">오늘 숫자</h2>
         <ul className="no-swipe no-bar -mx-[16px] flex snap-x gap-2 overflow-x-auto scroll-px-[16px] px-[16px] pb-1">
           <${Item} id="kCollect" label="수집" valueId="kCollectV" value=${s.collect != null ? hmShort(s.collect) : "–:––"} tone=${s.collect == null && "text-muted-foreground"}
-            sub=${s.collect != null ? "눌러서 고치기" : "눌러서 입력"} onClick=${onCollect} aria=${`수집 ${s.collect != null ? hm(s.collect) : "입력 안 함"}. 눌러서 입력`} />
+            sub=${s.asOf ? `${s.asOf} 확인 · 누적` : s.collect != null ? "하루 합계" : "눌러서 확인 입력"} onClick=${onCollect} aria=${`수집 ${s.collect != null ? hm(s.collect) : "입력 안 함"}. 눌러서 입력`} />
           <${Item} id="kEffCard" label="효율" valueId="kEff" value=${pctStr(s.eff)} tone=${effTone} bar=${{ v: s.eff || 0, tone: s.eff >= 0.7 ? "bg-success" : s.eff >= 0.4 ? "bg-warning" : "bg-destructive" }}
-            sub="수집 ÷ 순수 업무" onClick=${onChart} aria=${`효율 ${pctStr(s.eff)}. 일자별 그래프 보기`} />
+            sub=${(() => { const c = s.cps || [], a = c[c.length - 1], b = c[c.length - 2];
+              if (a && b && a.eff != null && b.eff != null) { const d = Math.round((a.eff - b.eff) * 100); return `${a.t} 기준 · 직전보다 ${d >= 0 ? "+" : "−"}${Math.abs(d)}%p`; }
+              return a ? `${a.t} 기준` : "수집 ÷ 순수 업무"; })()} onClick=${onChart} aria=${`효율 ${pctStr(s.eff)}. 일자별 그래프 보기`} />
           <${Item} id="kIssueCard" label="이슈 시간" valueId="kIssue" value=${hmShort(s.issue)} tone=${s.issue ? "text-warning" : "text-muted-foreground"}
             sub=${s.work ? `근무의 ${Math.round((s.issue / s.work) * 100)}%` : "근무 기록 없음"} onClick=${onIssues} aria=${`이슈로 멈춘 시간 ${hm(s.issue)}. 활동 보기`} />
           <${Item} id="kMoney" label="한도 경비" value=${money(free)} tone=${lim && free > lim ? "text-destructive" : ""} bar=${lim ? { v: free / lim, tone: free > lim ? "bg-destructive stripes" : free >= lim * 0.8 ? "bg-warning" : "bg-success" } : null}
@@ -2409,7 +2538,7 @@ Rules:
             <${Input} id="searchQ" type="search" autoFocus enterKeyHint="search" autoComplete="off" value=${q} onChange=${(e) => { setQ(e.target.value); setMore({}); }}
               placeholder="예: 밸브, 12/16, Uber, ㅂㄹㅂ" className="pl-11 pr-12" aria-describedby="searchCount" />
             ${q && html`<button type="button" aria-label="검색어 지우기" onClick=${() => { setQ(""); document.getElementById("searchQ")?.focus(); }}
-              className="absolute right-0.5 top-0.5 grid h-10 w-10 place-items-center rounded-lg text-muted-foreground hover:bg-accent"><${Icon} n="x" size=${17} /></button>`}
+              className="absolute right-0.5 top-0.5 grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:bg-accent"><${Icon} n="x" size=${17} /></button>`}
           </div>
           <${Chips} id="searchScope" label="찾을 곳" value=${scope} options=${["전체", "이슈", "영수증", "업무 일지"]} onChange=${(v) => { if (v) { setScope(v); setMore({}); } }} />
           ${show("이슈") && html`<div className="flex items-center gap-3"><span className="shrink-0 text-sm font-semibold text-muted-foreground">이슈 상태</span><${Chips} id="searchSt" label="이슈 상태" value=${st} options=${["전체", "진행 중", "해결"]} onChange=${(v) => setSt(v || "전체")} /></div>`}
@@ -2530,6 +2659,7 @@ Rules:
             if (hasStr(x.start)) v.start = x.start;
             if (hasStr(x.end)) v.end = x.end;
             if (Number.isFinite(Number(x.collect)) && x.collect !== "" && x.collect != null) v.collect = Math.max(0, Math.round(Number(x.collect)));
+            if (Array.isArray(x.collectLog)) v.collectLog = x.collectLog.filter((c) => c && /^\d{2}:\d{2}$/.test(c.t) && Number.isFinite(Number(c.m))).map((c) => ({ t: c.t, m: Math.max(0, Math.round(Number(c.m))) }));
             if (Array.isArray(x.breaks)) v.breaks = x.breaks.filter((b) => b && /^\d{2}:\d{2}$/.test(b.s)).map((b) => ({ s: b.s, e: /^\d{2}:\d{2}$/.test(b.e || "") ? b.e : "" }));
             next.set(d.id, v);
           }
@@ -2598,9 +2728,9 @@ Rules:
     const issueList = useMemo(() => [...issues].map(([id, x]) => ({ id, ...x })), [issues]);
     const minuteNow = Math.floor(Date.now() / 60000);
     // Collection stats for every day that has work or a collection total (today keeps counting while at work).
-    const cRows = useMemo(() => dates.map((d) => dayStats(d, workOf(rDays.get(d) || [], days.get(d), trip), issueList, days.get(d)?.collect))
+    const cRows = useMemo(() => dates.map((d) => dayStats(d, workOf(rDays.get(d) || [], days.get(d), trip), issueList, days.get(d)?.collect, days.get(d)?.collectLog))
       .filter((r) => r.work != null || r.collect != null), [dates, rDays, days, trip, issueList, minuteNow]);
-    const daySt = dayStats(day, w, issueList, days.get(day)?.collect);
+    const daySt = dayStats(day, w, issueList, days.get(day)?.collect, days.get(day)?.collectLog);
     const st = useMemo(() => ({ ...tripStats(rDays, iDays, days, trip, dates), cRows }), [rDays, iDays, days, trip, dates, cRows]);
     const dayN = dates[0] && dates[0] <= t ? Math.round((Date.parse(t) - Date.parse(dates[0])) / 864e5) + 1 : 0;
 
@@ -2756,14 +2886,14 @@ Rules:
         <header className="grid grid-cols-1 gap-3">
           <div className="flex items-center justify-between gap-2">
             <button id="tripName" type="button" aria-haspopup="dialog" onClick=${() => setSheet({ type: "trips", key: Date.now() })}
-              className="-ml-0.5 inline-flex h-9 min-w-0 max-w-[60%] items-center gap-1 rounded-full bg-card pl-3.5 pr-2.5 text-sm font-semibold hover:bg-accent">
+              className="hit -ml-0.5 inline-flex h-9 min-w-0 max-w-[60%] items-center gap-1 rounded-full bg-card pl-3.5 pr-2.5 text-sm font-semibold hover:bg-accent">
               <span className="truncate">${trip.name}</span><${Icon} n="chevron" size=${15} sw=${2.6} className="rotate-90" /><span className="sr-only">(출장 바꾸기)</span>
             </button>
             <div className="-mr-1 flex shrink-0 items-center gap-0.5">
               <${Button} id="helpBtn" variant="ghost" size="icon" className="rounded-full" aria-label="도움말과 화면 설정 (글자 크기·고대비)" aria-haspopup="dialog" onClick=${() => setSheet({ type: "help", key: Date.now() })}><${Icon} n="help" size=${21} /><//>
               <${Button} id="settingsBtn" variant="ghost" size="icon" className="rounded-full" aria-label="출장 설정" aria-haspopup="dialog" onClick=${() => setSheet({ type: "settings", key: Date.now() })}><${Icon} n="settings" size=${21} /><//>
               <button id="addBtn" type="button" aria-label="기록하기: 영수증·이슈·출퇴근" aria-haspopup="dialog" onClick=${() => setSheet({ type: "quick", key: Date.now() })}
-                className="relative ml-1 grid h-10 w-10 place-items-center rounded-full bg-primary text-primary-foreground active:scale-95">
+                className="hit ml-1 grid h-10 w-10 place-items-center rounded-full bg-primary text-primary-foreground active:scale-95">
                 <${Icon} n="plus" size=${21} sw=${2.6} />
                 ${queue.some((q) => q.kind === "busy") && html`<span className="absolute inset-0 animate-ping rounded-full bg-brand/40" />`}
               </button>
@@ -2779,13 +2909,13 @@ Rules:
           ${tab !== "report" && html`<div className="flex items-center gap-1">
             <${Button} id="prevDay" variant="ghost" size="icon-sm" className="shrink-0 rounded-full" aria-label="이전 날짜" disabled=${dates.indexOf(day) <= 0} onClick=${() => setSel(dates[dates.indexOf(day) - 1])}><${Icon} n="left" size=${18} sw=${2.4} /><//>
             <div className="no-bar no-swipe min-w-0 flex-1 overflow-x-auto" ref=${stripRef}>
-              <div id="strip" role="group" aria-label="날짜 선택" className="flex w-max gap-1.5 py-0.5">
+              <div id="strip" role="group" aria-label="날짜 선택" className="flex w-max gap-1.5 py-1">
                 ${dates.map((d) => {
                   const dl = rDays.get(d) || [], { free } = sums(dl), [cls] = status(free, lim);
                   const ni = (iDays.get(d) || []).length, p = parts(d), on = d === day;
                   return html`<button key=${d} type="button" data-date=${d} aria-pressed=${on} onClick=${() => setSel(d)}
                     aria-label=${`${dayLabel(d)}${d === t ? " 오늘" : ""}${cls === "over" ? ", 한도 초과" : ""}${ni ? `, 이슈 ${ni}건` : ""}`}
-                    className=${cn("dchip relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm tabular-nums transition-colors", on ? "bg-primary font-bold text-primary-foreground" : "bg-card font-semibold hover:bg-accent")}>
+                    className=${cn("dchip hit inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm tabular-nums transition-colors", on ? "bg-primary font-bold text-primary-foreground" : "bg-card font-semibold hover:bg-accent")}>
                     ${d === t ? "오늘" : `${p.m}/${p.dd} ${p.wd}`}
                     ${cls === "over" && html`<span aria-hidden="true" className=${cn("h-1.5 w-1.5 rounded-full", on ? "bg-primary-foreground" : "bg-destructive")} />`}
                     ${ni > 0 && html`<span aria-hidden="true" className=${cn("flag", on ? "text-primary-foreground" : "text-warning")}><${Icon} n="flag" size=${12} sw=${2.6} /></span>`}
@@ -2817,8 +2947,11 @@ Rules:
             <${DayTimeline} receipts=${list} issues=${dayIssues} carried=${carried} fresh=${fresh} onReceipt=${(r) => openReceipt(r)} onIssue=${openIssue} />
             <${WorkLog} key=${day} w=${w} onSave=${(patch) => saveDay(day, patch)} mic=${caps.dict ? mic : null} micOn=${micOn} open=${logOpen} setOpen=${setLogOpen}
               onReport=${() => { setRMode("daily"); goTab("report"); }} />
-            <${Fold} id="chartCard" title="일자별 수집" desc=${cRows.length ? `${cRows.length}일 · 평균 효율 ${pctStr(sumStats(cRows).eff)}` : "기록이 쌓이면 그래프가 나옵니다"} open=${chartOpen} onToggle=${setChartOpen}>
-              <div className="px-3 pb-4 pt-1"><${CollectChart} rows=${cRows} sel=${day} onDay=${(d) => setSel(d)} /></div>
+            <${Fold} id="chartCard" title="수집과 효율" desc=${cRows.length ? `${cRows.length}일 · 평균 효율 ${pctStr(sumStats(cRows).eff)}` : "기록이 쌓이면 그래프가 나옵니다"} open=${chartOpen} onToggle=${setChartOpen}>
+              <div className="grid gap-5 px-4 pb-4 pt-1">
+                <div className="grid gap-2"><h3 className="text-base font-bold">${day === t ? "오늘" : short(day)} 효율 흐름</h3><${CheckpointPanel} cps=${daySt.cps} onAdd=${() => setSheet({ type: "collect", key: Date.now() })} /></div>
+                <div className="grid gap-2"><h3 className="text-base font-bold">일자별</h3><${CollectChart} rows=${cRows} sel=${day} onDay=${(d) => setSel(d)} /></div>
+              </div>
             <//>
           </div>`}
 
@@ -2840,15 +2973,17 @@ Rules:
       </div>
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">${toast ? toast.text : ""}</div>
 
+      <div id="bottomBar" className="nav fixed inset-x-0 bottom-0 z-40 bg-background shadow-[0_-1px_0_hsl(var(--border)),0_-6px_20px_rgb(0_0_0/0.07)]">
       <${WorkDock} w=${tw} onAct=${clock} onOpen=${() => { setSel(t); setSheet({ type: "work", key: Date.now() }); }} />
-      <nav id="tabs" aria-label="주요 메뉴" className="nav fixed inset-x-0 bottom-0 z-40 bg-background/95 shadow-[0_-1px_0_hsl(var(--border)),0_-4px_16px_rgb(0_0_0/0.06)]">
-        <div className="mx-auto grid h-16 max-w-xl grid-cols-4 items-center px-2">
+      <nav id="tabs" aria-label="주요 메뉴">
+        <div className="mx-auto grid h-14 max-w-xl grid-cols-4 items-center px-2">
           ${[["day", "오늘", "home"], ["act", "활동", "list"], ["money", "경비", "wallet"], ["report", "보고", "file"]].map(([k, label, icon]) => html`
             <button key=${k} type="button" data-tab=${k} aria-current=${tab === k ? "page" : undefined} onClick=${() => { if (tab === k) window.scrollTo({ top: 0, behavior: "smooth" }); setTab(k); }}
               className=${cn("flex h-full flex-col items-center justify-center gap-1 rounded-lg text-xs transition-colors", tab === k ? "font-bold text-foreground" : "font-medium text-muted-foreground")}>
               <${Icon} n=${icon} size=${22} sw=${tab === k ? 2.5 : 1.8} />${label}</button>`)}
         </div>
       </nav>
+      </div>
 
       ${toast && html`<${Toast} t=${toast} onDone=${() => setToast(null)} />`}
 
@@ -2867,11 +3002,16 @@ Rules:
           onReset=${() => saveDay(day, { start: null, end: null })} onFocusLog=${() => { closeSheet(); goTab("act"); setTimeout(focusLog, 80); }} /></div>
       <//>`}
       ${sheet?.type === "chart" && html`<${Sheet} key=${sheet.key} id="chartSheet" title="수집과 효율" desc=${cRows.length ? `${cRows.length}일 · 평균 효율 ${pctStr(sumStats(cRows).eff)} · 막대를 누르면 그날로` : "기록이 쌓이면 그래프가 나옵니다"} onClose=${closeSheet}>
-        <${CollectChart} id="collectChart" rows=${cRows} sel=${day} onDay=${(d) => { setSel(d); }} />
+        <${SheetSection} id="chDayT" title=${`${day === t ? "오늘" : short(day)} 효율 흐름`} hint=${daySt.cps.length ? `수집 확인 ${daySt.cps.length}번` : ""}>
+          <${CheckpointPanel} cps=${daySt.cps} onAdd=${() => setSheet({ type: "collect", key: Date.now() })} />
+        <//>
+        <${SheetSection} id="chDaysT" title="일자별">
+          <${CollectChart} id="collectChart" rows=${cRows} sel=${day} onDay=${(d) => { setSel(d); }} />
+        <//>
         <div className="pb-3 text-xs text-muted-foreground">효율 = 수집 ÷ 순수 업무 · 순수 업무 = 근무 − 휴게 − 작업이 멈춘 이슈 시간</div>
       <//>`}
-      ${sheet?.type === "collect" && html`<${DurationSheet} key=${sheet.key} date=${day} value=${days.get(day)?.collect ?? null} pure=${daySt.pure}
-        onSave=${(v) => { saveDay(day, { collect: v }); say(v == null ? "수집 시간을 지웠습니다" : `수집 ${hm(v)} 기록했습니다${daySt.pure ? ` · 효율 ${pctStr(v / daySt.pure)}` : ""}`); }} onClose=${closeSheet} />`}
+      ${sheet?.type === "collect" && html`<${CollectSheet} key=${sheet.key} date=${day} w=${w} issues=${issueList} log=${days.get(day)?.collectLog} legacy=${days.get(day)?.collect ?? null}
+        onSave=${(log, text) => { const cp = checkpoints(day, w, issueList, log); saveDay(day, { collectLog: log, collect: cp.length ? cp[cp.length - 1].m : null }); say(text); }} onClose=${closeSheet} />`}
       ${sheet?.type === "search" && html`<${SearchSheet} key=${sheet.key} init=${sheet} ctx=${ctx} receipts=${receipts} issues=${issues} days=${days} onClose=${closeSheet}
         onDay=${(d) => { setSel(d); goTab("act"); }} />`}
     <//>`;
