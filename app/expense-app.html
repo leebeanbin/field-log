@@ -220,6 +220,9 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   const homeOf = (trip, c) => (trip.currency !== "KRW" && trip.homeRate > 0 ? "₩" + Math.round((c / 100) * trip.homeRate).toLocaleString("ko-KR") : "");
 
   // Work hours: stored values win; otherwise first morning ride → start, last afternoon ride → end.
+  // A day's attendance. Times come from what was typed, else (근무 days, auto on) from the day's transport receipts.
+  // Breaks: recorded ones are subtracted; with none recorded, the trip's default break is subtracted from a finished day.
+  // state: 휴무 · before (no start) · working · break (an open break) · done (has an end)
   function workOf(list, d, trip) {
     d = d || {};
     const type = d.type || "근무";
@@ -235,13 +238,44 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     let e = toMin(end);
     const overnight = s != null && e != null && e < s;
     if (overnight) e += 24 * 60;
-    let worked = null, over = null;
-    if (type !== "휴무" && s != null && e != null && e > s) {
-      worked = Math.max(0, e - s - (Number(trip.breakMin) || 0));
-      over = type === "근무" ? Math.max(0, worked - Math.round((Number(trip.stdHours) || 8) * 60)) : 0;
+    // Break minutes, with times after midnight (before the start) moved to the next day.
+    const after = (m) => (s != null && m < s ? m + 1440 : m);
+    const breaks = (d.breaks || []).slice().sort((a, b) => after(toMin(a.s)) - after(toMin(b.s)));
+    const onBreak = breaks.find((b) => !b.e) || null;
+    const breakRec = breaks.filter((b) => b.e).reduce((a, b) => a + Math.max(0, after(toMin(b.e)) - after(toMin(b.s))), 0);
+    const std = Math.round((Number(trip.stdHours) || 8) * 60);
+    let worked = null, over = null, breakUsed = null, breakDefault = false;
+    if (type !== "휴무" && s != null && e != null && e >= s) {
+      breakDefault = !breaks.length;
+      breakUsed = breakDefault ? Math.min(Number(trip.breakMin) || 0, e - s) : breakRec;
+      worked = Math.max(0, e - s - breakUsed);
+      over = type === "근무" ? Math.max(0, worked - std) : 0;
     }
-    return { type, start, end, startAuto: !hs && !!start, endAuto: !he && !!end, canReset, overnight, worked, over, log: d.log || "", plan: d.plan || "" };
+    const state = type === "휴무" ? "휴무" : s == null ? "before" : e != null ? "done" : onBreak ? "break" : "working";
+    return { type, start, end, startAuto: !hs && !!start, endAuto: !he && !!end, canReset, overnight, worked, over, std,
+      breaks, onBreak, breakRec, breakUsed, breakDefault, state, log: d.log || "", plan: d.plan || "" };
   }
+  // Toast text for an attendance change.
+  function clockMsg(p, w) {
+    if (p.end) return `퇴근 ${p.end} 기록했습니다`;
+    if (p.start) return `출근 ${p.start} 기록했습니다`;
+    if (p.end === null || p.start === null) return "기록을 지웠습니다";
+    if (p.breaks) {
+      const open = p.breaks.find((b) => !b.e);
+      if (open && !w.onBreak) return `휴게 시작 ${open.s}`;
+      if (!open && w.onBreak) return `휴게 끝 ${nowHM()} · 근무로 돌아갑니다`;
+      return "휴게 기록을 저장했습니다";
+    }
+    return "저장했습니다";
+  }
+  // Minutes worked so far today (no default break while still working; recorded breaks, including an open one, count).
+  function liveWork(w, now = nowMin()) {
+    const s = toMin(w.start); if (s == null) return null;
+    const n = now < s ? now + 1440 : now;
+    const open = w.onBreak ? Math.max(0, n - (toMin(w.onBreak.s) < s ? toMin(w.onBreak.s) + 1440 : toMin(w.onBreak.s))) : 0;
+    return Math.max(0, n - s - w.breakRec - open);
+  }
+
 
   function tripStats(rDays, iDays, days, trip, dates) {
     const lim = limitOf(trip);
@@ -272,13 +306,14 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   function issueSpan(x) {
     const endDate = x.endTime ? x.endDate || x.date : "";
     const a = x.time ? Date.parse(`${x.date}T${x.time}`) : NaN, b = endDate ? Date.parse(`${endDate}T${x.endTime}`) : NaN;
-    return { open: !x.endTime, endDate, mins: b >= a ? Math.round((b - a) / 60000) : null };
+    return { open: !x.endTime && !x.legacyDone, endDate, mins: b >= a ? Math.round((b - a) / 60000) : null };
   }
   // "10:10~14:30 · 4시간 20분", "10:10~12/19(토) 09:00 · 22시간 50분", "10:10~ 진행 중"
   function issueRange(x, withDate) {
     const s = issueSpan(x);
     const from = (withDate ? short(x.date) + " " : "") + (x.time || "");
     if (s.open) return `${from}~ 진행 중`;
+    if (!x.endTime) return `${from} · 끝 시각 미기록`;
     const to = (s.endDate !== x.date ? short(s.endDate) + " " : "") + x.endTime;
     return `${from}~${to}${s.mins != null ? " · " + hm(s.mins) : ""}`;
   }
@@ -293,7 +328,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     const { free, trans } = sums(list);
     const L = [`[일일 보고] ${dayLabel(date)} · ${trip.name || "출장"} · ${trip.people}명`];
     if (w.type === "휴무") L.push("■ 근무: 휴무");
-    else if (w.worked != null) L.push(`■ 근무: ${w.type} ${w.start}–${w.end}${w.overnight ? "(다음날)" : ""} · ${hm(w.worked)}${w.over ? ` (초과 ${hm(w.over)})` : ""}`);
+    else if (w.worked != null) L.push(`■ 근무: ${w.type} ${w.start}–${w.end}${w.overnight ? "(다음날)" : ""} · ${hm(w.worked)} (휴게 ${hm(w.breakUsed)}${w.breakDefault ? " 기본" : w.breaks.length ? " · " + w.breaks.filter((b) => b.e).map((b) => `${b.s}–${b.e}`).join(", ") : ""}${w.over ? `, 연장 ${hm(w.over)}` : ""})`);
     else L.push(`■ 근무: ${w.type}${w.start ? ` ${w.start}–${w.end || "진행 중"}` : ""}`);
     const done = lines(w.log), plan = lines(w.plan);
     L.push("", "■ 오늘 한 일", ...(done.length ? done.map((x) => "- " + x) : ["- (기록 없음)"]));
@@ -491,6 +526,8 @@ Rules:
     car: ["M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2", "M9 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0", "M9 17h6", "M19 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0"],
     bed: ["M2 4v16", "M2 8h18a2 2 0 0 1 2 2v10", "M2 17h20", "M6 8v9"],
     dots: ["M12 12h.01", "M19 12h.01", "M5 12h.01"],
+    pause: ["M14 4h4v16h-4z", "M6 4h4v16H6z"],
+    search: ["m21 21-4.34-4.34", "M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0"],
     flag: ["M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"],
   };
   const Icon = ({ n, size = 16, className, sw = 2 }) => html`<svg width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth=${sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className=${cn("shrink-0", className)}>${ICONS[n].map((d, i) => html`<path key=${i} d=${d} />`)}</svg>`;
@@ -799,122 +836,282 @@ Rules:
 
   const START_PRESETS = ["07:00", "07:30", "08:00", "08:30", "09:00", "09:30"];
   const END_PRESETS = ["17:00", "17:30", "18:00", "18:30", "19:00", "20:00"];
-  function WorkCard({ date, isToday, w, trip, onType, onTime, onReset, onFocusLog }) {
+  const BREAK_PRESETS = ["11:30", "12:00", "12:30", "13:00", "13:30", "15:00"];
+  const hms = (m, sec = 0) => `${Math.floor(m / 60)}:${pad2(m % 60)}:${pad2(sec)}`;
+  const STATE = {
+    휴무: ["휴무", "secondary", "dots"], before: ["근무 전", "secondary", "clock"], working: ["근무 중", "brand", "clock"],
+    break: ["휴게 중", "warning", "pause"], done: ["퇴근", "success", "check"],
+  };
+
+  // The day as one horizontal bar: work in blue, breaks hatched, time past the standard hours in amber.
+  function DayBar({ w, nowM }) {
+    const s = toMin(w.start); if (s == null) return null;
+    const fix = (m) => (m < s ? m + 1440 : m);
+    const E = w.end ? fix(toMin(w.end)) : Math.max(s + 1, fix(nowM));
+    const brk = w.breaks.map((b) => [fix(toMin(b.s)), b.e ? fix(toMin(b.e)) : E]).filter(([a, b]) => b > a).map(([a, b]) => [Math.max(s, a), Math.min(E, b)]);
+    // Breaks are subtracted only when recorded; a finished day without any uses the default break, which has no place on the bar.
+    const segs = []; let cur = s, acc = 0;
+    const pushWork = (a, b) => {
+      if (b <= a) return;
+      const left = w.type === "근무" ? Math.max(0, w.std + (w.breakDefault && w.end ? w.breakUsed : 0) - acc) : Infinity;
+      if (b - a <= left) segs.push(["work", a, b]); else { if (left > 0) segs.push(["work", a, a + left]); segs.push(["over", a + left, b]); }
+      acc += b - a;
+    };
+    for (const [a, b] of brk) { pushWork(cur, a); segs.push(["break", a, b]); cur = Math.max(cur, b); }
+    pushWork(cur, E);
+    const span = E - s, at = (m) => ((m - s) / span) * 100;
+    const fmt = (m) => pad2(Math.floor((m % 1440) / 60)) + ":" + pad2(m % 60);
+    const tone = { work: "bg-brand", break: "stripes bg-muted-foreground/40", over: "stripes bg-warning" };
+    return html`
+      <div className="grid gap-1.5" aria-hidden="true">
+        <div className="relative h-3.5 overflow-hidden rounded-full bg-secondary">
+          ${segs.map(([k, a, b], i) => html`<span key=${i} className=${cn("absolute inset-y-0", tone[k])} style=${{ left: at(a) + "%", width: Math.max(0.6, at(b) - at(a)) + "%" }} />`)}
+        </div>
+        <div className="flex justify-between text-xs font-semibold tabular-nums text-muted-foreground"><span>${w.start}</span><span>${w.end || "지금 " + fmt(E)}</span></div>
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-brand" />근무</span>
+          ${brk.length > 0 && html`<span className="inline-flex items-center gap-1.5"><span className="stripes h-2.5 w-2.5 rounded-sm bg-muted-foreground/40" />휴게</span>`}
+          ${segs.some((x) => x[0] === "over") && html`<span className="inline-flex items-center gap-1.5"><span className="stripes h-2.5 w-2.5 rounded-sm bg-warning" />연장</span>`}
+        </div>
+      </div>`;
+  }
+
+  // Monday–Sunday of the selected day, against the weekly standard and the 52-hour cap.
+  function WeekStrip({ week, std, onDay }) {
+    const total = week.reduce((a, x) => a + (x.m || 0), 0);
+    const target = std * 5, cap = 52 * 60;
+    const top = Math.max(std * 1.5, ...week.map((x) => x.m || 0));
+    return html`
+      <div className="grid gap-3 border-t px-4 py-4" role="group" aria-labelledby="weekT">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h3 id="weekT" className="text-sm font-bold">이번 주 <span id="weekTotal" className="font-sans tabular-nums">${hm(total)}</span>
+            <span className="font-normal text-muted-foreground"> / 기준 ${hm(target)}</span></h3>
+          <span className=${cn("text-xs font-semibold", total > cap ? "text-destructive" : total > cap - 8 * 60 ? "text-warning" : "text-muted-foreground")}>
+            ${total > cap ? `주 52시간 ${hm(total - cap)} 초과` : `52시간까지 ${hm(cap - total)}`}</span>
+        </div>
+        <ol className="grid grid-cols-7 gap-1.5">
+          ${week.map((x) => {
+            const h = x.m ? Math.max(6, (x.m / top) * 100) : 0, over = x.m && x.type === "근무" ? Math.max(0, x.m - std) : 0;
+            return html`<li key=${x.d}><button type="button" disabled=${!x.has} onClick=${() => onDay(x.d)} aria-pressed=${x.sel}
+              aria-label=${`${dayLabel(x.d)} ${x.m ? hm(x.m) : x.type !== "근무" ? x.type : "기록 없음"}${over ? `, 연장 ${hm(over)}` : ""}`}
+              className=${cn("flex w-full flex-col items-center gap-1 rounded-lg py-1.5 transition-colors disabled:opacity-100", x.has && "hover:bg-accent", x.sel && "bg-secondary")}>
+              <span className="relative flex h-16 w-3.5 items-end overflow-hidden rounded-full bg-secondary">
+                <span className="w-full bg-brand" style=${{ height: h + "%" }}>${over > 0 && html`<span className="stripes block w-full bg-warning" style=${{ height: (over / x.m) * 100 + "%" }} />`}</span>
+              </span>
+              <span className=${cn("text-xs", x.today ? "font-bold text-primary" : "font-medium text-muted-foreground")}>${x.today ? "오늘" : parts(x.d).wd}</span>
+              <span className="font-sans text-[0.6875rem] tabular-nums text-muted-foreground">${x.m ? hmShort(x.m) : x.type !== "근무" ? x.type : "–"}</span>
+            </button></li>`; })}
+        </ol>
+      </div>`;
+  }
+
+  // One break: start and (optional while it lasts) end.
+  function BreakSheet({ init, start, end, onSave, onDelete, onClose }) {
+    const [s, setS] = useState(init.s || nowHM());
+    const [e, setE] = useState(init.e || "");
+    const [msg, setMsg] = useState(["", ""]);
+    const save = () => {
+      if (!s) { setMsg(["휴게 시작 시각을 넣어 주세요.", "err"]); document.getElementById("bkS")?.focus(); return; }
+      // Same-day shifts only: a break has to sit between 출근 and 퇴근.
+      const S = toMin(start), E = toMin(end), overnight = S != null && E != null && E < S;
+      if (!overnight && S != null && toMin(s) < S) { setMsg([`휴게는 출근(${start}) 뒤여야 합니다.`, "err"]); document.getElementById("bkS")?.focus(); return; }
+      if (!overnight && E != null && toMin(e || s) > E) { setMsg([`휴게는 퇴근(${end}) 전에 끝나야 합니다.`, "err"]); document.getElementById(e ? "bkE" : "bkS")?.focus(); return; }
+      if (e && !overnight && toMin(e) < toMin(s)) { setMsg(["끝 시각이 시작보다 빠릅니다.", "err"]); document.getElementById("bkE")?.focus(); return; }
+      onSave({ s, e }); onClose();
+    };
+    return ReactDOM.createPortal(html`
+      <${Sheet} id="breakSheet" onClose=${onClose} title=${init.s ? "휴게 고치기" : "휴게 추가"} desc="아직 쉬는 중이면 끝 시각을 비워 두세요."
+        footer=${html`<${SheetFoot} onCancel=${onClose}
+          danger=${init.s && html`<${Button} id="bkDel" variant="destructive-outline" size="lg" onClick=${() => { onDelete(); onClose(); }}>삭제<//>`}
+          primary=${html`<${Button} id="bkSave" size="lg" className="min-w-[6rem]" onClick=${save}>저장<//>`} />`}>
+        <div className="grid grid-cols-2 gap-3">
+          <${Field} label="시작" htmlFor="bkS"><${TimeField} id="bkS" label="휴게 시작" value=${s} onChange=${setS} presets=${BREAK_PRESETS} /><//>
+          <${Field} label="끝" htmlFor="bkE"><${TimeField} id="bkE" label="휴게 끝" value=${e} onChange=${setE} presets=${BREAK_PRESETS} /><//>
+        </div>
+        ${s && e && html`<p className="text-sm font-medium text-muted-foreground">${hm(((toMin(e) - toMin(s)) + 1440) % 1440)} 쉼</p>`}
+        <${Msg} m=${msg} />
+      <//>`, document.body);
+  }
+
+  function WorkCard({ date, isToday, w, trip, week, onType, onPatch, onReset, onFocusLog, onDay }) {
     const [open, setOpen] = useOpen("work", false);
-    const [pick, setPick] = useState(null); // "start" | "end" while the time picker is open
-    const std = Math.round((Number(trip.stdHours) || 8) * 60);
-    const live = isToday && w.type !== "휴무" && w.worked == null && !w.end && toMin(w.start) != null ? Math.max(0, nowMin() - toMin(w.start)) : null;
-    const shown = w.worked ?? live;
+    const [pick, setPick] = useState(null);   // "start" | "end" while the time picker is open
+    const [brk, setBrk] = useState(null);     // { i, s, e } while the break sheet is open (i = -1 for a new one)
+    const live = isToday && (w.state === "working" || w.state === "break");
+    const [, tick] = useState(0);
+    useEffect(() => {
+      if (!live) return;
+      const id = setInterval(() => { if (document.visibilityState === "visible") tick((x) => x + 1); }, 1000);
+      return () => clearInterval(id);
+    }, [live]);
+    const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes(), nowS = now.getSeconds();
     const t = todayStr();
+    const sofar = live ? liveWork(w, nowM) : null;
+    const [stLabel, stTone, stIcon] = STATE[w.state];
+    const hhmm = nowHM();
+
+    const setBreaks = (list) => onPatch({ breaks: list.map((b) => ({ s: b.s, e: b.e || "" })) });
+    const act = {
+      start: () => onPatch({ start: hhmm }),
+      breakStart: () => setBreaks([...w.breaks, { s: hhmm, e: "" }]),
+      breakEnd: () => setBreaks(w.breaks.map((b) => (b === w.onBreak ? { ...b, e: hhmm } : b))),
+      end: () => onPatch({ end: hhmm, ...(w.onBreak ? { breaks: w.breaks.map((b) => (b === w.onBreak ? { s: b.s, e: hhmm } : { s: b.s, e: b.e })) } : {}) }),
+    };
+
     const miss = [];
     if (date <= t && w.type === "근무") {
-      if (!w.start) miss.push(["출근 시간", () => setPick("start")]);
+      if (!w.start && !isToday) miss.push(["출근 시간", () => setPick("start")]);
       if (!w.end && !isToday) miss.push(["퇴근 시간", () => setPick("end")]);
     }
     if (date <= t && w.type !== "휴무" && !w.log) miss.push(["오늘 한 일", onFocusLog]);
-    const done = !miss.length && date <= t && w.type !== "휴무" && w.log && (w.worked != null || w.type === "이동");
 
-    let badge = null;
-    if (w.type === "이동") badge = html`<${Badge} icon="car">이동일 · 초과 제외<//>`;
-    else if (w.over) badge = html`<${Badge} variant="warning">+${hm(w.over)} 초과<//>`;
-    else if (w.worked != null) badge = html`<${Badge} variant="success">초과 없음<//>`;
-    else if (live != null) badge = html`<${Badge} variant="brand">진행 중<//>`;
-    const subOf = (k) => (w[k + "Auto"] ? "교통 영수증 기준" : w[k] ? "직접 입력" : "눌러서 입력") + (k === "end" && w.overnight ? " · 다음날" : "");
+    // Headline: a running clock while working, the total once the day is closed.
+    let big, sub;
+    if (w.state === "휴무") { big = "휴무"; sub = "근무 시간과 초과근무에 넣지 않습니다."; }
+    else if (live) {
+      big = html`<span id="wTimer">${hms(sofar, w.state === "break" ? 0 : nowS)}</span>`;
+      const left = w.std - sofar;
+      sub = w.state === "break" ? `${w.onBreak.s}부터 휴게 ${hm(Math.max(0, (nowM - toMin(w.onBreak.s) + 1440) % 1440))}째 · 근무 시간은 멈춰 있습니다`
+        : w.type !== "근무" ? `${w.start} 출근 · ${w.type}일`
+        : left > 0 ? `${w.start} 출근 · 기준 ${hm(w.std)}까지 ${hm(left)} 남음` : `${w.start} 출근 · 연장 ${hm(-left)}째`;
+    } else if (w.worked != null) {
+      big = hm(w.worked);
+      sub = `${w.start}–${w.end}${w.overnight ? "(다음날)" : ""} · 휴게 ${hm(w.breakUsed)}${w.breakDefault && w.breakUsed ? " (기본)" : ""} 제외`;
+    } else if (isToday && w.state === "before") { big = hhmm; sub = "아직 출근 기록이 없습니다"; }
+    else { big = null; sub = w.start ? "퇴근 시간이 없습니다" : "출근·퇴근 기록이 없습니다"; }
 
-    const summary = w.type === "휴무"
-      ? html`<${CardContent}><p className="text-sm text-muted-foreground">휴무일은 근무 시간과 초과근무에 넣지 않습니다.</p><//>`
-      : html`<${CardContent} className="grid gap-3">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span id="wHours" className=${cn("font-sans tabular-nums tracking-tight", shown != null ? "text-3xl font-bold" : "text-base font-medium text-muted-foreground")}>
-              ${shown != null ? hm(shown) : w.start ? "퇴근 시간이 없습니다" : "출근·퇴근 기록 없음"}
-            </span>
-            ${w.worked != null && html`<span className="text-sm text-muted-foreground">/ 기준 ${hm(std)}</span>`}
-            <span className="ml-auto">${badge}</span>
-          </div>
-          <div className="grid grid-cols-2 gap-2.5">
-            <${TimeTile} id="inStart" label="출근" time=${w.start} auto=${w.startAuto} sub=${subOf("start")} onOpen=${() => setPick("start")} />
-            <${TimeTile} id="inEnd" label="퇴근" time=${w.end} auto=${w.endAuto} sub=${subOf("end")} onOpen=${() => setPick("end")} />
-          </div>
-          ${isToday && !w.start && html`<${Button} id="startNow" variant="secondary" className="w-full" onClick=${() => onTime("start", nowHM())}><${Icon} n="clock" size=${17} />지금 출근으로 기록 (${nowHM()})<//>`}
-          ${isToday && w.start && !w.end && html`<${Button} id="endNow" variant="secondary" className="w-full" onClick=${() => onTime("end", nowHM())}><${Icon} n="clock" size=${17} />지금 퇴근으로 기록 (${nowHM()})<//>`}
-        <//>`;
+    const srcOf = (k) => (w[k + "Auto"] ? "교통 영수증 기준" : w[k] ? "직접 입력" : "");
+    const recRow = (id, icon, tone, title, meta, value, onClick, label) => html`<li><${ListRow} id=${id} onClick=${onClick} label=${label}
+      lead=${html`<${Mark} small icon=${icon} tone=${tone} />`} title=${title} meta=${meta} value=${value} /></li>`;
 
     return html`
-      <${Fold} id="workCard" title=${isToday ? "오늘 근무" : "근무"} desc=${dayLabel(date) + (w.type !== "근무" ? " · " + w.type + "일" : "")}
-        open=${open} onToggle=${setOpen}
-        summary=${html`${summary}
-          ${(miss.length > 0 || done) && html`
-            <div id="todo" className="flex flex-wrap items-center gap-2 border-t px-4 py-3">
-              ${done
-                ? html`<${Badge} variant="success">이 날 기록 완료<//>`
-                : html`<${Eyebrow} className="mr-1">남은 기록<//>
-                  ${miss.map(([label, fn]) => html`<${Button} key=${label} variant="warning" size="xs" className="rounded-full" onClick=${fn}>
-                    <${Icon} n="alert" size=${15} />${label}<//>`)}`}
-            </div>`}`}>
-        <div className="grid gap-4 border-t px-4 py-4">
-          <div className="grid gap-2">
-            <${Eyebrow}>날짜 종류<//>
-            <${Segmented} id="typeSeg" className="flex" label="날짜 종류" value=${w.type} options=${TYPES} onChange=${onType} />
+      <${Card} id="workCard" aria-labelledby="workT">
+        <div className="flex items-start justify-between gap-3 px-4 pb-1 pt-4">
+          <div className="min-w-0">
+            <h2 id="workT" className="text-base font-bold leading-snug">${isToday ? "오늘 근무" : "근무"}</h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">${dayLabel(date)}${w.type !== "근무" ? " · " + w.type + "일" : ""}</p>
           </div>
-          ${w.type !== "휴무" && html`
-            <div className="grid gap-2">
-              <${Eyebrow}>기준 근무 대비<//>
-              <${Progress} label="기준 근무 대비 근무 시간" value=${shown != null ? pct(Math.min(shown, std), Math.max(std, shown)) : 0} tone="bg-brand" striped=${live != null}>
-                ${w.over > 0 && html`<span className="stripes absolute inset-y-0 right-0 bg-warning" style=${{ left: pct(std, w.worked) + "%" }} />`}
-              <//>
-              <p className="text-xs text-muted-foreground">기준 ${hm(std)}${trip.breakMin > 0 ? ` · 휴게 ${trip.breakMin}분 제외` : ""}. 출근·퇴근 칸을 누르면 시간을 직접 고칠 수 있습니다.</p>
-            </div>`}
-          ${w.canReset && html`<${Button} id="resetTimes" variant="secondary" className="justify-self-start" onClick=${onReset}><${Icon} n="undo" size=${16} />교통 영수증 시각으로 되돌리기<//>`}
+          <${Badge} variant=${stTone} icon=${stIcon} className=${cn("mt-0.5", live && w.state === "working" && "[&>svg]:animate-pulse")}><span id="wState">${stLabel}</span><//>
+        </div>
+
+        <div className="grid gap-4 px-4 pb-4 pt-2">
+          <div>
+            ${big != null && html`<p id="wHours" className=${cn("text-[2.5rem] font-bold leading-tight tracking-tight tabular-nums", typeof big === "string" && HANGUL.test(big) && "font-sans", w.state === "break" && "text-muted-foreground")}>${big}</p>`}
+            <p id="wSub" className="text-sm text-muted-foreground">${sub}</p>
+            ${w.state === "done" && w.type === "근무" && html`<div className="mt-2">${w.over ? html`<${Badge} variant="warning">연장 ${hm(w.over)}<//>` : html`<${Badge} variant="success">기준 ${hm(w.std)} 안에서 마침<//>`}</div>`}
+          </div>
+
+          ${w.state !== "휴무" && w.start && html`<${DayBar} w=${w} nowM=${nowM} />`}
+
+          ${isToday && w.state === "before" && html`<${Button} id="startNow" size="lg" className="h-14 w-full text-lg" onClick=${act.start}><${Icon} n="clock" size=${20} />출근하기<//>`}
+          ${isToday && w.state === "working" && html`<div className="grid grid-cols-[2fr_3fr] gap-2">
+            <${Button} id="breakNow" variant="secondary" size="lg" className="h-14" onClick=${act.breakStart}><${Icon} n="pause" size=${18} />휴게 시작<//>
+            <${Button} id="endNow" size="lg" className="h-14 text-lg" onClick=${act.end}><${Icon} n="home" size=${20} />퇴근하기<//>
+          </div>`}
+          ${isToday && w.state === "break" && html`<div className="grid grid-cols-[3fr_2fr] gap-2">
+            <${Button} id="breakEndNow" size="lg" className="h-14 text-lg" onClick=${act.breakEnd}><${Icon} n="clock" size=${20} />휴게 끝내기<//>
+            <${Button} id="endNow" variant="secondary" size="lg" className="h-14" onClick=${act.end}><${Icon} n="home" size=${18} />퇴근하기<//>
+          </div>`}
+        </div>
+
+        ${w.state !== "휴무" && html`
+          <div className="flex items-center justify-between border-t px-4 pb-1 pt-3"><${Eyebrow} id="recT">기록 · 눌러서 고치기<//></div>
+          <ul id="records" aria-labelledby="recT" className="divide-y">
+            ${recRow("inStart", "clock", "bg-brand/15 text-brand", "출근", srcOf("start") || "눌러서 입력", w.start || "--:--", () => setPick("start"), `출근 ${w.start || "없음"}, ${srcOf("start") || "기록 없음"}. 눌러서 바꾸기`)}
+            ${w.breaks.map((b, i) => recRow("brk" + i, "pause", "bg-secondary text-secondary-foreground", "휴게",
+              b.e ? `${b.s}–${b.e} · ${hm(((toMin(b.e) - toMin(b.s)) + 1440) % 1440)}` : `${b.s}부터 쉬는 중`, b.e ? hm(((toMin(b.e) - toMin(b.s)) + 1440) % 1440) : "진행 중",
+              () => setBrk({ i, s: b.s, e: b.e }), `휴게 ${b.s}부터 ${b.e || "진행 중"}. 눌러서 고치기`))}
+            ${recRow("inEnd", "home", "bg-success/15 text-success", "퇴근", (srcOf("end") || (w.start ? "눌러서 입력" : "")) + (w.overnight ? " · 다음날" : ""), w.end || "--:--", () => setPick("end"), `퇴근 ${w.end || "없음"}. 눌러서 바꾸기`)}
+          </ul>
+          <div className="flex flex-wrap items-center gap-2 border-t px-4 py-2.5">
+            <${Button} id="addBreak" variant="ghost" className="-ml-2" onClick=${() => setBrk({ i: -1 })}><${Icon} n="plus" size=${17} />휴게 추가<//>
+            ${!w.breaks.length && Number(trip.breakMin) > 0 && html`<span className="text-xs text-muted-foreground">휴게를 안 적으면 기본 ${hm(Number(trip.breakMin))}을 뺍니다</span>`}
+          </div>`}
+
+        ${miss.length > 0 && html`
+          <div id="todo" className="flex flex-wrap items-center gap-2 border-t px-4 py-3">
+            <${Eyebrow} className="mr-1">남은 기록<//>
+            ${miss.map(([label, fn]) => html`<${Button} key=${label} variant="warning" size="xs" className="rounded-full" onClick=${fn}><${Icon} n="alert" size=${15} />${label}<//>`)}
+          </div>`}
+
+        ${week && html`<${WeekStrip} week=${week} std=${w.std} onDay=${onDay} />`}
+
+        <div className="border-t">
+          <button type="button" aria-expanded=${open} aria-controls="workMore" onClick=${() => setOpen(!open)}
+            className="flex min-h-12 w-full items-center justify-between px-4 text-sm font-semibold text-muted-foreground hover:bg-accent/60">
+            날짜 종류 · 기준 시간
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-secondary text-secondary-foreground"><${Icon} n="chevron" size=${16} sw=${2.4} className=${open ? "-rotate-90" : "rotate-90"} /></span>
+          </button>
+          ${open && html`<div id="workMore" className="grid gap-3 px-4 pb-4">
+            <${Segmented} id="typeSeg" className="flex" label="날짜 종류" value=${w.type} options=${TYPES} onChange=${onType} />
+            <p className="text-xs text-muted-foreground">기준 하루 ${hm(w.std)} · 기본 휴게 ${hm(Number(trip.breakMin) || 0)}. 이동일은 연장에서 빼고, 휴무일은 근무 시간에서 뺍니다. 기준은 ⚙ 출장 설정에서 바꿉니다.</p>
+            ${w.canReset && html`<${Button} id="resetTimes" variant="secondary" className="justify-self-start" onClick=${onReset}><${Icon} n="undo" size=${16} />교통 영수증 시각으로 되돌리기<//>`}
+          </div>`}
         </div>
       <//>
       ${pick && html`<${TimeSheet} title=${pick === "start" ? "출근 시간" : "퇴근 시간"}
         desc=${`${dayLabel(date)} · 직접 넣은 시간이 교통 영수증보다 우선합니다.`}
         value=${w[pick]} presets=${pick === "start" ? START_PRESETS : END_PRESETS} allowClear=${!!w[pick] && !w[pick + "Auto"]}
-        onSave=${(v) => onTime(pick, v)} onClose=${() => setPick(null)} />`}`;
+        onSave=${(v) => onPatch({ [pick]: v })} onClose=${() => setPick(null)} />`}
+      ${brk && html`<${BreakSheet} init=${brk} start=${w.start} end=${w.end} onClose=${() => setBrk(null)}
+        onSave=${(b) => setBreaks(brk.i < 0 ? [...w.breaks, b] : w.breaks.map((x, j) => (j === brk.i ? b : x)))}
+        onDelete=${() => setBreaks(w.breaks.filter((_, j) => j !== brk.i))} />`}`;
   }
 
   // One time-ordered list for the day: receipts and issues together, plus issues still open from earlier days.
   function DayTimeline({ receipts, issues, carried = [], onReceipt, onIssue, fresh }) {
-    const [open, setOpen] = useOpen("timeline", false);
+    // Folded = header only (counts); unfolded = the whole day in time order.
+    const [open, setOpen] = useOpen("timeline2", true);
     const all = [...receipts.map((r) => ({ k: "r", t: r.time, x: r })), ...issues.map((i) => ({ k: "i", t: i.time, x: i }))]
       .sort((a, b) => (a.t || "99").localeCompare(b.t || "99"));
-    const items = open ? all : all.slice(-3);
     const desc = [receipts.length && `영수증 ${receipts.length}`, issues.length && `이슈 ${issues.length}`, carried.length && `이어지는 이슈 ${carried.length}`].filter(Boolean).join(" · ");
     const Time = ({ t }) => html`<span className="w-11 shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">${t || "—"}</span>`;
     return html`
-      <${Fold} id="tlCard" title="타임라인" desc=${(desc || "영수증과 이슈가 시간순으로 쌓입니다") + (!open && all.length > 3 ? " · 최근 3개" : "")} open=${open} onToggle=${setOpen}
-        summary=${html`
-          ${carried.length > 0 && html`<div className="border-t bg-warning/5">
-            <${Eyebrow} className="px-4 pt-3">전날부터 이어지는 이슈<//>
-            <ul>${carried.map((x) => html`<li key=${"c" + x.id}><${IssueRow} x=${x} withDate onOpen=${onIssue} /></li>`)}</ul>
-          </div>`}
-          ${!items.length
-            ? (!carried.length && html`<${Empty}>아직 기록이 없습니다. 아래 ＋ 버튼으로 영수증이나 이슈를 남기면 여기에 시간순으로 나옵니다.<//>`)
-            : html`<${List} id="timeline">
-              ${items.map(({ k, x }) => k === "r"
-                ? html`<li key=${"r" + x.id}><${ListRow} className=${cn("ti", fresh.has(x.id) && "flash")} onClick=${() => onReceipt(x)}
-                    lead=${html`<${Time} t=${x.time} /><${CatMark} cat=${x.category} small />`}
-                    title=${x.vendor} meta=${[isFree(x) ? x.category : x.category + " 실비", x.note].filter(Boolean).join(" · ")} value=${money(x.cents)} /></li>`
-                : html`<li key=${"i" + x.id}><${IssueRow} x=${x} onOpen=${onIssue} time /></li>`)}
-            <//>`}
-          ${!open && all.length > 3 && html`<div className="border-t p-2"><${Button} variant="ghost" className="w-full text-muted-foreground" onClick=${() => setOpen(true)}>전체 ${all.length}개 보기<//></div>`}`} />`;
+      <${Fold} id="tlCard" title="타임라인" desc=${desc || "영수증과 이슈가 시간순으로 쌓입니다"} open=${open} onToggle=${setOpen}>
+        ${carried.length > 0 && html`<div className="border-t bg-warning/5">
+          <${Eyebrow} className="px-4 pt-3">전날부터 이어지는 이슈<//>
+          <ul>${carried.map((x) => html`<li key=${"c" + x.id}><${IssueRow} x=${x} withDate onOpen=${onIssue} /></li>`)}</ul>
+        </div>`}
+        ${!all.length
+          ? (!carried.length && html`<${Empty}>아직 기록이 없습니다. 아래 ＋ 버튼으로 영수증이나 이슈를 남기면 여기에 시간순으로 나옵니다.<//>`)
+          : html`<${List} id="timeline">
+            ${all.map(({ k, x }) => k === "r"
+              ? html`<li key=${"r" + x.id}><${ListRow} className=${cn("ti", fresh.has(x.id) && "flash")} onClick=${() => onReceipt(x)}
+                  lead=${html`<${Time} t=${x.time} /><${CatMark} cat=${x.category} small />`}
+                  title=${x.vendor} meta=${[isFree(x) ? x.category : x.category + " 실비", x.note].filter(Boolean).join(" · ")} value=${money(x.cents)} /></li>`
+              : html`<li key=${"i" + x.id}><${IssueRow} x=${x} onOpen=${onIssue} time /></li>`)}
+          <//>`}
+      <//>`;
   }
 
   // An issue as a list row: what happened, kind, from–to (or 진행 중), latest follow-up.
+  // App-wide issue actions (one-tap 해결) so every list that shows an issue can offer them.
+  const IssueCtx = React.createContext(null);
   function IssueRow({ x, onOpen, withDate, time }) {
+    const act = React.useContext(IssueCtx);
     const s = issueSpan(x);
     const last = x.updates[x.updates.length - 1];
-    return html`<${ListRow} className="irow ti !items-start" onClick=${() => onOpen(x)} wrap
-      lead=${html`${time && html`<span className="w-11 shrink-0 pt-2.5 text-xs font-semibold tabular-nums text-muted-foreground">${x.time || "—"}</span>`}
-        <${Mark} small icon="flag" tone=${s.open ? "bg-warning/15 text-warning" : "bg-success/15 text-success"} />`}
-      title=${x.text || "(사진만)"}
-      meta=${`${x.kind} · ${issueRange(x, withDate)}`}
-      extra=${html`<span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-          <${Badge} variant=${s.open ? "warning" : "success"}>${s.open ? "진행 중" : "해결"}<//>
-          ${last && html`<span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">→ ${last.time} ${last.text}${x.updates.length > 1 ? ` (후속 ${x.updates.length}건)` : ""}</span>`}
-        </span>`}
-      value=${x.fileId ? html`<img src=${blobUrl(x.fileId)} alt="현장 사진" loading="lazy" className="h-11 w-11 rounded-lg border object-cover" />` : null} />`;
+    const plain = typeof x.text === "string" ? x.text : x.plain;
+    const canResolve = s.open && act;
+    return html`<div className="flex items-stretch">
+      <button type="button" onClick=${() => onOpen(x)} className=${cn(ROW, "irow ti min-w-0 flex-1 !items-start")}>
+        <${RowBody} wrap chevron=${!canResolve}
+          lead=${html`${time && html`<span className="w-11 shrink-0 pt-2.5 text-xs font-semibold tabular-nums text-muted-foreground">${x.time || "—"}</span>`}
+            <${Mark} small icon="flag" tone=${s.open ? "bg-warning/15 text-warning" : "bg-success/15 text-success"} />`}
+          title=${x.text || "(사진만)"}
+          meta=${`${x.kind} · ${issueRange(x, withDate)}`}
+          extra=${html`<span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <${Badge} variant=${s.open ? "warning" : "success"}>${s.open ? "진행 중" : "해결"}<//>
+              ${last && html`<span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">→ ${last.time} ${last.text}${x.updates.length > 1 ? ` (후속 ${x.updates.length}건)` : ""}</span>`}
+            </span>`}
+          value=${x.fileId ? html`<img src=${blobUrl(x.fileId)} alt="현장 사진" loading="lazy" className="h-11 w-11 rounded-lg border object-cover" />` : null} />
+      </button>
+      ${canResolve && html`<div className="flex items-center pr-3">
+        <${Button} variant="secondary" size="sm" className="resolve rounded-full" aria-label=${`‘${plain || "사진 이슈"}’ 지금 해결로 표시`} onClick=${() => act.resolve(x)}><${Icon} n="check" size=${16} sw=${2.6} />해결<//>
+      </div>`}
+    </div>`;
   }
+
 
   // A textarea that saves itself shortly after typing stops, and on blur / unmount.
   function AutoText({ id, label, hint, initial, onSave, mic, micOn, placeholder, rows = 3 }) {
@@ -1035,49 +1232,103 @@ Rules:
   const HANGUL = /[가-힣]/;
   const Stat = ({ label, value, tone, id, sub }) => html`<div className="min-w-0"><${Eyebrow}>${label}<//><p id=${id} className=${cn("mt-0.5 text-xl font-bold tabular-nums tracking-tight", HANGUL.test(value) && "font-sans", tone)}>${value}</p>${sub && html`<p className="text-xs text-muted-foreground">${sub}</p>`}</div>`;
 
-  function DailyReport({ date, text, w, onEdit, sampleOk, sample }) {
+  // ---------- report editor ----------
+  // A report is a draft the writer owns: start from the records as they are, or have Claude draft it with the writer's
+  // notes (첨언), then edit freely. The draft and notes are saved per trip (reports/{id}) and survive reloads.
+  const REPORT_PROMPT = {
+    daily: `아래는 출장 현장의 하루 기록이다. 상사에게 보낼 일일 업무 보고 초안을 써라.
+형식: ■ 근무 / ■ 오늘 한 일 / ■ 이슈 / ■ 내일 할 일 / ■ 경비. 각 항목은 "- "로 시작하는 짧은 문장, 보고체("~함", "~완료", "~예정")로 통일.
+이슈는 [종류] 내용, 기간(시작~끝 · 걸린 시간 또는 진행 중)을 남기고, 다음 줄에 "→ 조치/진행". 비어 있는 섹션은 "(기록 없음)".`,
+    trip: `아래는 출장 팀의 근무·경비·이슈 기록이다. 상사에게 보낼 출장 보고서 초안을 써라.
+맨 위에 3줄 요약(기간·인원·총 근무·연장·경비 합계 / 업무 진행 핵심 / 이슈 해결 현황). 그 다음 ■ 근무 ■ 경비 ■ 이슈(종류별, 기간과 해결 여부) ■ 날짜별 주요 업무.`,
+  };
+  const REPORT_RULES = `기록에 없는 사실·원인·수치는 지어내지 말 것(작성자 첨언에 있는 내용은 써도 된다). 숫자는 기록 그대로. 머리말·맺음말 없이 본문만.`;
+  const SOURCE = { record: ["기록 그대로", "secondary", "file"], claude: ["Claude 초안", "brand", "sparkles"], edited: ["직접 고침", "success", "pen"] };
+
+  function ReportEditor({ id, kind, title, desc, base, saved, ctx, sampleOk, sample, gaps, onFill, copyId, shareId, shareTitle }) {
+    const [busy, setBusy] = useState(false);
+    const [stream, setStream] = useState("");
     const [msg, setMsg] = useState(["", ""]);
     const [copied, setCopied] = useState(false);
-    const [polish, setPolish] = useState({ text: "", busy: false });
     const [fallback, setFallback] = useState("");
-    useEffect(() => { setPolish({ text: "", busy: false }); setFallback(""); setMsg(["", ""]); }, [date]);
-    const copy = (t, what) => {
-      const fail = () => { setFallback(t); setMsg(["자동 복사가 막혀 있습니다. 아래 글을 길게 눌러 복사하세요.", ""]); };
-      try { navigator.clipboard.writeText(t).then(() => { setFallback(""); setCopied(what); setTimeout(() => setCopied(false), 2000); }, fail); } catch { fail(); }
-    };
-    const run = async () => {
-      setPolish({ text: "", busy: true }); setMsg(["", ""]);
+    const notesRef = useRef(saved?.notes || "");
+    const draft = saved?.text || "";
+    const src = saved?.text ? SOURCE[saved.source] || SOURCE.edited : null;
+    const stale = saved?.text && saved.base && saved.base !== base;
+    const doc = () => ctx.col("reports").doc(id);
+    const write = (patch) => { if (!ctx.db()) { setMsg(["저장소에 연결되지 않았습니다.", "err"]); return Promise.resolve(false); }
+      return doc().set({ text: "", notes: "", source: "record", base: "", ...(saved || {}), notes: notesRef.current, ...patch, updatedAt: new Date().toISOString() }).then(() => true, (e) => { setMsg(["저장하지 못했습니다: " + (e?.message || ""), "err"]); return false; }); };
+    const fromRecords = () => { write({ text: base, source: "record", base }); setMsg(["기록 그대로 초안을 만들었습니다. 아래에서 고치세요.", "ok"]); };
+    const draftWithClaude = async () => {
+      if (!base) { setMsg(["아직 보고할 기록이 없습니다.", "err"]); return; }
+      setBusy(true); setStream(""); setMsg(["", ""]);
+      const notes = notesRef.current.trim();
       try {
-        const res = await sample(`아래는 출장 현장의 하루 기록이다. 상사에게 보낼 일일 업무 보고로 다듬어라.
-형식은 그대로 유지: ■ 근무 / ■ 오늘 한 일 / ■ 이슈 / ■ 내일 할 일 / ■ 경비. 각 항목은 "- "로 시작하는 짧은 문장, 보고체("~함", "~완료", "~예정")로 통일.
-이슈는 [종류] 내용 다음 줄에 "→ 조치/진행" 형태 유지. 기록에 없는 사실·원인·수치는 절대 추가하지 말 것. 비어 있는 섹션은 "(기록 없음)"으로 둘 것. 머리말·맺음말 없이 본문만.
-
-${text}`, { onText: ({ text: t }) => setPolish({ text: t, busy: true }), cache: false });
-        setPolish({ text: res.text, busy: false });
-      } catch (e) { setPolish({ text: "", busy: false }); setMsg(["다듬지 못했습니다: " + errText(e), "err"]); }
+        const res = await sample(`${REPORT_PROMPT[kind]}\n${REPORT_RULES}\n${notes ? `\n[작성자 첨언 · 반드시 반영]\n${notes}\n` : ""}\n[기록]\n${base}`,
+          { onText: ({ text }) => setStream(text), cache: false });
+        await write({ text: res.text.trim(), source: "claude", base, claudeText: res.text.trim() });
+        setMsg(["Claude가 초안을 만들었습니다. 숫자와 사실이 맞는지 확인하고 고쳐 주세요.", "ok"]);
+      } catch (e) { setMsg(["초안을 만들지 못했습니다: " + errText(e), "err"]); }
+      finally { setBusy(false); setStream(""); }
     };
-    const gaps = [!lines(w.log).length && "오늘 한 일", w.type === "근무" && w.worked == null && "근무 시간"].filter(Boolean);
+    const out = draft || base;
+    const copy = (t) => {
+      const fail = () => { setFallback(t); setMsg(["자동 복사가 막혀 있습니다. 아래 글을 길게 눌러 복사하세요.", ""]); };
+      try { navigator.clipboard.writeText(t).then(() => { setFallback(""); setCopied(true); setTimeout(() => setCopied(false), 2000); }, fail); } catch { fail(); }
+    };
     return html`
-      <${Card} aria-labelledby="dTitle">
-        <${CardHeader} id="dTitle" title="일일 보고" desc=${dayLabel(date) + " · 위 날짜를 바꾸면 그날 보고가 나옵니다"} />
-        <${CardContent} className="grid gap-3">
-          ${gaps.length > 0 && html`<div className="flex flex-wrap items-center gap-2 rounded-xl bg-warning/10 px-3.5 py-2.5 text-sm font-medium text-warning">
-            <${Icon} n="alert" size=${15} />${gaps.join(", ")} 기록이 비어 있습니다.
-            <${Button} variant="link" size="none" className="text-sm text-warning underline" onClick=${onEdit}>채우러 가기<//></div>`}
-          <pre id="dailyBox" className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-xl bg-secondary/60 p-3.5 font-sans text-sm leading-relaxed">${polish.text || text}</pre>
-          ${polish.text && !polish.busy && html`<p className="text-xs text-muted-foreground">Claude가 다듬은 글입니다. 숫자와 사실은 원래 기록과 맞는지 한 번 확인하세요.</p>`}
-          <div className="flex flex-wrap gap-2">
-            <${Button} id="dailyCopy" onClick=${() => copy(polish.text || text, "d")}><${Icon} n=${copied === "d" ? "check" : "copy"} size=${15} />${copied === "d" ? "복사했습니다" : "일일 보고 복사"}<//>
-            ${canShare() && html`<${Button} id="dailyShare" variant="secondary" onClick=${async () => { if ((await shareText("일일 보고", polish.text || text)) === "fail") copy(polish.text || text, "d"); }}><${Icon} n="share" size=${15} />공유<//>`}
-            ${sampleOk && html`<${Button} id="dailyPolish" variant="secondary" disabled=${polish.busy} onClick=${run}>
-              <${Icon} n=${polish.busy ? "loader" : "sparkles"} size=${15} className=${polish.busy ? "spin" : "text-brand"} />${polish.busy ? "다듬는 중…" : polish.text ? "다시 다듬기" : "Claude로 다듬기"}<//>`}
-            ${polish.text && !polish.busy && html`<${Button} variant="ghost" onClick=${() => setPolish({ text: "", busy: false })}>원래 기록 보기<//>`}
-          </div>
+      <${Card} aria-labelledby=${id + "T"} id=${id + "Card"}>
+        <${CardHeader} id=${id + "T"} title=${title} desc=${desc} action=${src && html`<${Badge} variant=${src[1]} icon=${src[2]}>${src[0]}<//>`} />
+        <div className="grid gap-4 px-4 pb-4">
+          ${gaps?.length > 0 && html`<div className="flex flex-wrap items-center gap-2 rounded-xl bg-warning/10 px-3.5 py-2.5 text-sm font-medium text-warning">
+            <${Icon} n="alert" size=${16} />${gaps.join(", ")} 기록이 비어 있습니다.
+            <${Button} variant="link" size="none" className="text-sm text-warning" onClick=${onFill}>채우러 가기<//></div>`}
+
+          <ol className="grid gap-4">
+            <li className="grid gap-2">
+              <${Eyebrow}>1 · 첨언 (선택)<//>
+              <${AutoText} key=${id + "n"} id=${id + "Notes"} label="Claude에게 전할 말" hint="강조할 점, 빼고 싶은 내용, 덧붙일 설명" rows=${2}
+                initial=${saved?.notes || ""} onSave=${(v) => { notesRef.current = v; return write({ notes: v }); }}
+                placeholder="예: 밸브 누락은 공급사 사정으로 하루 지연, 내일 오전 재점검 예정이라고 강조" />
+              <div className="flex flex-wrap gap-2">
+                ${sampleOk && html`<${Button} id=${id + "Draft"} disabled=${busy} onClick=${() => { const el = document.getElementById(id + "Notes"); if (el) notesRef.current = el.value; draftWithClaude(); }}>
+                  <${Icon} n=${busy ? "loader" : "sparkles"} size=${17} className=${busy ? "spin" : ""} />${busy ? "초안 쓰는 중…" : draft ? "Claude로 다시 쓰기" : "Claude로 초안 만들기"}<//>`}
+                ${!draft && html`<${Button} id=${id + "Plain"} variant="secondary" disabled=${busy || !base} onClick=${fromRecords}><${Icon} n="file" size=${17} />기록 그대로 시작<//>`}
+              </div>
+            </li>
+            <li className="grid gap-2">
+              <${Eyebrow}>2 · 고치기<//>
+              ${stale && html`<p className="flex flex-wrap items-center gap-2 rounded-xl bg-brand/10 px-3.5 py-2.5 text-sm font-medium text-brand"><${Icon} n="alert" size=${16} />초안을 만든 뒤 기록이 바뀌었습니다.
+                ${sampleOk ? html`<${Button} variant="link" size="none" className="text-sm" onClick=${draftWithClaude}>다시 쓰기<//>` : html`<${Button} variant="link" size="none" className="text-sm" onClick=${fromRecords}>기록으로 다시 만들기<//>`}</p>`}
+              ${busy ? html`<pre aria-live="polite" tabIndex="0" className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-xl bg-secondary/60 p-3.5 font-sans text-sm leading-relaxed">${stream || "기록을 읽는 중…"}</pre>`
+                : draft ? html`<${AutoText} key=${id + "t"} id=${id + "Text"} label="보고서" hint="고친 내용은 자동 저장됩니다" rows=${12} initial=${draft}
+                    onSave=${(v) => write({ text: v, source: saved?.claudeText === v ? "claude" : saved?.source === "record" && v === base ? "record" : "edited" })} />`
+                : html`<div className="grid gap-1.5"><p className="text-xs text-muted-foreground">아직 초안이 없습니다. 지금 기록으로 만들면 이렇게 나옵니다.</p>
+                    <pre id=${id + "Preview"} tabIndex="0" aria-label="보고서 미리보기" className="max-h-[50vh] overflow-auto whitespace-pre-wrap rounded-xl bg-secondary/60 p-3.5 font-sans text-sm leading-relaxed">${base || "(아직 기록이 없습니다)"}</pre></div>`}
+            </li>
+            <li className="grid gap-2">
+              <${Eyebrow}>3 · 보내기<//>
+              <div className="flex flex-wrap gap-2">
+                <${Button} id=${copyId} disabled=${!out} onClick=${() => copy(out)}><${Icon} n=${copied ? "check" : "copy"} size=${17} />${copied ? "복사했습니다" : draft ? "보고서 복사" : "기록 그대로 복사"}<//>
+                ${canShare() && html`<${Button} id=${shareId} variant="secondary" disabled=${!out} onClick=${async () => { if ((await shareText(shareTitle, out)) === "fail") copy(out); }}><${Icon} n="share" size=${17} />공유<//>`}
+                ${draft && html`<${Button} variant="ghost" onClick=${() => { const prev = saved; doc().delete().then(() => ctx.toast("초안을 지웠습니다", () => doc().set(prev))); }}><${Icon} n="undo" size=${17} />초안 지우기<//>`}
+              </div>
+            </li>
+          </ol>
           <${Msg} m=${msg} />
-          ${fallback && html`<${Textarea} id="dailyFallback" rows="8" readOnly value=${fallback} aria-label="일일 보고 텍스트" onFocus=${(e) => e.target.select()} />`}
-        <//>
+          ${fallback && html`<${Textarea} id=${id + "Fallback"} rows="8" readOnly value=${fallback} aria-label="보고서 텍스트" onFocus=${(e) => e.target.select()} />`}
+        </div>
       <//>`;
   }
+
+  function DailyReport({ date, text, w, onEdit, sampleOk, sample, ctx, saved }) {
+    const gaps = [!lines(w.log).length && "오늘 한 일", w.type === "근무" && w.worked == null && "근무 시간"].filter(Boolean);
+    return html`<${ReportEditor} key=${date} id=${"d-" + date} kind="daily" title="일일 보고" desc=${dayLabel(date) + " · 위 날짜를 바꾸면 그날 보고가 나옵니다"}
+      base=${text} saved=${saved} ctx=${ctx} sampleOk=${sampleOk} sample=${sample} gaps=${gaps} onFill=${onEdit}
+      copyId="dailyCopy" shareId="dailyShare" shareTitle="일일 보고" />`;
+  }
+
+
 
   // What the tool did by itself for this trip, with the assumptions spelled out.
   const MIN_PER_RECEIPT = 3, MIN_PER_DAILY = 15;
@@ -1097,12 +1348,11 @@ ${text}`, { onText: ({ text: t }) => setPolish({ text: t, busy: true }), cache: 
       <//>`;
   }
 
-  function ReportView({ st, trip, onDay, onIssue, sampleOk, sample, downloads }) {
+  function ReportView({ st, trip, onDay, onIssue, onSearch, sampleOk, sample, downloads, ctx, savedTrip }) {
     const [ex, setEx] = useState({ busy: "", msg: ["", ""] });
     const [msg, setMsg] = useState(["", ""]);
     const [copied, setCopied] = useState(false);
     const [fallback, setFallback] = useState("");
-    const [sum, setSum] = useState({ text: "", busy: false });
     const [tblOpen, setTblOpen] = useOpen("rtable", false);
     const [issOpen, setIssOpen] = useOpen("rissues", false);
     const lim = limitOf(trip);
@@ -1115,18 +1365,6 @@ ${text}`, { onText: ({ text: t }) => setPolish({ text: t, busy: true }), cache: 
       try {
         navigator.clipboard.writeText(text).then(() => { setFallback(""); setCopied(what); setMsg(["", ""]); setTimeout(() => setCopied(false), 2000); }, fail);
       } catch { fail(); }
-    };
-    const summarize = async () => {
-      const text = reportText(st, trip);
-      if (!text) { setMsg(["아직 요약할 기록이 없습니다.", "err"]); return; }
-      setSum({ text: "", busy: true }); setMsg(["", ""]);
-      try {
-        const res = await sample(`아래는 출장 팀의 근무·경비 기록이다. 상사에게 보낼 보고 요약을 한국어로 5줄 이내로 써라.
-첫 줄은 기간·인원·총 근무·초과근무·경비 합계. 다음 줄들은 업무 진행 핵심과 이슈(종류별로 묶고, → 로 적힌 진행 기록이 있으면 현재 상태까지). 기록에 없는 내용은 지어내지 말 것. 숫자는 기록 그대로. 머리말·꾸밈 없이 본문만.
-
-${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: false });
-        setSum({ text: res.text, busy: false });
-      } catch (e) { setSum({ text: "", busy: false }); setMsg(["요약하지 못했습니다: " + errText(e), "err"]); }
     };
     const all = st.rows.flatMap((r) => r.list);
     const nRec = all.length, nFiles = all.filter((r) => r.fileId).length;
@@ -1215,28 +1453,14 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
           </div>
         <//>
 
-        <${Fold} id="riCard" title=${`이슈 목록${allIss.length ? ` ${allIss.length}건` : ""}`} desc=${allIss.length ? `진행 중 ${openIss} · 해결 ${allIss.length - openIss}${byKind.length ? " · " + byKind.map(([k, n]) => `${k} ${n}`).join(" · ") : ""}` : "남긴 이슈가 없습니다"} open=${issOpen} onToggle=${setIssOpen}>
+        <${Fold} id="riCard" title=${`이슈 목록${allIss.length ? ` ${allIss.length}건` : ""}`} desc=${allIss.length ? `진행 중 ${openIss} · 해결 ${allIss.length - openIss}${byKind.length ? " · " + byKind.map(([k, n]) => `${k} ${n}`).join(" · ") : ""}` : "남긴 이슈가 없습니다"} open=${issOpen} onToggle=${setIssOpen}
+          action=${html`<${Button} id="issueSearch" variant="secondary" onClick=${onSearch}><${Icon} n="search" size=${17} />검색<//>`}>
           ${allIss.length > 0 && html`<${List} id="riList">${allIss.map((x) => html`<li key=${x.id}><${IssueRow} x=${x} withDate onOpen=${onIssue} /></li>`)}<//>`}
         <//>
 
-        <${Card} aria-labelledby="rsTitle">
-          <${CardHeader} id="rsTitle" title="보고서" desc="근무·경비·이슈를 보고용 글로 만들어 복사합니다" />
-          <${CardContent} className="grid gap-3">
-            <div className="flex flex-wrap gap-2">
-              <${Button} id="copyBtn" onClick=${() => { const t = reportText(st, trip); if (!t) setMsg(["아직 보고할 기록이 없습니다.", "err"]); else copy(t, "report"); }}>
-                <${Icon} n=${copied === "report" ? "check" : "copy"} size=${15} />${copied === "report" ? "복사했습니다" : "보고서 텍스트 복사"}<//>
-              ${canShare() && html`<${Button} id="shareBtn" variant="secondary" onClick=${async () => { const t = reportText(st, trip); if (t && (await shareText(trip.name || "출장 보고", t)) === "fail") copy(t, "report"); }}><${Icon} n="share" size=${15} />공유<//>`}
-              ${sampleOk && html`<${Button} id="sumBtn" variant="secondary" disabled=${sum.busy} onClick=${summarize}>
-                <${Icon} n=${sum.busy ? "loader" : "sparkles"} size=${15} className=${sum.busy ? "spin" : "text-brand"} />${sum.busy ? "요약하는 중…" : "Claude로 요약"}<//>`}
-            </div>
-            <${Msg} m=${msg} />
-            ${sum.text && html`<div className="grid gap-2 rounded-xl bg-secondary/60 p-3.5">
-              <p id="sumBox" className="whitespace-pre-wrap text-sm leading-relaxed">${sum.text}</p>
-              ${!sum.busy && html`<${Button} variant="ghost" size="xs" className="justify-self-end" onClick=${() => copy(sum.text, "sum")}><${Icon} n=${copied === "sum" ? "check" : "copy"} size=${13} />${copied === "sum" ? "복사했습니다" : "요약 복사"}<//>`}
-            </div>`}
-            ${fallback && html`<${Textarea} id="copyFallback" rows="8" readOnly value=${fallback} aria-label="보고서 텍스트" onFocus=${(e) => e.target.select()} />`}
-          <//>
-        <//>
+        <${ReportEditor} id="trip" kind="trip" title="출장 보고서" desc="근무·경비·이슈 기록으로 초안을 만들고 고쳐서 보냅니다"
+          base=${reportText(st, trip)} saved=${savedTrip} ctx=${ctx} sampleOk=${sampleOk} sample=${sample}
+          copyId="copyBtn" shareId="shareBtn" shareTitle=${trip.name || "출장 보고"} />
 
         <${Card} aria-labelledby="exTitle" id="exportCard">
           <${CardHeader} id="exTitle" title="내보내기" desc=${downloads ? "정산 제출용 파일로 받습니다" : "이 화면에서는 파일 저장을 쓸 수 없어 표를 복사합니다"} />
@@ -1351,14 +1575,16 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
     const [date, setDate] = useState(x.date || init.date);
     const [time, setTime] = useState(editing ? x.time || "" : init.date === todayStr() ? nowHM() : "");
     // Resolved issues carry an end (date + time); open ones have none.
-    const [done, setDone] = useState(!!x.endTime);
+    const [done, setDone] = useState(!!x.endTime || !!x.legacyDone);
     const [endDate, setEndDate] = useState(x.endTime ? x.endDate || x.date : "");
     const [endTime, setEndTime] = useState(x.endTime || "");
     const markDone = (v) => {
       setDone(v);
-      if (v && !endTime) { const t = todayStr(); setEndDate(t >= date ? t : date); setEndTime(t > date ? nowHM() : time && nowHM() < time ? time : nowHM()); }
+      if (v && !endTime && !x.legacyDone) { const t = todayStr(); setEndDate(t >= date ? t : date); setEndTime(t > date ? nowHM() : time && nowHM() < time ? time : nowHM()); }
     };
     const span = done ? issueSpan({ date, time, endDate, endTime }) : null;
+    const startMs = time ? Date.parse(`${date}T${time}`) : NaN;
+    const elapsed = startMs <= Date.now() ? Math.round((Date.now() - startMs) / 60000) : null;
     const [file, setFile] = useState(null);
     const [keep, setKeep] = useState(x.fileId ? { fileId: x.fileId, fileType: x.fileType } : null);
     const [preview, setPreview] = useState(x.fileId ? blobUrl(x.fileId) : "");
@@ -1375,7 +1601,7 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
     const save = async () => {
       if (!text.trim() && !file && !keep) { setBad(["isText"]); setMsg(["내용을 한 줄 적거나 사진을 붙여 주세요.", "err"]); document.getElementById("isText")?.focus(); return; }
       if (!date) { setBad(["isDate"]); setMsg(["날짜를 넣어 주세요.", "err"]); document.getElementById("isDate")?.focus(); return; }
-      if (done && (!endDate || !endTime)) { setBad([!endDate ? "isEndDate" : "isEndTime"]); setMsg(["끝난 날짜와 시각을 넣어 주세요. 아직 안 끝났으면 ‘진행 중’을 고르세요.", "err"]); document.getElementById(!endDate ? "isEndDate" : "isEndTime")?.focus(); return; }
+      if (done && (!endDate || !endTime) && !x.legacyDone) { setBad([!endDate ? "isEndDate" : "isEndTime"]); setMsg(["끝난 날짜와 시각을 넣어 주세요. 아직 안 끝났으면 ‘진행 중’을 고르세요.", "err"]); document.getElementById(!endDate ? "isEndDate" : "isEndTime")?.focus(); return; }
       if (done && time && `${endDate}T${endTime}` < `${date}T${time}`) { setBad(["isEndTime"]); setMsg(["끝난 시각이 시작보다 빠릅니다. 날짜나 시각을 확인해 주세요.", "err"]); document.getElementById("isEndTime")?.focus(); return; }
       setBad([]);
       const db = ctx.db();
@@ -1384,7 +1610,8 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
       try {
         const now = new Date().toISOString();
         const ups = follow.trim() ? [...updates, { date: todayStr(), time: nowHM(), text: follow.trim() }] : updates;
-        const data = { date, time: time || "", endDate: done ? endDate : "", endTime: done ? endTime : "", kind: kind || "기타", text: text.trim(), updates: ups, updatedAt: now };
+        const keepLegacy = done && x.legacyDone && !endTime; // still no end time: leave the fields out so it stays 해결
+        const data = { date, time: time || "", ...(keepLegacy ? {} : { endDate: done ? endDate : "", endTime: done ? endTime : "" }), kind: kind || "기타", text: text.trim(), updates: ups, updatedAt: now };
         if (file) {
           setMsg(["사진 올리는 중…", ""]);
           const blob = await imageToJpeg(file);
@@ -1394,7 +1621,7 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
         if (editing) { data.createdAt = ctx.issue(x.id)?.createdAt || now; await ctx.col("issues").doc(x.id).set(data); }
         else { data.createdAt = now; await ctx.col("issues").add(data); }
         ctx.issueSaved(date); onClose();
-        ctx.toast(done && !x.endTime ? `해결로 기록했습니다${span?.mins != null ? ` · ${hm(span.mins)} 걸림` : ""}` : editing ? (follow.trim() ? "진행 기록을 더했습니다" : "저장했습니다") : "이슈를 남겼습니다");
+        ctx.toast(done && !x.endTime && !x.legacyDone ? `해결로 기록했습니다${span?.mins != null ? ` · ${hm(span.mins)} 걸림` : ""}` : editing ? (follow.trim() ? "진행 기록을 더했습니다" : "저장했습니다") : "이슈를 남겼습니다");
       } catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || "알 수 없는 오류"), "err"]); }
       finally { setBusy(false); }
     };
@@ -1433,16 +1660,25 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
             <${Field} label="시작 날짜" htmlFor="isDate"><${Input} id="isDate" ...${inv("isDate")} type="date" value=${date} onChange=${(e) => setDate(e.target.value)} /><//>
             <${Field} label="시작 시각" htmlFor="isTime"><${TimeField} id="isTime" label="이슈 시작 시각" value=${time} onChange=${setTime} /><//>
           </div>
-          <div className="grid gap-2">
-            <span id="isStateL" className="text-sm font-semibold">상태</span>
-            <${Segmented} id="isState" className="flex" label="이슈 상태" value=${done ? "해결됨" : "진행 중"} options=${["진행 중", "해결됨"]} onChange=${(v) => markDone(v === "해결됨")} />
-          </div>
-          ${done && html`
-            <div className="grid grid-cols-2 gap-3">
+          ${!done ? html`
+            <div id="isStatus" className="flex flex-wrap items-center gap-2 rounded-xl bg-warning/10 px-3.5 py-3">
+              <${Badge} variant="warning">진행 중<//>
+              <span className="text-sm text-foreground">${elapsed != null ? `${time}부터 ${hm(elapsed)}째` : "시작 시각부터 계속"}</span>
+              <span className="flex-1" />
+              <${Button} id="isResolve" size="sm" onClick=${() => markDone(true)}><${Icon} n="check" size=${16} sw=${2.6} />${editing ? "해결됨으로 표시" : "이미 해결됨"}<//>
+            </div>` : html`
+            <div id="isStatus" className="grid gap-3 rounded-xl bg-success/10 px-3.5 py-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <${Badge} variant="success">해결<//>
+                <span id="isSpan" className="text-sm font-medium">${time && endTime ? issueRange({ date, time, endDate, endTime }, endDate !== date) : x.legacyDone && !endTime ? "끝 시각 미기록 · 알면 아래에 넣어 주세요" : "끝난 시각을 넣으면 걸린 시간이 계산됩니다"}</span>
+                <span className="flex-1" />
+                <${Button} id="isReopen" variant="ghost" size="sm" className="-mr-2" onClick=${() => { setDone(false); setEndDate(""); setEndTime(""); }}><${Icon} n="undo" size=${16} />다시 진행 중<//>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
               <${Field} label="끝난 날짜" htmlFor="isEndDate"><${Input} id="isEndDate" ...${inv("isEndDate")} type="date" min=${date} value=${endDate} onChange=${(e) => setEndDate(e.target.value)} /><//>
               <${Field} label="끝난 시각" htmlFor="isEndTime"><${TimeField} id="isEndTime" invalid=${bad.includes("isEndTime")} describedBy="isMsg" label="이슈 끝난 시각" value=${endTime} onChange=${setEndTime} /><//>
-            </div>
-            <p id="isSpan" className="flex items-center gap-1.5 text-sm font-medium text-success"><${Icon} n="clock" size=${16} />${time && endTime ? `${issueRange({ date, time, endDate, endTime }, endDate !== date)}` : "시작과 끝 시각을 넣으면 걸린 시간이 계산됩니다"}</p>`}
+              </div>
+            </div>`}
         </div>
         ${(ctx.hasAssets || preview) && html`
           <div className="flex items-center gap-3">
@@ -1671,7 +1907,9 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
     const body = (icon, tone, title, meta) => html`<${RowBody} lead=${html`<${Mark} icon=${icon} tone=${tone} />`} title=${title} meta=${meta} />`;
     const file = (id, props, row) => html`<li><label className=${cn(ROW, "relative cursor-pointer focus-within:outline focus-within:outline-[3px] focus-within:-outline-offset-[3px] focus-within:outline-[hsl(var(--ring))]")}>${row}<input id=${id} type="file" ...${props} className="absolute inset-0 cursor-pointer opacity-0" onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) pick(fs); }} /></label></li>`;
     const act = (id, fn, row) => html`<li><button id=${id} type="button" className=${ROW} onClick=${() => { onClose(); fn(); }}>${row}</button></li>`;
-    const clock = isToday && w.type !== "휴무" && (!w.start ? ["start", "지금 출근으로 기록"] : !w.end ? ["end", "지금 퇴근으로 기록"] : null);
+    const n = nowHM();
+    const clocks = !isToday ? [] : { before: [["start", "출근하기", "clock"]], working: [["breakStart", "휴게 시작", "pause"], ["end", "퇴근하기", "home"]],
+      break: [["breakEnd", "휴게 끝내기", "clock"], ["end", "퇴근하기", "home"]] }[w.state] || [];
     return html`
       <${Sheet} id="quickSheet" onClose=${onClose} title="기록하기" desc=${hasSample ? "영수증은 Claude가 읽어서 날짜·업체·금액을 채웁니다." : null}>
         <div className="grid gap-3">
@@ -1684,9 +1922,87 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
           <${Eyebrow} className="mt-1">현장<//>
           <${Group}><ul className="divide-y">
             ${act("issueBtn", onIssue, body("flag", "bg-warning/15 text-warning", "이슈 남기기", "한 줄 + 사진 · 시작·끝 시각"))}
-            ${clock && act("qClock", () => onClock(clock[0]), body("clock", "bg-success/15 text-success", clock[1], "지금 " + nowHM()))}
+            ${clocks.map(([k, label, icon], i) => act(i ? "qClock" + k : "qClock", () => onClock(k), body(icon, "bg-success/15 text-success", label, "지금 " + n)))}
           </ul><//>
         </div>
+      <//>`;
+  }
+
+  // ---------- search ----------
+  // Every record of this trip in one box: words in any order (all must match), case and spacing ignored,
+  // Korean initial consonants work too (ㅂㄹㅂ → 밸브), and dates match as 12/16, 12월 16일 or 2026-12-16.
+  const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+  const chosung = (s) => [...s].map((ch) => { const c = ch.charCodeAt(0) - 0xac00; return c >= 0 && c < 11172 ? CHO[Math.floor(c / 588)] : ch; }).join("");
+  const squash = (s) => String(s || "").toLowerCase().replace(/\s+/g, "");
+  const dateWords = (d) => { const p = parts(d); return `${d} ${p.m}/${p.dd} ${p.m}월${p.dd}일 ${p.wd}요일`; };
+  function makeMatcher(q) {
+    const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length) return null;
+    const test = (hay) => { const h = squash(hay), c = chosung(h); return terms.every((t) => (/^[ㄱ-ㅎ]+$/.test(t) ? c.includes(t) : h.includes(t))); };
+    test.terms = terms.filter((t) => !/^[ㄱ-ㅎ]+$/.test(t));
+    return test;
+  }
+  // Marks the matched words inside a result line.
+  const Hi = ({ text, terms }) => {
+    if (!terms?.length || !text) return text;
+    const re = new RegExp("(" + terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "ig");
+    return String(text).split(re).map((part, i) => (i % 2 ? html`<mark key=${i} className="rounded-sm bg-warning/25 px-0.5 text-foreground">${part}</mark>` : part));
+  };
+
+  function SearchSheet({ init, onClose, ctx, receipts, issues, days, onDay }) {
+    const [q, setQ] = useState(init.q || "");
+    const [scope, setScope] = useState(init.scope || "전체");
+    const [st, setSt] = useState("전체");
+    const [more, setMore] = useState({});
+    const [open, setOpen] = useState(null); // a record opened on top of the results
+    const m = makeMatcher(q);
+    const terms = m?.terms || [];
+    const iss = [...issues].map(([id, x]) => ({ id, ...x })).filter((x) => {
+      const s = issueSpan(x);
+      if (st !== "전체" && (st === "진행 중") !== s.open) return false;
+      return !m || m([x.text, x.kind, ...x.updates.map((u) => u.text), dateWords(x.date), x.endDate && dateWords(x.endDate), x.time, x.endTime, s.open ? "진행중 미해결" : "해결 완료", "이슈"].join(" "));
+    }).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+    const rec = !m ? [] : [...receipts].map(([id, r]) => ({ id, ...r })).filter((r) =>
+      m([r.vendor, r.category, r.note, r.payer, money(r.cents), amountStr(r.cents), dateWords(r.date), r.time, isFree(r) ? "한도" : "실비", "영수증"].join(" ")))
+      .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+    const logs = !m ? [] : [...days].flatMap(([d, v]) => [["오늘 한 일", v.log], ["내일 할 일", v.plan]].flatMap(([k, txt]) => lines(txt).map((line, i) => ({ id: d + k + i, d, k, line }))))
+      .filter((x) => m([x.line, x.k, dateWords(x.d), "업무일지"].join(" "))).sort((a, b) => b.d.localeCompare(a.d));
+    const show = (k) => scope === "전체" || scope === k;
+    const groups = [
+      ["이슈", iss, (x) => html`<li key=${x.id}><${IssueRow} x=${{ ...x, plain: x.text, text: html`<${Hi} text=${x.text || "(사진만)"} terms=${terms} />` }} withDate onOpen=${() => setOpen({ type: "issue", x })} /></li>`],
+      ["영수증", rec, (r) => html`<li key=${r.id}><${ListRow} onClick=${() => setOpen({ type: "receipt", r })}
+        lead=${html`<${CatMark} cat=${r.category} small />`} title=${html`<${Hi} text=${r.vendor} terms=${terms} />`}
+        meta=${html`${short(r.date)} ${r.time} · ${r.category}${r.note ? html` · <${Hi} text=${r.note} terms=${terms} />` : ""}${r.payer ? " · " + r.payer : ""}`} value=${money(r.cents)} /></li>`],
+      ["업무 일지", logs, (x) => html`<li key=${x.id}><${ListRow} onClick=${() => { onDay(x.d); onClose(); }} wrap
+        lead=${html`<${Mark} small icon="pen" tone="bg-secondary text-secondary-foreground" />`} title=${html`<${Hi} text=${x.line} terms=${terms} />`} meta=${`${short(x.d)} · ${x.k}`} /></li>`],
+    ].filter(([k, list]) => show(k) && (list.length || m));
+    const counts = groups.map(([k, list]) => `${k} ${list.length}`).join(" · ");
+    return html`
+      <${Sheet} id="searchSheet" onClose=${onClose} title="검색" desc="이 출장의 이슈·영수증·업무 일지를 찾습니다.">
+        <div className="grid gap-3">
+          <div className="relative">
+            <label htmlFor="searchQ" className="sr-only">검색어</label>
+            <${Icon} n="search" size=${19} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <${Input} id="searchQ" type="search" autoFocus enterKeyHint="search" autoComplete="off" value=${q} onChange=${(e) => { setQ(e.target.value); setMore({}); }}
+              placeholder="예: 밸브, 12/16, Uber, ㅂㄹㅂ" className="pl-11 pr-12" aria-describedby="searchCount" />
+            ${q && html`<button type="button" aria-label="검색어 지우기" onClick=${() => { setQ(""); document.getElementById("searchQ")?.focus(); }}
+              className="absolute right-0.5 top-0.5 grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:bg-accent"><${Icon} n="x" size=${17} /></button>`}
+          </div>
+          <${Segmented} id="searchScope" className="flex" label="찾을 곳" value=${scope} options=${["전체", "이슈", "영수증", "업무 일지"]} onChange=${(v) => { setScope(v); setMore({}); }} />
+          ${show("이슈") && html`<${Chips} id="searchSt" label="이슈 상태" value=${st} options=${["전체", "진행 중", "해결"]} onChange=${(v) => setSt(v || "전체")} />`}
+          <p id="searchCount" role="status" className="text-sm font-semibold">${m ? (counts || "결과 없음") : `최근 이슈 ${iss.length}건 · 검색어를 넣으면 영수증과 업무 일지도 찾습니다`}</p>
+        </div>
+        <div className="grid gap-4 pb-2">
+          ${groups.map(([k, list, row]) => html`<section key=${k} aria-label=${k + " 결과"} className="grid gap-2">
+            ${m && html`<${Eyebrow}>${k} ${list.length}건<//>`}
+            ${list.length ? html`<${Group}><ul className="divide-y">${list.slice(0, more[k] ? 300 : 30).map(row)}</ul><//>`
+              : html`<p className="rounded-xl bg-secondary/60 px-4 py-4 text-sm text-muted-foreground">${k}에서 찾지 못했습니다.</p>`}
+            ${list.length > 30 && !more[k] && html`<${Button} variant="secondary" onClick=${() => setMore({ ...more, [k]: true })}>${k} ${list.length - 30}건 더 보기<//>`}
+          </section>`)}
+          ${!groups.length && html`<p className="rounded-xl bg-secondary/60 px-4 py-6 text-center text-sm text-muted-foreground">아직 남긴 이슈가 없습니다.</p>`}
+        </div>
+        ${open?.type === "issue" && ReactDOM.createPortal(html`<${IssueSheet} init=${{ x: open.x, date: open.x.date }} ctx=${ctx} onClose=${() => setOpen(null)} />`, document.body)}
+        ${open?.type === "receipt" && ReactDOM.createPortal(html`<${ReceiptSheet} init=${{ r: open.r, date: open.r.date }} ctx=${ctx} onClose=${() => setOpen(null)} />`, document.body)}
       <//>`;
   }
 
@@ -1694,6 +2010,7 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
     const [receipts, setReceipts] = useState(() => new Map());
     const [days, setDays] = useState(() => new Map());
     const [issues, setIssues] = useState(() => new Map());
+    const [reports, setReports] = useState(() => new Map());
     const [trips, setTrips] = useState(() => new Map());
     const [tripId, setTripIdState] = useState(() => { try { return localStorage.getItem("trip") || "main"; } catch { return "main"; } });
     const setTripId = (id) => { setTripIdState(id); setSel(todayStr()); try { localStorage.setItem("trip", id); } catch {} };
@@ -1767,7 +2084,7 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
       if (!dbReady) return;
       const db = R.db;
       let done = false;
-      setLoaded(false); setReceipts(new Map()); setIssues(new Map()); R.days = new Map(); setDays(R.days);
+      setLoaded(false); setReceipts(new Map()); setIssues(new Map()); setReports(new Map()); R.days = new Map(); setDays(R.days);
       const timer = setTimeout(() => { if (!done) { setLoaded(true); setBanner("저장소 응답이 늦습니다. 잠시 후 새로고침해 주세요."); } }, 10000);
       const subs = [
         db.collection(base + "receipts").onSnapshot((qs) => {
@@ -1788,6 +2105,7 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
             if (TYPES.includes(x.type)) v.type = x.type;
             if (hasStr(x.start)) v.start = x.start;
             if (hasStr(x.end)) v.end = x.end;
+            if (Array.isArray(x.breaks)) v.breaks = x.breaks.filter((b) => b && /^\d{2}:\d{2}$/.test(b.s)).map((b) => ({ s: b.s, e: /^\d{2}:\d{2}$/.test(b.e || "") ? b.e : "" }));
             next.set(d.id, v);
           }
           R.days = next; setDays(next);
@@ -1801,10 +2119,16 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
             const time = String(x.time || "");
             const endTime = /^\d{2}:\d{2}$/.test(String(x.endTime || "")) ? String(x.endTime) : "";
             const endDate = endTime && /^\d{4}-\d{2}-\d{2}$/.test(String(x.endDate || "")) ? String(x.endDate) : endTime ? date : "";
-            next.set(d.id, { date, time: /^\d{2}:\d{2}$/.test(time) ? time : "", endDate, endTime, kind: String(x.kind || "기타").slice(0, 20), text: String(x.text || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: String(x.createdAt || ""),
+            const legacyDone = x.endTime === undefined; // made before issues had an end: the team closed these without a time
+            next.set(d.id, { date, time: /^\d{2}:\d{2}$/.test(time) ? time : "", endDate, endTime, legacyDone, kind: String(x.kind || "기타").slice(0, 20), text: String(x.text || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: String(x.createdAt || ""),
               updates: Array.isArray(x.updates) ? x.updates.filter((u) => u && u.text).map((u) => ({ date: String(u.date || date), time: String(u.time || ""), text: String(u.text) })) : [] });
           }
           setIssues(next);
+        }),
+        db.collection(base + "reports").onSnapshot((qs) => {
+          const next = new Map();
+          for (const d of qs.docs) { const x = d.data() || {}; next.set(d.id, { text: String(x.text || ""), notes: String(x.notes || ""), source: String(x.source || "edited"), base: String(x.base || ""), claudeText: String(x.claudeText || "") }); }
+          setReports(next);
         }),
       ];
       return () => { clearTimeout(timer); subs.forEach((u) => typeof u === "function" && u()); };
@@ -1827,6 +2151,16 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
     const day = dates.includes(sel) ? sel : t;
     const list = rDays.get(day) || [];
     const dayIssues = iDays.get(day) || [];
+    // Monday–Sunday around the selected day; today counts what has been worked so far.
+    const week = useMemo(() => {
+      const [y, m, dd] = day.split("-").map(Number), base = new Date(y, m - 1, dd);
+      base.setDate(base.getDate() - ((base.getDay() + 6) % 7));
+      return Array.from({ length: 7 }, (_, i) => {
+        const x = new Date(base); x.setDate(base.getDate() + i);
+        const d = todayStr(x), dw = workOf(rDays.get(d) || [], days.get(d), trip);
+        return { d, type: dw.type, m: dw.worked ?? (d === t && (dw.state === "working" || dw.state === "break") ? liveWork(dw) : null), today: d === t, sel: d === day, has: dates.includes(d) };
+      });
+    }, [day, rDays, days, trip, t, dates, Math.floor(Date.now() / 60000)]);
     // Issues that started on an earlier day and were still open on this one (or ended on it).
     const carried = useMemo(() => [...issues].map(([id, x]) => ({ id, ...x })).filter((x) => {
       if (x.date >= day) return false;
@@ -1934,6 +2268,17 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
     const stripRef = useRef(null);
     useEffect(() => { stripRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: "center", block: "nearest" }); }, [day, dates.length]);
 
+    // One tap on 해결: the issue ends now; the toast offers 되돌리기.
+    const issueAct = {
+      resolve: async (x) => {
+        const ref = R.col("issues").doc(x.id), n = nowHM(), d = todayStr(), endDate = d < x.date ? x.date : d;
+        try {
+          await ref.update({ endDate, endTime: n, updatedAt: new Date().toISOString() });
+          const mins = issueSpan({ ...x, legacyDone: false, endDate, endTime: n }).mins;
+          say(`해결로 기록했습니다 · ${n}${mins != null ? ` (${hm(mins)} 걸림)` : ""}`, () => ref.update({ endDate: "", endTime: "" }));
+        } catch (e) { setBanner("저장하지 못했습니다: " + (e?.message || "")); }
+      },
+    };
     const ctx = {
       db: () => R.db, col: (n) => R.col(n), cfgRef: () => R.cfgRef(), tripId, trips, setTripId, assets: () => R.assets, receipt: (id) => R.receipts.get(id), issue: (id) => R.issues.get(id),
       hasAssets: caps.assets, hasDict: caps.dict, micOn, mic, stopMic,
@@ -1943,7 +2288,14 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
       vendors: [...new Set([...receipts.values()].map((r) => r.vendor).filter((v) => v && v !== "업체 미확인"))].sort(),
     };
     const closeSheet = () => setSheet(null);
-    const clock = (k) => { saveDay(t, { [k]: nowHM() }); setSel(t); say(`${k === "start" ? "출근" : "퇴근"} ${nowHM()} 기록했습니다`); };
+    // One-tap attendance from the ＋ sheet: 출근 · 휴게 시작 · 휴게 끝 · 퇴근 (closes an open break on the way out).
+    const clock = (k) => {
+      const tw = workOf(rDays.get(t) || [], days.get(t), trip), n = nowHM();
+      const closeOpen = () => tw.breaks.map((b) => ({ s: b.s, e: b === tw.onBreak ? n : b.e }));
+      const patch = k === "start" ? { start: n } : k === "end" ? { end: n, ...(tw.onBreak ? { breaks: closeOpen() } : {}) }
+        : k === "breakStart" ? { breaks: [...tw.breaks.map((b) => ({ s: b.s, e: b.e })), { s: n, e: "" }] } : { breaks: closeOpen() };
+      saveDay(t, patch); setSel(t); say(clockMsg(patch, tw));
+    };
     const goDay = (d) => { setSel(d); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
     // Swipe left/right on the page body to move between days (ignored on inputs, the date strip and wide tables).
@@ -1962,7 +2314,7 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
     const focusLog = () => { setLogOpen(true); setTimeout(() => { const el = document.getElementById("logText"); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.focus({ preventScroll: true }); }, 60); };
 
     // ---------- render ----------
-    return html`
+    return html`<${IssueCtx.Provider} value=${issueAct}>
       <a href="#main" className="skip" onClick=${(e) => { e.preventDefault(); const m = document.getElementById("main"); m?.focus(); m?.scrollIntoView(); }}>본문 바로가기</a>
       <div id="shell" className="mx-auto flex min-h-[70vh] max-w-xl flex-col gap-4 pt-3" onTouchStart=${swStart} onTouchEnd=${swEnd}>
         <header className="grid gap-3">
@@ -1977,6 +2329,7 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
               <p id="tripSub" className="text-sm text-muted-foreground">${[`${trip.people}명`, lim ? `팀 하루 ${money(lim)}` : "한도 없음", trip.currency].filter(Boolean).join(" · ")}</p>
             </div>
             <div className="-mr-2 flex shrink-0 items-center">
+              <${Button} id="searchBtn" variant="ghost" size="icon" aria-label="검색: 이슈·영수증·업무 일지" aria-haspopup="dialog" onClick=${() => setSheet({ type: "search", key: Date.now() })}><${Icon} n="search" size=${22} /><//>
               <${Button} id="helpBtn" variant="ghost" size="icon" aria-label="도움말과 화면 설정 (글자 크기·고대비)" aria-haspopup="dialog" onClick=${() => setSheet({ type: "help", key: Date.now() })}><${Icon} n="help" size=${22} /><//>
               <${Button} id="settingsBtn" variant="ghost" size="icon" aria-label="출장 설정" aria-haspopup="dialog" onClick=${() => setSheet({ type: "settings", key: Date.now() })}><${Icon} n="settings" size=${22} /><//>
             </div>
@@ -2030,7 +2383,8 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
         ${tab === "day" && html`
           <div id="tab-day" className="grid grid-cols-1 gap-3">
             <${WorkCard} date=${day} isToday=${day === t} w=${w} trip=${trip}
-              onType=${(type) => saveDay(day, { type })} onTime=${(k, v) => saveDay(day, { [k]: v })}
+              week=${week} onDay=${(d) => setSel(d)}
+              onType=${(type) => saveDay(day, { type })} onPatch=${(patch) => { saveDay(day, patch); if (day === t) say(clockMsg(patch, w)); }}
               onReset=${() => saveDay(day, { start: null, end: null })} onFocusLog=${focusLog} />
             <${DayTimeline} receipts=${list} issues=${dayIssues} carried=${carried} fresh=${fresh} onReceipt=${(r) => openReceipt(r)} onIssue=${openIssue} />
             <${WorkLog} key=${day} w=${w} onSave=${(patch) => saveDay(day, patch)} mic=${caps.dict ? mic : null} micOn=${micOn} open=${logOpen} setOpen=${setLogOpen}
@@ -2047,9 +2401,9 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
           <div id="tab-report" className="grid grid-cols-1 gap-3">
             <${Segmented} id="rMode" className="flex" label="보고 종류" value=${rMode === "daily" ? "일일 보고" : "출장 전체"} options=${["일일 보고", "출장 전체"]}
               onChange=${(v) => setRMode(v === "일일 보고" ? "daily" : "trip")} />
-            ${rMode === "daily" ? html`<${DailyReport} date=${day} w=${w} text=${dailyText(day, w, list, dayIssues, trip)} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)}
+            ${rMode === "daily" ? html`<${DailyReport} date=${day} w=${w} text=${dailyText(day, w, list, dayIssues, trip)} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)} ctx=${ctx} saved=${reports.get("d-" + day)}
               onEdit=${() => { setTab("day"); setTimeout(focusLog, 50); }} />` : html`<${ReportView} st=${st} trip=${trip} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)}
-              downloads=${caps.downloads ? R.downloads : null} onDay=${(d) => { setSel(d); setTab("day"); window.scrollTo({ top: 0 }); }} onIssue=${openIssue} />`}
+              downloads=${caps.downloads ? R.downloads : null} onDay=${(d) => { setSel(d); setTab("day"); window.scrollTo({ top: 0 }); }} onIssue=${openIssue} onSearch=${() => setSheet({ type: "search", key: Date.now(), scope: "이슈" })} ctx=${ctx} savedTrip=${reports.get("trip")} />`}
           </div>`}
         </main>
       </div>
@@ -2087,7 +2441,9 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
       ${sheet?.type === "trips" && html`<${TripsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "settings" && html`<${SettingsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "help" && html`<${HelpSheet} key=${sheet.key} onClose=${closeSheet} />`}
-    `;
+      ${sheet?.type === "search" && html`<${SearchSheet} key=${sheet.key} init=${sheet} ctx=${ctx} receipts=${receipts} issues=${issues} days=${days} onClose=${closeSheet}
+        onDay=${(d) => { setSel(d); setTab("day"); window.scrollTo({ top: 0 }); }} />`}
+    <//>`;
   }
 
   ReactDOM.createRoot(document.getElementById("root")).render(html`<${App} />`);
