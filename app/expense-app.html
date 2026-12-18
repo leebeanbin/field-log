@@ -27,7 +27,8 @@
   };
 </script>
 <style>
-/* Layout: phone-first single column. Header → day strip → tabs (하루 / 경비 / 보고) → cards; a floating dock holds 이슈 + 영수증 올리기.
+/* Layout: phone-first single column. Header → day strip → cards; a bottom tab bar (하루 / 경비 / ＋ / 보고 / 이슈) sits in thumb reach,
+   ＋ opens one sheet with every way to add a record. Swipe the page sideways to change day.
    Components follow shadcn/ui (Card, Button, Badge, Tabs, Sheet, Input, Progress) on zinc neutrals with one indigo brand hue. */
 :root {
   --page: 240 5% 97%;
@@ -79,21 +80,24 @@ body {
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 14px calc(96px + env(safe-area-inset-bottom, 0px));
+  padding-block: 14px calc(100px + env(safe-area-inset-bottom, 0px));
 }
 .no-bar { scrollbar-width: none; } .no-bar::-webkit-scrollbar { display: none; }
 .stripes { background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,.28) 0 6px, transparent 6px 12px); }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: .4; } }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes flash { 0%, 40% { background: hsl(var(--brand) / .12); } 100% { background: transparent; } }
-.sheet { animation: sheet-up .22s cubic-bezier(.2,.8,.2,1); padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+.sheet { animation: sheet-up .22s cubic-bezier(.2,.8,.2,1); }
+.sheet-foot { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+.nav { padding-bottom: env(safe-area-inset-bottom, 0px); }
+@keyframes toast-in { from { transform: translateY(12px); opacity: 0; } }
+.toast { animation: toast-in .18s ease; }
 .scrim { animation: fade-in .15s ease; }
 .flash { animation: flash 2.4s ease; }
-.dock { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 .spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pulse-ring { 50% { box-shadow: 0 0 0 5px hsl(var(--destructive) / .2); } }
 .mic-on { animation: pulse-ring 1.4s ease infinite; }
-@media (prefers-reduced-motion: reduce) { .sheet, .scrim, .flash, .mic-on { animation: none; } .spin { animation-duration: 3s; } }
+@media (prefers-reduced-motion: reduce) { .sheet, .scrim, .flash, .mic-on, .toast { animation: none; } .spin { animation-duration: 3s; } }
 #root:empty::before { content: "불러오는 중…"; display: block; padding: 40px 0; text-align: center; color: hsl(var(--muted-foreground)); }
 </style>
 
@@ -177,18 +181,21 @@ body {
     const lim = limitOf(trip);
     const rows = [];
     let hours = 0, over = 0, free = 0, trans = 0, issueDays = 0, issueCount = 0, workDays = 0, overDays = 0;
+    const byPayer = new Map();
     for (const d of dates) {
       const list = rDays.get(d) || [], di = iDays.get(d) || [];
       const w = workOf(list, days.get(d), trip);
       const s = sums(list);
       if (!list.length && !days.has(d) && !di.length && w.worked == null) continue;
-      rows.push({ d, w, s, di });
+      rows.push({ d, w, s, di, list });
+      for (const r of list) byPayer.set(r.payer || "", (byPayer.get(r.payer || "") || 0) + r.cents);
       if (w.worked != null) { hours += w.worked; workDays++; }
       over += w.over || 0; free += s.free; trans += s.trans;
       if (di.length) { issueDays++; issueCount += di.length; }
       if (s.free > lim) overDays++;
     }
-    return { rows, hours, over, free, trans, issueDays, issueCount, workDays, overDays, limTotal: lim * rows.length };
+    const payers = [...byPayer].filter(([k]) => k).length ? [...byPayer].sort((a, b) => (!a[0]) - (!b[0]) || b[1] - a[1]) : [];
+    return { rows, hours, over, free, trans, issueDays, issueCount, workDays, overDays, payers, limTotal: lim * rows.length };
   }
 
   const lines = (s) => String(s || "").split("\n").map((x) => x.replace(/^\s*[-•·*]\s*/, "").trim()).filter(Boolean);
@@ -221,6 +228,7 @@ body {
     L.push(`- 총 근무 ${hm(st.hours)} (근무 기록 ${st.workDays}일), 초과근무 ${st.over ? hm(st.over) : "없음"} (기준 하루 ${trip.stdHours}시간, 휴게 ${trip.breakMin}분 제외)`);
     L.push(`- 자유경비 ${usd(st.free)} / 누적 한도 ${usd(st.limTotal)} (팀 하루 ${usd(limitOf(trip))}), 한도 초과 ${st.overDays ? st.overDays + "일" : "없음"}`);
     L.push(`- 교통 실비 ${usd(st.trans)} · 전체 지출 ${usd(st.free + st.trans)}`);
+    if (st.payers.length) L.push(`- 결제자별: ${st.payers.map(([k, c]) => `${k || "미지정"} ${usd(c)}`).join(" · ")}`);
     L.push(`- 이슈 ${st.issueCount ? st.issueCount + "건" : "없음"}`);
     L.push("", "[날짜별]");
     for (const { d, w, s } of st.rows) {
@@ -235,6 +243,45 @@ body {
     }
     return L.join("\n");
   }
+
+  // ================= export =================
+  const csvCell = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  const safeName = (s) => String(s || "").replace(/[\\/:*?"<>|\s]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "영수증";
+  const EXT = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/heic": "heic" };
+  // Same naming as the original folders: 날짜/구분/날짜_시각_업체_금액USD.ext
+  const receiptPath = (r) => `${r.date}/${r.category}/${r.date}_${(r.time || "0000").replace(":", "")}_${safeName(r.vendor)}_${(r.cents / 100).toFixed(2)}USD.${EXT[r.fileType] || "bin"}`;
+  function receiptsCsv(rows) {
+    const L = [["날짜", "시각", "구분", "하루 한도", "업체", "금액(USD)", "결제자", "메모", "첨부"].join(",")];
+    for (const { list } of rows) for (const r of list)
+      L.push([r.date, r.time, r.category, isFree(r) ? "포함" : "실비", r.vendor, (r.cents / 100).toFixed(2), r.payer, r.note, r.fileId ? receiptPath(r) : ""].map(csvCell).join(","));
+    return "\uFEFF" + L.join("\r\n") + "\r\n";
+  }
+  // Minimal stored (uncompressed) ZIP writer: receipts are already-compressed JPG/PDF, so deflate would gain little.
+  const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  function makeZip(files) {
+    const enc = new TextEncoder(), parts = [], central = [], n0 = new Date();
+    const dt = ((n0.getHours() << 11) | (n0.getMinutes() << 5) | (n0.getSeconds() >> 1)) & 0xffff;
+    const dd = (((n0.getFullYear() - 1980) << 9) | ((n0.getMonth() + 1) << 5) | n0.getDate()) & 0xffff;
+    let off = 0;
+    for (const f of files) {
+      const name = enc.encode(f.name), crc = crc32(f.data), n = f.data.length;
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(10, dt, true); h.setUint16(12, dd, true);
+      h.setUint32(14, crc, true); h.setUint32(18, n, true); h.setUint32(22, n, true); h.setUint16(26, name.length, true);
+      parts.push(h, name, f.data);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(12, dt, true); c.setUint16(14, dd, true);
+      c.setUint32(16, crc, true); c.setUint32(20, n, true); c.setUint32(24, n, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+      central.push(c, name);
+      off += 30 + name.length + n;
+    }
+    const size = central.reduce((a, p) => a + p.byteLength, 0);
+    const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, off, true);
+    return new Blob([...parts, ...central, e], { type: "application/zip" });
+  }
+  const buzz = () => { try { navigator.vibrate?.(12); } catch {} };
 
   // ================= receipt analysis =================
   let pdfjsPromise = null;
@@ -347,6 +394,12 @@ Rules:
     image: ["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M9 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4", "m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"],
     undo: ["M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5"],
     file: ["M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z", "M14 2v4a2 2 0 0 0 2 2h4"],
+    home: ["M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8", "M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"],
+    wallet: ["M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1", "M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"],
+    share: ["M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8", "m16 6-4-4-4 4", "M12 2v13"],
+    download: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "m7 10 5 5 5-5", "M12 15V3"],
+    pen: ["M12 20h9", "M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"],
+    left: ["m15 18-6-6 6-6"],
   };
   const Icon = ({ n, size = 16, className, sw = 2 }) => html`<svg width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth=${sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className=${cn("shrink-0", className)}>${ICONS[n].map((d, i) => html`<path key=${i} d=${d} />`)}</svg>`;
 
@@ -434,18 +487,29 @@ Rules:
 
   function Sheet({ onClose, title, desc, children, footer, id }) {
     const closeRef = useRef(onClose); closeRef.current = onClose;
+    const boxRef = useRef(null), drag = useRef(null);
     useEffect(() => {
       const prev = document.activeElement;
       const key = (e) => { if (e.key === "Escape") closeRef.current(); };
+      // On phones the keyboard covers the lower half: bring the focused field back into view once it opens.
+      const focus = (e) => { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) setTimeout(() => e.target.scrollIntoView?.({ block: "center", behavior: "smooth" }), 300); };
       document.addEventListener("keydown", key);
-      return () => { document.removeEventListener("keydown", key); prev?.focus?.({ preventScroll: true }); };
+      boxRef.current?.addEventListener("focusin", focus);
+      document.documentElement.style.overflow = "hidden";
+      return () => { document.removeEventListener("keydown", key); document.documentElement.style.overflow = ""; prev?.focus?.({ preventScroll: true }); };
     }, []);
+    // Pull the grab handle (or title row) down to dismiss, like a native sheet.
+    const tStart = (e) => { if (boxRef.current.scrollTop > 0) return; drag.current = { y: e.touches[0].clientY, dy: 0 }; };
+    const tMove = (e) => { const d = drag.current; if (!d) return; d.dy = Math.max(0, e.touches[0].clientY - d.y); boxRef.current.style.transform = `translateY(${d.dy}px)`; };
+    const tEnd = () => { const d = drag.current; drag.current = null; if (!d) return; if (d.dy > 90) closeRef.current(); else boxRef.current.style.transform = ""; };
     return html`
       <div className="scrim fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onMouseDown=${(e) => { if (e.target === e.currentTarget) onClose(); }}>
-        <div role="dialog" aria-modal="true" aria-labelledby=${id + "-t"} id=${id}
-          className="sheet relative flex max-h-[92%] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-t-2xl border bg-background p-5 shadow-2xl sm:rounded-2xl">
-          <div className="mx-auto -mt-2 h-1 w-10 shrink-0 rounded-full bg-muted sm:hidden" />
-          <div className="flex items-start justify-between gap-3">
+        <div ref=${boxRef} role="dialog" aria-modal="true" aria-labelledby=${id + "-t"} id=${id}
+          className="sheet relative flex max-h-[92dvh] w-full max-w-lg flex-col gap-4 overflow-y-auto overscroll-contain rounded-t-2xl border bg-background p-5 pb-0 shadow-2xl transition-transform duration-75 sm:rounded-2xl">
+          <div className="-mx-5 -mt-5 flex cursor-grab touch-none justify-center pb-1 pt-2.5 sm:hidden" onTouchStart=${tStart} onTouchMove=${tMove} onTouchEnd=${tEnd}>
+            <span className="h-1 w-10 rounded-full bg-muted-foreground/30" />
+          </div>
+          <div className="flex items-start justify-between gap-3" onTouchStart=${tStart} onTouchMove=${tMove} onTouchEnd=${tEnd}>
             <div>
               <h3 id=${id + "-t"} className="text-base font-semibold tracking-tight">${title}</h3>
               ${desc && html`<p className="mt-1 text-[13px] text-muted-foreground">${desc}</p>`}
@@ -453,7 +517,7 @@ Rules:
             <${Button} variant="ghost" size="icon-sm" className="-mr-2 -mt-1" aria-label="닫기" onClick=${onClose}><${Icon} n="x" /><//>
           </div>
           ${children}
-          ${footer && html`<div className="flex items-center gap-2 pt-1">${footer}</div>`}
+          ${footer ? html`<div className="sheet-foot sticky bottom-0 -mx-5 mt-auto flex items-center gap-2 border-t bg-background px-5 pt-3">${footer}</div>` : html`<div className="sheet-foot" />`}
         </div>
       </div>`;
   }
@@ -466,13 +530,20 @@ Rules:
     <//>`;
 
   // A file picker that looks like a Button: the real input covers it so the tap opens the picker on phones.
-  const FileButton = ({ id, accept, multiple, onFiles, variant = "outline", size = "sm", className, children, label }) => html`
+  const FileButton = ({ id, accept, multiple, capture, onFiles, variant = "outline", size = "sm", className, children, label }) => html`
     <label className=${cn(BTN_BASE, BTN_V[variant], BTN_S[size], "relative cursor-pointer overflow-hidden focus-within:ring-2 focus-within:ring-ring/40", className)}>
       ${children}
-      <input id=${id} type="file" accept=${accept} multiple=${multiple} aria-label=${label}
+      <input id=${id} type="file" accept=${accept} multiple=${multiple} capture=${capture} aria-label=${label}
         className="absolute inset-0 cursor-pointer text-[0px] opacity-0"
         onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) onFiles(fs); }} />
     </label>`;
+
+  const Chips = ({ id, label, value, options, onChange, color }) => html`
+    <div id=${id} role="group" aria-label=${label} className="flex flex-wrap gap-1.5">
+      ${options.map((k) => html`<button key=${k} type="button" aria-pressed=${value === k} data-v=${k} onClick=${() => onChange(value === k ? "" : k)}
+        className=${cn("inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[13px] transition-colors", value === k ? "border-primary bg-primary font-medium text-primary-foreground" : "border-input text-muted-foreground hover:bg-accent hover:text-foreground")}>
+        ${color && html`<span className="h-2 w-2 rounded-full" style=${{ background: color(k) }} />`}${k}</button>`)}
+    </div>`;
 
   // ================= feature components =================
   function TimeTile({ id, label, time, auto, sub, onPick }) {
@@ -576,7 +647,7 @@ Rules:
       <${Fold} id="tlCard" title="타임라인" desc=${(desc || "영수증과 이슈가 시간순으로 쌓입니다") + (!open && all.length > 3 ? " · 최근 3개" : "")} open=${open} onToggle=${setOpen}
         summary=${html`<${CardContent} className="px-2 pb-2">
           ${!items.length
-            ? html`<p className="mx-2 mb-2 rounded-lg border border-dashed px-4 py-6 text-center text-[13px] text-muted-foreground">아직 기록이 없습니다. 아래 ‘이슈’나 ‘영수증 올리기’로 남기면 여기에 시간순으로 나옵니다.</p>`
+            ? html`<p className="mx-2 mb-2 rounded-lg border border-dashed px-4 py-6 text-center text-[13px] text-muted-foreground">아직 기록이 없습니다. 아래 ＋ 버튼으로 영수증이나 이슈를 남기면 여기에 시간순으로 나옵니다.</p>`
             : html`<ol id="timeline" className="relative">
               <span aria-hidden="true" className="absolute bottom-5 left-[66px] top-5 w-px bg-border" />
               ${items.map(({ k, x }) => k === "r"
@@ -693,7 +764,7 @@ Rules:
           action=${html`<${Button} id="manualBtn" variant="outline" size="sm" onClick=${onManual}><${Icon} n="plus" size=${14} />직접 입력<//>`} />
         <${CardContent} className="px-2 pb-2">
           ${!list.length
-            ? html`<p className="mx-2 mb-2 rounded-lg border border-dashed px-4 py-6 text-center text-[13px] text-muted-foreground">${loaded ? "아래 ‘영수증 올리기’로 사진이나 PDF를 올리면 Claude가 읽어서 자동으로 저장합니다." : "영수증을 불러오는 중입니다."}</p>`
+            ? html`<p className="mx-2 mb-2 rounded-lg border border-dashed px-4 py-6 text-center text-[13px] text-muted-foreground">${loaded ? "아래 ＋ 버튼으로 영수증을 찍거나 PDF를 올리면 Claude가 읽어서 자동으로 저장합니다." : "영수증을 불러오는 중입니다."}</p>`
             : groups.map(([title, rows]) => {
               const ride = title.startsWith("교통");
               const shut = ride && !rideOpen && !rows.some((r) => fresh.has(r.id));
@@ -707,12 +778,18 @@ Rules:
                   <button key=${r.id} type="button" onClick=${() => onOpen(r)} className=${cn("row grid w-full grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-accent", fresh.has(r.id) && "flash")}>
                     <span className=${cn("h-2 w-2 rounded-full", CAT_DOT[r.category])} />
                     <span className="min-w-0"><span className="block truncate font-medium">${r.vendor}</span>
-                      <span className="block truncate text-xs text-muted-foreground">${[r.time, r.note].filter(Boolean).join(" · ") || r.category}${r.fileId ? " · 첨부" : ""}</span></span>
+                      <span className="block truncate text-xs text-muted-foreground">${[r.time, r.payer, r.note].filter(Boolean).join(" · ") || r.category}${r.fileId ? " · 첨부" : ""}</span></span>
                     <span className="text-sm font-medium tabular-nums">${usd(r.cents)}</span>
                   </button>`)}
               </div>`; })}
         <//>
       <//>`;
+  }
+
+  const canShare = () => typeof navigator.share === "function";
+  async function shareText(title, text) {
+    try { await navigator.share({ title, text }); return "shared"; }
+    catch (e) { return e && e.name === "AbortError" ? "cancel" : "fail"; }
   }
 
   const Stat = ({ label, value, tone, id }) => html`<div className="min-w-0"><p className="text-xs text-muted-foreground">${label}</p><p id=${id} className=${cn("mt-0.5 text-lg font-semibold tabular-nums tracking-tight", tone)}>${value}</p></div>`;
@@ -749,8 +826,9 @@ ${text}`, { onText: ({ text: t }) => setPolish({ text: t, busy: true }), cache: 
           <pre id="dailyBox" className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-lg border bg-muted/40 p-3 font-sans text-[13.5px] leading-relaxed">${polish.text || text}</pre>
           ${polish.text && !polish.busy && html`<p className="text-xs text-muted-foreground">Claude가 다듬은 글입니다. 숫자와 사실은 원래 기록과 맞는지 한 번 확인하세요.</p>`}
           <div className="flex flex-wrap gap-2">
-            <${Button} id="dailyCopy" onClick=${() => copy(polish.text || text, "d")}><${Icon} n=${copied === "d" ? "check" : "copy"} size=${15} />${copied === "d" ? "복사했습니다" : "일일 보고 복사"}<//>
-            ${sampleOk && html`<${Button} id="dailyPolish" variant="outline" disabled=${polish.busy} onClick=${run}>
+            <${Button} id="dailyCopy" size="lg" onClick=${() => copy(polish.text || text, "d")}><${Icon} n=${copied === "d" ? "check" : "copy"} size=${15} />${copied === "d" ? "복사했습니다" : "일일 보고 복사"}<//>
+            ${canShare() && html`<${Button} id="dailyShare" variant="outline" size="lg" onClick=${async () => { if ((await shareText("일일 보고", polish.text || text)) === "fail") copy(polish.text || text, "d"); }}><${Icon} n="share" size=${15} />공유<//>`}
+            ${sampleOk && html`<${Button} id="dailyPolish" variant="outline" size="lg" disabled=${polish.busy} onClick=${run}>
               <${Icon} n=${polish.busy ? "loader" : "sparkles"} size=${15} className=${polish.busy ? "spin" : "text-brand"} />${polish.busy ? "다듬는 중…" : polish.text ? "다시 다듬기" : "Claude로 다듬기"}<//>`}
             ${polish.text && !polish.busy && html`<${Button} variant="ghost" onClick=${() => setPolish({ text: "", busy: false })}>원래 기록 보기<//>`}
           </div>
@@ -760,7 +838,8 @@ ${text}`, { onText: ({ text: t }) => setPolish({ text: t, busy: true }), cache: 
       <//>`;
   }
 
-  function ReportView({ st, trip, onDay, onIssue, sampleOk, sample }) {
+  function ReportView({ st, trip, onDay, onIssue, sampleOk, sample, downloads }) {
+    const [ex, setEx] = useState({ busy: "", msg: ["", ""] });
     const [msg, setMsg] = useState(["", ""]);
     const [copied, setCopied] = useState(false);
     const [fallback, setFallback] = useState("");
@@ -789,6 +868,41 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
         setSum({ text: res.text, busy: false });
       } catch (e) { setSum({ text: "", busy: false }); setMsg(["요약하지 못했습니다: " + errText(e), "err"]); }
     };
+    const all = st.rows.flatMap((r) => r.list);
+    const nRec = all.length, nFiles = all.filter((r) => r.fileId).length;
+    const base = safeName(trip.name || "출장") + (st.rows.length ? `_${st.rows[0].d}~${st.rows[st.rows.length - 1].d.slice(5)}` : "");
+    const dlErr = (e) => e?.code === "declined" ? ["저장을 취소했습니다.", ""] : e?.code === "host_unavailable" ? ["이 앱에서는 파일을 저장할 수 없습니다. 브라우저에서 열어 주세요.", "err"] : ["저장하지 못했습니다: " + (e?.message || e?.code || ""), "err"];
+    const save = async (kind, filename, data) => {
+      setEx({ busy: kind, msg: ["", ""] });
+      try { await downloads.save({ filename, data }); setEx({ busy: "", msg: [`${filename} 저장했습니다.`, "ok"] }); buzz(); }
+      catch (e) { setEx({ busy: "", msg: dlErr(e) }); }
+    };
+    const saveCsv = () => {
+      const csv = receiptsCsv(st.rows);
+      if (downloads) return save("csv", base + "_경비내역.csv", csv);
+      copy(csv.replace(/^\uFEFF/, "").replace(/,/g, "\t"), "csv"); setEx({ busy: "", msg: ["표를 복사했습니다. 엑셀이나 시트에 붙여 넣으세요.", "ok"] });
+    };
+    const saveTxt = () => save("txt", base + "_보고서.txt", reportText(st, trip));
+    const saveZip = async () => {
+      setEx({ busy: "zip", msg: ["영수증 파일 모으는 중…", ""] });
+      const files = [], seen = new Set();
+      let miss = 0, i = 0;
+      for (const r of all.filter((x) => x.fileId)) {
+        setEx({ busy: "zip", msg: [`영수증 파일 모으는 중… ${++i}/${nFiles}`, ""] });
+        try {
+          const res = await fetch(blobUrl(r.fileId));
+          if (!res.ok) throw 0;
+          let name = receiptPath(r), k = 2;
+          while (seen.has(name)) name = receiptPath(r).replace(/(\.\w+)$/, `_${k++}$1`);
+          seen.add(name);
+          files.push({ name, data: new Uint8Array(await res.arrayBuffer()) });
+        } catch { miss++; }
+      }
+      const enc = new TextEncoder();
+      files.push({ name: "경비내역.csv", data: enc.encode(receiptsCsv(st.rows)) }, { name: "보고서.txt", data: enc.encode(reportText(st, trip)) });
+      await save("zip", base + "_영수증.zip", makeZip(files));
+      if (miss) setEx((x) => ({ ...x, msg: [x.msg[0] + ` (${miss}개 파일은 받지 못했습니다)`, "err"] }));
+    };
     return html`
       <div className="grid grid-cols-1 gap-3">
         <${Card} aria-labelledby="rTitle">
@@ -809,11 +923,15 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
               <${Progress} value=${pct(st.free, st.limTotal)} tone=${fc === "over" ? "bg-destructive" : fc === "warn" ? "bg-warning" : "bg-success"} className="h-1.5" />
             </div>
             <div className="flex justify-between text-[13px]"><span className="text-muted-foreground">전체 지출 (자유경비 + 교통)</span><span id="rAll" className="font-semibold tabular-nums">${usd(st.free + st.trans)}</span></div>
+            ${st.payers.length > 0 && html`<div id="rPayers" className="grid gap-1.5 border-t pt-3">
+              <span className="text-xs text-muted-foreground">결제한 사람별 (정산용)</span>
+              ${st.payers.map(([k, c]) => html`<div key=${k} className="flex justify-between text-[13px]"><span className=${k ? "" : "text-muted-foreground"}>${k || "미지정"}</span><span className="font-medium tabular-nums">${usd(c)}</span></div>`)}
+            </div>`}
           <//>
         <//>
 
         <${Fold} id="rtCard" title="날짜별" desc=${tblOpen ? "줄을 누르면 그날로 이동합니다" : `${st.rows.length}일${st.over ? ` · 초과근무 ${st.rows.filter((r) => r.w.over).length}일` : ""}${st.overDays ? ` · 한도 초과 ${st.overDays}일` : ""}`} open=${tblOpen} onToggle=${setTblOpen}>
-          <div className="overflow-x-auto px-4 pb-3">
+          <div className="no-swipe overflow-x-auto px-4 pb-3">
             <table className="w-full min-w-[320px] text-[13px]">
               <thead><tr className="border-b text-xs text-muted-foreground">
                 <th className="py-2 pr-2 text-left font-medium">날짜</th><th className="px-2 py-2 text-right font-medium">근무</th><th className="px-2 py-2 text-right font-medium">초과</th>
@@ -853,6 +971,7 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
             <div className="flex flex-wrap gap-2">
               <${Button} id="copyBtn" onClick=${() => { const t = reportText(st, trip); if (!t) setMsg(["아직 보고할 기록이 없습니다.", "err"]); else copy(t, "report"); }}>
                 <${Icon} n=${copied === "report" ? "check" : "copy"} size=${15} />${copied === "report" ? "복사했습니다" : "보고서 텍스트 복사"}<//>
+              ${canShare() && html`<${Button} id="shareBtn" variant="outline" onClick=${async () => { const t = reportText(st, trip); if (t && (await shareText(trip.name || "출장 보고", t)) === "fail") copy(t, "report"); }}><${Icon} n="share" size=${15} />공유<//>`}
               ${sampleOk && html`<${Button} id="sumBtn" variant="outline" disabled=${sum.busy} onClick=${summarize}>
                 <${Icon} n=${sum.busy ? "loader" : "sparkles"} size=${15} className=${sum.busy ? "spin" : "text-brand"} />${sum.busy ? "요약하는 중…" : "Claude로 요약"}<//>`}
             </div>
@@ -864,6 +983,20 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
             ${fallback && html`<${Textarea} id="copyFallback" rows="8" readOnly value=${fallback} aria-label="보고서 텍스트" onFocus=${(e) => e.target.select()} />`}
           <//>
         <//>
+
+        <${Card} aria-labelledby="exTitle" id="exportCard">
+          <${CardHeader} id="exTitle" title="내보내기" desc=${downloads ? "정산 제출용 파일로 받습니다" : "이 화면에서는 파일 저장을 쓸 수 없어 표를 복사합니다"} />
+          <${CardContent} className="grid gap-2">
+            ${downloads && html`<${Button} id="zipBtn" variant="outline" size="lg" className="justify-start" disabled=${!!ex.busy || !nFiles} onClick=${saveZip}>
+              <${Icon} n=${ex.busy === "zip" ? "loader" : "download"} size=${16} className=${ex.busy === "zip" ? "spin" : ""} />
+              <span className="flex-1 text-left">영수증 원본 묶음 (.zip)</span><span className="text-xs font-normal text-muted-foreground">${nFiles}개 · 날짜/구분 폴더</span><//>`}
+            <${Button} id="csvBtn" variant="outline" size="lg" className="justify-start" disabled=${!!ex.busy || !nRec} onClick=${saveCsv}>
+              <${Icon} n=${downloads ? "download" : "copy"} size=${16} /><span className="flex-1 text-left">경비 내역 표 (${downloads ? ".csv" : "복사"})</span><span className="text-xs font-normal text-muted-foreground">${nRec}건 · 엑셀에서 열림</span><//>
+            ${downloads && html`<${Button} id="txtBtn" variant="outline" size="lg" className="justify-start" disabled=${!!ex.busy || !st.rows.length} onClick=${saveTxt}>
+              <${Icon} n="file" size=${16} /><span className="flex-1 text-left">보고서 (.txt)</span><//>`}
+            <${Msg} m=${ex.msg} />
+          <//>
+        <//>
       </div>`;
   }
 
@@ -873,15 +1006,15 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
     const editing = !!r.id;
     const [cat, setCat] = useState(CATS.includes(r.category) ? r.category : "식비");
     const [date, setDate] = useState(r.date || init.date);
-    const [time, setTime] = useState(r.time || "");
+    const [time, setTime] = useState(editing ? r.time || "" : (r.date || init.date) === todayStr() ? nowHM() : "");
     const [vendor, setVendor] = useState(r.vendor && r.vendor !== "업체 미확인" ? r.vendor : "");
     const [amount, setAmount] = useState(r.cents != null ? (r.cents / 100).toFixed(2) : "");
     const [note, setNote] = useState(r.note || "");
+    const [payer, setPayer] = useState(editing ? r.payer || "" : ctx.lastPayer());
     const [file, setFile] = useState(null);
     const attached = init.file || (r.fileId ? { fileId: r.fileId, fileType: r.fileType } : null);
     const [msg, setMsg] = useState(["", ""]);
     const [busy, setBusy] = useState(false);
-    const [confirm, setConfirm] = useState(false);
     const save = async () => {
       const amt = parseFloat(amount);
       if (!date || !vendor.trim() || !(amt >= 0)) { setMsg(["날짜, 업체, 금액을 입력해 주세요.", "err"]); return; }
@@ -890,7 +1023,8 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
       setBusy(true);
       try {
         const now = new Date().toISOString();
-        const data = { date, time: time || "", category: cat, vendor: vendor.trim(), cents: Math.round(amt * 100), note: note.trim(), updatedAt: now };
+        const data = { date, time: time || "", category: cat, vendor: vendor.trim(), cents: Math.round(amt * 100), note: note.trim(), payer, updatedAt: now };
+        if (payer) ctx.setLastPayer(payer);
         if (file) {
           setMsg(["파일 올리는 중…", ""]);
           const up = await ctx.assets().upload(file, { type: file.type || undefined });
@@ -907,12 +1041,14 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
           id = (await db.collection("receipts").add(data)).id;
         }
         ctx.saved(id, date); onClose();
+        ctx.toast(editing ? "저장했습니다" : `${vendor.trim()} ${usd(Math.round(amt * 100))} 추가했습니다`);
       } catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || "알 수 없는 오류"), "err"]); }
       finally { setBusy(false); }
     };
+    // One tap deletes; the toast offers 되돌리기 for a few seconds instead of a confirm step.
     const del = async () => {
-      if (!confirm) { setConfirm(true); return; }
-      try { await ctx.db().collection("receipts").doc(r.id).delete(); onClose(); }
+      const ref = ctx.db().collection("receipts").doc(r.id), prev = ctx.receipt(r.id);
+      try { await ref.delete(); onClose(); ctx.toast(`${r.vendor} ${usd(r.cents)} 삭제했습니다`, prev && (() => ref.set(prev))); }
       catch (e) { setMsg(["삭제하지 못했습니다: " + (e?.message || ""), "err"]); }
     };
     const isImg = attached && /^image\//.test(attached.fileType || "");
@@ -920,23 +1056,29 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
       <${Sheet} id="receiptSheet" onClose=${onClose} title=${editing ? "영수증 수정" : "영수증 직접 입력"}
         desc=${cat === "교통" ? "교통은 실비라서 하루 한도에 넣지 않습니다." : "식비와 기타는 팀 하루 한도에 들어갑니다."}
         footer=${html`
-          ${editing && html`<${Button} id="fDelete" variant=${confirm ? "destructive" : "destructive-outline"} onClick=${del}>${confirm ? "한 번 더 누르면 삭제" : "삭제"}<//>`}
+          ${editing && html`<${Button} id="fDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
           <span className="flex-1" />
-          <${Button} variant="ghost" onClick=${onClose}>취소<//>
-          <${Button} id="fSubmit" disabled=${busy} onClick=${save}>${busy && html`<${Icon} n="loader" className="spin" />`}${editing ? "저장" : "추가"}<//>`}>
+          <${Button} variant="ghost" size="lg" onClick=${onClose}>취소<//>
+          <${Button} id="fSubmit" size="lg" className="min-w-[96px]" disabled=${busy} onClick=${save}>${busy && html`<${Icon} n="loader" className="spin" />`}${editing ? "저장" : "추가"}<//>`}>
         <form className="grid grid-cols-2 gap-3" onSubmit=${(e) => { e.preventDefault(); save(); }}>
           <${Segmented} id="catSeg" className="col-span-2 flex" label="카테고리" value=${cat} options=${CATS} onChange=${setCat} />
           <${Field} label="날짜" htmlFor="fDate"><${Input} id="fDate" type="date" value=${date} onChange=${(e) => setDate(e.target.value)} /><//>
           <${Field} label="시각" htmlFor="fTime"><${Input} id="fTime" type="time" value=${time} onChange=${(e) => setTime(e.target.value)} /><//>
-          <${Field} className="col-span-2" label="업체" htmlFor="fVendor"><${Input} id="fVendor" autoFocus=${!editing || r.vendor === "업체 미확인"} maxLength="60" autoComplete="off" placeholder="예: Chili's" value=${vendor} onChange=${(e) => setVendor(e.target.value)} /><//>
+          <${Field} className="col-span-2" label="업체" htmlFor="fVendor"><${Input} id="fVendor" list="vendorList" autoFocus=${!editing || r.vendor === "업체 미확인"} maxLength="60" autoComplete="off" placeholder="예: Chili's" value=${vendor} onChange=${(e) => setVendor(e.target.value)} />
+            <datalist id="vendorList">${ctx.vendors.map((v) => html`<option key=${v} value=${v} />`)}</datalist><//>
           <${Field} className="col-span-2" label="금액 (USD, 팁·세금 포함)" htmlFor="fAmount"><${Input} id="fAmount" autoFocus=${editing && r.vendor !== "업체 미확인"} type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" value=${amount} onChange=${(e) => setAmount(e.target.value)} /><//>
+          ${ctx.members.length > 0 && html`<${Field} className="col-span-2" label="결제한 사람" htmlFor="payerSeg"><${Chips} id="payerSeg" label="결제한 사람" value=${payer} options=${ctx.members} onChange=${setPayer} /><//>`}
           <${Field} className="col-span-2" label="메모" htmlFor="fNote"><${Input} id="fNote" maxLength="80" autoComplete="off" placeholder="예: 3명 저녁" value=${note} onChange=${(e) => setNote(e.target.value)} /><//>
           ${isImg && html`<a className="col-span-2" href=${blobUrl(attached.fileId)} target="_blank" rel="noopener"><img src=${blobUrl(attached.fileId)} alt="영수증 사진" className="mx-auto max-h-56 rounded-lg border bg-white" /></a>`}
           ${attached
             ? html`<div id="fileLine" className="col-span-2 flex items-center justify-between rounded-lg border bg-muted/40 px-3 py-2 text-[13px]">
                 <span className="inline-flex items-center gap-2"><${Icon} n=${isImg ? "image" : "file"} size=${15} className="text-muted-foreground" />${attached.fileType === "application/pdf" ? "영수증 PDF" : "영수증 사진"}</span>
                 <a href=${blobUrl(attached.fileId)} target="_blank" rel="noopener" className="font-medium text-brand">보기</a></div>`
-            : ctx.hasAssets && html`<${Field} className="col-span-2" label="영수증 파일 첨부" htmlFor="fFile"><input id="fFile" type="file" accept="image/*,application/pdf" className="text-[13px] file:mr-3 file:rounded-md file:border file:border-solid file:border-input file:bg-background file:px-3 file:py-1.5 file:text-[13px] file:font-medium" onChange=${(e) => setFile(e.target.files[0] || null)} /><//>`}
+            : ctx.hasAssets && html`<div className="col-span-2 flex flex-wrap items-center gap-2">
+                <${FileButton} id="fCam" accept="image/*" capture="environment" label="영수증 사진 찍기" onFiles=${(fs) => setFile(fs[0])}><${Icon} n="camera" size=${15} />사진 찍기<//>
+                <${FileButton} id="fFile" accept="image/*,application/pdf" label="영수증 파일 고르기" onFiles=${(fs) => setFile(fs[0])}><${Icon} n="file" size=${15} />파일 고르기<//>
+                <span id="fFileName" className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">${file ? file.name : "영수증 파일 (선택)"}</span>
+              </div>`}
           <div className="col-span-2"><${Msg} m=${msg} /></div>
           <button type="submit" hidden />
         </form>
@@ -955,7 +1097,6 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
     const [preview, setPreview] = useState(x.fileId ? blobUrl(x.fileId) : "");
     const [msg, setMsg] = useState(["", ""]);
     const [busy, setBusy] = useState(false);
-    const [confirm, setConfirm] = useState(false);
     const [updates, setUpdates] = useState(x.updates || []);
     const [follow, setFollow] = useState("");
     const textRef = useRef(text); textRef.current = text;
@@ -980,22 +1121,22 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
         } else if (keep) { data.fileId = keep.fileId; data.fileType = keep.fileType || ""; }
         if (editing) { data.createdAt = ctx.issue(x.id)?.createdAt || now; await db.collection("issues").doc(x.id).set(data); }
         else { data.createdAt = now; await db.collection("issues").add(data); }
-        ctx.issueSaved(date); onClose();
+        ctx.issueSaved(date); onClose(); ctx.toast(editing ? (follow.trim() ? "진행 기록을 더했습니다" : "저장했습니다") : "이슈를 남겼습니다");
       } catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || "알 수 없는 오류"), "err"]); }
       finally { setBusy(false); }
     };
     const del = async () => {
-      if (!confirm) { setConfirm(true); return; }
-      try { await ctx.db().collection("issues").doc(x.id).delete(); onClose(); }
+      const ref = ctx.db().collection("issues").doc(x.id), prev = ctx.issue(x.id);
+      try { await ref.delete(); onClose(); ctx.toast("이슈를 삭제했습니다", prev && (() => ref.set(prev))); }
       catch (e) { setMsg(["삭제하지 못했습니다: " + (e?.message || ""), "err"]); }
     };
     return html`
       <${Sheet} id="issueSheet" onClose=${onClose} title=${editing ? "이슈 수정" : "이슈 남기기"} desc=${editing ? null : "시각은 자동으로 찍힙니다. 한 줄이면 충분합니다."}
         footer=${html`
-          ${editing && html`<${Button} id="isDelete" variant=${confirm ? "destructive" : "destructive-outline"} onClick=${del}>${confirm ? "한 번 더 누르면 삭제" : "삭제"}<//>`}
+          ${editing && html`<${Button} id="isDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
           <span className="flex-1" />
-          <${Button} variant="ghost" onClick=${onClose}>취소<//>
-          <${Button} id="isSave" disabled=${busy} onClick=${save}>${busy && html`<${Icon} n="loader" className="spin" />`}${editing ? "저장" : "남기기"}<//>`}>
+          <${Button} variant="ghost" size="lg" onClick=${onClose}>취소<//>
+          <${Button} id="isSave" size="lg" className="min-w-[96px]" disabled=${busy} onClick=${save}>${busy && html`<${Icon} n="loader" className="spin" />`}${editing ? "저장" : "남기기"}<//>`}>
         <div className="relative">
           <${Textarea} id="isText" autoFocus rows="2" maxLength="200" value=${text} aria-label="이슈 내용" className=${ctx.hasDict ? "pr-12" : ""}
             placeholder="무슨 일인지 한 줄로. 예: B동 밸브 2개 누락, 내일 수령" onChange=${(e) => setText(e.target.value)} />
@@ -1003,11 +1144,7 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
         </div>
         <div className="grid gap-2">
           <span className="text-[13px] font-medium">종류 <span className="font-normal text-muted-foreground">(안 고르면 기타)</span></span>
-          <div id="isKinds" role="group" aria-label="이슈 종류" className="flex flex-wrap gap-1.5">
-            ${ISSUES.map((k) => html`<button key=${k} type="button" aria-pressed=${kind === k} onClick=${() => setKind(kind === k ? "" : k)}
-              className=${cn("inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors", kind === k ? "border-foreground/30 bg-accent font-medium text-foreground" : "border-input text-muted-foreground hover:bg-accent hover:text-foreground")}>
-              <span className="h-2 w-2 rounded-full" style=${{ background: KIND_COLOR[k] }} />${k}</button>`)}
-          </div>
+          <${Chips} id="isKinds" label="이슈 종류" value=${kind} options=${ISSUES} onChange=${setKind} color=${(k) => KIND_COLOR[k]} />
         </div>
         ${editing && html`
           <div className="grid gap-2 rounded-lg border bg-muted/40 p-3">
@@ -1035,25 +1172,28 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
   }
 
   function SettingsSheet({ trip, onClose, ctx }) {
-    const [f, setF] = useState({ name: trip.name, people: String(trip.people), per: String(trip.perPerson), std: String(trip.stdHours), brk: String(trip.breakMin) });
+    const [f, setF] = useState({ name: trip.name, people: String(trip.people), per: String(trip.perPerson), std: String(trip.stdHours), brk: String(trip.breakMin), members: trip.members.join(", ") });
     const [msg, setMsg] = useState(["", ""]);
     const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
     const save = async () => {
       const people = parseInt(f.people, 10), per = parseFloat(f.per), std = parseFloat(f.std), brk = parseInt(f.brk, 10);
       if (!(people >= 1) || !(per >= 0) || !(std > 0) || !(brk >= 0)) { setMsg(["숫자를 모두 입력해 주세요.", "err"]); return; }
       const db = ctx.db(); if (!db) { setMsg(["저장소에 연결되지 않았습니다.", "err"]); return; }
-      try { await db.doc("config/trip").set({ name: f.name.trim() || "출장 경비 장부", people, perPerson: per, stdHours: std, breakMin: brk }); onClose(); }
+      const members = [...new Set(f.members.split(/[,，\n]/).map((x) => x.trim()).filter(Boolean))].slice(0, 12);
+      try { await db.doc("config/trip").set({ name: f.name.trim() || "출장 경비 장부", people, perPerson: per, stdHours: std, breakMin: brk, members }); onClose(); ctx.toast("설정을 저장했습니다"); }
       catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || ""), "err"]); }
     };
     return html`
       <${Sheet} id="setSheet" onClose=${onClose} title="출장 설정" desc="교통은 실비라 한도에 들어가지 않습니다. 초과근무 = 퇴근 − 출근 − 휴게 − 기준 근무."
-        footer=${html`<span className="flex-1" /><${Button} variant="ghost" onClick=${onClose}>취소<//><${Button} id="setSave" onClick=${save}>저장<//>`}>
+        footer=${html`<span className="flex-1" /><${Button} variant="ghost" size="lg" onClick=${onClose}>취소<//><${Button} id="setSave" size="lg" className="min-w-[96px]" onClick=${save}>저장<//>`}>
         <div className="grid grid-cols-2 gap-3">
           <${Field} className="col-span-2" label="출장 이름" htmlFor="setName"><${Input} id="setName" maxLength="40" value=${f.name} onChange=${set("name")} /><//>
           <${Field} label="인원" htmlFor="setPeople"><${Input} id="setPeople" autoFocus type="number" min="1" step="1" inputMode="numeric" value=${f.people} onChange=${set("people")} /><//>
           <${Field} label="인당 하루 한도 ($)" htmlFor="setPer"><${Input} id="setPer" type="number" min="0" step="1" inputMode="decimal" value=${f.per} onChange=${set("per")} /><//>
           <${Field} label="기준 근무 (시간)" htmlFor="setStd"><${Input} id="setStd" type="number" min="1" max="16" step="0.5" inputMode="decimal" value=${f.std} onChange=${set("std")} /><//>
           <${Field} label="휴게 시간 (분)" htmlFor="setBreak"><${Input} id="setBreak" type="number" min="0" max="240" step="5" inputMode="numeric" value=${f.brk} onChange=${set("brk")} /><//>
+          <${Field} className="col-span-2" label="팀원 이름 (선택, 쉼표로 구분)" htmlFor="setMembers"><${Input} id="setMembers" maxLength="200" autoComplete="off" placeholder="예: 홍길동, 김철수, 이영희" value=${f.members} onChange=${set("members")} /><//>
+          <p className="col-span-2 -mt-1 text-xs text-muted-foreground">넣으면 영수증마다 ‘결제한 사람’을 고를 수 있고, 보고서에 사람별 결제 합계가 나옵니다.</p>
           <p className="col-span-2 text-[13px] text-muted-foreground">팀 하루 한도 ${usd((parseInt(f.people, 10) || 0) * (parseFloat(f.per) || 0) * 100)}</p>
           <div className="col-span-2"><${Msg} m=${msg} /></div>
         </div>
@@ -1078,7 +1218,42 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
   }
 
   // ================= app =================
-  const DEFAULT_TRIP = { name: "출장 경비 장부", people: 3, perPerson: 80, stdHours: 8, breakMin: 60 };
+  const DEFAULT_TRIP = { name: "출장 경비 장부", people: 3, perPerson: 80, stdHours: 8, breakMin: 60, members: [] };
+
+  // Small bottom toast; an action (e.g. 되돌리기) keeps it up a little longer.
+  function Toast({ t, onDone }) {
+    useEffect(() => { const id = setTimeout(onDone, t.action ? 6000 : 2400); return () => clearTimeout(id); }, [t.key]);
+    return html`
+      <div className="pointer-events-none fixed inset-x-0 z-[45] flex justify-center px-4" style=${{ bottom: "calc(80px + env(safe-area-inset-bottom, 0px))" }}>
+        <div id="toast" role="status" className="toast pointer-events-auto flex max-w-md items-center gap-3 rounded-xl bg-foreground py-2.5 pl-4 pr-2 text-[13.5px] text-background shadow-lg">
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">${t.text}</span>
+          ${t.action ? html`<button id="toastUndo" type="button" className="rounded-md px-2.5 py-1 font-semibold text-brand hover:bg-background/10" onClick=${() => { t.action(); onDone(); }}>되돌리기</button>` : html`<span className="w-2" />`}
+        </div>
+      </div>`;
+  }
+
+  // ＋ in the bottom bar: every way to add something, as large thumb-sized rows.
+  function QuickSheet({ onClose, onFiles, onIssue, onManual, isToday, w, onClock, hasSample }) {
+    const Row = ({ icon, title, sub, tone, children }) => html`
+      <span className="flex w-full items-center gap-3.5 rounded-xl border bg-card px-4 py-3.5 text-left shadow-sm transition-colors hover:bg-accent">
+        <span className=${cn("grid h-10 w-10 shrink-0 place-items-center rounded-lg", tone)}><${Icon} n=${icon} size=${19} /></span>
+        <span className="min-w-0 flex-1"><span className="block text-[15px] font-medium">${title}</span><span className="block text-xs text-muted-foreground">${sub}</span></span>
+        ${children}
+      </span>`;
+    const pick = (fs) => { onClose(); onFiles(fs); };
+    const file = (id, props, row) => html`<label className="relative block cursor-pointer">${row}<input id=${id} type="file" ...${props} className="absolute inset-0 cursor-pointer opacity-0" onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) pick(fs); }} /></label>`;
+    const clock = isToday && w.type !== "휴무" && (!w.start ? ["start", "지금 출근으로 기록"] : !w.end ? ["end", "지금 퇴근으로 기록"] : null);
+    return html`
+      <${Sheet} id="quickSheet" onClose=${onClose} title="기록하기" desc=${hasSample ? "영수증은 Claude가 읽어서 날짜·업체·금액을 채웁니다." : null}>
+        <div className="grid gap-2">
+          ${file("upCam", { accept: "image/*", capture: "environment", "aria-label": "영수증 촬영" }, html`<${Row} icon="camera" title="영수증 촬영" sub="카메라로 바로 찍기" tone="bg-primary text-primary-foreground" />`)}
+          ${file("upFile", { accept: "image/*,application/pdf", multiple: true, "aria-label": "영수증 사진 또는 PDF 올리기" }, html`<${Row} icon="image" title="사진·PDF에서 고르기" sub="여러 장 한 번에 · Uber PDF 가능" tone="bg-secondary" />`)}
+          <button id="issueBtn" type="button" className="block w-full" onClick=${() => { onClose(); onIssue(); }}><${Row} icon="alert" title="이슈 남기기" sub="한 줄 + 사진, 시각 자동" tone="bg-warning/10 text-warning" /></button>
+          <button id="manualQuick" type="button" className="block w-full" onClick=${() => { onClose(); onManual(); }}><${Row} icon="pen" title="영수증 직접 입력" sub="종이 영수증·현금" tone="bg-secondary" /></button>
+          ${clock && html`<button id="qClock" type="button" className="block w-full" onClick=${() => { onClose(); onClock(clock[0]); }}><${Row} icon="clock" title=${clock[1]} sub=${"지금 " + nowHM()} tone="bg-brand/10 text-brand" /></button>`}
+        </div>
+      <//>`;
+  }
 
   function App() {
     const [receipts, setReceipts] = useState(() => new Map());
@@ -1087,7 +1262,11 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
     const [trip, setTrip] = useState(DEFAULT_TRIP);
     const [loaded, setLoaded] = useState(false);
     const [banner, setBanner] = useState("");
-    const [caps, setCaps] = useState({ assets: false, sample: false, dict: false });
+    const [caps, setCaps] = useState({ assets: false, sample: false, dict: false, downloads: false });
+    const [toast, setToast] = useState(null);
+    const [online, setOnline] = useState(() => navigator.onLine !== false);
+    const [lastPayer, setLastPayerState] = useState(() => { try { return localStorage.getItem("payer") || ""; } catch { return ""; } });
+    const setLastPayer = (v) => { setLastPayerState(v); try { localStorage.setItem("payer", v); } catch {} };
     const [tab, setTabState] = useState(() => { try { const t = localStorage.getItem("tab"); return ["day", "money", "report"].includes(t) ? t : "day"; } catch { return "day"; } });
     const [sel, setSel] = useState(todayStr);
     const [queue, setQueue] = useState([]);
@@ -1102,7 +1281,8 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
 
     // Long-lived handles that async callbacks read without re-subscribing.
     const R = useRef({ db: null, assets: null, sample: null, img: null, dict: null, dictTarget: null, chain: Promise.resolve(), saveChain: Promise.resolve(), qid: 0 }).current;
-    R.receipts = receipts; R.issues = issues; R.days = days;
+    R.receipts = receipts; R.issues = issues; R.days = days; R.trip = trip; R.lastPayer = lastPayer;
+    const say = (text, action) => { setToast({ text, action, key: Date.now() }); buzz(); };
 
     const setTab = (k) => { setTabState(k); try { localStorage.setItem("tab", k); } catch {} };
 
@@ -1117,14 +1297,15 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
         db.doc("config/trip").onSnapshot((snap) => {
           if (!snap.exists) return;
           const d = snap.data();
-          setTrip({ name: d.name || DEFAULT_TRIP.name, people: Number(d.people) || 3, perPerson: Number(d.perPerson) || 0, stdHours: Number(d.stdHours) || 8, breakMin: d.breakMin != null ? Number(d.breakMin) : 60 });
+          setTrip({ name: d.name || DEFAULT_TRIP.name, people: Number(d.people) || 3, perPerson: Number(d.perPerson) || 0, stdHours: Number(d.stdHours) || 8, breakMin: d.breakMin != null ? Number(d.breakMin) : 60,
+            members: Array.isArray(d.members) ? d.members.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim()) : [] });
         });
         db.collection("receipts").onSnapshot((qs) => {
           done = true; clearTimeout(timer); setLoaded(true); setBanner((b) => (b.startsWith("저장소") ? "" : b));
           const next = new Map();
           for (const d of qs.docs) {
             const x = d.data() || {};
-            next.set(d.id, { date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: x.createdAt || "", source: x.source || "" });
+            next.set(d.id, { date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: x.createdAt || "", source: x.source || "" });
           }
           setReceipts(next);
         }, (err) => { done = true; clearTimeout(timer); setLoaded(true); setBanner("영수증을 불러오지 못했습니다: " + (err?.message || "")); });
@@ -1165,11 +1346,19 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
           R.dict.onFinal(({ text }) => R.dictTarget?.final(text));
           R.dict.onState(({ state }) => setMicOn(state === "listening" || state === "starting" ? R.dictTarget?.key || null : null));
         }
-        setCaps({ assets: !!R.assets, sample: !!R.sample, dict: !!R.dict });
+        R.downloads = await window.claude?.use?.("downloads");
+        setCaps({ assets: !!R.assets, sample: !!R.sample, dict: !!R.dict, downloads: !!R.downloads });
       })();
     }, []);
 
     useEffect(() => { const id = setInterval(() => { if (document.visibilityState === "visible") setTick((x) => x + 1); }, 60000); return () => clearInterval(id); }, []);
+    useEffect(() => {
+      const on = () => setOnline(true), off = () => setOnline(false);
+      // Coming back to the tab after a while: refresh "now"-based values (live hours, today chip).
+      const vis = () => { if (document.visibilityState === "visible") setTick((x) => x + 1); };
+      window.addEventListener("online", on); window.addEventListener("offline", off); document.addEventListener("visibilitychange", vis);
+      return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); document.removeEventListener("visibilitychange", vis); };
+    }, []);
 
     // ---------- derived ----------
     const t = todayStr();
@@ -1217,7 +1406,8 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
 
     async function saveAuto(r, upload) {
       const now = new Date().toISOString();
-      const data = { ...r, source: "auto", createdAt: now, updatedAt: now };
+      const payer = R.trip.members.includes(R.lastPayer) ? R.lastPayer : "";
+      const data = { ...r, payer, source: "auto", createdAt: now, updatedAt: now };
       if (upload) { data.fileId = upload.id; data.fileType = upload.contentType; }
       const ref = await R.db.collection("receipts").add(data);
       markFresh(ref.id); setSel(r.date);
@@ -1284,13 +1474,31 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
       hasAssets: caps.assets, hasDict: caps.dict, micOn, mic, stopMic,
       saved: (id, date) => { markFresh(id); setSel(date); },
       issueSaved: (date) => setSel(date),
+      toast: say, members: trip.members, lastPayer: () => (trip.members.includes(lastPayer) ? lastPayer : ""), setLastPayer,
+      vendors: [...new Set([...receipts.values()].map((r) => r.vendor).filter((v) => v && v !== "업체 미확인"))].sort(),
     };
     const closeSheet = () => setSheet(null);
+    const clock = (k) => { saveDay(t, { [k]: nowHM() }); setSel(t); say(`${k === "start" ? "출근" : "퇴근"} ${nowHM()} 기록했습니다`); };
+    const goDay = (d) => { setSel(d); window.scrollTo({ top: 0, behavior: "smooth" }); };
+
+    // Swipe left/right on the page body to move between days (ignored on inputs, the date strip and wide tables).
+    const sw = useRef(null);
+    const swStart = (e) => {
+      if (e.touches.length !== 1 || e.target.closest("input,textarea,select,.no-swipe,[role=dialog]")) { sw.current = null; return; }
+      sw.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    };
+    const swEnd = (e) => {
+      const s0 = sw.current; sw.current = null; if (!s0) return;
+      const dx = e.changedTouches[0].clientX - s0.x, dy = e.changedTouches[0].clientY - s0.y;
+      if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+      const i = dates.indexOf(day) + (dx < 0 ? 1 : -1);
+      if (i >= 0 && i < dates.length) { setSel(dates[i]); buzz(); }
+    };
     const focusLog = () => { setLogOpen(true); setTimeout(() => { const el = document.getElementById("logText"); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.focus({ preventScroll: true }); }, 60); };
 
     // ---------- render ----------
     return html`
-      <div className="mx-auto flex max-w-xl flex-col gap-4">
+      <div className="mx-auto flex min-h-[70vh] max-w-xl flex-col gap-4" onTouchStart=${swStart} onTouchEnd=${swEnd}>
         <header className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground shadow-sm"><${Icon} n="receipt" size=${17} /></span>
@@ -1299,12 +1507,16 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
               <p id="tripSub" className="text-[13px] text-muted-foreground">${[dayN ? `${dayN}일차` : "", `${trip.people}명`, `팀 하루 $${+(lim / 100).toFixed(2)}`].filter(Boolean).join(" · ")}</p>
             </div>
           </div>
-          <${Button} id="settingsBtn" variant="ghost" size="icon" aria-label="출장 설정" onClick=${() => setSheet({ type: "settings", key: Date.now() })}><${Icon} n="settings" size=${18} /><//>
+          <div className="flex shrink-0 items-center gap-1">
+            ${day !== t && html`<${Button} id="toToday" variant="outline" size="sm" onClick=${() => goDay(t)}>오늘로<//>`}
+            <${Button} id="settingsBtn" variant="ghost" size="icon" aria-label="출장 설정" onClick=${() => setSheet({ type: "settings", key: Date.now() })}><${Icon} n="settings" size=${18} /><//>
+          </div>
         </header>
+        ${!online && html`<div id="offline" role="status" className="flex items-center gap-2.5 rounded-lg border bg-muted px-3 py-2.5 text-[13px] text-muted-foreground"><${Icon} n="alert" size=${16} />오프라인입니다. 연결되면 다시 저장해 주세요.</div>`}
 
         ${banner && html`<div id="banner" role="status" className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2.5 text-[13px] text-warning"><${Icon} n="alert" size=${16} className="mt-px" />${banner}</div>`}
 
-        <div className="no-bar -mx-4 overflow-x-auto px-4" ref=${stripRef}>
+        <div className="no-bar no-swipe -mx-4 overflow-x-auto px-4" ref=${stripRef}>
           <div id="strip" role="group" aria-label="날짜 선택" className="flex w-max gap-2 py-0.5">
             ${dates.map((d) => {
               const dl = rDays.get(d) || [];
@@ -1331,13 +1543,6 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
           </div>
         </div>
 
-        <div id="tabs" role="tablist" className="grid h-10 grid-cols-3 items-center rounded-lg bg-muted p-1 text-muted-foreground">
-          ${[["day", "하루"], ["money", "경비"], ["report", "보고"]].map(([k, label]) => html`
-            <button key=${k} type="button" role="tab" data-tab=${k} aria-selected=${tab === k} onClick=${() => setTab(k)}
-              className=${cn("inline-flex h-full items-center justify-center rounded-md text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
-                tab === k ? "bg-background text-foreground shadow-sm" : "hover:text-foreground")}>${label}</button>`)}
-        </div>
-
         ${queue.length > 0 && html`<div id="queue" aria-live="polite" className="grid gap-2">${queue.map((q) => html`<${QueueItem} key=${q.id} q=${q} />`)}</div>`}
 
         ${tab === "day" && html`
@@ -1362,23 +1567,38 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
               onChange=${(v) => setRMode(v === "일일 보고" ? "daily" : "trip")} />
             ${rMode === "daily" ? html`<${DailyReport} date=${day} w=${w} text=${dailyText(day, w, list, dayIssues, trip)} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)}
               onEdit=${() => { setTab("day"); setTimeout(focusLog, 50); }} />` : html`<${ReportView} st=${st} trip=${trip} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)}
-              onDay=${(d) => { setSel(d); setTab("day"); window.scrollTo({ top: 0 }); }} onIssue=${openIssue} />`}
+              downloads=${caps.downloads ? R.downloads : null} onDay=${(d) => { setSel(d); setTab("day"); window.scrollTo({ top: 0 }); }} onIssue=${openIssue} />`}
           </div>`}
       </div>
 
-      <div className="dock pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center pt-3">
-        <div className="pointer-events-auto flex gap-1 rounded-xl border bg-background/85 p-1 shadow-lg backdrop-blur-md">
-          <${Button} id="issueBtn" variant="ghost" className="h-10 px-4" onClick=${() => openIssue(null)}><${Icon} n="alert" size=${17} className="text-warning" />이슈<//>
-          <${FileButton} id="upFile" variant="default" size="none" className="h-10 px-4" accept="image/*,application/pdf" multiple label="영수증 사진 또는 PDF 올리기" onFiles=${enqueue}>
-            <${Icon} n="camera" size=${17} />영수증 올리기
-          <//>
+      <nav id="tabs" role="tablist" aria-label="화면" className="nav fixed inset-x-0 bottom-0 z-40 border-t bg-background/90 backdrop-blur-md">
+        <div className="mx-auto grid h-16 max-w-xl grid-cols-5 items-center px-2">
+          ${[["day", "하루", "home"], ["money", "경비", "wallet"], null, ["report", "보고", "file"], ["issue", "이슈", "alert"]].map((it, i) => {
+            if (!it) return html`<div key="add" className="flex justify-center">
+              <button id="addBtn" type="button" aria-label="기록하기: 영수증·이슈·출퇴근" onClick=${() => setSheet({ type: "quick", key: Date.now() })}
+                className="relative grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background transition-transform active:scale-95">
+                <${Icon} n="plus" size=${24} sw=${2.4} />
+                ${queue.some((q) => q.kind === "busy") && html`<span className="absolute h-12 w-12 animate-ping rounded-full bg-brand/30" />`}
+              </button></div>`;
+            const [k, label, icon] = it;
+            if (k === "issue") return html`<button key=${k} id="issueTab" type="button" onClick=${() => openIssue(null)}
+              className="flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground active:text-foreground">
+              <${Icon} n=${icon} size=${21} className="text-warning" />${label}</button>`;
+            return html`<button key=${k} type="button" role="tab" data-tab=${k} aria-selected=${tab === k} onClick=${() => { if (tab === k) window.scrollTo({ top: 0, behavior: "smooth" }); setTab(k); }}
+              className=${cn("flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors", tab === k ? "text-foreground" : "text-muted-foreground")}>
+              <${Icon} n=${icon} size=${21} sw=${tab === k ? 2.3 : 1.8} />${label}</button>`;
+          })}
         </div>
-      </div>
+      </nav>
+
+      ${toast && html`<${Toast} t=${toast} onDone=${() => setToast(null)} />`}
 
       ${drag && html`<div className="fixed inset-0 z-[60] grid place-items-center border-2 border-dashed border-brand bg-brand/10 text-base font-semibold text-brand">여기에 놓으면 영수증을 분석합니다</div>`}
 
       ${sheet?.type === "receipt" && html`<${ReceiptSheet} key=${sheet.key} init=${sheet} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "issue" && html`<${IssueSheet} key=${sheet.key} init=${sheet} ctx=${ctx} onClose=${closeSheet} />`}
+      ${sheet?.type === "quick" && html`<${QuickSheet} key=${sheet.key} onClose=${closeSheet} onFiles=${enqueue} onIssue=${() => openIssue(null)} onManual=${() => openReceipt(null)}
+        isToday=${true} w=${workOf(rDays.get(t) || [], days.get(t), trip)} onClock=${clock} hasSample=${caps.sample} />`}
       ${sheet?.type === "settings" && html`<${SettingsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
     `;
   }
