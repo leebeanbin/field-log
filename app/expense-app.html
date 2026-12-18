@@ -638,7 +638,7 @@ Rules:
   // Category / kind mark: a tinted square with an icon, so a row's type reads by shape as well as color.
   // Monochrome like the rest of Base: the icon tells the category, color is kept for status.
   const CAT_MARK = { 식비: ["food", "bg-background text-foreground"], 교통: ["car", "bg-background text-foreground"], 숙박: ["bed", "bg-background text-foreground"], 기타: ["dots", "bg-background text-foreground"] };
-  const Mark = ({ icon, tone, small }) => html`<span aria-hidden="true" className=${cn("grid shrink-0 place-items-center rounded-full", small ? "h-9 w-9" : "h-10 w-10", tone)}><${Icon} n=${icon} size=${small ? 17 : 19} sw=${icon === "dots" ? 3.2 : 2} className=${icon === "loader" ? "spin" : ""} /></span>`;
+  const Mark = ({ icon, tone, small }) => html`<span aria-hidden="true" className=${cn("grid shrink-0 place-items-center", small ? "h-9 w-9" : "h-10 w-10", String(tone || "").split(" ").filter((c) => !c.startsWith("bg-")).join(" ") || "text-foreground")}><${Icon} n=${icon} size=${small ? 17 : 19} sw=${icon === "dots" ? 3.2 : 2} className=${icon === "loader" ? "spin" : ""} /></span>`;
   const CatMark = ({ cat, small }) => html`<${Mark} icon=${(CAT_MARK[cat] || CAT_MARK.기타)[0]} tone=${(CAT_MARK[cat] || CAT_MARK.기타)[1]} small=${small} />`;
 
   // One list row for everything that opens a record: receipts, issues, trips, exports.
@@ -650,7 +650,7 @@ Rules:
       ${extra}
     </span>
     ${value != null && html`<span className="shrink-0 text-right"><span className="block text-sm font-semibold tabular-nums">${value}</span>${valueSub && html`<span className="block text-xs text-muted-foreground">${valueSub}</span>`}</span>`}
-    ${chevron !== false && html`<${Icon} n="chevron" size=${16} className="text-muted-foreground" />`}`;
+    ${chevron && html`<${Icon} n="chevron" size=${16} className="text-muted-foreground" />`}`;
   const ROW = "flex min-h-[3.5rem] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-accent/70 active:bg-accent disabled:opacity-50";
   const ListRow = ({ className, onClick, id, disabled, label, ...b }) => html`
     <button type="button" id=${id} disabled=${disabled} aria-label=${label} onClick=${onClick} className=${cn(ROW, className)}><${RowBody} ...${b} /></button>`;
@@ -722,10 +722,14 @@ Rules:
       // Everything under this dialog is inert: no focus, no screen-reader browsing, no taps.
       const behind = under ? [under] : ["shell", "tabs"].map((x) => document.getElementById(x)).filter(Boolean);
       behind.forEach((el) => (el.inert = true));
+      // Base: never stack overlays. A sheet opened from a sheet takes its place; the one below comes back on close.
+      const underScrim = under?.parentElement;
+      if (underScrim) underScrim.style.visibility = "hidden";
       return () => {
         document.removeEventListener("keydown", key);
         SHEETS.splice(SHEETS.indexOf(box), 1);
         behind.forEach((el) => (el.inert = false));
+        if (underScrim) underScrim.style.visibility = "";
         if (!SHEETS.length) document.documentElement.style.overflow = "";
         // Back to the control that opened the dialog (or the page body if that control is gone).
         if (prev && document.contains(prev)) prev.focus({ preventScroll: true }); else document.getElementById("main")?.focus({ preventScroll: true });
@@ -755,7 +759,9 @@ Rules:
       </div>`;
   }
   // Sheet footer: optional danger action on the left, then 취소 · primary on the right. Same order in every sheet.
-  const SheetFoot = ({ danger, onCancel, primary }) => html`${danger}<span className="flex-1" /><${Button} variant="ghost" size="lg" onClick=${onCancel}>취소<//>${primary}`;
+  // Base button dock on phones: buttons stacked, never side by side — destructive on top, primary, then 취소 closest to the thumb.
+  const SheetFoot = ({ danger, onCancel, primary }) => html`<div className="grid w-full gap-2 sm:flex sm:flex-row-reverse sm:justify-start [&>*]:w-full sm:[&>*]:w-auto">
+    ${primary}<${Button} variant="ghost" size="lg" onClick=${onCancel} className="sm:mr-auto">취소<//>${danger && html`<span className="order-first sm:order-last [&>button]:w-full">${danger}</span>`}</div>`;
 
   const Msg = ({ m, id }) => (m && m[0] ? html`<p id=${id} role=${m[1] === "err" ? "alert" : "status"} className=${cn("flex items-start gap-1.5 text-sm", m[1] === "err" ? "font-semibold text-destructive" : m[1] === "ok" ? "font-medium text-success" : "text-muted-foreground")}>
     ${m[1] === "err" && html`<${Icon} n="alert" size=${16} className="mt-0.5" />`}${m[1] === "ok" && html`<${Icon} n="check" size=${16} className="mt-0.5" />`}<span>${m[0]}</span></p>` : null);
@@ -820,7 +826,7 @@ Rules:
       <${Sheet} id="timeSheet" onClose=${onClose} title=${title} desc=${desc}
         footer=${html`<${SheetFoot} onCancel=${onClose}
           danger=${allowClear && value && html`<${Button} id="tClear" variant="destructive-outline" size="lg" onClick=${() => { onSave(null); onClose(); }}>지우기<//>`}
-          primary=${html`<${Button} id="tOk" size="lg" className="min-w-[7.5rem]" onClick=${() => { onSave(cur); onClose(); }}>${cur} 저장<//>`} />`}>
+          primary=${html`<${Button} id="tOk" size="lg" onClick=${() => { onSave(cur); onClose(); }}>저장<//>`} />`}>
         <div className="flex items-center justify-center gap-3" role="group" aria-label=${title + " " + cur}>
           <${TimeUnit} id="tHour" label="시" value=${hh} max=${23} onType=${(v) => setT((x) => v * 60 + (x % 60))} onStep=${(d) => nudge(d * 60)} />
           <span aria-hidden="true" className="pb-1 text-[2.5rem] font-semibold leading-none text-muted-foreground">:</span>
@@ -1130,9 +1136,9 @@ Rules:
     const last = x.updates[x.updates.length - 1];
     const plain = typeof x.text === "string" ? x.text : x.plain;
     const canResolve = s.open && act;
-    return html`<div className="flex items-stretch">
-      <button type="button" onClick=${() => onOpen(x)} className=${cn(ROW, "irow ti min-w-0 flex-1 !items-start")}>
-        <${RowBody} wrap chevron=${!canResolve}
+    return html`<div className="relative">
+      <button type="button" onClick=${() => onOpen(x)} className=${cn(ROW, "irow ti !items-start", canResolve && "pb-14")}>
+        <${RowBody} wrap
           lead=${html`${time && html`<span className="w-11 shrink-0 pt-2.5 text-xs font-semibold tabular-nums text-muted-foreground">${x.time || "—"}</span>`}
             <${Mark} small icon="flag" tone=${s.open ? "bg-warning/15 text-warning" : "bg-success/15 text-success"} />`}
           title=${x.text || "(사진만)"}
@@ -1143,7 +1149,7 @@ Rules:
             </span>`}
           value=${x.fileId ? html`<img src=${blobUrl(x.fileId)} alt="현장 사진" loading="lazy" className="h-11 w-11 rounded-lg border object-cover" />` : null} />
       </button>
-      ${canResolve && html`<div className="flex items-center pr-3">
+      ${canResolve && html`<div className=${cn("absolute bottom-3", time ? "left-[calc(1rem_+_2.75rem_+_0.75rem_+_2.25rem_+_0.75rem)]" : "left-[calc(1rem_+_2.25rem_+_0.75rem)]")}>
         <${Button} variant="secondary" size="sm" className="resolve rounded-full" aria-label=${`‘${plain || "사진 이슈"}’ 지금 해결로 표시`} onClick=${() => act.resolve(x)}><${Icon} n="check" size=${16} sw=${2.6} />해결<//>
       </div>`}
     </div>`;
@@ -1192,7 +1198,6 @@ Rules:
     return html`
       <${Fold} id="logCard" title="업무 일지" desc=${isOpen ? "한 줄 = 보고서 한 항목" : `오늘 한 일 ${done.length}개${plan.length ? ` · 내일 ${plan.length}개` : ""}`}
         open=${isOpen} onToggle=${toggle}
-        action=${html`<${Button} id="toDaily" variant="secondary" size="sm" onClick=${onReport}><${Icon} n="file" size=${14} />일일 보고<//>`}
         summary=${!isOpen && html`<${CardContent}>
           <ul id="logPreview" className="grid gap-1 text-sm">
             ${done.slice(0, 4).map((x, i) => html`<li key=${i} className="flex gap-2"><span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-muted-foreground" /><span className="min-w-0 [overflow-wrap:anywhere]">${x}</span></li>`)}
@@ -1205,6 +1210,7 @@ Rules:
             placeholder=${"A동 배관 점검 완료\nB동 자재 수량 확인"} />
           <${AutoText} id="planText" label="내일 할 일" hint="(선택)" rows=${2} initial=${w.plan} onSave=${(v) => onSave({ plan: v })} mic=${lineMic("plan")} micOn=${micOn === "plan"}
             placeholder="B동 배관 연결" />
+          <${Button} id="toDaily" variant="secondary" className="justify-self-start" onClick=${onReport}><${Icon} n="file" size=${16} />일일 보고 보기<//>
         <//>
       <//>`;
   }
@@ -1281,7 +1287,7 @@ Rules:
       <${Sheet} id="collectSheet" onClose=${onClose} title="수집 시간" desc=${`${dayLabel(date)} · 이날 데이터를 수집한 시간의 합계`}
         footer=${html`<${SheetFoot} onCancel=${onClose}
           danger=${value != null && html`<${Button} id="cClear" variant="destructive-outline" size="lg" onClick=${() => { onSave(null); onClose(); }}>지우기<//>`}
-          primary=${html`<${Button} id="cOk" size="lg" className="min-w-[7rem]" onClick=${() => { onSave(m); onClose(); }}>${hm(m)} 저장<//>`} />`}>
+          primary=${html`<${Button} id="cOk" size="lg" onClick=${() => { onSave(m); onClose(); }}>저장<//>`} />`}>
         <div className="flex items-end justify-center gap-2" role="group" aria-label=${"수집 시간 " + hm(m)}>
           <${TimeUnit} id="cHour" label="시간" value=${hh} max=${23} onType=${(v) => setM((x) => clamp(v * 60 + (x % 60)))} onStep=${(d) => setM((x) => clamp(x + d * 60))} />
           <span aria-hidden="true" className="pb-[4.6rem] text-sm font-semibold text-muted-foreground">시간</span>
@@ -1341,7 +1347,7 @@ Rules:
   function CollectChart({ rows, sel, onDay, id = "collectChart" }) {
     if (!rows.length) return html`<${Empty}>근무나 수집 시간을 기록하면 일자별 그래프가 나옵니다.<//>`;
     const top = Math.max(8 * 60, ...rows.map((r) => Math.max(r.work || 0, r.collect || 0)));
-    const step = top > 12 * 60 ? 240 : 120, max = Math.ceil(top / step) * step;
+    const step = top > 12 * 60 ? 240 : 120, max = Math.ceil((top * 1.15) / step) * step;
     const ticks = Array.from({ length: max / step + 1 }, (_, i) => i * step);
     const H = 160, y = (m) => (m / max) * 100;
     return html`
@@ -1408,15 +1414,14 @@ Rules:
           </div>
           <${CollectChart} id="ccChart" rows=${rows} sel=${sel} onDay=${onDay} />
           <div className="no-swipe overflow-x-auto" tabIndex="0" aria-label="일자별 수집 표">
-            <table className="w-full min-w-[22rem] text-sm">
-              <caption className="sr-only">일자별 근무, 이슈, 순수 업무, 수집 시간과 효율</caption>
+            <table className="w-full text-sm">
+              <caption className="sr-only">일자별 이슈, 순수 업무(근무 − 이슈), 수집 시간과 효율</caption>
               <thead><tr className="border-b text-xs text-muted-foreground">
-                ${["날짜", "근무", "이슈", "순수 업무", "수집", "효율"].map((h, i) => html`<th key=${h} scope="col" className=${cn("py-2 font-semibold", i ? "px-1.5 text-right" : "pr-2 text-left")}>${h}</th>`)}
+                ${["날짜", "이슈", "순수 업무", "수집", "효율"].map((h, i) => html`<th key=${h} scope="col" className=${cn("py-2 font-semibold", i ? "px-1.5 text-right" : "pr-2 text-left")}>${h}</th>`)}
               </tr></thead>
               <tbody id="ccBody">
                 ${rows.map((r) => html`<tr key=${r.d} className="border-b last:border-0">
                   <th scope="row" className="py-2.5 pr-2 text-left font-semibold">${short(r.d)}</th>
-                  <td className="px-1.5 text-right tabular-nums">${hmShort(r.work)}</td>
                   <td className=${cn("px-1.5 text-right tabular-nums", r.issue && "text-warning")}>${r.issue ? hmShort(r.issue) : "–"}</td>
                   <td className="px-1.5 text-right tabular-nums">${hmShort(r.pure)}</td>
                   <td className="px-1.5 text-right tabular-nums">${r.collect != null ? hmShort(r.collect) : "–"}</td>
@@ -1598,8 +1603,14 @@ Rules:
       await save("zip", base + "_영수증.zip", makeZip(files));
       if (miss) setEx((x) => ({ ...x, msg: [x.msg[0] + ` (${miss}개 파일은 받지 못했습니다)`, "err"] }));
     };
+    // One section at a time instead of one long page.
+    const SECS = ["요약", "수집", "이슈", "보고서", "내보내기"];
+    const [sec, setSecState] = useState(() => { try { const v = localStorage.getItem("rSec"); return SECS.includes(v) ? v : "요약"; } catch { return "요약"; } });
+    const setSec = (v) => { setSecState(v); try { localStorage.setItem("rSec", v); } catch {} };
     return html`
       <div className="grid grid-cols-1 gap-3">
+        <${Chips} id="rSec" label="보고 구역" value=${sec} options=${SECS} onChange=${(v) => v && setSec(v)} />
+        ${sec === "요약" && html`
         <${Card} aria-labelledby="rTitle">
           <${CardHeader} id="rTitle" title="출장 전체" desc=${st.rows.length ? `${short(st.rows[0].d)} ~ ${short(st.rows[st.rows.length - 1].d)} · ${st.rows.length}일 · ${trip.people}명` : "아직 기록이 없습니다"} />
           <${CardContent} className="grid gap-4">
@@ -1625,9 +1636,6 @@ Rules:
           <//>
         <//>
 
-        <${CollectCard} rows=${st.cRows} sel=${sel} onDay=${onDay} />
-        <${AutoCard} st=${st} />
-
         <${Fold} id="rtCard" title="날짜별" desc=${tblOpen ? "줄을 누르면 그날로 이동합니다" : `${st.rows.length}일${st.over ? ` · 초과근무 ${st.rows.filter((r) => r.w.over).length}일` : ""}${st.overDays ? ` · 한도 초과 ${st.overDays}일` : ""}`} open=${tblOpen} onToggle=${setTblOpen}>
           <div className="no-swipe overflow-x-auto px-4 pb-3">
             <table className="w-full min-w-[20rem] text-sm"><caption className="sr-only">날짜별 근무 시간, 초과근무, 한도 경비, 실비. 날짜를 누르면 그날 화면으로 이동합니다.</caption>
@@ -1651,15 +1659,26 @@ Rules:
           </div>
         <//>
 
+        `}
+        ${sec === "수집" && html`
+        <${CollectCard} rows=${st.cRows} sel=${sel} onDay=${onDay} />
+        <${AutoCard} st=${st} />
+
+        `}
+        ${sec === "이슈" && html`
         <${Fold} id="riCard" title=${`이슈 목록${allIss.length ? ` ${allIss.length}건` : ""}`} desc=${allIss.length ? `진행 중 ${openIss} · 해결 ${allIss.length - openIss}${byKind.length ? " · " + byKind.map(([k, n]) => `${k} ${n}`).join(" · ") : ""}` : "남긴 이슈가 없습니다"} open=${issOpen} onToggle=${setIssOpen}
           action=${html`<${Button} id="issueSearch" variant="secondary" onClick=${onSearch}><${Icon} n="search" size=${17} />검색<//>`}>
           ${allIss.length > 0 && html`<${List} id="riList">${allIss.map((x) => html`<li key=${x.id}><${IssueRow} x=${x} withDate onOpen=${onIssue} /></li>`)}<//>`}
         <//>
 
+        `}
+        ${sec === "보고서" && html`
         <${ReportEditor} id="trip" kind="trip" title="출장 보고서" desc="근무·경비·이슈 기록으로 초안을 만들고 고쳐서 보냅니다"
           base=${reportText(st, trip)} saved=${savedTrip} ctx=${ctx} sampleOk=${sampleOk} sample=${sample}
           copyId="copyBtn" shareId="shareBtn" shareTitle=${trip.name || "출장 보고"} />
 
+        `}
+        ${sec === "내보내기" && html`
         <${Card} aria-labelledby="exTitle" id="exportCard">
           <${CardHeader} id="exTitle" title="내보내기" desc=${downloads ? "정산 제출용 파일로 받습니다" : "이 화면에서는 파일 저장을 쓸 수 없어 표를 복사합니다"} />
           <${List}>
@@ -1675,6 +1694,7 @@ Rules:
           <//>
           ${ex.msg[0] && html`<div className="border-t px-4 py-3"><${Msg} m=${ex.msg} /></div>`}
         <//>
+        `}
       </div>`;
   }
 
@@ -1741,7 +1761,7 @@ Rules:
           danger=${editing && html`<${Button} id="fDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
           primary=${html`<${Button} id="fSubmit" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${save}>${busy && html`<${Icon} n="loader" className="spin" />`}${editing ? "저장" : "추가"}<//>`} />`}>
         <form className="grid grid-cols-2 gap-3" onSubmit=${(e) => { e.preventDefault(); save(); }}>
-          <${Segmented} id="catSeg" className="col-span-2 flex" label="분류" value=${cat} options=${CATS} onChange=${setCat} />
+          <div className="col-span-2"><${Chips} id="catSeg" label="분류" value=${cat} options=${CATS} onChange=${(v) => v && setCat(v)} /></div>
           <${Field} label="날짜" req htmlFor="fDate"><${Input} id="fDate" ...${inv("fDate")} aria-required="true" type="date" value=${date} onChange=${(e) => setDate(e.target.value)} /><//>
           <${Field} label="시각" htmlFor="fTime"><${TimeField} id="fTime" label="영수증 시각" value=${time} onChange=${setTime} /><//>
           <${Field} className="col-span-2" label="업체" req htmlFor="fVendor"><${Input} id="fVendor" ...${inv("fVendor")} aria-required="true" list="vendorList" autoFocus=${!editing || r.vendor === "업체 미확인"} maxLength="60" autoComplete="off" placeholder="예: Chili's" value=${vendor} onChange=${(e) => setVendor(e.target.value)} />
@@ -1894,7 +1914,7 @@ Rules:
   }
 
   let secN = 0;
-  const Section = ({ title, children }) => { const id = useMemo(() => "sec" + ++secN, []); return html`<div role="group" aria-labelledby=${id} className="col-span-2 grid min-w-0 grid-cols-2 gap-3 border-t pt-4 first:border-0 first:pt-0"><h3 id=${id} className="col-span-2 text-xs font-semibold tracking-wide text-muted-foreground">${title}</h3>${children}</div>`; };
+  const Section = ({ title, children }) => { const id = useMemo(() => "sec" + ++secN, []); return html`<div role="group" aria-labelledby=${id} className="col-span-2 grid min-w-0 grid-cols-2 gap-3 border-t pt-4 first:border-0 first:pt-0"><h3 id=${id} className="col-span-2 text-lg font-bold tracking-tight">${title}</h3>${children}</div>`; };
 
   function SettingsSheet({ trip, onClose, ctx }) {
     const [f, setF] = useState({ name: trip.name, people: String(trip.people), per: String(trip.perPerson), std: String(trip.stdHours), brk: String(trip.breakMin),
@@ -1977,7 +1997,7 @@ Rules:
         <${Group}><ul id="tripList" className="divide-y">
           ${list.map(([id, t]) => { const on = id === ctx.tripId; return html`<li key=${id}><button type="button" data-trip=${id} aria-current=${on ? "true" : undefined} onClick=${() => { ctx.setTripId(id); onClose(); }} className=${ROW}>
             <${RowBody} lead=${html`<${Mark} icon=${on ? "check" : "receipt"} tone=${on ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"} />`}
-              title=${t.name} meta=${`${t.currency} · ${t.people}명${t.createdAt ? " · " + short(todayStr(new Date(t.createdAt))) + " 시작" : ""}${on ? " · 지금 보는 출장" : ""}`} chevron=${!on} />
+              title=${t.name} meta=${`${t.currency} · ${t.people}명${t.createdAt ? " · " + short(todayStr(new Date(t.createdAt))) + " 시작" : ""}${on ? " · 지금 보는 출장" : ""}`} />
           </button></li>`; })}
         </ul><//>
         <div className="grid gap-2 rounded-xl bg-secondary/60 p-3.5">
@@ -2072,7 +2092,9 @@ Rules:
         <section className="grid gap-2 border-t pt-4 text-sm" aria-labelledby="hUse">
           <h3 id="hUse" className="text-sm font-semibold">쓰는 법</h3>
           <ul className="grid list-disc gap-1.5 pl-5">
-            <li>아래 가운데 <b>＋ 기록하기</b>에서 영수증 촬영, 사진·PDF 올리기, 이슈, 직접 입력, 출퇴근 기록을 합니다.</li>
+            <li><b>오늘</b> 화면의 검은 패널에서 출근·휴게·퇴근을 한 번에 기록하고, 바로가기로 영수증·이슈·수집 시간을 남깁니다. 오른쪽 위 <b>＋</b>에도 같은 메뉴가 있습니다.</li>
+            <li>숫자 카드(수집·효율·이슈 시간·경비·이번 주)를 누르면 근거가 되는 그래프나 기록이 열립니다. 효율 = 수집 ÷ 순수 업무(근무 − 휴게 − 작업이 멈춘 이슈 시간).</li>
+            <li><b>활동</b> 탭에 하루 타임라인, 업무 일지, 일자별 수집 그래프가 있습니다. 맨 위 검색으로 이슈·영수증·업무 일지를 찾습니다(초성 검색 가능).</li>
             <li>영수증은 Claude가 읽어 날짜·업체·금액·분류를 채웁니다. 틀리면 그 줄을 눌러 고칩니다.</li>
             <li>날짜는 위쪽 날짜 칸이나 ‹ › 버튼으로 바꿉니다. 화면을 옆으로 밀어도 됩니다.</li>
             <li>삭제한 기록은 알림의 <b>되돌리기</b>로 살릴 수 있습니다. 알림은 손가락이나 초점이 머무는 동안 사라지지 않습니다.</li>
@@ -2118,14 +2140,14 @@ Rules:
         <div className="grid gap-3">
           <${Eyebrow}>영수증<//>
           <${Group}><ul className="divide-y">
-            ${file("upCam", { accept: "image/*", capture: "environment", "aria-label": "영수증 촬영" }, body("camera", "bg-primary text-primary-foreground", "영수증 촬영", "카메라로 바로 찍기"))}
-            ${file("upFile", { accept: "image/*,application/pdf", multiple: true, "aria-label": "영수증 사진 또는 PDF 올리기" }, body("image", "bg-brand/15 text-brand", "사진·PDF에서 고르기", "여러 장 한 번에 · Uber PDF 가능"))}
-            ${act("manualQuick", onManual, body("pen", "bg-secondary text-secondary-foreground", "영수증 직접 입력", "종이 영수증·현금"))}
+            ${file("upCam", { accept: "image/*", capture: "environment", "aria-label": "영수증 촬영" }, body("camera", "text-foreground", "영수증 촬영", "카메라로 바로 찍기"))}
+            ${file("upFile", { accept: "image/*,application/pdf", multiple: true, "aria-label": "영수증 사진 또는 PDF 올리기" }, body("image", "text-foreground", "사진·PDF에서 고르기", "여러 장 한 번에 · Uber PDF 가능"))}
+            ${act("manualQuick", onManual, body("pen", "text-foreground", "영수증 직접 입력", "종이 영수증·현금"))}
           </ul><//>
           <${Eyebrow} className="mt-1">현장<//>
           <${Group}><ul className="divide-y">
-            ${act("issueBtn", onIssue, body("flag", "bg-warning/15 text-warning", "이슈 남기기", "한 줄 + 사진 · 시작·끝 시각"))}
-            ${clocks.map(([k, label, icon], i) => act(i ? "qClock" + k : "qClock", () => onClock(k), body(icon, "bg-success/15 text-success", label, "지금 " + n)))}
+            ${act("issueBtn", onIssue, body("flag", "text-foreground", "이슈 남기기", "한 줄 + 사진 · 시작·끝 시각"))}
+            ${clocks.map(([k, label, icon], i) => act(i ? "qClock" + k : "qClock", () => onClock(k), body(icon, "text-foreground", label, "지금 " + n)))}
           </ul><//>
         </div>
       <//>`;
@@ -2206,7 +2228,7 @@ Rules:
     const effTone = s.eff == null ? "text-muted-foreground" : s.eff >= 0.7 ? "text-success" : s.eff >= 0.4 ? "text-warning" : "text-destructive";
     const Item = ({ id, label, value, valueId, tone, sub, onClick, aria, bar }) => html`<li className="w-[9.25rem] shrink-0 snap-start">
       <button id=${id} type="button" onClick=${onClick} aria-label=${aria} className=${card}>
-        <span className="flex w-full items-center justify-between text-xs font-semibold text-muted-foreground">${label}<${Icon} n="chevron" size=${14} sw=${2.4} /></span>
+        <span className="text-xs font-semibold text-muted-foreground">${label}</span>
         <span id=${valueId} className=${cn("mt-1.5 text-2xl font-bold leading-none tabular-nums", tone)}>${value}</span>
         ${bar != null && html`<span aria-hidden="true" className="mt-2 h-1 w-full overflow-hidden rounded-full bg-secondary"><span className=${cn("block h-full rounded-full", bar.tone)} style=${{ width: Math.min(100, bar.v * 100) + "%" }} /></span>`}
         <span className="mt-1.5 text-xs text-muted-foreground">${sub}</span>
@@ -2238,7 +2260,7 @@ Rules:
       <section aria-labelledby="recentT" className="grid gap-2">
         <div className="flex items-center justify-between">
           <h2 id="recentT" className="text-lg font-bold tracking-tight">최근 활동</h2>
-          ${all.length > 0 && html`<${Button} id="recentAll" variant="ghost" size="sm" className="-mr-2" onClick=${onAll}>모두 보기 ${all.length}<//>`}
+          ${all.length > 0 && html`<${Button} id="recentAll" variant="ghost" size="sm" className="-mr-2" onClick=${onAll}>모두 보기<//>`}
         </div>
         ${!all.length ? html`<p className="rounded-2xl bg-card px-4 py-5 text-sm text-muted-foreground">아직 기록이 없습니다. 위 바로가기로 영수증이나 이슈를 남겨 보세요.</p>`
           : html`<${Group}><ul className="divide-y">${all.slice(0, 3).map(({ k, x }) => k === "r"
@@ -2308,8 +2330,8 @@ Rules:
             ${q && html`<button type="button" aria-label="검색어 지우기" onClick=${() => { setQ(""); document.getElementById("searchQ")?.focus(); }}
               className="absolute right-0.5 top-0.5 grid h-10 w-10 place-items-center rounded-lg text-muted-foreground hover:bg-accent"><${Icon} n="x" size=${17} /></button>`}
           </div>
-          <${Segmented} id="searchScope" className="flex" label="찾을 곳" value=${scope} options=${["전체", "이슈", "영수증", "업무 일지"]} onChange=${(v) => { setScope(v); setMore({}); }} />
-          ${show("이슈") && html`<${Chips} id="searchSt" label="이슈 상태" value=${st} options=${["전체", "진행 중", "해결"]} onChange=${(v) => setSt(v || "전체")} />`}
+          <${Chips} id="searchScope" label="찾을 곳" value=${scope} options=${["전체", "이슈", "영수증", "업무 일지"]} onChange=${(v) => { if (v) { setScope(v); setMore({}); } }} />
+          ${show("이슈") && html`<div className="flex items-center gap-3"><span className="shrink-0 text-sm font-semibold text-muted-foreground">이슈 상태</span><${Chips} id="searchSt" label="이슈 상태" value=${st} options=${["전체", "진행 중", "해결"]} onChange=${(v) => setSt(v || "전체")} /></div>`}
           <p id="searchCount" role="status" className="text-sm font-semibold">${m ? (counts || "결과 없음") : `최근 이슈 ${iss.length}건 · 검색어를 넣으면 영수증과 업무 일지도 찾습니다`}</p>
         </div>
         <div className="grid gap-4 pb-2">
@@ -2317,7 +2339,7 @@ Rules:
             ${m && html`<${Eyebrow}>${k} ${list.length}건<//>`}
             ${list.length ? html`<${Group}><ul className="divide-y">${list.slice(0, more[k] ? 300 : 30).map(row)}</ul><//>`
               : html`<p className="rounded-xl bg-secondary/60 px-4 py-4 text-sm text-muted-foreground">${k}에서 찾지 못했습니다.</p>`}
-            ${list.length > 30 && !more[k] && html`<${Button} variant="secondary" onClick=${() => setMore({ ...more, [k]: true })}>${k} ${list.length - 30}건 더 보기<//>`}
+            ${list.length > 30 && !more[k] && html`<${Button} variant="secondary" onClick=${() => setMore({ ...more, [k]: true })}>더 보기<//>`}
           </section>`)}
           ${!groups.length && html`<p className="rounded-xl bg-secondary/60 px-4 py-6 text-center text-sm text-muted-foreground">아직 남긴 이슈가 없습니다.</p>`}
         </div>
