@@ -113,13 +113,26 @@ body {
   const cn = (...a) => a.filter(Boolean).join(" ");
 
   // ================= domain helpers =================
-  const usd = (c) => (c < 0 ? "-$" : "$") + (Math.abs(c) / 100).toFixed(2);
+  // Per-trip settings that the whole page reads (currency, which categories count toward the limit, issue kinds).
+  // Amounts are always stored ×100 (cents / 전 / sen…), whatever the currency.
+  const CFG = { currency: "USD", dec: 2, fmt: null, limitCats: ["식비", "기타"], autoClock: true, issueKinds: [] };
+  const CURRENCIES = ["USD", "KRW", "JPY", "EUR", "CNY", "GBP", "VND", "SGD", "AUD", "CAD", "THB", "TWD", "HKD"];
+  function applyCfg(trip) {
+    if (CFG.currency !== trip.currency || !CFG.fmt) {
+      CFG.currency = trip.currency;
+      CFG.fmt = new Intl.NumberFormat("en-US", { style: "currency", currency: trip.currency, currencyDisplay: "narrowSymbol" });
+      CFG.dec = CFG.fmt.resolvedOptions().maximumFractionDigits;
+    }
+    CFG.limitCats = trip.limitCats; CFG.autoClock = trip.autoClock; CFG.issueKinds = trip.issueKinds;
+  }
+  const money = (c) => CFG.fmt ? CFG.fmt.format(c / 100) : (c < 0 ? "-$" : "$") + (Math.abs(c) / 100).toFixed(2);
+  const amountStr = (c) => (c / 100).toFixed(CFG.dec);
   const WD = ["일", "월", "화", "수", "목", "금", "토"];
   const parts = (d) => { const [y, m, dd] = d.split("-").map(Number); return { y, m, dd, wd: WD[new Date(y, m - 1, dd).getDay()] }; };
   const dayLabel = (d) => { const p = parts(d); return `${p.m}월 ${p.dd}일 (${p.wd})`; };
   const short = (d) => { const p = parts(d); return `${p.m}/${p.dd}(${p.wd})`; };
   const pad2 = (n) => String(n).padStart(2, "0");
-  const todayStr = () => { const n = new Date(); return `${n.getFullYear()}-${pad2(n.getMonth() + 1)}-${pad2(n.getDate())}`; };
+  const todayStr = (n = new Date()) => { return `${n.getFullYear()}-${pad2(n.getMonth() + 1)}-${pad2(n.getDate())}`; };
   const nowHM = () => { const n = new Date(); return `${pad2(n.getHours())}:${pad2(n.getMinutes())}`; };
   const nowMin = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
   const toMin = (t) => (/^\d{2}:\d{2}$/.test(t || "") ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : null);
@@ -127,15 +140,21 @@ body {
   const hmShort = (m) => (m == null ? "—" : `${Math.floor(m / 60)}:${pad2(m % 60)}`);
   const pct = (a, b) => Math.min(100, b ? (a / b) * 100 : 0);
   const blobUrl = (id) => "/_blob/" + encodeURIComponent(id);
-  const CATS = ["식비", "교통", "기타"];
+  const CATS = ["식비", "교통", "숙박", "기타"];
   const TYPES = ["근무", "이동", "휴무"];
-  const ISSUES = ["일정 변경", "고객 요청", "자재·장비", "안전", "기타"];
-  const KIND_COLOR = { "일정 변경": "#4e8cf0", "고객 요청": "#9b6cf0", "자재·장비": "#e8892e", "안전": "#e5484d", "기타": "#8b8f98" };
-  const CAT_DOT = { 식비: "bg-food", 교통: "bg-ride", 기타: "bg-muted-foreground" };
-  const isFree = (r) => r.category !== "교통";
+  const ISSUES_DEFAULT = ["일정 변경", "고객 요청", "자재·장비", "안전", "기타"];
+  const PALETTE = ["#4e8cf0", "#9b6cf0", "#e8892e", "#e5484d", "#2fa37a", "#d4a017", "#8b8f98"];
+  const KIND_FIXED = { "일정 변경": "#4e8cf0", "고객 요청": "#9b6cf0", "자재·장비": "#e8892e", "안전": "#e5484d", "기타": "#8b8f98" };
+  const kindColor = (k) => KIND_FIXED[k] || PALETTE[Math.abs([...String(k)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) | 0, 7)) % PALETTE.length];
+  const CAT_DOT = { 식비: "bg-food", 교통: "bg-ride", 숙박: "bg-brand", 기타: "bg-muted-foreground" };
+  // "free" = counts toward the daily limit; everything else is reimbursed at cost (실비).
+  const isFree = (r) => CFG.limitCats.includes(r.category);
+  const costLabel = () => CATS.filter((c) => !CFG.limitCats.includes(c)).join("·") || "실비";
+  const limitLabel = () => CFG.limitCats.join("·") || "한도";
   const hasStr = (v) => typeof v === "string" && v !== "";
 
   function status(spent, limit) {
+    if (!limit) return ["ok", "한도 없음"];
     if (spent > limit) return ["over", "초과"];
     if (spent >= limit * 0.8) return ["warn", "주의"];
     return ["ok", "여유"];
@@ -152,6 +171,7 @@ body {
     return m;
   }
   const limitOf = (trip) => Math.round(trip.people * trip.perPerson * 100);
+  const homeOf = (trip, c) => (trip.currency !== "KRW" && trip.homeRate > 0 ? "₩" + Math.round((c / 100) * trip.homeRate).toLocaleString("ko-KR") : "");
 
   // Work hours: stored values win; otherwise first morning ride → start, last afternoon ride → end.
   function workOf(list, d, trip) {
@@ -160,7 +180,7 @@ body {
     const rides = (list || []).filter((r) => r.category === "교통" && r.time);
     const sugStart = rides.find((r) => toMin(r.time) < 12 * 60)?.time || "";
     const sugEnd = [...rides].reverse().find((r) => toMin(r.time) >= 15 * 60)?.time || "";
-    const useAuto = type === "근무";
+    const useAuto = type === "근무" && CFG.autoClock;
     const hs = hasStr(d.start), he = hasStr(d.end);
     const start = hs ? d.start : useAuto ? sugStart : "";
     const end = he ? d.end : useAuto ? sugEnd : "";
@@ -182,20 +202,23 @@ body {
     const rows = [];
     let hours = 0, over = 0, free = 0, trans = 0, issueDays = 0, issueCount = 0, workDays = 0, overDays = 0;
     const byPayer = new Map();
+    let autoReceipts = 0, nReceipts = 0, autoDays = 0, logLines = 0;
     for (const d of dates) {
       const list = rDays.get(d) || [], di = iDays.get(d) || [];
       const w = workOf(list, days.get(d), trip);
       const s = sums(list);
       if (!list.length && !days.has(d) && !di.length && w.worked == null) continue;
       rows.push({ d, w, s, di, list });
-      for (const r of list) byPayer.set(r.payer || "", (byPayer.get(r.payer || "") || 0) + r.cents);
+      for (const r of list) { byPayer.set(r.payer || "", (byPayer.get(r.payer || "") || 0) + r.cents); nReceipts++; if (r.source === "auto") autoReceipts++; }
+      if (w.startAuto || w.endAuto) autoDays++;
+      logLines += lines(w.log).length;
       if (w.worked != null) { hours += w.worked; workDays++; }
       over += w.over || 0; free += s.free; trans += s.trans;
       if (di.length) { issueDays++; issueCount += di.length; }
-      if (s.free > lim) overDays++;
+      if (lim && s.free > lim) overDays++;
     }
     const payers = [...byPayer].filter(([k]) => k).length ? [...byPayer].sort((a, b) => (!a[0]) - (!b[0]) || b[1] - a[1]) : [];
-    return { rows, hours, over, free, trans, issueDays, issueCount, workDays, overDays, payers, limTotal: lim * rows.length };
+    return { rows, hours, over, free, trans, issueDays, issueCount, workDays, overDays, payers, limTotal: lim * rows.length, autoReceipts, nReceipts, autoDays, logLines };
   }
 
   const lines = (s) => String(s || "").split("\n").map((x) => x.replace(/^\s*[-•·*]\s*/, "").trim()).filter(Boolean);
@@ -216,7 +239,7 @@ body {
     L.push("", "■ 오늘 한 일", ...(done.length ? done.map((x) => "- " + x) : ["- (기록 없음)"]));
     L.push("", `■ 이슈 ${di.length ? di.length + "건" : "없음"}`, ...di.flatMap((x) => issueLines(x, false)));
     if (plan.length) L.push("", "■ 내일 할 일", ...plan.map((x) => "- " + x));
-    L.push("", `■ 경비: 자유경비 ${usd(free)} / 팀 한도 ${usd(limitOf(trip))} · 교통 실비 ${usd(trans)}`);
+    L.push("", `■ 경비: ${limitLabel()} ${money(free)}${limitOf(trip) ? ` / 팀 한도 ${money(limitOf(trip))}` : ""} · ${costLabel()} 실비 ${money(trans)}${homeOf(trip, free + trans) ? ` (≈ ${homeOf(trip, free + trans)})` : ""}`);
     return L.join("\n");
   }
 
@@ -226,14 +249,15 @@ body {
     const L = [];
     L.push(`[${trip.name || "출장"} 보고] ${short(first)} ~ ${short(last)} · ${st.rows.length}일 · ${trip.people}명`);
     L.push(`- 총 근무 ${hm(st.hours)} (근무 기록 ${st.workDays}일), 초과근무 ${st.over ? hm(st.over) : "없음"} (기준 하루 ${trip.stdHours}시간, 휴게 ${trip.breakMin}분 제외)`);
-    L.push(`- 자유경비 ${usd(st.free)} / 누적 한도 ${usd(st.limTotal)} (팀 하루 ${usd(limitOf(trip))}), 한도 초과 ${st.overDays ? st.overDays + "일" : "없음"}`);
-    L.push(`- 교통 실비 ${usd(st.trans)} · 전체 지출 ${usd(st.free + st.trans)}`);
-    if (st.payers.length) L.push(`- 결제자별: ${st.payers.map(([k, c]) => `${k || "미지정"} ${usd(c)}`).join(" · ")}`);
+    if (limitOf(trip)) L.push(`- ${limitLabel()} ${money(st.free)} / 누적 한도 ${money(st.limTotal)} (팀 하루 ${money(limitOf(trip))}), 한도 초과 ${st.overDays ? st.overDays + "일" : "없음"}`);
+    else L.push(`- ${limitLabel()} ${money(st.free)} (하루 한도 없음)`);
+    L.push(`- ${costLabel()} 실비 ${money(st.trans)} · 전체 지출 ${money(st.free + st.trans)}${homeOf(trip, st.free + st.trans) ? ` (≈ ${homeOf(trip, st.free + st.trans)}, 1 ${trip.currency} = ${trip.homeRate}원)` : ""}`);
+    if (st.payers.length) L.push(`- 결제자별: ${st.payers.map(([k, c]) => `${k || "미지정"} ${money(c)}`).join(" · ")}`);
     L.push(`- 이슈 ${st.issueCount ? st.issueCount + "건" : "없음"}`);
     L.push("", "[날짜별]");
     for (const { d, w, s } of st.rows) {
       const work = w.type === "휴무" ? "휴무" : w.worked != null ? `${w.type} ${w.start}–${w.end} (${hm(w.worked)}${w.over ? ", 초과 " + hm(w.over) : ""})` : w.type;
-      L.push(`${short(d)} ${work} · 자유경비 ${usd(s.free)} · 교통 ${usd(s.trans)}`);
+      L.push(`${short(d)} ${work} · ${limitLabel()} ${money(s.free)} · 실비 ${money(s.trans)}`);
       for (const x of lines(w.log)) L.push(`  - ${x}`);
     }
     const all = st.rows.flatMap((r) => r.di);
@@ -249,11 +273,11 @@ body {
   const safeName = (s) => String(s || "").replace(/[\\/:*?"<>|\s]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "영수증";
   const EXT = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/heic": "heic" };
   // Same naming as the original folders: 날짜/구분/날짜_시각_업체_금액USD.ext
-  const receiptPath = (r) => `${r.date}/${r.category}/${r.date}_${(r.time || "0000").replace(":", "")}_${safeName(r.vendor)}_${(r.cents / 100).toFixed(2)}USD.${EXT[r.fileType] || "bin"}`;
+  const receiptPath = (r) => `${r.date}/${r.category}/${r.date}_${(r.time || "0000").replace(":", "")}_${safeName(r.vendor)}_${amountStr(r.cents)}${CFG.currency}.${EXT[r.fileType] || "bin"}`;
   function receiptsCsv(rows) {
-    const L = [["날짜", "시각", "구분", "하루 한도", "업체", "금액(USD)", "결제자", "메모", "첨부"].join(",")];
+    const L = [["날짜", "시각", "구분", "하루 한도", "업체", `금액(${CFG.currency})`, "결제자", "메모", "첨부"].join(",")];
     for (const { list } of rows) for (const r of list)
-      L.push([r.date, r.time, r.category, isFree(r) ? "포함" : "실비", r.vendor, (r.cents / 100).toFixed(2), r.payer, r.note, r.fileId ? receiptPath(r) : ""].map(csvCell).join(","));
+      L.push([r.date, r.time, r.category, isFree(r) ? "포함" : "실비", r.vendor, amountStr(r.cents), r.payer, r.note, r.fileId ? receiptPath(r) : ""].map(csvCell).join(","));
     return "\uFEFF" + L.join("\r\n") + "\r\n";
   }
   // Minimal stored (uncompressed) ZIP writer: receipts are already-compressed JPG/PDF, so deflate would gain little.
@@ -333,13 +357,14 @@ body {
   function buildPrompt(pages) {
     return `You are reading ${pages > 1 ? pages + " page images of one receipt" : "one receipt image"} for a business-trip expense ledger. Today is ${todayStr()}.
 Extract the purchase and reply with ONLY one JSON object, no prose:
-{"is_receipt": true, "date": "YYYY-MM-DD", "time": "HH:MM", "vendor": "...", "category": "식비", "amount": 12.34, "currency": "USD", "note": ""}
+{"is_receipt": true, "date": "YYYY-MM-DD", "time": "HH:MM", "vendor": "...", "category": "식비", "amount": 12.34, "currency": "${CFG.currency}", "note": ""}
 
 Rules:
 - date/time: when the purchase happened, 24-hour. For Uber/Lyft ride receipts use the date and time printed at the very TOP of the receipt (next to the date), NOT the pickup/drop-off times and NOT the payment timestamp. For other receipts use the order or transaction time. If the year is missing use ${new Date().getFullYear()}. time "" if not shown.
 - amount: the final amount actually charged, INCLUDING tip and tax, AFTER discounts/promotions. If payment lines are listed, use their sum. Number only.
 - vendor: short merchant name exactly as printed. An Uber/Lyft ride → "Uber" / "Lyft". A delivery order → "<store> (Uber Eats)" or "<store> (DoorDash)". If no merchant name is printed anywhere, use "" (do not guess).
-- category: "교통" for rides, taxis, transit, parking, fuel, flights, car rental; "식비" for restaurants, cafes, food delivery, groceries/snacks; otherwise "기타".
+- currency: ISO code of the amount as printed (the trip's currency is ${CFG.currency}).
+- category: "교통" for rides, taxis, transit, parking, fuel, flights, car rental; "식비" for restaurants, cafes, food delivery, groceries/snacks; "숙박" for hotels and lodging; otherwise "기타".
 - note: Korean, at most 20 characters, only for tip/discount facts (e.g. "팁 $14.10 포함", "프로모션 적용") or an airport trip ("공항 → 숙소"). Never include street addresses, car type or city names. Otherwise "".
 - If the image is not a receipt, reply {"is_receipt": false}.`;
   }
@@ -355,8 +380,8 @@ Rules:
     const vendor = String(x.vendor || "").trim().slice(0, 60) || "업체 미확인";
     const category = CATS.includes(x.category) ? x.category : "기타";
     let note = String(x.note || "").trim().slice(0, 80);
-    const cur = String(x.currency || "USD").toUpperCase();
-    if (cur && cur !== "USD") note = (note ? note + " · " : "") + cur + " 금액";
+    const cur = String(x.currency || CFG.currency).toUpperCase();
+    if (cur && cur !== CFG.currency) note = (note ? note + " · " : "") + `${cur} 금액 · 환산 필요`;
     return { date, time, vendor, category, cents: Math.round(amount * 100), note };
   }
   function findDuplicate(receipts, r) {
@@ -586,7 +611,7 @@ Rules:
     else if (w.over) badge = html`<${Badge} variant="warning">+${hm(w.over)} 초과<//>`;
     else if (w.worked != null) badge = html`<${Badge} variant="success">초과 없음<//>`;
     else if (live != null) badge = html`<${Badge} variant="brand">진행 중<//>`;
-    const endSub = w.endAuto ? "Uber 기준 자동" : w.end ? "직접 입력" : "눌러서 시간 선택";
+    const endSub = w.endAuto ? "교통 영수증 기준" : w.end ? "직접 입력" : "눌러서 시간 선택";
 
     const summary = w.type === "휴무"
       ? html`<${CardContent}><p className="text-sm text-muted-foreground">휴무일은 근무 시간과 초과근무에 넣지 않습니다.</p><//>`
@@ -600,7 +625,7 @@ Rules:
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             <${TimeTile} id="inStart" label="출근" time=${w.start} auto=${w.startAuto}
-              sub=${w.startAuto ? "Uber 기준 자동" : w.start ? "직접 입력" : "눌러서 시간 선택"} onPick=${(v) => onTime("start", v)} />
+              sub=${w.startAuto ? "교통 영수증 기준" : w.start ? "직접 입력" : "눌러서 시간 선택"} onPick=${(v) => onTime("start", v)} />
             <${TimeTile} id="inEnd" label="퇴근" time=${w.end} auto=${w.endAuto} sub=${endSub + (w.overnight ? " · 다음날" : "")} onPick=${(v) => onTime("end", v)} />
           </div>
           ${isToday && !w.start && html`<${Button} id="startNow" variant="outline" size="sm" className="justify-self-start" onClick=${() => onTime("start", nowHM())}><${Icon} n="clock" size=${14} />지금 출근으로 기록<//>`}
@@ -629,7 +654,7 @@ Rules:
               <${Progress} value=${shown != null ? pct(Math.min(shown, std), Math.max(std, shown)) : 0} tone="bg-brand" striped=${live != null}>
                 ${w.over > 0 && html`<span className="absolute inset-y-0 right-0 bg-warning" style=${{ left: pct(std, w.worked) + "%" }} />`}
               <//>
-              <p className="text-xs text-muted-foreground">기준 ${hm(std)}${trip.breakMin > 0 ? ` · 휴게 ${trip.breakMin}분 제외` : ""}. 출근·퇴근 칸을 누르면 Uber 기록이 없어도 시간을 직접 넣을 수 있습니다.</p>
+              <p className="text-xs text-muted-foreground">기준 ${hm(std)}${trip.breakMin > 0 ? ` · 휴게 ${trip.breakMin}분 제외` : ""}. 출근·퇴근 칸을 누르면 교통 영수증이 없어도 시간을 직접 넣을 수 있습니다.</p>
             </div>`}
           ${w.canReset && html`<${Button} id="resetTimes" variant="link" size="none" className="justify-self-start text-[13px]" onClick=${onReset}><${Icon} n="undo" size=${14} />Uber 시각으로 되돌리기<//>`}
         <//>
@@ -655,15 +680,15 @@ Rules:
                     <span className="text-right text-xs tabular-nums text-muted-foreground">${x.time || "—"}</span>
                     <span className=${cn("relative z-10 mx-auto h-2 w-2 rounded-full ring-4 ring-card", CAT_DOT[x.category])} />
                     <span className="min-w-0"><span className="block truncate font-medium">${x.vendor}</span>
-                      <span className="block truncate text-xs text-muted-foreground">${[x.category === "교통" ? "교통 실비" : x.category, x.note].filter(Boolean).join(" · ")}</span></span>
-                    <span className="text-sm font-medium tabular-nums">${usd(x.cents)}</span>
+                      <span className="block truncate text-xs text-muted-foreground">${[isFree(x) ? x.category : x.category + " 실비", x.note].filter(Boolean).join(" · ")}</span></span>
+                    <span className="text-sm font-medium tabular-nums">${money(x.cents)}</span>
                   </button></li>`
                 : html`<li key=${"i" + x.id}><button type="button" onClick=${() => onIssue(x)} className="ti irow grid w-full grid-cols-[44px_14px_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-accent">
                     <span className="text-right text-xs tabular-nums text-muted-foreground">${x.time || "—"}</span>
                     <span className="relative z-10 mx-auto grid h-4 w-4 place-items-center rounded-full bg-card text-warning"><${Icon} n="alert" size=${14} /></span>
                     <span className="min-w-0"><span className="block font-medium [overflow-wrap:anywhere]">${x.text || "(사진만)"}</span>
                       ${x.updates.length > 0 && html`<span className="mt-0.5 block text-xs text-muted-foreground [overflow-wrap:anywhere]">→ ${x.updates[x.updates.length - 1].time} ${x.updates[x.updates.length - 1].text}${x.updates.length > 1 ? ` (후속 ${x.updates.length}건)` : ""}</span>`}
-                      <span className="mt-1 flex"><${Badge} variant="outline" dot=${KIND_COLOR[x.kind]} className="py-0 text-[11px] font-normal text-muted-foreground">${x.kind}<//></span></span>
+                      <span className="mt-1 flex"><${Badge} variant="outline" dot=${kindColor(x.kind)} className="py-0 text-[11px] font-normal text-muted-foreground">${x.kind}<//></span></span>
                     ${x.fileId ? html`<img src=${blobUrl(x.fileId)} alt="현장 사진" loading="lazy" className="h-10 w-10 rounded-md border object-cover" />` : html`<span />`}
                   </button></li>`)}
             </ol>`}
@@ -737,27 +762,27 @@ Rules:
     const tone = cls === "over" ? "bg-destructive" : cls === "warn" ? "bg-warning" : "bg-success";
     return html`
       <${Card} aria-labelledby="moneyTitle">
-        <${CardHeader} id="moneyTitle" title="자유경비" desc=${dayLabel(date) + " · 식비와 기타"}
+        <${CardHeader} id="moneyTitle" title="한도 경비" desc=${dayLabel(date) + " · " + limitLabel()}
           action=${html`<${Badge} variant=${cls === "over" ? "destructive" : cls === "warn" ? "warning" : "success"}>${txt}<//>`} />
         <${CardContent} className="grid gap-3">
           <div>
-            <p className="text-[13px] text-muted-foreground">${free > lim ? "한도 초과" : "남은 금액"}</p>
-            <p id="dLeft" className=${cn("text-3xl font-semibold tabular-nums tracking-tight", free > lim && "text-destructive")}>${usd(Math.abs(lim - free))}</p>
+            <p className="text-[13px] text-muted-foreground">${!lim ? "사용한 금액" : free > lim ? "한도 초과" : "남은 금액"}</p>
+            <p id="dLeft" className=${cn("text-3xl font-semibold tabular-nums tracking-tight", lim && free > lim && "text-destructive")}>${money(lim ? Math.abs(lim - free) : free)}</p>
           </div>
-          <${Progress} value=${pct(free, lim)} tone=${tone} />
+          ${lim > 0 && html`<${Progress} value=${pct(free, lim)} tone=${tone} />`}
           <div className="flex flex-wrap justify-between gap-2 text-[13px] text-muted-foreground">
-            <span>사용 <b className="font-medium tabular-nums text-foreground">${usd(free)}</b> / 팀 한도 <span className="tabular-nums">${usd(lim)}</span></span>
-            <span>인당 <span className="tabular-nums">${usd(Math.round(free / Math.max(1, trip.people)))}</span></span>
+            <span>사용 <b className="font-medium tabular-nums text-foreground">${money(free)}</b>${lim ? html` / 팀 한도 <span className="tabular-nums">${money(lim)}</span>` : ""}</span>
+            <span>인당 <span className="tabular-nums">${money(Math.round(free / Math.max(1, trip.people)))}</span></span>
           </div>
           <${Separator} />
-          <div className="flex justify-between text-[13px]"><span className="text-muted-foreground">교통 실비 · 한도 제외</span><span className="font-medium tabular-nums">${usd(trans)}</span></div>
+          <div className="flex justify-between text-[13px]"><span className="text-muted-foreground">${costLabel()} 실비 · 한도 제외</span><span className="font-medium tabular-nums">${money(trans)}</span></div>
         <//>
       <//>`;
   }
 
   function ReceiptList({ list, loaded, onOpen, onManual, fresh }) {
     const [rideOpen, setRideOpen] = useOpen("rides", false);
-    const groups = [["자유경비 · 한도 포함", list.filter(isFree)], ["교통 · 실비", list.filter((r) => !isFree(r))]].filter(([, rows]) => rows.length);
+    const groups = [[`한도 포함 · ${limitLabel()}`, list.filter(isFree)], [`실비 · ${costLabel()}`, list.filter((r) => !isFree(r))]].filter(([, rows]) => rows.length);
     return html`
       <${Card} aria-labelledby="listTitle">
         <${CardHeader} id="listTitle" title="영수증" desc=${list.length ? `${list.length}건` : "이 날짜에는 아직 없습니다"}
@@ -766,20 +791,20 @@ Rules:
           ${!list.length
             ? html`<p className="mx-2 mb-2 rounded-lg border border-dashed px-4 py-6 text-center text-[13px] text-muted-foreground">${loaded ? "아래 ＋ 버튼으로 영수증을 찍거나 PDF를 올리면 Claude가 읽어서 자동으로 저장합니다." : "영수증을 불러오는 중입니다."}</p>`
             : groups.map(([title, rows]) => {
-              const ride = title.startsWith("교통");
+              const ride = title.startsWith("실비");
               const shut = ride && !rideOpen && !rows.some((r) => fresh.has(r.id));
               return html`
               <div key=${title} className="mb-1 last:mb-0">
                 ${ride
                   ? html`<button type="button" id="rideToggle" aria-expanded=${!shut} onClick=${() => setRideOpen(shut)} className="flex w-full items-center justify-between rounded-md px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground hover:text-foreground">
-                      <span className="inline-flex items-center gap-1"><${Icon} n="chevron" size=${13} className=${cn("transition-transform", !shut && "rotate-90")} />${title} · ${rows.length}건</span><span className="tabular-nums">${usd(rows.reduce((a, r) => a + r.cents, 0))}</span></button>`
-                  : html`<div className="flex justify-between px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground"><span>${title}</span><span className="tabular-nums">${usd(rows.reduce((a, r) => a + r.cents, 0))}</span></div>`}
+                      <span className="inline-flex items-center gap-1"><${Icon} n="chevron" size=${13} className=${cn("transition-transform", !shut && "rotate-90")} />${title} · ${rows.length}건</span><span className="tabular-nums">${money(rows.reduce((a, r) => a + r.cents, 0))}</span></button>`
+                  : html`<div className="flex justify-between px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground"><span>${title}</span><span className="tabular-nums">${money(rows.reduce((a, r) => a + r.cents, 0))}</span></div>`}
                 ${!shut && rows.map((r) => html`
                   <button key=${r.id} type="button" onClick=${() => onOpen(r)} className=${cn("row grid w-full grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-accent", fresh.has(r.id) && "flash")}>
                     <span className=${cn("h-2 w-2 rounded-full", CAT_DOT[r.category])} />
                     <span className="min-w-0"><span className="block truncate font-medium">${r.vendor}</span>
                       <span className="block truncate text-xs text-muted-foreground">${[r.time, r.payer, r.note].filter(Boolean).join(" · ") || r.category}${r.fileId ? " · 첨부" : ""}</span></span>
-                    <span className="text-sm font-medium tabular-nums">${usd(r.cents)}</span>
+                    <span className="text-sm font-medium tabular-nums">${money(r.cents)}</span>
                   </button>`)}
               </div>`; })}
         <//>
@@ -838,6 +863,24 @@ ${text}`, { onText: ({ text: t }) => setPolish({ text: t, busy: true }), cache: 
       <//>`;
   }
 
+  // What the tool did by itself for this trip, with the assumptions spelled out.
+  const MIN_PER_RECEIPT = 3, MIN_PER_DAILY = 15;
+  function AutoCard({ st }) {
+    const logDays = st.rows.filter((r) => lines(r.w.log).length).length;
+    const saved = st.autoReceipts * MIN_PER_RECEIPT + logDays * MIN_PER_DAILY;
+    const Row = ({ label, value, sub }) => html`<div className="flex items-baseline justify-between gap-3 text-[13px]"><span className="text-muted-foreground">${label}</span><span className="text-right"><b className="font-medium tabular-nums">${value}</b>${sub && html`<span className="block text-xs text-muted-foreground">${sub}</span>`}</span></div>`;
+    return html`
+      <${Card} aria-labelledby="autoTitle" id="autoCard">
+        <${CardHeader} id="autoTitle" title="자동화" desc="이 출장에서 도구가 대신 처리한 일" action=${saved > 0 && html`<${Badge} variant="brand">약 ${hm(saved)} 절약<//>`} />
+        <${CardContent} className="grid gap-2.5">
+          <${Row} label="영수증 자동 인식" value=${`${st.autoReceipts} / ${st.nReceipts}건`} sub=${st.nReceipts ? `${Math.round((st.autoReceipts / st.nReceipts) * 100)}% · 날짜·업체·금액·분류` : ""} />
+          <${Row} label="출퇴근 자동 기록" value=${`${st.autoDays}일`} sub="교통 영수증 시각 기준" />
+          <${Row} label="일일 보고 자동 작성" value=${`${logDays}일`} sub=${`업무 일지 ${st.logLines}줄 · 이슈 ${st.issueCount}건 반영`} />
+          <p className="text-xs text-muted-foreground">절약 시간은 추정치입니다 (영수증 1건 수기 입력 ${MIN_PER_RECEIPT}분, 일일 보고 1건 ${MIN_PER_DAILY}분 기준).</p>
+        <//>
+      <//>`;
+  }
+
   function ReportView({ st, trip, onDay, onIssue, sampleOk, sample, downloads }) {
     const [ex, setEx] = useState({ busy: "", msg: ["", ""] });
     const [msg, setMsg] = useState(["", ""]);
@@ -848,7 +891,7 @@ ${text}`, { onText: ({ text: t }) => setPolish({ text: t, busy: true }), cache: 
     const [issOpen, setIssOpen] = useOpen("rissues", false);
     const lim = limitOf(trip);
     const allIss = st.rows.flatMap((r) => r.di);
-    const byKind = ISSUES.map((k) => [k, allIss.filter((x) => x.kind === k).length]).filter(([, n]) => n);
+    const byKind = [...new Set(allIss.map((x) => x.kind))].map((k) => [k, allIss.filter((x) => x.kind === k).length]);
     const [fc] = status(st.free, st.limTotal);
     const copy = (text, what) => {
       const fail = () => { setFallback(text); setMsg(["자동 복사가 막혀 있습니다. 아래 글을 길게 눌러 복사하세요.", ""]); };
@@ -911,31 +954,33 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
             <div className="grid grid-cols-2 gap-x-3 gap-y-3">
               <${Stat} id="rHours" label="총 근무" value=${st.workDays ? `${hm(st.hours)}` : "—"} />
               <${Stat} id="rOver" label="초과근무" value=${st.over ? "+" + hm(st.over) : "없음"} tone=${st.over && "text-warning"} />
-              <${Stat} id="rTrans" label="교통 실비" value=${usd(st.trans)} />
+              <${Stat} id="rTrans" label=${costLabel() + " 실비"} value=${money(st.trans)} />
               <${Stat} id="rIssues" label="이슈" value=${st.issueCount ? `${st.issueCount}건` : "없음"} tone=${st.issueCount && "text-warning"} />
             </div>
             <div className="grid gap-2 rounded-lg border bg-muted/40 p-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="text-xs text-muted-foreground">자유경비 / 누적 한도</span>
-                <span className=${cn("text-xs", st.overDays ? "text-destructive" : "text-muted-foreground")}>${st.overDays ? `하루 한도 초과 ${st.overDays}일` : `${Math.round(pct(st.free, st.limTotal))}% 사용 · 초과한 날 없음`}</span>
+                <span className="text-xs text-muted-foreground">${limitLabel()}${st.limTotal ? " / 누적 한도" : ""}</span>
+                <span className=${cn("text-xs", st.overDays ? "text-destructive" : "text-muted-foreground")}>${!st.limTotal ? "하루 한도 없음" : st.overDays ? `하루 한도 초과 ${st.overDays}일` : `${Math.round(pct(st.free, st.limTotal))}% 사용 · 초과한 날 없음`}</span>
               </div>
-              <p id="rFree" className=${cn("text-lg font-semibold tabular-nums tracking-tight", st.free > st.limTotal && "text-destructive")}>${usd(st.free)} <span className="text-sm font-normal text-muted-foreground">/ ${usd(st.limTotal)}</span></p>
-              <${Progress} value=${pct(st.free, st.limTotal)} tone=${fc === "over" ? "bg-destructive" : fc === "warn" ? "bg-warning" : "bg-success"} className="h-1.5" />
+              <p id="rFree" className=${cn("text-lg font-semibold tabular-nums tracking-tight", st.limTotal && st.free > st.limTotal && "text-destructive")}>${money(st.free)}${st.limTotal > 0 && html` <span className="text-sm font-normal text-muted-foreground">/ ${money(st.limTotal)}</span>`}</p>
+              ${st.limTotal > 0 && html`<${Progress} value=${pct(st.free, st.limTotal)} tone=${fc === "over" ? "bg-destructive" : fc === "warn" ? "bg-warning" : "bg-success"} className="h-1.5" />`}
             </div>
-            <div className="flex justify-between text-[13px]"><span className="text-muted-foreground">전체 지출 (자유경비 + 교통)</span><span id="rAll" className="font-semibold tabular-nums">${usd(st.free + st.trans)}</span></div>
+            <div className="flex justify-between text-[13px]"><span className="text-muted-foreground">전체 지출 (한도 경비 + 실비)</span><span id="rAll" className="text-right font-semibold tabular-nums">${money(st.free + st.trans)}${homeOf(trip, st.free + st.trans) && html`<span className="block text-xs font-normal text-muted-foreground">≈ ${homeOf(trip, st.free + st.trans)}</span>`}</span></div>
             ${st.payers.length > 0 && html`<div id="rPayers" className="grid gap-1.5 border-t pt-3">
               <span className="text-xs text-muted-foreground">결제한 사람별 (정산용)</span>
-              ${st.payers.map(([k, c]) => html`<div key=${k} className="flex justify-between text-[13px]"><span className=${k ? "" : "text-muted-foreground"}>${k || "미지정"}</span><span className="font-medium tabular-nums">${usd(c)}</span></div>`)}
+              ${st.payers.map(([k, c]) => html`<div key=${k} className="flex justify-between text-[13px]"><span className=${k ? "" : "text-muted-foreground"}>${k || "미지정"}</span><span className="font-medium tabular-nums">${money(c)}</span></div>`)}
             </div>`}
           <//>
         <//>
+
+        <${AutoCard} st=${st} />
 
         <${Fold} id="rtCard" title="날짜별" desc=${tblOpen ? "줄을 누르면 그날로 이동합니다" : `${st.rows.length}일${st.over ? ` · 초과근무 ${st.rows.filter((r) => r.w.over).length}일` : ""}${st.overDays ? ` · 한도 초과 ${st.overDays}일` : ""}`} open=${tblOpen} onToggle=${setTblOpen}>
           <div className="no-swipe overflow-x-auto px-4 pb-3">
             <table className="w-full min-w-[320px] text-[13px]">
               <thead><tr className="border-b text-xs text-muted-foreground">
                 <th className="py-2 pr-2 text-left font-medium">날짜</th><th className="px-2 py-2 text-right font-medium">근무</th><th className="px-2 py-2 text-right font-medium">초과</th>
-                <th className="px-2 py-2 text-right font-medium">자유경비</th><th className="py-2 pl-2 text-right font-medium">교통</th></tr></thead>
+                <th className="px-2 py-2 text-right font-medium">한도 경비</th><th className="py-2 pl-2 text-right font-medium">실비</th></tr></thead>
               <tbody id="rBody">
                 ${st.rows.map(({ d, w, s, di }) => html`
                   <tr key=${d} tabIndex="0" onClick=${() => onDay(d)} onKeyDown=${(e) => e.key === "Enter" && onDay(d)} className="cursor-pointer border-b align-top transition-colors last:border-0 hover:bg-muted/50">
@@ -945,8 +990,8 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
                     </td>
                     <td className="px-2 py-2.5 text-right tabular-nums">${w.worked != null ? hmShort(w.worked) : "—"}</td>
                     <td className=${cn("px-2 py-2.5 text-right tabular-nums", w.over && "font-medium text-warning")}>${w.over ? "+" + hmShort(w.over) : "—"}</td>
-                    <td className=${cn("px-2 py-2.5 text-right tabular-nums", s.free > lim && "font-medium text-destructive")}>${usd(s.free)}</td>
-                    <td className="py-2.5 pl-2 text-right tabular-nums">${usd(s.trans)}</td>
+                    <td className=${cn("px-2 py-2.5 text-right tabular-nums", lim && s.free > lim && "font-medium text-destructive")}>${money(s.free)}</td>
+                    <td className="py-2.5 pl-2 text-right tabular-nums">${money(s.trans)}</td>
                   </tr>`)}
               </tbody>
             </table>
@@ -957,7 +1002,7 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
           ${allIss.length > 0 && html`<${CardContent} className="px-2 pb-2"><ul id="riList">
             ${allIss.map((x) => html`<li key=${x.id}><button type="button" onClick=${() => onIssue(x)} className="irow grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-accent">
               <span className="min-w-0"><span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="tabular-nums">${short(x.date)} ${x.time}</span>
-                <${Badge} variant="outline" dot=${KIND_COLOR[x.kind]} className="py-0 text-[11px] font-normal text-muted-foreground">${x.kind}<//></span>
+                <${Badge} variant="outline" dot=${kindColor(x.kind)} className="py-0 text-[11px] font-normal text-muted-foreground">${x.kind}<//></span>
                 <span className="mt-0.5 block font-medium [overflow-wrap:anywhere]">${x.text || "(사진만)"}</span>
                 ${x.updates.length > 0 && html`<span className="mt-0.5 block text-xs text-muted-foreground">→ ${x.updates[x.updates.length - 1].text}</span>`}</span>
               ${x.fileId ? html`<img src=${blobUrl(x.fileId)} alt="현장 사진" loading="lazy" className="h-10 w-10 rounded-md border object-cover" />` : html`<span />`}
@@ -1008,7 +1053,7 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
     const [date, setDate] = useState(r.date || init.date);
     const [time, setTime] = useState(editing ? r.time || "" : (r.date || init.date) === todayStr() ? nowHM() : "");
     const [vendor, setVendor] = useState(r.vendor && r.vendor !== "업체 미확인" ? r.vendor : "");
-    const [amount, setAmount] = useState(r.cents != null ? (r.cents / 100).toFixed(2) : "");
+    const [amount, setAmount] = useState(r.cents != null ? amountStr(r.cents) : "");
     const [note, setNote] = useState(r.note || "");
     const [payer, setPayer] = useState(editing ? r.payer || "" : ctx.lastPayer());
     const [file, setFile] = useState(null);
@@ -1035,26 +1080,26 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
           const prev = ctx.receipt(r.id) || {};
           data.createdAt = prev.createdAt || now;
           if (prev.source) data.source = prev.source;
-          await db.collection("receipts").doc(r.id).set(data);
+          await ctx.col("receipts").doc(r.id).set(data);
         } else {
           data.createdAt = now; data.source = "manual";
-          id = (await db.collection("receipts").add(data)).id;
+          id = (await ctx.col("receipts").add(data)).id;
         }
         ctx.saved(id, date); onClose();
-        ctx.toast(editing ? "저장했습니다" : `${vendor.trim()} ${usd(Math.round(amt * 100))} 추가했습니다`);
+        ctx.toast(editing ? "저장했습니다" : `${vendor.trim()} ${money(Math.round(amt * 100))} 추가했습니다`);
       } catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || "알 수 없는 오류"), "err"]); }
       finally { setBusy(false); }
     };
     // One tap deletes; the toast offers 되돌리기 for a few seconds instead of a confirm step.
     const del = async () => {
-      const ref = ctx.db().collection("receipts").doc(r.id), prev = ctx.receipt(r.id);
-      try { await ref.delete(); onClose(); ctx.toast(`${r.vendor} ${usd(r.cents)} 삭제했습니다`, prev && (() => ref.set(prev))); }
+      const ref = ctx.col("receipts").doc(r.id), prev = ctx.receipt(r.id);
+      try { await ref.delete(); onClose(); ctx.toast(`${r.vendor} ${money(r.cents)} 삭제했습니다`, prev && (() => ref.set(prev))); }
       catch (e) { setMsg(["삭제하지 못했습니다: " + (e?.message || ""), "err"]); }
     };
     const isImg = attached && /^image\//.test(attached.fileType || "");
     return html`
       <${Sheet} id="receiptSheet" onClose=${onClose} title=${editing ? "영수증 수정" : "영수증 직접 입력"}
-        desc=${cat === "교통" ? "교통은 실비라서 하루 한도에 넣지 않습니다." : "식비와 기타는 팀 하루 한도에 들어갑니다."}
+        desc=${CFG.limitCats.includes(cat) ? `${limitLabel()}는 팀 하루 한도에 들어갑니다.` : `${cat}는 실비라서 하루 한도에 넣지 않습니다.`}
         footer=${html`
           ${editing && html`<${Button} id="fDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
           <span className="flex-1" />
@@ -1066,7 +1111,7 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
           <${Field} label="시각" htmlFor="fTime"><${Input} id="fTime" type="time" value=${time} onChange=${(e) => setTime(e.target.value)} /><//>
           <${Field} className="col-span-2" label="업체" htmlFor="fVendor"><${Input} id="fVendor" list="vendorList" autoFocus=${!editing || r.vendor === "업체 미확인"} maxLength="60" autoComplete="off" placeholder="예: Chili's" value=${vendor} onChange=${(e) => setVendor(e.target.value)} />
             <datalist id="vendorList">${ctx.vendors.map((v) => html`<option key=${v} value=${v} />`)}</datalist><//>
-          <${Field} className="col-span-2" label="금액 (USD, 팁·세금 포함)" htmlFor="fAmount"><${Input} id="fAmount" autoFocus=${editing && r.vendor !== "업체 미확인"} type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" value=${amount} onChange=${(e) => setAmount(e.target.value)} /><//>
+          <${Field} className="col-span-2" label=${`금액 (${CFG.currency}, 팁·세금 포함)`} htmlFor="fAmount"><${Input} id="fAmount" autoFocus=${editing && r.vendor !== "업체 미확인"} type="number" min="0" step=${CFG.dec ? "0.01" : "1"} inputMode="decimal" placeholder="0.00" value=${amount} onChange=${(e) => setAmount(e.target.value)} /><//>
           ${ctx.members.length > 0 && html`<${Field} className="col-span-2" label="결제한 사람" htmlFor="payerSeg"><${Chips} id="payerSeg" label="결제한 사람" value=${payer} options=${ctx.members} onChange=${setPayer} /><//>`}
           <${Field} className="col-span-2" label="메모" htmlFor="fNote"><${Input} id="fNote" maxLength="80" autoComplete="off" placeholder="예: 3명 저녁" value=${note} onChange=${(e) => setNote(e.target.value)} /><//>
           ${isImg && html`<a className="col-span-2" href=${blobUrl(attached.fileId)} target="_blank" rel="noopener"><img src=${blobUrl(attached.fileId)} alt="영수증 사진" className="mx-auto max-h-56 rounded-lg border bg-white" /></a>`}
@@ -1119,14 +1164,14 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
           const up = await ctx.assets().upload(blob, { type: blob.type || "image/jpeg" });
           data.fileId = up.id; data.fileType = up.contentType;
         } else if (keep) { data.fileId = keep.fileId; data.fileType = keep.fileType || ""; }
-        if (editing) { data.createdAt = ctx.issue(x.id)?.createdAt || now; await db.collection("issues").doc(x.id).set(data); }
-        else { data.createdAt = now; await db.collection("issues").add(data); }
+        if (editing) { data.createdAt = ctx.issue(x.id)?.createdAt || now; await ctx.col("issues").doc(x.id).set(data); }
+        else { data.createdAt = now; await ctx.col("issues").add(data); }
         ctx.issueSaved(date); onClose(); ctx.toast(editing ? (follow.trim() ? "진행 기록을 더했습니다" : "저장했습니다") : "이슈를 남겼습니다");
       } catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || "알 수 없는 오류"), "err"]); }
       finally { setBusy(false); }
     };
     const del = async () => {
-      const ref = ctx.db().collection("issues").doc(x.id), prev = ctx.issue(x.id);
+      const ref = ctx.col("issues").doc(x.id), prev = ctx.issue(x.id);
       try { await ref.delete(); onClose(); ctx.toast("이슈를 삭제했습니다", prev && (() => ref.set(prev))); }
       catch (e) { setMsg(["삭제하지 못했습니다: " + (e?.message || ""), "err"]); }
     };
@@ -1144,7 +1189,7 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
         </div>
         <div className="grid gap-2">
           <span className="text-[13px] font-medium">종류 <span className="font-normal text-muted-foreground">(안 고르면 기타)</span></span>
-          <${Chips} id="isKinds" label="이슈 종류" value=${kind} options=${ISSUES} onChange=${setKind} color=${(k) => KIND_COLOR[k]} />
+          <${Chips} id="isKinds" label="이슈 종류" value=${kind} options=${[...CFG.issueKinds, ...(kind && !CFG.issueKinds.includes(kind) ? [kind] : [])]} onChange=${setKind} color=${(k) => kindColor(k)} />
         </div>
         ${editing && html`
           <div className="grid gap-2 rounded-lg border bg-muted/40 p-3">
@@ -1171,31 +1216,100 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
       <//>`;
   }
 
+  const Section = ({ title, children }) => html`<div className="col-span-2 grid grid-cols-2 gap-3 border-t pt-4 first:border-0 first:pt-0"><p className="col-span-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">${title}</p>${children}</div>`;
+
   function SettingsSheet({ trip, onClose, ctx }) {
-    const [f, setF] = useState({ name: trip.name, people: String(trip.people), per: String(trip.perPerson), std: String(trip.stdHours), brk: String(trip.breakMin), members: trip.members.join(", ") });
+    const [f, setF] = useState({ name: trip.name, people: String(trip.people), per: String(trip.perPerson), std: String(trip.stdHours), brk: String(trip.breakMin),
+      members: trip.members.join(", "), currency: trip.currency, rate: trip.homeRate ? String(trip.homeRate) : "", limitCats: trip.limitCats, autoClock: trip.autoClock, kinds: trip.issueKinds.join(", ") });
     const [msg, setMsg] = useState(["", ""]);
     const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+    const toggleCat = (c) => setF({ ...f, limitCats: f.limitCats.includes(c) ? f.limitCats.filter((x) => x !== c) : CATS.filter((x) => x === c || f.limitCats.includes(x)) });
+    const split = (v) => [...new Set(v.split(/[,，\n]/).map((x) => x.trim()).filter(Boolean))];
     const save = async () => {
-      const people = parseInt(f.people, 10), per = parseFloat(f.per), std = parseFloat(f.std), brk = parseInt(f.brk, 10);
-      if (!(people >= 1) || !(per >= 0) || !(std > 0) || !(brk >= 0)) { setMsg(["숫자를 모두 입력해 주세요.", "err"]); return; }
-      const db = ctx.db(); if (!db) { setMsg(["저장소에 연결되지 않았습니다.", "err"]); return; }
-      const members = [...new Set(f.members.split(/[,，\n]/).map((x) => x.trim()).filter(Boolean))].slice(0, 12);
-      try { await db.doc("config/trip").set({ name: f.name.trim() || "출장 경비 장부", people, perPerson: per, stdHours: std, breakMin: brk, members }); onClose(); ctx.toast("설정을 저장했습니다"); }
+      const people = parseInt(f.people, 10), per = parseFloat(f.per || "0"), std = parseFloat(f.std), brk = parseInt(f.brk, 10), rate = parseFloat(f.rate || "0");
+      if (!(people >= 1) || !(per >= 0) || !(std > 0) || !(brk >= 0) || !(rate >= 0)) { setMsg(["숫자를 확인해 주세요.", "err"]); return; }
+      if (!ctx.db()) { setMsg(["저장소에 연결되지 않았습니다.", "err"]); return; }
+      const t = { ...trip, name: f.name.trim() || "출장 경비 장부", people, perPerson: per, stdHours: std, breakMin: brk, members: split(f.members).slice(0, 12),
+        currency: f.currency, homeRate: f.currency === "KRW" ? 0 : rate, limitCats: f.limitCats, autoClock: f.autoClock, issueKinds: split(f.kinds).slice(0, 12).length ? split(f.kinds).slice(0, 12) : ISSUES_DEFAULT };
+      try { await ctx.cfgRef().set(tripDoc(t)); onClose(); ctx.toast("설정을 저장했습니다"); }
       catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || ""), "err"]); }
     };
+    const curSym = (c) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: c, currencyDisplay: "narrowSymbol" }).formatToParts(0).find((x) => x.type === "currency").value; } catch { return c; } };
     return html`
-      <${Sheet} id="setSheet" onClose=${onClose} title="출장 설정" desc="교통은 실비라 한도에 들어가지 않습니다. 초과근무 = 퇴근 − 출근 − 휴게 − 기준 근무."
+      <${Sheet} id="setSheet" onClose=${onClose} title="출장 설정" desc="이 출장에만 적용됩니다. 다른 출장은 위쪽 출장 이름을 눌러 바꿉니다."
         footer=${html`<span className="flex-1" /><${Button} variant="ghost" size="lg" onClick=${onClose}>취소<//><${Button} id="setSave" size="lg" className="min-w-[96px]" onClick=${save}>저장<//>`}>
         <div className="grid grid-cols-2 gap-3">
-          <${Field} className="col-span-2" label="출장 이름" htmlFor="setName"><${Input} id="setName" maxLength="40" value=${f.name} onChange=${set("name")} /><//>
-          <${Field} label="인원" htmlFor="setPeople"><${Input} id="setPeople" autoFocus type="number" min="1" step="1" inputMode="numeric" value=${f.people} onChange=${set("people")} /><//>
-          <${Field} label="인당 하루 한도 ($)" htmlFor="setPer"><${Input} id="setPer" type="number" min="0" step="1" inputMode="decimal" value=${f.per} onChange=${set("per")} /><//>
-          <${Field} label="기준 근무 (시간)" htmlFor="setStd"><${Input} id="setStd" type="number" min="1" max="16" step="0.5" inputMode="decimal" value=${f.std} onChange=${set("std")} /><//>
-          <${Field} label="휴게 시간 (분)" htmlFor="setBreak"><${Input} id="setBreak" type="number" min="0" max="240" step="5" inputMode="numeric" value=${f.brk} onChange=${set("brk")} /><//>
-          <${Field} className="col-span-2" label="팀원 이름 (선택, 쉼표로 구분)" htmlFor="setMembers"><${Input} id="setMembers" maxLength="200" autoComplete="off" placeholder="예: 홍길동, 김철수, 이영희" value=${f.members} onChange=${set("members")} /><//>
-          <p className="col-span-2 -mt-1 text-xs text-muted-foreground">넣으면 영수증마다 ‘결제한 사람’을 고를 수 있고, 보고서에 사람별 결제 합계가 나옵니다.</p>
-          <p className="col-span-2 text-[13px] text-muted-foreground">팀 하루 한도 ${usd((parseInt(f.people, 10) || 0) * (parseFloat(f.per) || 0) * 100)}</p>
+          <${Section} title="기본">
+            <${Field} className="col-span-2" label="출장 이름" htmlFor="setName"><${Input} id="setName" maxLength="40" value=${f.name} onChange=${set("name")} /><//>
+            <${Field} label="인원" htmlFor="setPeople"><${Input} id="setPeople" type="number" min="1" step="1" inputMode="numeric" value=${f.people} onChange=${set("people")} /><//>
+            <${Field} label="통화" htmlFor="setCur">
+              <select id="setCur" value=${f.currency} onChange=${set("currency")} className=${cn(FIELD, "h-10 py-1")}>${CURRENCIES.map((c) => html`<option key=${c} value=${c}>${c} (${curSym(c)})</option>`)}</select><//>
+            <${Field} className="col-span-2" label="팀원 이름 (선택, 쉼표로 구분)" htmlFor="setMembers"><${Input} id="setMembers" maxLength="200" autoComplete="off" placeholder="예: 홍길동, 김철수, 이영희" value=${f.members} onChange=${set("members")} /><//>
+            <p className="col-span-2 -mt-1 text-xs text-muted-foreground">넣으면 영수증마다 ‘결제한 사람’을 고를 수 있고, 보고서에 사람별 결제 합계가 나옵니다.</p>
+          <//>
+          <${Section} title="경비 규정">
+            <${Field} label=${`인당 하루 한도 (${f.currency})`} htmlFor="setPer"><${Input} id="setPer" type="number" min="0" step="1" inputMode="decimal" placeholder="0 = 한도 없음" value=${f.per} onChange=${set("per")} /><//>
+            ${f.currency !== "KRW" ? html`<${Field} label=${`원화 환율 (1 ${f.currency} = ?원)`} htmlFor="setRate"><${Input} id="setRate" type="number" min="0" step="0.01" inputMode="decimal" placeholder="선택" value=${f.rate} onChange=${set("rate")} /><//>` : html`<span />`}
+            <div className="col-span-2 grid gap-2">
+              <span className="text-[13px] font-medium">하루 한도에 넣을 항목 <span className="font-normal text-muted-foreground">(나머지는 실비)</span></span>
+              <div id="setCats" role="group" aria-label="한도 포함 항목" className="flex flex-wrap gap-1.5">
+                ${CATS.map((c) => html`<button key=${c} type="button" data-v=${c} aria-pressed=${f.limitCats.includes(c)} onClick=${() => toggleCat(c)}
+                  className=${cn("inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[13px] transition-colors", f.limitCats.includes(c) ? "border-primary bg-primary font-medium text-primary-foreground" : "border-input text-muted-foreground hover:bg-accent")}>
+                  <span className=${cn("h-2 w-2 rounded-full", CAT_DOT[c])} />${c}</button>`)}
+              </div>
+            </div>
+            <p className="col-span-2 text-[13px] text-muted-foreground">팀 하루 한도 ${(parseFloat(f.per) || 0) > 0 ? new Intl.NumberFormat("en-US", { style: "currency", currency: f.currency, currencyDisplay: "narrowSymbol" }).format((parseInt(f.people, 10) || 0) * (parseFloat(f.per) || 0)) : "없음"}</p>
+          <//>
+          <${Section} title="근무">
+            <${Field} label="기준 근무 (시간)" htmlFor="setStd"><${Input} id="setStd" type="number" min="1" max="16" step="0.5" inputMode="decimal" value=${f.std} onChange=${set("std")} /><//>
+            <${Field} label="휴게 시간 (분)" htmlFor="setBreak"><${Input} id="setBreak" type="number" min="0" max="240" step="5" inputMode="numeric" value=${f.brk} onChange=${set("brk")} /><//>
+            <label className="col-span-2 flex cursor-pointer items-start gap-3 rounded-lg border p-3">
+              <input id="setAuto" type="checkbox" checked=${f.autoClock} onChange=${(e) => setF({ ...f, autoClock: e.target.checked })} className="mt-0.5 h-4 w-4 accent-[hsl(var(--primary))]" />
+              <span className="text-[13px]"><span className="block font-medium">교통 영수증으로 출퇴근 자동 기록</span><span className="text-muted-foreground">오전 첫 교통 = 출근, 오후 3시 이후 마지막 교통 = 퇴근. 직접 넣은 시간이 항상 우선합니다.</span></span>
+            </label>
+          <//>
+          <${Section} title="이슈">
+            <${Field} className="col-span-2" label="이슈 종류 (쉼표로 구분)" htmlFor="setKinds"><${Input} id="setKinds" maxLength="240" autoComplete="off" value=${f.kinds} onChange=${set("kinds")} /><//>
+          <//>
           <div className="col-span-2"><${Msg} m=${msg} /></div>
+        </div>
+      <//>`;
+  }
+
+  // Trip list: switch between trips, or start a new one (copies this trip's rules so setup is one tap).
+  function TripsSheet({ trip, onClose, ctx }) {
+    const [name, setName] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [msg, setMsg] = useState(["", ""]);
+    const list = [...ctx.trips].sort((a, b) => (b[1].createdAt || "").localeCompare(a[1].createdAt || ""));
+    const create = async () => {
+      if (!name.trim()) { setMsg(["출장 이름을 넣어 주세요.", "err"]); return; }
+      const db = ctx.db(); if (!db) { setMsg(["저장소에 연결되지 않았습니다.", "err"]); return; }
+      setBusy(true);
+      try {
+        const id = "t" + Date.now().toString(36);
+        await db.doc("trips/" + id).set(tripDoc({ ...trip, name: name.trim().slice(0, 40), createdAt: new Date().toISOString() }));
+        ctx.setTripId(id); onClose(); ctx.toast(`‘${name.trim()}’ 출장을 시작했습니다`);
+      } catch (e) { setMsg(["만들지 못했습니다: " + (e?.message || ""), "err"]); }
+      finally { setBusy(false); }
+    };
+    return html`
+      <${Sheet} id="tripsSheet" onClose=${onClose} title="출장" desc="출장마다 영수증·근무·이슈·설정이 따로 저장됩니다.">
+        <ul id="tripList" className="grid gap-1.5">
+          ${list.map(([id, t]) => html`<li key=${id}><button type="button" data-trip=${id} onClick=${() => { ctx.setTripId(id); onClose(); }}
+            className=${cn("flex w-full items-center gap-3 rounded-lg border px-3.5 py-3 text-left transition-colors hover:bg-accent", id === ctx.tripId && "border-primary")}>
+            <span className="min-w-0 flex-1"><span className="block truncate font-medium">${t.name}</span>
+              <span className="block text-xs text-muted-foreground">${t.currency} · ${t.people}명${t.createdAt ? " · " + short(todayStr(new Date(t.createdAt))) + " 시작" : ""}</span></span>
+            ${id === ctx.tripId && html`<${Icon} n="check" size=${16} className="text-primary" />`}
+          </button></li>`)}
+        </ul>
+        <div className="grid gap-2 rounded-lg border bg-muted/40 p-3">
+          <label htmlFor="newTrip" className="text-[13px] font-medium">새 출장 시작 <span className="font-normal text-muted-foreground">(지금 출장의 규정·팀원을 그대로 가져옵니다)</span></label>
+          <div className="flex gap-2">
+            <${Input} id="newTrip" maxLength="40" autoComplete="off" placeholder="예: 3월 오사카 설치" value=${name} onChange=${(e) => setName(e.target.value)} onKeyDown=${(e) => e.key === "Enter" && create()} className="bg-background" />
+            <${Button} id="newTripBtn" size="lg" disabled=${busy} onClick=${create}><${Icon} n="plus" size=${15} />시작<//>
+          </div>
+          <${Msg} m=${msg} />
         </div>
       <//>`;
   }
@@ -1218,7 +1332,21 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
   }
 
   // ================= app =================
-  const DEFAULT_TRIP = { name: "출장 경비 장부", people: 3, perPerson: 80, stdHours: 8, breakMin: 60, members: [] };
+  const DEFAULT_TRIP = { name: "출장 경비 장부", people: 3, perPerson: 80, stdHours: 8, breakMin: 60, members: [], currency: "USD", homeRate: 0, limitCats: ["식비", "기타"], autoClock: true, issueKinds: ISSUES_DEFAULT, createdAt: "" };
+  const strList = (a, max) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 20)))].slice(0, max) : []);
+  function normTrip(d) {
+    const kinds = strList(d.issueKinds, 12);
+    return {
+      name: d.name || DEFAULT_TRIP.name, people: Number(d.people) || 3, perPerson: Number(d.perPerson) || 0,
+      stdHours: Number(d.stdHours) || 8, breakMin: d.breakMin != null ? Number(d.breakMin) : 60, members: strList(d.members, 12),
+      currency: CURRENCIES.includes(d.currency) ? d.currency : "USD", homeRate: Number(d.homeRate) > 0 ? Number(d.homeRate) : 0,
+      limitCats: Array.isArray(d.limitCats) ? d.limitCats.filter((c) => CATS.includes(c)) : DEFAULT_TRIP.limitCats,
+      autoClock: d.autoClock !== false, issueKinds: kinds.length ? kinds : ISSUES_DEFAULT, createdAt: String(d.createdAt || ""),
+    };
+  }
+  // Fields saved to a trip's settings doc (set() replaces the doc, so always write the whole shape).
+  const tripDoc = (t) => ({ name: t.name, people: t.people, perPerson: t.perPerson, stdHours: t.stdHours, breakMin: t.breakMin, members: t.members,
+    currency: t.currency, homeRate: t.homeRate, limitCats: t.limitCats, autoClock: t.autoClock, issueKinds: t.issueKinds, createdAt: t.createdAt || "" });
 
   // Small bottom toast; an action (e.g. 되돌리기) keeps it up a little longer.
   function Toast({ t, onDone }) {
@@ -1259,7 +1387,12 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
     const [receipts, setReceipts] = useState(() => new Map());
     const [days, setDays] = useState(() => new Map());
     const [issues, setIssues] = useState(() => new Map());
-    const [trip, setTrip] = useState(DEFAULT_TRIP);
+    const [trips, setTrips] = useState(() => new Map());
+    const [tripId, setTripIdState] = useState(() => { try { return localStorage.getItem("trip") || "main"; } catch { return "main"; } });
+    const setTripId = (id) => { setTripIdState(id); setSel(todayStr()); try { localStorage.setItem("trip", id); } catch {} };
+    const [dbReady, setDbReady] = useState(false);
+    const trip = trips.get(tripId) || trips.get("main") || DEFAULT_TRIP;
+    applyCfg(trip);
     const [loaded, setLoaded] = useState(false);
     const [banner, setBanner] = useState("");
     const [caps, setCaps] = useState({ assets: false, sample: false, dict: false, downloads: false });
@@ -1287,53 +1420,24 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
     const setTab = (k) => { setTabState(k); try { localStorage.setItem("tab", k); } catch {} };
 
     // ---------- data ----------
+    // The first trip ("main") lives at the root (config/trip, receipts, days, issues) so its data never had to move;
+    // every later trip gets its own branch: trips/{id} holds its settings, trips/{id}/receipts|days|issues its records.
+    const base = tripId === "main" ? "" : `trips/${tripId}/`;
+    R.col = (n) => R.db.collection(base + n);
+    R.cfgRef = () => R.db.doc(tripId === "main" ? "config/trip" : `trips/${tripId}`);
+
     useEffect(() => {
-      let done = false;
-      const timer = setTimeout(() => { if (!done) { setLoaded(true); setBanner("저장소 응답이 늦습니다. 잠시 후 새로고침해 주세요."); } }, 10000);
       (async () => {
         const db = await window.claude?.use?.("db");
         R.db = db;
-        if (!db) { clearTimeout(timer); setLoaded(true); setBanner("저장소를 쓸 수 없습니다. claude.ai에 로그인한 상태로 열어 주세요."); return; }
-        db.doc("config/trip").onSnapshot((snap) => {
-          if (!snap.exists) return;
-          const d = snap.data();
-          setTrip({ name: d.name || DEFAULT_TRIP.name, people: Number(d.people) || 3, perPerson: Number(d.perPerson) || 0, stdHours: Number(d.stdHours) || 8, breakMin: d.breakMin != null ? Number(d.breakMin) : 60,
-            members: Array.isArray(d.members) ? d.members.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim()) : [] });
-        });
-        db.collection("receipts").onSnapshot((qs) => {
-          done = true; clearTimeout(timer); setLoaded(true); setBanner((b) => (b.startsWith("저장소") ? "" : b));
-          const next = new Map();
-          for (const d of qs.docs) {
-            const x = d.data() || {};
-            next.set(d.id, { date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: x.createdAt || "", source: x.source || "" });
-          }
-          setReceipts(next);
-        }, (err) => { done = true; clearTimeout(timer); setLoaded(true); setBanner("영수증을 불러오지 못했습니다: " + (err?.message || "")); });
-        db.collection("days").onSnapshot((qs) => {
-          const next = new Map();
-          for (const d of qs.docs) {
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(d.id)) continue;
-            const x = d.data() || {};
-            const v = { log: String(x.log || ""), plan: String(x.plan || "") };
-            if (TYPES.includes(x.type)) v.type = x.type;
-            if (hasStr(x.start)) v.start = x.start;
-            if (hasStr(x.end)) v.end = x.end;
-            next.set(d.id, v);
-          }
-          R.days = next; setDays(next);
-        });
-        db.collection("issues").onSnapshot((qs) => {
-          const next = new Map();
-          for (const d of qs.docs) {
-            const x = d.data() || {};
-            const date = String(x.date || "");
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
-            const time = String(x.time || "");
-            next.set(d.id, { date, time: /^\d{2}:\d{2}$/.test(time) ? time : "", kind: ISSUES.includes(x.kind) ? x.kind : "기타", text: String(x.text || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: String(x.createdAt || ""),
-              updates: Array.isArray(x.updates) ? x.updates.filter((u) => u && u.text).map((u) => ({ date: String(u.date || date), time: String(u.time || ""), text: String(u.text) })) : [] });
-          }
-          setIssues(next);
-        });
+        if (!db) { setLoaded(true); setBanner("저장소를 쓸 수 없습니다. claude.ai에 로그인한 상태로 열어 주세요."); return; }
+        setDbReady(true);
+        db.doc("config/trip").onSnapshot((snap) => setTrips((m) => new Map(m).set("main", normTrip(snap.exists ? snap.data() : {}))));
+        db.collection("trips").onSnapshot((qs) => setTrips((m) => {
+          const n = new Map([...m].filter(([k]) => k === "main"));
+          for (const d of qs.docs) n.set(d.id, normTrip(d.data() || {}));
+          return n;
+        }));
 
         R.assets = await window.claude?.use?.("assets");
         R.sample = await window.claude?.use?.("sample");
@@ -1350,6 +1454,52 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
         setCaps({ assets: !!R.assets, sample: !!R.sample, dict: !!R.dict, downloads: !!R.downloads });
       })();
     }, []);
+
+    // Records of the selected trip; switching trips drops these listeners and opens the other branch.
+    useEffect(() => {
+      if (!dbReady) return;
+      const db = R.db;
+      let done = false;
+      setLoaded(false); setReceipts(new Map()); setIssues(new Map()); R.days = new Map(); setDays(R.days);
+      const timer = setTimeout(() => { if (!done) { setLoaded(true); setBanner("저장소 응답이 늦습니다. 잠시 후 새로고침해 주세요."); } }, 10000);
+      const subs = [
+        db.collection(base + "receipts").onSnapshot((qs) => {
+          done = true; clearTimeout(timer); setLoaded(true); setBanner((b) => (b.startsWith("저장소") ? "" : b));
+          const next = new Map();
+          for (const d of qs.docs) {
+            const x = d.data() || {};
+            next.set(d.id, { date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: x.createdAt || "", source: x.source || "" });
+          }
+          setReceipts(next);
+        }, (err) => { done = true; clearTimeout(timer); setLoaded(true); setBanner("영수증을 불러오지 못했습니다: " + (err?.message || "")); }),
+        db.collection(base + "days").onSnapshot((qs) => {
+          const next = new Map();
+          for (const d of qs.docs) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(d.id)) continue;
+            const x = d.data() || {};
+            const v = { log: String(x.log || ""), plan: String(x.plan || "") };
+            if (TYPES.includes(x.type)) v.type = x.type;
+            if (hasStr(x.start)) v.start = x.start;
+            if (hasStr(x.end)) v.end = x.end;
+            next.set(d.id, v);
+          }
+          R.days = next; setDays(next);
+        }),
+        db.collection(base + "issues").onSnapshot((qs) => {
+          const next = new Map();
+          for (const d of qs.docs) {
+            const x = d.data() || {};
+            const date = String(x.date || "");
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+            const time = String(x.time || "");
+            next.set(d.id, { date, time: /^\d{2}:\d{2}$/.test(time) ? time : "", kind: String(x.kind || "기타").slice(0, 20), text: String(x.text || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: String(x.createdAt || ""),
+              updates: Array.isArray(x.updates) ? x.updates.filter((u) => u && u.text).map((u) => ({ date: String(u.date || date), time: String(u.time || ""), text: String(u.text) })) : [] });
+          }
+          setIssues(next);
+        }),
+      ];
+      return () => { clearTimeout(timer); subs.forEach((u) => typeof u === "function" && u()); };
+    }, [dbReady, tripId]);
 
     useEffect(() => { const id = setInterval(() => { if (document.visibilityState === "visible") setTick((x) => x + 1); }, 60000); return () => clearInterval(id); }, []);
     useEffect(() => {
@@ -1380,7 +1530,7 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
       const next = { ...(R.days.get(date) || {}), ...patch, updatedAt: new Date().toISOString() };
       R.days = new Map(R.days).set(date, next);
       setDays(R.days);
-      R.saveChain = R.saveChain.then(() => db.collection("days").doc(date).set(next)).then(() => true)
+      R.saveChain = R.saveChain.then(() => R.col("days").doc(date).set(next)).then(() => true)
         .catch((e) => { setBanner("저장하지 못했습니다: " + (e?.message || "")); return false; });
       return R.saveChain;
     };
@@ -1409,19 +1559,19 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
       const payer = R.trip.members.includes(R.lastPayer) ? R.lastPayer : "";
       const data = { ...r, payer, source: "auto", createdAt: now, updatedAt: now };
       if (upload) { data.fileId = upload.id; data.fileType = upload.contentType; }
-      const ref = await R.db.collection("receipts").add(data);
+      const ref = await R.col("receipts").add(data);
       markFresh(ref.id); setSel(r.date);
       return ref.id;
     }
     function showSaved(qid, r, id) {
       const edit = () => { const x = R.receipts.get(id); openReceipt(x ? { id, ...x } : { id, ...r }); };
-      const undo = async () => { try { await R.db.collection("receipts").doc(id).delete(); qDel(qid); } catch {} };
+      const undo = async () => { try { await R.col("receipts").doc(id).delete(); qDel(qid); } catch {} };
       if (r.vendor === "업체 미확인") {
-        qSet(qid, { kind: "dup", head: `${usd(r.cents)} 저장됨 · 업체명을 넣어 주세요`, sub: describe(r) + " · 영수증에 가게 이름이 없습니다",
+        qSet(qid, { kind: "dup", head: `${money(r.cents)} 저장됨 · 업체명을 넣어 주세요`, sub: describe(r) + " · 영수증에 가게 이름이 없습니다",
           actions: [{ label: "되돌리기", variant: "ghost", onClick: undo }, { label: "업체명 입력", onClick: () => { edit(); qDel(qid); } }] });
         return;
       }
-      qSet(qid, { kind: "ok", head: `${r.vendor} ${usd(r.cents)} 저장됨`, sub: describe(r), actions: [{ label: "되돌리기", variant: "ghost", onClick: undo }, { label: "수정", variant: "outline", onClick: edit }] });
+      qSet(qid, { kind: "ok", head: `${r.vendor} ${money(r.cents)} 저장됨`, sub: describe(r), actions: [{ label: "되돌리기", variant: "ghost", onClick: undo }, { label: "수정", variant: "outline", onClick: edit }] });
       setTimeout(() => qDel(qid), 12000);
     }
     async function processFile(file) {
@@ -1436,7 +1586,7 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
         const r = normalize(await R.sample.json(buildPrompt(images.length), { images, modelTier: "default" }));
         upload = await uploading;
         if (findDuplicate(R.receipts, r)) {
-          qSet(qid, { kind: "dup", head: "이미 있는 영수증 같습니다", sub: `${r.vendor} ${usd(r.cents)} · ${describe(r)}`, actions: [
+          qSet(qid, { kind: "dup", head: "이미 있는 영수증 같습니다", sub: `${r.vendor} ${money(r.cents)} · ${describe(r)}`, actions: [
             { label: "건너뛰기", variant: "ghost", onClick: () => qDel(qid) },
             { label: "그래도 추가", onClick: async () => { try { showSaved(qid, r, await saveAuto(r, upload)); } catch (e) { qSet(qid, { kind: "err", head: "저장하지 못했습니다", sub: e?.message || "", actions: [] }); } } },
           ] });
@@ -1470,7 +1620,7 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
     useEffect(() => { stripRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: "center", block: "nearest" }); }, [day, dates.length]);
 
     const ctx = {
-      db: () => R.db, assets: () => R.assets, receipt: (id) => R.receipts.get(id), issue: (id) => R.issues.get(id),
+      db: () => R.db, col: (n) => R.col(n), cfgRef: () => R.cfgRef(), tripId, trips, setTripId, assets: () => R.assets, receipt: (id) => R.receipts.get(id), issue: (id) => R.issues.get(id),
       hasAssets: caps.assets, hasDict: caps.dict, micOn, mic, stopMic,
       saved: (id, date) => { markFresh(id); setSel(date); },
       issueSaved: (date) => setSel(date),
@@ -1503,8 +1653,10 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
           <div className="flex min-w-0 items-center gap-3">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground shadow-sm"><${Icon} n="receipt" size=${17} /></span>
             <div className="min-w-0">
-              <h1 id="tripName" className="truncate text-base font-semibold tracking-tight">${trip.name}</h1>
-              <p id="tripSub" className="text-[13px] text-muted-foreground">${[dayN ? `${dayN}일차` : "", `${trip.people}명`, `팀 하루 $${+(lim / 100).toFixed(2)}`].filter(Boolean).join(" · ")}</p>
+              <button id="tripName" type="button" onClick=${() => setSheet({ type: "trips", key: Date.now() })} className="flex max-w-full items-center gap-1 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30">
+                <h1 className="truncate text-base font-semibold tracking-tight">${trip.name}</h1><${Icon} n="chevron" size=${14} className="rotate-90 text-muted-foreground" />
+              </button>
+              <p id="tripSub" className="text-[13px] text-muted-foreground">${[dayN ? `${dayN}일차` : "", `${trip.people}명`, lim ? `팀 하루 ${money(lim)}` : "한도 없음", trip.currency].filter(Boolean).join(" · ")}</p>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -1525,10 +1677,10 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
               const dw = workOf(dl, days.get(d), trip);
               const ni = (iDays.get(d) || []).length;
               const p = parts(d);
-              const metric = tab === "money" ? (dl.length ? usd(free) : "—") : dw.worked != null ? hmShort(dw.worked) : dw.type !== "근무" ? dw.type : d === t && dw.start ? "진행 중" : "—";
+              const metric = tab === "money" ? (dl.length ? money(free) : "—") : dw.worked != null ? hmShort(dw.worked) : dw.type !== "근무" ? dw.type : d === t && dw.start ? "진행 중" : "—";
               const on = d === day;
               return html`<button key=${d} type="button" data-date=${d} aria-pressed=${on} onClick=${() => setSel(d)}
-                aria-label=${`${dayLabel(d)} 근무 ${hm(dw.worked)} 자유경비 ${usd(free)}${ni ? ` 이슈 ${ni}건` : ""}`}
+                aria-label=${`${dayLabel(d)} 근무 ${hm(dw.worked)} 한도 경비 ${money(free)}${ni ? ` 이슈 ${ni}건` : ""}`}
                 className=${cn("dchip relative flex w-[76px] flex-col items-start gap-0.5 rounded-lg border px-2.5 py-2 text-left shadow-sm transition-colors",
                   on ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-accent")}>
                 <span className=${cn("text-[11px] font-medium", on ? "text-primary-foreground/70" : "text-muted-foreground")}>${d === t ? "오늘" : p.wd + "요일"}</span>
@@ -1599,6 +1751,7 @@ ${text}`, { onText: ({ text: t }) => setSum({ text: t, busy: true }), cache: fal
       ${sheet?.type === "issue" && html`<${IssueSheet} key=${sheet.key} init=${sheet} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "quick" && html`<${QuickSheet} key=${sheet.key} onClose=${closeSheet} onFiles=${enqueue} onIssue=${() => openIssue(null)} onManual=${() => openReceipt(null)}
         isToday=${true} w=${workOf(rDays.get(t) || [], days.get(t), trip)} onClock=${clock} hasSample=${caps.sample} />`}
+      ${sheet?.type === "trips" && html`<${TripsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "settings" && html`<${SettingsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
     `;
   }
