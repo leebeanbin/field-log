@@ -2107,7 +2107,8 @@ Rules:
   function SettingsSheet({ trip, onClose, ctx }) {
     const [f, setF] = useState({ name: trip.name, people: String(trip.people), per: String(trip.perPerson), std: String(trip.stdHours), brk: String(trip.breakMin),
       members: trip.members.join(", "), currency: trip.currency, rate: trip.homeRate ? String(trip.homeRate) : "", limitCats: trip.limitCats, autoClock: trip.autoClock, kinds: trip.issueKinds.join(", "),
-      goalH: trip.goalHours ? String(trip.goalHours) : "", goalDate: trip.goalDate || "", goalWeekends: trip.goalWeekends !== false });
+      goalH: trip.goalHours ? String(trip.goalHours) : "", goalDate: trip.goalDate || "", goalWeekends: trip.goalWeekends !== false,
+      prior: trip.goalPrior ? `${Math.floor(trip.goalPrior / 60)}:${pad2(trip.goalPrior % 60)}` : "", priorNote: trip.goalPriorNote || "" });
     const [msg, setMsg] = useState(["", ""]);
     const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
     const [bad, setBad] = useState([]);
@@ -2116,14 +2117,16 @@ Rules:
     const split = (v) => [...new Set(v.split(/[,，\n]/).map((x) => x.trim()).filter(Boolean))];
     const save = async () => {
       const people = parseInt(f.people, 10), per = parseFloat(f.per || "0"), std = parseFloat(f.std), brk = parseInt(f.brk, 10), rate = parseFloat(f.rate || "0"), goalH = parseFloat(f.goalH || "0");
+      // "23:11" or "23" (hours) or "23.5"
+      const pm = /^\s*(\d+)\s*[:시]\s*(\d{1,2})?\s*분?\s*$/.exec(f.prior || ""), prior = !f.prior.trim() ? 0 : pm ? Number(pm[1]) * 60 + Number(pm[2] || 0) : Math.round(parseFloat(f.prior) * 60);
       const miss = [!(people >= 1) && ["setPeople", "인원(1 이상)"], !(per >= 0) && ["setPer", "인당 하루 한도(0 이상)"], !(rate >= 0) && ["setRate", "원화 환율(0 이상)"],
-        !(std > 0) && ["setStd", "기준 근무(0보다 크게)"], !(brk >= 0) && ["setBreak", "휴게 시간(0 이상)"], !(goalH >= 0) && ["setGoalH", "목표 수집 시간(0 이상)"]].filter(Boolean);
+        !(std > 0) && ["setStd", "기준 근무(0보다 크게)"], !(brk >= 0) && ["setBreak", "휴게 시간(0 이상)"], !(goalH >= 0) && ["setGoalH", "목표 수집 시간(0 이상)"], !(prior >= 0) && ["setPrior", "이전에 모은 시간(예: 23:11)"]].filter(Boolean);
       setBad(miss.map((m) => m[0]));
       if (miss.length) { setMsg([`${miss.map((m) => m[1]).join(", ")}을 숫자로 넣어 주세요.`, "err"]); document.getElementById(miss[0][0])?.focus(); return; }
       if (!ctx.db()) { setMsg(["저장소에 연결되지 않았습니다.", "err"]); return; }
       const t = { ...trip, name: f.name.trim() || "출장 경비 장부", people, perPerson: per, stdHours: std, breakMin: brk, members: split(f.members).slice(0, 12),
         currency: f.currency, homeRate: f.currency === "KRW" ? 0 : rate, limitCats: f.limitCats, autoClock: f.autoClock, issueKinds: split(f.kinds).slice(0, 12).length ? split(f.kinds).slice(0, 12) : ISSUES_DEFAULT,
-        goalHours: goalH, goalDate: f.goalDate, goalWeekends: f.goalWeekends };
+        goalHours: goalH, goalDate: f.goalDate, goalWeekends: f.goalWeekends, goalPrior: prior, goalPriorNote: f.priorNote.trim() };
       try { await ctx.cfgRef().set(tripDoc(t)); onClose(); ctx.toast("설정을 저장했습니다"); }
       catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || ""), "err"]); }
     };
@@ -2152,6 +2155,9 @@ Rules:
           <${Section} title="수집 목표">
             <${Field} label="목표 수집 (시간)" htmlFor="setGoalH"><${Input} id="setGoalH" ...${inv("setGoalH")} type="number" min="0" step="1" inputMode="decimal" placeholder="예: 80" value=${f.goalH} onChange=${set("goalH")} /><//>
             <${Field} label="마감일" htmlFor="setGoalDate"><${Input} id="setGoalDate" type="date" value=${f.goalDate} onChange=${set("goalDate")} /><//>
+            <${Field} label="이전에 모은 시간" htmlFor="setPrior"><${Input} id="setPrior" ...${inv("setPrior")} inputMode="numeric" autoComplete="off" placeholder="예: 23:11" value=${f.prior} onChange=${set("prior")} /><//>
+            <${Field} label="이전 기간 메모" htmlFor="setPriorNote"><${Input} id="setPriorNote" maxLength="40" autoComplete="off" placeholder="예: ~12/15" value=${f.priorNote} onChange=${set("priorNote")} /><//>
+            <p className="col-span-2 -mt-1 text-xs text-muted-foreground">이 출장 기록을 시작하기 전에 이미 모은 수집 시간입니다. 목표 누적에 더해집니다.</p>
             <label className="col-span-2 flex cursor-pointer items-start gap-3 rounded-xl border border-input p-3.5">
               <input id="setGoalWeekends" type="checkbox" checked=${f.goalWeekends} onChange=${(e) => setF({ ...f, goalWeekends: e.target.checked })} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
               <span className="text-sm"><span className="block font-semibold">주말에도 수집</span><span className="text-muted-foreground">끄면 남은 날 계산에서 토·일을 뺍니다. 날짜 종류를 ‘휴무’로 둔 날은 항상 뺍니다.</span></span>
@@ -2225,7 +2231,7 @@ Rules:
   }
 
   // ================= app =================
-  const DEFAULT_TRIP = { name: "출장 경비 장부", people: 3, perPerson: 80, stdHours: 8, breakMin: 60, members: [], currency: "USD", homeRate: 0, limitCats: ["식비", "기타"], autoClock: true, issueKinds: ISSUES_DEFAULT, createdAt: "", goalHours: 0, goalDate: "", goalWeekends: true };
+  const DEFAULT_TRIP = { name: "출장 경비 장부", people: 3, perPerson: 80, stdHours: 8, breakMin: 60, members: [], currency: "USD", homeRate: 0, limitCats: ["식비", "기타"], autoClock: true, issueKinds: ISSUES_DEFAULT, createdAt: "", goalHours: 0, goalDate: "", goalWeekends: true, goalPrior: 0, goalPriorNote: "" };
   const strList = (a, max) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 20)))].slice(0, max) : []);
   function normTrip(d) {
     const kinds = strList(d.issueKinds, 12);
@@ -2236,12 +2242,14 @@ Rules:
       limitCats: Array.isArray(d.limitCats) ? d.limitCats.filter((c) => CATS.includes(c)) : DEFAULT_TRIP.limitCats,
       autoClock: d.autoClock !== false, issueKinds: kinds.length ? kinds : ISSUES_DEFAULT, createdAt: String(d.createdAt || ""),
       goalHours: Number(d.goalHours) > 0 ? Number(d.goalHours) : 0, goalDate: /^\d{4}-\d{2}-\d{2}$/.test(String(d.goalDate || "")) ? d.goalDate : "", goalWeekends: d.goalWeekends !== false,
+      goalPrior: Number(d.goalPrior) > 0 ? Math.round(Number(d.goalPrior)) : 0, goalPriorNote: String(d.goalPriorNote || "").slice(0, 40),
     };
   }
   // Fields saved to a trip's settings doc (set() replaces the doc, so always write the whole shape).
   const tripDoc = (t) => ({ name: t.name, people: t.people, perPerson: t.perPerson, stdHours: t.stdHours, breakMin: t.breakMin, members: t.members,
     currency: t.currency, homeRate: t.homeRate, limitCats: t.limitCats, autoClock: t.autoClock, issueKinds: t.issueKinds, createdAt: t.createdAt || "",
-    goalHours: t.goalHours || 0, goalDate: t.goalDate || "", goalWeekends: t.goalWeekends !== false });
+    goalHours: t.goalHours || 0, goalDate: t.goalDate || "", goalWeekends: t.goalWeekends !== false,
+    goalPrior: t.goalPrior || 0, goalPriorNote: t.goalPriorNote || "" });
 
   // Small bottom toast; an action (e.g. 되돌리기) keeps it up a little longer.
   // KWCAG 응답시간 조절: the toast waits while a finger, pointer or keyboard focus is on it, and an undo toast stays 10 s.
@@ -2556,7 +2564,8 @@ Rules:
   function goalPlan({ trip, cRows, todaySt, w, days, today, nowM }) {
     const goal = Math.round((trip.goalHours || 0) * 60);
     if (!goal || !trip.goalDate) return null;
-    const before = cRows.filter((r) => r.d < today).reduce((a, r) => a + (r.collect || 0), 0);
+    const prior = trip.goalPrior || 0;
+    const before = prior + cRows.filter((r) => r.d < today).reduce((a, r) => a + (r.collect || 0), 0);
     const soFar = todaySt.collect || 0, total = before + soFar, remain = Math.max(0, goal - total);
     const left = [];
     for (let d = today; d <= trip.goalDate && left.length < 400; d = addDays(d, 1)) {
@@ -2610,7 +2619,104 @@ Rules:
       finish = d;
     }
     return { goal, before, soFar, total, remain, n, left, todayCounts, perDay, todayTarget, todayLeft, eff, issueShare, pace, needPure, needWork,
-      from, end, needEff, eta, slots, projected, finish, deadline: trip.goalDate, histDays: hist.length, onTrack: projected != null ? projected >= goal : null };
+      from, end, needEff, eta: eta != null && eta < 24 * 60 ? eta : null, etaLate: eta != null && eta >= 24 * 60, slots, projected, finish, deadline: trip.goalDate, prior, priorNote: trip.goalPriorNote, histDays: hist.length, onTrack: projected != null ? projected >= goal : null };
+  }
+
+  // ---------- analysis charts (all drawn to one scale, labels from the theme tokens) ----------
+  function Donut({ value, label, sub }) {
+    const r = 42, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, value));
+    return html`<svg viewBox="0 0 110 110" className="h-28 w-28 shrink-0" role="img" aria-label=${`${label} ${Math.round(v * 100)}%`}>
+      <circle cx="55" cy="55" r=${r} fill="none" className="stroke-secondary" strokeWidth="12" />
+      <circle cx="55" cy="55" r=${r} fill="none" className="stroke-foreground" strokeWidth="12" strokeLinecap="round"
+        strokeDasharray=${`${c * v} ${c}`} transform="rotate(-90 55 55)" />
+      <text x="55" y="55" textAnchor="middle" className="fill-foreground text-[20px] font-bold">${Math.round(v * 100)}%</text>
+      <text x="55" y="72" textAnchor="middle" className="fill-muted-foreground text-[9px] font-semibold">${sub}</text>
+    </svg>`;
+  }
+
+  // Today: collection checks (solid) against the even path to today's target by the planned end (dotted),
+  // and where the usual efficiency takes it from the last check (dashed).
+  function TodayChart({ g, cps, w }) {
+    const s = toMin(w.start);
+    if (s == null || !g.todayTarget) return html`<p className="text-sm text-muted-foreground">출근 기록과 오늘 목표가 있으면 오늘 진행 그래프가 나옵니다.</p>`;
+    const W = 320, H = 150, L = 34, R = 10, T = 12, B = 22;
+    const fix = (m) => (m < s ? m + 1440 : m);
+    const end = Math.max(g.end, ...(cps.map((c) => fix(toMin(c.t)))), g.eta ? Math.round(g.eta) : 0);
+    const top = Math.max(g.todayTarget, ...cps.map((c) => c.m)) * 1.12;
+    const x = (m) => L + ((m - s) / Math.max(1, end - s)) * (W - L - R), y = (v) => T + (1 - v / top) * (H - T - B);
+    const pts = [[s, 0], ...cps.map((c) => [fix(toMin(c.t)), c.m])];
+    const last = pts[pts.length - 1];
+    const nowM = new Date().getHours() * 60 + new Date().getMinutes();
+    const ticks = []; for (let h = Math.ceil(s / 120) * 2; h * 60 <= end; h += 2) ticks.push(h * 60);
+    return html`<svg viewBox=${`0 0 ${W} ${H}`} className="w-full" role="img"
+        aria-label=${`오늘 목표 ${hm(g.todayTarget)} 중 ${hm(g.soFar)}. ${g.eta ? `평소 효율이면 ${hhmmOf(Math.round(g.eta))}쯤 채움.` : ""}`}>
+      ${[0, g.todayTarget].map((v) => html`<g key=${v}><line x1=${L} x2=${W - R} y1=${y(v)} y2=${y(v)} className=${v ? "stroke-foreground" : "stroke-border"} strokeDasharray=${v ? "4 3" : ""} />
+        <text x=${L - 4} y=${y(v) + 3} textAnchor="end" className="fill-muted-foreground text-[9px] font-semibold">${hmShort(v)}</text></g>`)}
+      ${ticks.map((t) => html`<text key=${t} x=${x(t)} y=${H - 6} textAnchor="middle" className="fill-muted-foreground text-[9px] font-semibold">${(t / 60) % 24}시</text>`)}
+      <line x1=${x(s)} y1=${y(0)} x2=${x(g.end)} y2=${y(g.todayTarget)} className="stroke-muted-foreground" strokeWidth="1.5" strokeDasharray="2 3" />
+      ${g.eta && g.todayLeft > 0 && html`<line x1=${x(last[0])} y1=${y(last[1])} x2=${x(Math.round(g.eta))} y2=${y(g.todayTarget)} className=${g.eta <= g.end ? "stroke-success" : "stroke-warning"} strokeWidth="2" strokeDasharray="6 4" />`}
+      <polyline points=${pts.map(([a, b]) => `${x(a)},${y(b)}`).join(" ")} fill="none" className="stroke-foreground" strokeWidth="2.5" strokeLinejoin="round" />
+      ${pts.slice(1).map(([a, b], i) => html`<circle key=${i} cx=${x(a)} cy=${y(b)} r="3.5" className="fill-foreground stroke-background" strokeWidth="1.5" />`)}
+      ${fix(nowM) <= end && html`<line x1=${x(fix(nowM))} x2=${x(fix(nowM))} y1=${T} y2=${H - B} className="stroke-destructive" strokeWidth="1.5" />`}
+    </svg>
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-hidden="true">
+      <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-foreground" />수집 확인</span>
+      <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-2 border-dotted border-muted-foreground" />목표까지 고른 경로</span>
+      <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-success" />평소 효율 전망</span>
+      <span className="inline-flex items-center gap-1.5"><span className="h-3 w-0.5 bg-destructive" />지금</span>
+    </div>`;
+  }
+
+  // Each day's collection against what a day needs; days that met it are solid, short days are light.
+  function DailyNeedChart({ rows, need, today }) {
+    if (!rows.length) return null;
+    const W = 320, H = 130, L = 34, R = 8, T = 14, B = 22;
+    const top = Math.max(need || 0, ...rows.map((r) => r.collect || 0)) * 1.15 || 60;
+    const bw = Math.min(28, (W - L - R) / rows.length - 6), x = (i) => L + (i + 0.5) * ((W - L - R) / rows.length), y = (v) => T + (1 - v / top) * (H - T - B);
+    return html`<svg viewBox=${`0 0 ${W} ${H}`} className="w-full" role="img" aria-label=${"일자별 수집: " + rows.map((r) => `${short(r.d)} ${hm(r.collect || 0)}`).join(", ") + (need ? `. 하루 필요 ${hm(Math.round(need))}` : "")}>
+      <line x1=${L} x2=${W - R} y1=${y(0)} y2=${y(0)} className="stroke-border" />
+      ${rows.map((r, i) => { const v = r.collect || 0, ok = need && v >= need; return html`<g key=${r.d}>
+        <rect x=${x(i) - bw / 2} y=${y(v)} width=${bw} height=${Math.max(0, y(0) - y(v))} rx="3" className=${ok ? "fill-foreground" : r.d === today ? "fill-brand" : "fill-muted-foreground/40"} />
+        <text x=${x(i)} y=${y(v) - 4} textAnchor="middle" className="fill-foreground text-[9px] font-bold">${v ? hmShort(v) : ""}</text>
+        <text x=${x(i)} y=${H - 6} textAnchor="middle" className=${cn("text-[9px] font-semibold", r.d === today ? "fill-foreground" : "fill-muted-foreground")}>${r.d === today ? "오늘" : `${parts(r.d).m}/${parts(r.d).dd}`}</text></g>`; })}
+      ${need && html`<line x1=${L} x2=${W - R} y1=${y(need)} y2=${y(need)} className="stroke-destructive" strokeWidth="1.5" strokeDasharray="5 3" />
+        <text x=${L - 4} y=${y(need) + 3} textAnchor="end" className="fill-destructive text-[9px] font-bold">${hmShort(Math.round(need))}</text>`}
+    </svg>`;
+  }
+
+  // Efficiency per day (line) with the share of work lost to issues (bars underneath).
+  function EffTrend({ rows }) {
+    const pts = rows.filter((r) => r.work);
+    if (!pts.length) return null;
+    const W = 320, H = 130, L = 40, R = 22, T = 14, B = 22;
+    const top = Math.max(1, ...pts.map((r) => r.eff || 0)) * 1.1;
+    const x = (i) => L + (pts.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (pts.length - 1)), y = (v) => T + (1 - v / top) * (H - T - B);
+    const line = pts.map((r, i) => (r.eff != null ? `${x(i)},${y(r.eff)}` : null)).filter(Boolean).join(" ");
+    return html`<svg viewBox=${`0 0 ${W} ${H}`} className="w-full" role="img" aria-label=${"일자별 효율과 이슈 비율: " + pts.map((r) => `${short(r.d)} 효율 ${pctStr(r.eff)}, 이슈 ${Math.round((r.issue / r.work) * 100)}%`).join("; ")}>
+      ${[0, 0.5, 1].map((v) => html`<g key=${v}><line x1=${L} x2=${W - R} y1=${y(v)} y2=${y(v)} className="stroke-border" strokeDasharray=${v ? "3 3" : ""} />
+        <text x=${L - 4} y=${y(v) + 3} textAnchor="end" className="fill-muted-foreground text-[9px] font-semibold">${v * 100}%</text></g>`)}
+      ${pts.map((r, i) => { const sh = r.issue / r.work; return sh > 0 && html`<rect key=${"i" + i} x=${x(i) - 9} y=${y(sh)} width="18" height=${y(0) - y(sh)} rx="2" className="stripes fill-warning/70" />`; })}
+      ${line && html`<polyline points=${line} fill="none" className="stroke-foreground" strokeWidth="2.5" strokeLinejoin="round" />`}
+      ${pts.map((r, i) => r.eff != null && html`<g key=${"p" + i}><circle cx=${x(i)} cy=${y(r.eff)} r="3.5" className="fill-foreground stroke-background" strokeWidth="1.5" />
+        <text x=${x(i)} y=${y(r.eff) - 7} textAnchor="middle" className="fill-foreground text-[9px] font-bold">${pctStr(r.eff)}</text></g>`)}
+      ${pts.map((r, i) => html`<text key=${"d" + i} x=${x(i)} y=${H - 6} textAnchor="middle" className="fill-muted-foreground text-[9px] font-semibold">${parts(r.d).m}/${parts(r.d).dd}</text>`)}
+    </svg>
+    <div className="flex flex-wrap gap-x-4 text-xs text-muted-foreground" aria-hidden="true">
+      <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-foreground" />효율 (수집 ÷ 순수 업무)</span>
+      <span className="inline-flex items-center gap-1.5"><span className="stripes h-2.5 w-2.5 rounded-sm bg-warning/70" />근무 중 이슈 비율</span>
+    </div>`;
+  }
+
+  // What stopped work, by issue kind: minutes lost (bar) and how many issues.
+  function IssueKindBars({ kinds }) {
+    if (!kinds.length) return html`<p className="text-sm text-muted-foreground">끝난 시각이 있는 ‘작업이 멈춘’ 이슈가 아직 없습니다. 이슈에 끝난 시각을 넣으면 여기서 무엇이 시간을 잡아먹었는지 보입니다.</p>`;
+    const top = Math.max(...kinds.map((k) => k.min), 1);
+    return html`<ul className="grid gap-2.5" aria-label="이슈 종류별 멈춘 시간">
+      ${kinds.map((k) => html`<li key=${k.kind} className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-3 text-sm">
+        <span className="flex items-center gap-1.5 truncate font-semibold"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style=${{ background: kindColor(k.kind) }} />${k.kind}</span>
+        <span className="h-3 overflow-hidden rounded-full bg-secondary"><span className="block h-full rounded-full bg-foreground" style=${{ width: (k.min / top) * 100 + "%" }} /></span>
+        <span className="tabular-nums"><b>${hm(k.min)}</b> <span className="text-muted-foreground">· ${k.n}건</span></span>
+      </li>`)}</ul>`;
   }
 
   // Home: one card with the goal, today's share of it and the next thing to know.
@@ -2627,6 +2733,7 @@ Rules:
             <span className="shrink-0 text-sm font-semibold">분석<${Icon} n="chevron" size=${14} sw=${2.6} className="ml-0.5 inline" /></span>
           </div>
           <p className="mt-0.5 text-2xl font-bold tabular-nums"><span id="goalTotal">${hm(g.total)}</span><span className="text-base font-semibold text-muted-foreground"> · ${Math.round(pct * 100)}%</span></p>
+          ${g.prior > 0 && html`<p className="text-xs text-muted-foreground">이전 ${hm(g.prior)}${g.priorNote ? ` (${g.priorNote})` : ""} + 이번 출장 ${hm(g.total - g.prior)}</p>`}
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary" aria-hidden="true"><div className="h-full rounded-full bg-foreground" style=${{ width: pct * 100 + "%" }} /></div>
           <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
             <div><dt className="text-xs font-semibold text-muted-foreground">남은 시간</dt><dd className="font-bold tabular-nums">${hm(g.remain)}</dd></div>
@@ -2635,7 +2742,7 @@ Rules:
           </dl>
           ${g.todayCounts && g.todayTarget > 0 && html`<p id="goalToday" className="mt-3 rounded-xl bg-background px-3 py-2.5 text-sm">
             오늘 <b className="tabular-nums">${hm(g.todayTarget)}</b> 중 <b className="tabular-nums">${hm(g.soFar)}</b>${g.todayLeft > 0
-              ? html` · 남은 <b className="tabular-nums">${hm(g.todayLeft)}</b>${g.eta != null ? html` · 평소 효율이면 <b className="tabular-nums">${hhmmOf(Math.round(g.eta))}</b>쯤 채움` : ""}`
+              ? html` · 남은 <b className="tabular-nums">${hm(g.todayLeft)}</b>${g.eta != null ? html` · 평소 효율이면 <b className="tabular-nums">${hhmmOf(Math.round(g.eta))}</b>쯤 채움` : g.etaLate ? html` · <b className="text-warning">평소 효율로는 오늘 안에 어려움</b>` : ""}`
               : html` · <b className="text-success">오늘 목표 달성</b>`}</p>`}
           ${g.remain === 0 && html`<p className="mt-3 text-sm font-bold text-success">목표를 채웠습니다.</p>`}
         </button>
@@ -2651,7 +2758,7 @@ Rules:
     const idx = (d) => dates.indexOf(d);
     const top = Math.max(g.goal, g.projected || 0) * 1.08;
     const x = (i) => L + (i * (W - L - R)) / (dates.length - 1), y = (m) => T + (1 - m / top) * (H - T - B);
-    let acc = 0; const act = [];
+    let acc = g.prior || 0; const act = [];
     for (const d of dates) { if (d > today) break; const r = cRows.find((c) => c.d === d); acc += r?.collect || 0; act.push([idx(d), acc]); }
     const ti = idx(today), last = act[act.length - 1];
     const need = ti >= 0 ? [[ti, g.total], [dates.length - 1, g.goal]] : [];
@@ -2672,23 +2779,27 @@ Rules:
     </svg>`;
   }
 
-  function GoalSheet({ g, cRows, today, first, onCollect, onSettings, onClose }) {
+  function GoalSheet({ g, cRows, today, first, todaySt, tw, kinds, onCollect, onSettings, onClose }) {
     const Fact = ({ k, v, sub, id }) => html`<div className="rounded-xl bg-card px-3 py-2.5"><dt className="text-xs font-semibold text-muted-foreground">${k}</dt><dd id=${id} className="text-lg font-bold tabular-nums">${v}</dd>${sub && html`<dd className="text-xs text-muted-foreground">${sub}</dd>`}</div>`;
     return html`
       <${Sheet} id="goalSheet" onClose=${onClose} title="수집 목표 분석" desc=${`${short(g.deadline)}까지 ${hm(g.goal)} · 평소 값은 최근 ${g.histDays || 0}일 기준`}>
         <${SheetSection} id="gsNowT" title="지금까지">
-          <dl className="grid grid-cols-2 gap-2">
-            <${Fact} k="누적 수집" v=${hm(g.total)} sub=${`목표의 ${Math.round(Math.min(1, g.total / g.goal) * 100)}%`} />
-            <${Fact} k="남은 시간" v=${hm(g.remain)} sub=${`남은 ${g.n}일${g.todayCounts ? "(오늘 포함)" : ""}`} />
-          </dl>
+          <div className="flex items-center gap-4">
+            <${Donut} value=${g.total / g.goal} label="목표 달성률" sub=${`${hmShort(g.total)} / ${Math.round(g.goal / 60)}h`} />
+            <dl className="grid flex-1 gap-2">
+              <${Fact} k="남은 시간" v=${hm(g.remain)} sub=${`남은 ${g.n}일${g.todayCounts ? "(오늘 포함)" : ""}`} />
+              <${Fact} k="하루 필요" v=${g.perDay != null ? hm(Math.round(g.perDay)) : "—"} sub=${g.prior ? `이전 ${hm(g.prior)}${g.priorNote ? ` (${g.priorNote})` : ""} 포함 누적` : ""} />
+            </dl>
+          </div>
         <//>
         <${SheetSection} id="gsTodayT" title="오늘 계획" hint=${g.todayCounts ? "" : "(오늘은 계산에서 빠지는 날)"}>
           ${g.todayCounts ? html`
+            <${TodayChart} g=${g} cps=${todaySt.cps || []} w=${tw} />
             <dl className="grid grid-cols-2 gap-2">
               <${Fact} id="gsTodayTarget" k="오늘 목표" v=${hm(g.todayTarget)} sub=${`지금까지 ${hm(g.soFar)}`} />
               <${Fact} k="오늘 남은 양" v=${hm(g.todayLeft)} sub=${g.todayLeft ? `${hhmmOf(g.from)}–${hhmmOf(g.end)} 안에` : "달성"} />
               <${Fact} id="gsNeedEff" k="남은 시간에 필요한 효율" v=${g.needEff != null ? pctStr(g.needEff) : "—"} sub=${g.eff != null ? `평소 ${pctStr(g.eff)}` : "평소 효율 기록 없음"} />
-              <${Fact} k="평소 효율이면" v=${g.eta != null ? hhmmOf(Math.round(g.eta)) : "—"} sub=${g.eta != null && g.eta > g.end ? "예정 퇴근보다 늦음" : "오늘 목표를 채우는 시각"} />
+              <${Fact} k="평소 효율이면" v=${g.eta != null ? hhmmOf(Math.round(g.eta)) : g.etaLate ? "오늘 안에 어려움" : "—"} sub=${g.eta != null && g.eta > g.end ? "예정 퇴근보다 늦음" : g.etaLate ? `평소 효율 ${pctStr(g.eff)} 기준` : "오늘 목표를 채우는 시각"} />
             </dl>
             ${g.slots.length > 0 && html`<div className="no-swipe overflow-x-auto" tabIndex="0" aria-label="시간대별 수집 계획">
               <table className="w-full text-sm">
@@ -2702,6 +2813,15 @@ Rules:
             <p className="text-xs text-muted-foreground">남은 근무 시간에 고르게 나눴습니다. 이슈로 멈추는 몫(평소 근무의 ${Math.round(g.issueShare * 100)}%)과 남은 휴게를 빼고 계산합니다.</p>`}
             <${Button} variant="secondary" className="justify-self-start" onClick=${onCollect}><${Icon} n="plus" size=${16} />수집 확인<//>`
           : html`<p className="text-sm text-muted-foreground">휴무일이거나 주말 제외 설정으로 오늘은 남은 날에 들어가지 않습니다.</p>`}
+        <//>
+        <${SheetSection} id="gsDaysT" title="일자별 수집" hint="(빨간 점선 = 하루 필요량)">
+          <${DailyNeedChart} rows=${cRows} need=${g.perDay} today=${today} />
+        <//>
+        <${SheetSection} id="gsEffT" title="효율 추이">
+          <${EffTrend} rows=${cRows} />
+        <//>
+        <${SheetSection} id="gsKindT" title="무엇이 시간을 잡아먹었나" hint="(작업이 멈춘 이슈)">
+          <${IssueKindBars} kinds=${kinds} />
         <//>
         <${SheetSection} id="gsDayT" title="하루에 필요한 것">
           <dl className="grid grid-cols-3 gap-2">
@@ -2992,6 +3112,20 @@ Rules:
     const daySt = dayStats(day, w, issueList, days.get(day)?.collect, days.get(day)?.collectLog);
     const todaySt = day === t ? daySt : dayStats(t, workOf(rDays.get(t) || [], days.get(t), trip), issueList, days.get(t)?.collect, days.get(t)?.collectLog);
     const goal = goalPlan({ trip, cRows, todaySt, w: day === t ? w : workOf(rDays.get(t) || [], days.get(t), trip), days, today: t, nowM: new Date().getHours() * 60 + new Date().getMinutes() });
+    // Minutes lost per issue kind: each blocking issue clipped to its day's work span (start/end days only).
+    const kinds = useMemo(() => {
+      const m = new Map();
+      for (const x of issueList) {
+        if (!x.time || x.blocking === false) continue;
+        const dd = x.date, dw = workOf(rDays.get(dd) || [], days.get(dd), trip);
+        if (!dw.start) continue;
+        const S = at(dd, dw.start), E = dw.end ? at(dd, dw.end) + (dw.overnight ? 864e5 : 0) : dd === t ? Date.now() : NaN;
+        const min = issueMinutesIn(S, E, [x], dd);
+        if (!min) continue;
+        const k = m.get(x.kind) || { kind: x.kind, min: 0, n: 0 }; k.min += min; k.n++; m.set(x.kind, k);
+      }
+      return [...m.values()].sort((a, b) => b.min - a.min);
+    }, [issueList, rDays, days, trip, t, minuteNow]);
     const st = useMemo(() => ({ ...tripStats(rDays, iDays, days, trip, dates), cRows }), [rDays, iDays, days, trip, dates, cRows]);
     const dayN = dates[0] && dates[0] <= t ? Math.round((Date.parse(t) - Date.parse(dates[0])) / 864e5) + 1 : 0;
 
@@ -3258,7 +3392,7 @@ Rules:
       ${sheet?.type === "trips" && html`<${TripsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "settings" && html`<${SettingsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "help" && html`<${HelpSheet} key=${sheet.key} onClose=${closeSheet} />`}
-      ${sheet?.type === "goal" && goal && html`<${GoalSheet} key=${sheet.key} g=${goal} cRows=${cRows} today=${t} first=${dates[0]} onClose=${closeSheet}
+      ${sheet?.type === "goal" && goal && html`<${GoalSheet} key=${sheet.key} g=${goal} cRows=${cRows} today=${t} first=${dates[0]} todaySt=${todaySt} tw=${tw} kinds=${kinds} onClose=${closeSheet}
         onCollect=${() => { setSel(t); setSheet({ type: "collect", key: Date.now() }); }} onSettings=${() => setSheet({ type: "settings", key: Date.now() })} />`}
       ${sheet?.type === "interim" && html`<${InterimSheet} key=${sheet.key} date=${t} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)} ctx=${ctx} saved=${reports.get("i-" + t)} onClose=${closeSheet}
         build=${(at, scope) => interimText({ date: t, at, w: workOf(rDays.get(t) || [], days.get(t), trip), cs: todaySt, dayIssues: iDays.get(t) || [], allIssues: issueList, trip, scope, goal })} />`}
