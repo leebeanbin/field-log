@@ -98,7 +98,7 @@ body {
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 0 calc(6.5rem + env(safe-area-inset-bottom, 0px));
+  padding-block: 0 calc(11rem + env(safe-area-inset-bottom, 0px));
 }
 h1, h2, h3 { text-wrap: balance; }
 .tabular-nums { font-variant-numeric: tabular-nums; }
@@ -723,7 +723,7 @@ Rules:
       box.addEventListener("focusin", focus);
       document.documentElement.style.overflow = "hidden";
       // Everything under this dialog is inert: no focus, no screen-reader browsing, no taps.
-      const behind = under ? [under] : ["shell", "tabs"].map((x) => document.getElementById(x)).filter(Boolean);
+      const behind = under ? [under] : ["shell", "tabs", "dock"].map((x) => document.getElementById(x)).filter(Boolean);
       behind.forEach((el) => (el.inert = true));
       // Base: never stack overlays. A sheet opened from a sheet takes its place; the one below comes back on close.
       const underScrim = under?.parentElement;
@@ -2062,7 +2062,7 @@ Rules:
     const hold = () => clearTimeout(timer.current);
     useEffect(() => { run(); return hold; }, [t.key]);
     return html`
-      <div className="pointer-events-none fixed inset-x-0 z-[45] flex justify-center px-4" style=${{ bottom: "calc(5.25rem + env(safe-area-inset-bottom, 0px))" }}>
+      <div className="pointer-events-none fixed inset-x-0 z-[45] flex justify-center px-4" style=${{ bottom: "calc(9.75rem + env(safe-area-inset-bottom, 0px))" }}>
         <div id="toast" onMouseEnter=${hold} onMouseLeave=${run} onTouchStart=${hold} onFocus=${hold} onBlur=${run}
           className="toast pointer-events-auto flex max-w-md items-center gap-3 rounded-xl bg-foreground py-1.5 pl-4 pr-1.5 text-sm text-background shadow-lg">
           <span className="min-w-0 flex-1 py-1.5 [overflow-wrap:anywhere]">${t.text}</span>
@@ -2164,99 +2164,126 @@ Rules:
   }
 
   // ================= 오늘 (home) =================
-  // One phone screen, like a ride app's home: a status panel with the one action that matters now, shortcut tiles,
-  // swipeable stat cards and the last few things that happened. Detail opens in sheets or other tabs, not below.
-  // The panel answers three questions at a glance: what state am I in (a colored status pill), how long have I worked
-  // (a labelled big number), and how far to the standard day (a progress bar with the standard marked).
-  // Status line: quiet text with a small mark — the mark's shape and color carry the state, no pill, no animation.
-  const STATUS_MARK = {
-    before: ["출근 전", html`<span className="h-2.5 w-2.5 rounded-full border-2 border-current opacity-70" />`],
-    working: ["근무 중", html`<span className="h-2.5 w-2.5 rounded-full bg-[hsl(var(--success))]" />`],
-    break: ["휴게 중", html`<span className="h-2.5 w-2.5 rounded-full bg-[hsl(var(--warning))]" />`],
-    done: ["퇴근함", html`<${Icon} n="check" size=${14} sw=${3} />`],
-    휴무: ["휴무", html`<span className="h-0.5 w-2.5 rounded bg-current opacity-70" />`],
-  };
-  function StatusPanel({ w, isToday, date, onAct, onOpen }) {
-    const live = isToday && (w.state === "working" || w.state === "break");
+  // Attendance lives in a dock above the tab bar on every tab (the pattern HR apps use for live clock-in):
+  // the left side is the number that matters (time worked) with a small label, the right side the one action,
+  // with the clock time it will record. The 오늘 tab then shows the day as a bar on an hour axis and the week total.
+  function useSecondTick(on) {
     const [, tick] = useState(0);
     useEffect(() => {
-      if (!live) return;
+      if (!on) return;
       const id = setInterval(() => { if (document.visibilityState === "visible") tick((x) => x + 1); }, 1000);
       return () => clearInterval(id);
-    }, [live]);
-    const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
+    }, [on]);
+  }
+  const ampm = (t) => { const m = toMin(t); if (m == null) return ""; const h = Math.floor(m / 60); return `${h < 12 ? "오전" : "오후"} ${((h + 11) % 12) + 1}:${pad2(m % 60)}`; };
+
+  function WorkDock({ w, onAct, onOpen }) {
+    const live = w.state === "working" || w.state === "break";
+    useSecondTick(live);
+    const now = new Date(), n = nowHM(), nowM = now.getHours() * 60 + now.getMinutes();
     const worked = live ? liveWork(w, nowM) : w.worked;
-    const state = !isToday && w.state !== "done" && w.state !== "휴무" ? (w.start ? "done" : "before") : w.state;
-    const [stText, stMark] = STATUS_MARK[state];
-    const since = state === "working" && w.start ? `${w.start}부터` : state === "break" && w.onBreak ? `${w.onBreak.s}부터` : state === "done" && w.end ? `${w.end} 퇴근` : !isToday ? short(date) : "";
     const breakFor = w.onBreak ? Math.max(0, (nowM - toMin(w.onBreak.s) + 1440) % 1440) : 0;
-
-    // Big number and its label.
-    let label, big;
-    if (state === "휴무") { label = "오늘은"; big = "휴무"; }
-    else if (live) { label = w.state === "break" ? "오늘 일한 시간 · 휴게 중이라 멈춤" : "오늘 일한 시간"; big = html`<span id="wTimer">${hms(worked, w.state === "break" ? 0 : now.getSeconds())}</span>`; }
-    else if (worked != null) { label = isToday ? "오늘 일한 시간" : `${short(date)} 일한 시간`; big = hm(worked); }
-    else if (isToday) { label = "지금 시각"; big = nowHM(); }
-    else { label = short(date); big = "기록 없음"; }
-
-    // Two facts under the number.
-    const facts = [];
-    if (w.start) facts.push(["출근", w.start]);
-    if (w.state === "break") facts.push(["휴게", `${w.onBreak.s}부터 ${hm(breakFor)}째`]);
-    else if (w.end) facts.push(["퇴근", w.end]);
-    if (worked != null && w.type === "근무" && state !== "휴무") {
-      const left = w.std - worked;
-      facts.push(left > 0 ? ["기준까지", hm(left)] : ["연장", hm(-left)]);
-    }
-    if (!facts.length && isToday && state === "before") facts.push(["기준 근무", hm(w.std)]);
-
-    // Bar scale: the standard day fills it; overtime widens the scale so the 기준 mark moves left and stays visible.
-    const span = Math.max(w.std, worked || 0);
-    const solid = "bg-primary-foreground text-primary hover:bg-primary-foreground/90";
-    const soft = "bg-primary-foreground/15 text-primary-foreground hover:bg-primary-foreground/25";
+    let big, small;
+    if (w.state === "휴무") { big = "휴무"; small = "오늘은 쉬는 날"; }
+    else if (w.state === "before") { big = "출근 전"; small = `기준 ${hm(w.std)}`; }
+    else if (w.state === "break") { big = `휴게 ${hm(breakFor)}`; small = `${w.onBreak.s}부터 · 근무 ${hmShort(worked)}에서 멈춤`; }
+    else if (w.state === "working") { big = html`<span id="wTimer">${hm(worked)}</span>`; small = `근무 · ${w.start} 출근`; }
+    else { big = hm(worked); small = `근무 완료 · ${w.start}–${w.end}`; }
+    const two = (label, time) => html`<span className="flex flex-col items-center leading-tight"><span className="text-xs font-semibold opacity-80">${label}</span><span className="text-[0.9375rem] font-bold tabular-nums">${ampm(time)}</span></span>`;
+    const primary = cn(BTN_BASE, "h-12 rounded-xl bg-primary px-4 text-primary-foreground hover:bg-primary/90");
+    const secondary = cn(BTN_BASE, "h-12 rounded-xl bg-secondary px-3.5 text-secondary-foreground hover:bg-accent");
     return html`
-      <section id="hero" aria-labelledby="heroT" className="rounded-2xl bg-primary p-4 text-primary-foreground">
-        <h2 id="heroT" className="sr-only">근무 상태</h2>
-        <div className="flex items-center justify-between gap-2">
-          <p className="inline-flex items-center gap-2 text-sm">
-            <span aria-hidden="true" className="grid w-3.5 place-items-center">${stMark}</span>
-            <span id="wState" className="font-bold">${stText}</span>
-            ${since && html`<span className="opacity-70">· ${since}</span>`}
-          </p>
-          <button id="heroMore" type="button" aria-haspopup="dialog" onClick=${onOpen} className="-mr-1.5 inline-flex h-9 items-center gap-0.5 rounded-full px-2.5 text-sm font-semibold hover:bg-primary-foreground/15">
-            근무 기록<${Icon} n="chevron" size=${16} sw=${2.4} /></button>
+      <section id="dock" aria-label="출퇴근 기록하기" className="fixed inset-x-0 z-40 px-3" style=${{ bottom: "calc(4rem + env(safe-area-inset-bottom, 0px))" }}>
+        <div className="mx-auto flex max-w-xl items-center gap-2 rounded-2xl bg-background py-2 pl-4 pr-2 shadow-[0_0_0_1px_hsl(var(--border)),0_8px_24px_rgb(0_0_0/0.12)]">
+          <button id="heroMore" type="button" aria-haspopup="dialog" onClick=${onOpen} className="flex min-w-0 flex-1 flex-col items-start rounded-lg py-1 text-left">
+            <span className="flex items-center gap-1.5">
+              <span id="wHours" className="truncate text-lg font-bold leading-tight tabular-nums">${big}</span>
+              ${w.state === "working" && html`<${Icon} n="clock" size=${16} sw=${2.4} className="text-[hsl(var(--success))]" />`}
+              ${w.state === "break" && html`<${Icon} n="pause" size=${16} sw=${2.4} className="text-warning" />`}
+            </span>
+            <span id="wSub" className="truncate text-xs text-muted-foreground">${small}</span>
+            <span id="wState" className="sr-only">${STATE[w.state][0]}</span>
+          </button>
+          ${w.state === "before" && html`<button id="startNow" type="button" onClick=${() => onAct("start")} className=${primary}>${two("지금 출근", n)}</button>`}
+          ${w.state === "working" && html`
+            <button id="breakNow" type="button" onClick=${() => onAct("breakStart")} className=${secondary}><${Icon} n="pause" size=${17} />휴게</button>
+            <button id="endNow" type="button" onClick=${() => onAct("end")} className=${primary}>${two("지금 퇴근", n)}</button>`}
+          ${w.state === "break" && html`
+            <button id="endNow" type="button" onClick=${() => onAct("end")} className=${secondary}>퇴근</button>
+            <button id="breakEndNow" type="button" onClick=${() => onAct("breakEnd")} className=${primary}>${two("휴게 끝", n)}</button>`}
+          ${w.state === "done" && html`<button type="button" onClick=${onOpen} className=${secondary}>기록 보기</button>`}
         </div>
-
-        <p className="mt-4 text-sm font-semibold opacity-75">${label}</p>
-        <p id="wHours" className=${cn("text-[2.75rem] font-bold leading-none tracking-tight tabular-nums", w.state === "break" && "opacity-50")}>${big}</p>
-
-        ${state !== "휴무" && w.type === "근무" && html`
-          <div className="mt-4" role="img" aria-label=${worked != null ? `기준 ${hm(w.std)} 중 ${hm(worked)} 근무${worked > w.std ? `, 연장 ${hm(worked - w.std)}` : ""}` : `기준 ${hm(w.std)}`}>
-            <div className="relative h-2 rounded-full bg-primary-foreground/20">
-              <span className="absolute inset-y-0 left-0 rounded-full bg-primary-foreground" style=${{ width: `${(Math.min(worked || 0, w.std) / span) * 100}%` }} />
-              ${worked > w.std && html`<span className="stripes absolute inset-y-0 rounded-r-full bg-[hsl(var(--warning))]" style=${{ left: `${(w.std / span) * 100}%`, width: `${((worked - w.std) / span) * 100}%` }} />`}
-              ${worked > w.std && html`<span className="absolute -inset-y-1 w-0.5 rounded bg-primary-foreground" style=${{ left: `${(w.std / span) * 100}%` }} />`}
-            </div>
-            <div className="relative mt-1.5 h-4 text-xs font-semibold tabular-nums opacity-75">
-              <span className="absolute -translate-x-full whitespace-nowrap" style=${{ left: `${(w.std / span) * 100}%` }}>기준 ${hmShort(w.std)}</span>
-            </div>
-          </div>`}
-
-        ${facts.length > 0 && html`<dl id="wSub" className="mt-3 grid grid-cols-2 gap-2">
-          ${facts.slice(0, 2).map(([k, v]) => html`<div key=${k} className="rounded-xl bg-primary-foreground/10 px-3 py-2">
-            <dt className="text-xs font-semibold opacity-75">${k}</dt><dd className="text-base font-bold tabular-nums">${v}</dd></div>`)}
-        </dl>`}
-
-        ${isToday && w.state === "before" && html`<button id="startNow" type="button" onClick=${() => onAct("start")} className=${cn(BTN_BASE, solid, "mt-4 h-12 w-full text-base")}><${Icon} n="clock" size=${19} />출근하기</button>`}
-        ${isToday && w.state === "working" && html`<div className="mt-4 grid grid-cols-[2fr_3fr] gap-2">
-          <button id="breakNow" type="button" onClick=${() => onAct("breakStart")} className=${cn(BTN_BASE, soft, "h-12 text-base")}><${Icon} n="pause" size=${18} />휴게<//>
-          <button id="endNow" type="button" onClick=${() => onAct("end")} className=${cn(BTN_BASE, solid, "h-12 text-base")}><${Icon} n="home" size=${19} />퇴근하기<//>
-        </div>`}
-        ${isToday && w.state === "break" && html`<div className="mt-4 grid grid-cols-[3fr_2fr] gap-2">
-          <button id="breakEndNow" type="button" onClick=${() => onAct("breakEnd")} className=${cn(BTN_BASE, solid, "h-12 text-base")}><${Icon} n="clock" size=${19} />휴게 끝내기<//>
-          <button id="endNow" type="button" onClick=${() => onAct("end")} className=${cn(BTN_BASE, soft, "h-12 text-base")}><${Icon} n="home" size=${18} />퇴근<//>
-        </div>`}
       </section>`;
+  }
+
+  // The selected day on an hour axis: a thick bar for work, gaps for breaks, amber past the standard day, a line at "now".
+  function DayAxis({ w, isToday }) {
+    const s = toMin(w.start);
+    const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
+    const live = isToday && (w.state === "working" || w.state === "break");
+    const fix = (m) => (s != null && m < s ? m + 1440 : m);
+    const E = w.end ? fix(toMin(w.end)) : live ? fix(nowM) : null;
+    const lo = Math.min(6 * 60, s != null ? Math.floor((s - 60) / 60) * 60 : 6 * 60);
+    const hi = Math.max(22 * 60, E != null ? Math.ceil((E + 60) / 60) * 60 : 22 * 60);
+    const x = (m) => ((m - lo) / (hi - lo)) * 100;
+    const ticks = []; for (let h = Math.ceil(lo / 180) * 3; h * 60 <= hi; h += 3) ticks.push(h * 60);
+    const segs = [];
+    if (s != null && E != null && E > s) {
+      const brk = w.breaks.map((b) => [fix(toMin(b.s)), b.e ? fix(toMin(b.e)) : E]).filter(([a, b]) => b > a).sort((p, q) => p[0] - q[0]);
+      let cur = s, acc = 0;
+      const allow = w.type === "근무" ? w.std + (w.breakDefault && w.end ? w.breakUsed : 0) : Infinity;
+      const work = (a, b) => { if (b <= a) return; const left = Math.max(0, allow - acc); if (b - a <= left) segs.push(["work", a, b]); else { if (left) segs.push(["work", a, a + left]); segs.push(["over", a + left, b]); } acc += b - a; };
+      for (const [a, b] of brk) { work(cur, Math.max(cur, a)); segs.push(["break", Math.max(s, a), Math.min(E, b)]); cur = Math.max(cur, b); }
+      work(cur, E);
+    }
+    const tone = { work: "bg-foreground", over: "stripes bg-warning", break: "bg-transparent" };
+    return html`
+      <div aria-hidden="true">
+        <div className="relative h-9">
+          ${ticks.map((t) => html`<span key=${t} className="absolute inset-y-0 border-l border-dashed border-border" style=${{ left: x(t) + "%" }} />`)}
+          <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" />
+          ${segs.map(([k, a, b], i) => html`<span key=${i} className=${cn("absolute top-1/2 h-4 -translate-y-1/2", tone[k], k === "break" && "border-y-2 border-dashed border-muted-foreground/60")} style=${{ left: x(a) + "%", width: Math.max(0.8, x(b) - x(a)) + "%" }} />`)}
+          ${segs.length > 0 && html`<span className="absolute top-1/2 h-4 w-1 -translate-y-1/2 rounded-l-sm bg-foreground" style=${{ left: `calc(${x(s)}% - 2px)` }} />`}
+          ${live && html`<span className="absolute -inset-y-0.5 w-0.5 rounded bg-destructive" style=${{ left: x(fix(nowM)) + "%" }} />`}
+        </div>
+        <div className="relative mt-1 h-4 text-[0.6875rem] font-semibold tabular-nums text-muted-foreground">
+          ${ticks.map((t) => html`<span key=${t} className="absolute -translate-x-1/2" style=${{ left: x(t) + "%" }}>${(t / 60) % 24}시</span>`)}
+        </div>
+      </div>`;
+  }
+
+  // 오늘 tab: the day's work on the hour axis plus the week against the standard and the 52-hour cap.
+  function WorkSummary({ w, isToday, date, weekTotal, onOpen }) {
+    const live = isToday && (w.state === "working" || w.state === "break");
+    useSecondTick(false);
+    const worked = live ? liveWork(w) : w.worked;
+    const cap = 52 * 60, target = w.std * 5;
+    const facts = [
+      w.start && `출근 ${w.start}`,
+      w.end && `퇴근 ${w.end}`,
+      worked != null && w.breakUsed != null && `휴게 ${hm(w.breakUsed)}${w.breakDefault ? "(기본)" : ""}`,
+      live && w.breaks.length && `휴게 ${w.breaks.length}번`,
+      worked != null && w.type === "근무" && (worked > w.std ? `연장 ${hm(worked - w.std)}` : live ? `기준까지 ${hm(w.std - worked)}` : null),
+    ].filter(Boolean);
+    return html`
+      <${Card} id="workSum" aria-labelledby="workSumT">
+        <div className="flex items-start justify-between gap-3 px-4 pt-4">
+          <div className="min-w-0">
+            <h2 id="workSumT" className="text-sm font-semibold text-muted-foreground">${isToday ? "오늘 근무" : `${short(date)} 근무`}</h2>
+            <p className="mt-0.5 text-2xl font-bold tabular-nums">${worked != null ? hm(worked) : w.type === "휴무" ? "휴무" : "기록 없음"}
+              <span className="text-base font-semibold text-muted-foreground"> / ${hm(w.std)}</span></p>
+          </div>
+          <${Button} id="workSumMore" variant="ghost" size="sm" className="-mr-2 shrink-0" onClick=${onOpen}>근무 기록<//>
+        </div>
+        <div className="px-4 pt-2"><${DayAxis} w=${w} isToday=${isToday} /></div>
+        ${facts.length > 0 && html`<p className="px-4 pt-1 text-sm text-muted-foreground">${facts.join(" · ")}</p>`}
+        <div className="mx-4 mb-4 mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t pt-3">
+          <span className="text-sm font-semibold">이번 주 <span id="kWeekV" className="tabular-nums">${hm(weekTotal)}</span><span className="font-normal text-muted-foreground"> / 52시간</span></span>
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground"><${Icon} n="clock" size=${13} sw=${2.4} />기준까지 ${hm(Math.max(0, target - weekTotal))}</span>
+          ${weekTotal > target && html`<span className="text-xs font-semibold text-warning">초과 ${hm(weekTotal - target)}</span>`}
+          ${weekTotal > cap && html`<span className="text-xs font-semibold text-destructive">52시간 넘음</span>`}
+        </div>
+      <//>`;
   }
 
   // Four big targets for what people add during the day.
@@ -2300,7 +2327,6 @@ Rules:
             sub=${s.work ? `근무의 ${Math.round((s.issue / s.work) * 100)}%` : "근무 기록 없음"} onClick=${onIssues} aria=${`이슈로 멈춘 시간 ${hm(s.issue)}. 활동 보기`} />
           <${Item} id="kMoney" label="한도 경비" value=${money(free)} tone=${lim && free > lim ? "text-destructive" : ""} bar=${lim ? { v: free / lim, tone: free > lim ? "bg-destructive stripes" : free >= lim * 0.8 ? "bg-warning" : "bg-success" } : null}
             sub=${lim ? `팀 한도 ${money(lim)}` : "한도 없음"} onClick=${onMoney} aria=${`한도 경비 ${money(free)}${lim ? `, 팀 한도 ${money(lim)}` : ""}. 경비 보기`} />
-          <${Item} id="kWeek" label="이번 주 근무" value=${hmShort(weekTotal)} sub=${`기준 ${hm(std * 5)} · 52시간까지 ${hm(Math.max(0, 52 * 60 - weekTotal))}`} onClick=${onWork} aria=${`이번 주 근무 ${hm(weekTotal)}. 근무 기록 보기`} />
         </ul>
         <p id="kFormula" className="text-xs text-muted-foreground">
           ${s.work != null ? html`근무 <b className="font-semibold text-foreground tabular-nums">${hmShort(s.work)}</b> − 이슈 <b className="font-semibold text-foreground tabular-nums">${hmShort(s.issue)}</b> = 순수 업무 <b className="font-semibold text-foreground tabular-nums">${hmShort(s.pure)}</b>${s.live ? " (진행 중)" : ""}` : "출근을 기록하면 순수 업무 시간과 효율이 계산됩니다."}
@@ -2722,6 +2748,7 @@ Rules:
     // ---------- render ----------
     const TITLES = { day: day === t ? "오늘" : short(day), act: "활동", money: "경비", report: "보고" };
     const openWork = () => setSheet({ type: "work", key: Date.now() });
+    const tw = day === t ? w : workOf(rDays.get(t) || [], days.get(t), trip); // the dock is always about today
     const goTab = (k) => { setTab(k); window.scrollTo({ top: 0 }); };
     return html`<${IssueCtx.Provider} value=${issueAct}>
       <a href="#main" className="skip" onClick=${(e) => { e.preventDefault(); const m = document.getElementById("main"); m?.focus(); m?.scrollIntoView(); }}>본문 바로가기</a>
@@ -2777,7 +2804,7 @@ Rules:
 
         ${tab === "day" && html`
           <div id="tab-day" className="grid grid-cols-1 gap-5">
-            <${StatusPanel} w=${w} isToday=${day === t} date=${day} onAct=${clock} onOpen=${openWork} />
+            <${WorkSummary} w=${w} isToday=${day === t} date=${day} weekTotal=${week.reduce((a, x) => a + (x.m || 0), 0)} onOpen=${openWork} />
             ${day === t && html`<${Shortcuts} onFiles=${enqueue} onIssue=${() => openIssue(null)} onCollect=${() => setSheet({ type: "collect", key: Date.now() })} />`}
             ${w.type !== "휴무" && html`<${StatCards} s=${daySt} free=${sums(list).free} lim=${lim} weekTotal=${week.reduce((a, x) => a + (x.m || 0), 0)} std=${w.std}
               onCollect=${() => setSheet({ type: "collect", key: Date.now() })} onChart=${() => setSheet({ type: "chart", key: Date.now() })}
@@ -2813,6 +2840,7 @@ Rules:
       </div>
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">${toast ? toast.text : ""}</div>
 
+      <${WorkDock} w=${tw} onAct=${clock} onOpen=${() => { setSel(t); setSheet({ type: "work", key: Date.now() }); }} />
       <nav id="tabs" aria-label="주요 메뉴" className="nav fixed inset-x-0 bottom-0 z-40 bg-background/95 shadow-[0_-1px_0_hsl(var(--border)),0_-4px_16px_rgb(0_0_0/0.06)]">
         <div className="mx-auto grid h-16 max-w-xl grid-cols-4 items-center px-2">
           ${[["day", "오늘", "home"], ["act", "활동", "list"], ["money", "경비", "wallet"], ["report", "보고", "file"]].map(([k, label, icon]) => html`
