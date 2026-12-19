@@ -1,0 +1,32 @@
+const { chromium } = require("playwright-core");
+const { EXE, BASE, ORIGIN } = require("../env");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  const b = await chromium.launch({ executablePath: EXE });
+  const ctx = await b.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: ORIGIN });
+  const p = await ctx.newPage();
+  const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+  await p.goto(BASE); await p.waitForSelector("#tabs");
+  await p.evaluate(() => {
+    const t = new Date(); const d = (o) => { const x = new Date(t); x.setDate(x.getDate() + o); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+    window.__db.seed("config/trip", { name: "텍사스 공장 설치", people: 3, perPerson: 80 });
+    window.__db.seed("days/" + d(-1), { start: "08:00", end: "17:30", collectLog: [{ t: "17:00", m: 300 }] });
+    window.__db.seed("days/" + d(0), { start: "07:30", plan: "B동 배관 연결 마무리", collectLog: [{ t: "09:30", m: 80 }, { t: "11:00", m: 150 }] });
+    window.__db.seed("issues/a", { date: d(0), time: "08:40", endDate: d(0), endTime: "09:10", kind: "일정 변경", text: "크레인 도착 지연", updates: [] });
+    window.__db.seed("issues/b", { date: d(0), time: "10:20", endTime: "", kind: "자재·장비", text: "밸브 2개 누락", updates: [{ date: d(0), time: "10:50", text: "공급사에 재요청" }] });
+    window.__db.seed("issues/c", { date: d(-1), time: "13:00", endTime: "", kind: "고객 요청", text: "도면 변경 검토 중", updates: [] });
+    window.__db.seed("issues/e", { date: d(-1), time: "09:00", endDate: d(-1), endTime: "10:00", kind: "안전", text: "안전교육 추가", updates: [] });
+  });
+  await sleep(700);
+  await p.click("#toInterim"); await sleep(400);
+  const pv = await p.textContent('[id="i-' + (await p.evaluate(() => { const x = new Date(); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; })) + 'Preview"]');
+  console.log("---- interim preview ----\n" + pv);
+  await p.click('#imScope button[data-v="모두"]'); await sleep(200);
+  console.log("---- with all past ----\n" + (await p.locator('[id$="Preview"]').first().textContent()).split("\n").filter((l) => /지난|^- \d/.test(l)).join("\n"));
+  await p.screenshot({ path: "shots/T-interim.png", fullPage: true });
+  await p.click("#imCopy"); await sleep(300);
+  console.log("copied lines:", (await p.evaluate(() => navigator.clipboard.readText())).split("\n").length);
+  console.log("errors:", errs.length ? errs : "none");
+  await b.close();
+})().catch((e) => { console.error("CRASH", e.message.slice(0, 300)); process.exit(1); });

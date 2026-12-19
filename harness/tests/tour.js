@@ -1,0 +1,40 @@
+const { chromium } = require("playwright-core");
+const { EXE, BASE, ORIGIN } = require("../env");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const scheme = process.argv[2] || "light";
+(async () => {
+  const b = await chromium.launch({ executablePath: EXE });
+  const p = await (await b.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, colorScheme: scheme })).newPage();
+  await p.goto(BASE); await p.waitForSelector("#tabs");
+  await p.evaluate(() => {
+    const t = new Date(); const d = (o) => { const x = new Date(t); x.setDate(x.getDate() + o); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+    const R = [[d(-2),"08:35","교통","Uber",1475,""],[d(-2),"18:33","교통","Uber",1288,""],[d(-2),"19:37","식비","Chili's",28460,"3명 저녁"],[d(-1),"08:40","교통","Uber",1460,""],[d(-1),"09:16","식비","Starbucks",515,""],[d(0),"08:20","교통","Uber",1490,""],[d(0),"12:30","식비","Panera",4120,"팀 점심"],[d(0),"21:00","숙박","Hilton",18900,""]];
+    window.__db.seed("config/trip", { name: "텍사스 공장 설치", people: 3, perPerson: 80, members: ["홍길동", "김철수", "이영희"] });
+    window.__db.seed("days/" + d(-2), { start: "08:10", end: "18:40", collect: 410, log: "A동 배관 점검 완료\nB동 자재 확인", plan: "B동 배관 연결" });
+    window.__db.seed("days/" + d(-1), { start: "08:00", end: "17:30", collect: 300, log: "B동 배관 연결 50%" });
+    window.__db.seed("days/" + d(0), { log: "B동 배관 연결 70%", collect: 200 });
+    window.__db.seed("issues/a", { date: d(0), time: "10:10", endTime: "", kind: "자재·장비", text: "밸브 2개 누락, 내일 수령", updates: [{ date: d(0), time: "15:00", text: "공급사 확인 완료" }] });
+    window.__db.seed("issues/b", { date: d(-1), time: "09:00", endDate: d(-1), endTime: "11:30", kind: "고객 요청", text: "도면 변경 요청", updates: [] });
+    R.forEach((r, i) => window.__db.seed("receipts/x" + i, { date: r[0], time: r[1], category: r[2], vendor: r[3], cents: r[4], note: r[5], payer: "홍길동", source: "auto" }));
+  });
+  await sleep(900);
+  const full = (n) => p.screenshot({ path: `tour/${scheme}-${n}.png`, fullPage: true });
+  const view = (n) => p.screenshot({ path: `tour/${scheme}-${n}.png` });
+  await view("home");
+  await p.evaluate(() => { const t = new Date(); const d = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; window.__db.seed("days/" + d, { start: "06:30", collect: 200, log: "x" }); });
+  await sleep(500); await view("hero-over");
+  await p.click("#breakNow"); await sleep(400); await p.locator("#dock").screenshot({ path: `tour/${scheme}-hero-break.png` });
+  await p.click("#breakEndNow"); await sleep(300);
+  await p.locator('[data-tab="act"]').click(); await sleep(300); await full("act");
+  await p.locator('[data-tab="money"]').click(); await sleep(300); await full("money");
+  await p.locator('[data-tab="report"]').click(); await sleep(300); await full("report-daily");
+  await p.locator('#rMode button[data-v="출장 전체"]').click(); await sleep(300); await full("report-trip");
+  await p.locator('[data-tab="day"]').click(); await sleep(300);
+  for (const [sel, n] of [["#addBtn", "quick"], ["#settingsBtn", "settings"], ["#tripName", "trips"], ["#helpBtn", "help"], ["#searchBtn", "search"]]) { await p.click(sel); await sleep(350); await view(n); await p.keyboard.press("Escape"); await sleep(250); }
+  await p.locator('[data-tab="money"]').click(); await sleep(200); await p.click("#manualBtn"); await sleep(350); await view("receipt"); await p.keyboard.press("Escape"); await sleep(250);
+  await p.locator('.row').first().click(); await sleep(350); await view("receipt-edit"); await p.keyboard.press("Escape"); await sleep(250);
+  await p.locator('[data-tab="act"]').click(); await sleep(200); await p.locator('.irow').first().click(); await sleep(350); await full("issue-edit"); await p.keyboard.press("Escape"); await sleep(250);
+  await p.locator('[data-tab="day"]').click(); await sleep(200); await p.click("#heroMore"); await sleep(300); await p.click("#inStart"); await sleep(300); await view("time"); await p.keyboard.press("Escape"); await sleep(250); await p.keyboard.press("Escape"); await sleep(250);
+  await p.click("#kCollect"); await sleep(300); await view("collect"); await p.keyboard.press("Escape");
+  await b.close();
+})().catch((e) => { console.error("CRASH", e.message.slice(0, 300)); process.exit(1); });
