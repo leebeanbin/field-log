@@ -218,3 +218,39 @@ test("목표: 평소 효율에 오늘의 마지막 수집 확인까지 포함 (v
   assert.equal(p.pace, 60); // 하루 평균 수집량은 끝난 날만
   assert.equal(p.withToday, true);
 });
+
+test("출퇴근: 자정을 넘긴 근무는 시작한 날로 계속 (flex 방식, v26)", () => {
+  // 지금 12/18 14:00. 12/17 22:00 출근 → 16시간 지남 → 아직 근무 중
+  assert.equal(c.openShift(D, day({ start: "22:00" })), true);
+  // 12/17 09:00 출근 → 29시간 → 퇴근 누락
+  assert.equal(c.openShift(D, day({ start: "09:00" })), false);
+  assert.equal(c.openShift("2026-12-18", day({ start: "09:00" })), true);
+  assert.equal(c.openShift(D, day({ start: "22:00", end: "06:00" })), false);
+  // 근무 중인 어제 근무는 지금까지 계산: 22:00 → 14:00 = 16:00
+  assert.equal(c.dayStats(D, day({ start: "22:00" }), [], null, []).work, 960);
+});
+
+test("출퇴근: 법정 휴게 (근로기준법 54조)", () => {
+  assert.equal(c.legalBreak(239), 0);
+  assert.equal(c.legalBreak(240), 30); // 4시간 근무
+  assert.equal(c.legalBreak(509), 30); // 8:29 − 30분 = 7:59
+  assert.equal(c.legalBreak(510), 60); // 8:30 − 30분 = 8:00 → 1시간
+  assert.equal(c.legalBreak(840), 60);
+});
+
+test("출퇴근: 야간 근무(22:00~06:00), 휴게는 빼고", () => {
+  assert.equal(c.nightMin(9 * 60, 23 * 60), 60); // 09:00~23:00 → 22~23시
+  assert.equal(c.nightMin(9 * 60, 25 * 60 + 30), 210); // ~다음 날 01:30 → 3:30
+  assert.equal(c.nightMin(5 * 60, 18 * 60), 60); // 05:00~ → 05~06시
+  assert.equal(c.nightMin(20 * 60, 26 * 60, [{ s: "23:00", e: "23:30" }, { s: "00:30", e: "01:00" }]), 180); // 4:00 − 휴게 1:00
+  assert.equal(c.nightMin(9 * 60, 18 * 60), 0);
+});
+
+test("출퇴근: 퇴근 누락 때 넣어 둘 마지막 기록 시각", () => {
+  const w = day({ start: "09:00", breaks: [{ s: "13:00", e: "15:00" }] });
+  const issues = [iss(D, "19:30", "22:15"), iss("2026-12-16", "23:00", "23:30")];
+  assert.deepEqual({ ...c.lastActivity(D, w, issues, [{ time: "18:00" }], [{ t: "22:43", m: 190 }]) }, { t: "22:43", why: "수집 확인" });
+  // 자정 넘은 기록(00:20)이 더 늦음
+  assert.deepEqual({ ...c.lastActivity(D, w, issues, [{ time: "00:20" }], []) }, { t: "00:20", why: "영수증" });
+  assert.equal(c.lastActivity(D, day({}), [], [], []), null);
+});

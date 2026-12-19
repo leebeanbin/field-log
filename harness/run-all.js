@@ -5,7 +5,7 @@ const { spawn, spawnSync } = require("child_process");
 const path = require("path");
 const app = path.join(__dirname, "..", "app", "expense-app.html");
 const server = spawn(process.execPath, [path.join(__dirname, "server.js"), app, "8765"], { stdio: "ignore" });
-const tests = ["test7", "test8", "test9", "test10", "test11", "test12", "a11y"];
+const tests = ["test7", "test8", "test9", "test10", "test11", "test12", "test13", "a11y"];
 setTimeout(() => {
   let failed = 0;
   for (const t of tests) {

@@ -284,7 +284,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   function issueMinutes(d, w, issues) {
     if (!w.start) return 0;
     const S = at(d, w.start);
-    const E = w.end ? at(d, w.end) + (w.overnight ? 864e5 : 0) : d === todayStr() ? Date.now() : NaN;
+    const E = w.end ? at(d, w.end) + (w.overnight ? 864e5 : 0) : openShift(d, w) ? Date.now() : NaN;
     return issueMinutesIn(S, E, issues, d, breakIv(d, w, E));
   }
   // Work, issue time and pure work from 출근 up to clock time t (capped at 퇴근). Recorded breaks inside the window are
@@ -323,7 +323,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   // still counts in the averages and the goal plan. tiny: work-stopping issues recorded as 0–1 min (start = end),
   // which barely move the numbers and usually mean the start time was not filled in.
   function dayStats(d, w, issues, collect, log) {
-    const live = d === todayStr() && (w.state === "working" || w.state === "break");
+    const live = openShift(d, w);
     const cps = log && log.length ? checkpoints(d, w, issues, log) : [];
     const last = cps[cps.length - 1];
     const closed = !!w.end && w.worked != null;
@@ -352,6 +352,50 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     }
     return "저장했습니다";
   }
+  // ---------- attendance rules (flex-style) ----------
+  // Work that runs past midnight belongs to the day it started. A shift clocked in yesterday and not out is still the
+  // live shift for up to 18 hours; after that it is a missed clock-out (퇴근 누락) to fill in.
+  const SHIFT_MAX = 18 * 60;
+  function openShift(d, w, nowMs = Date.now()) {
+    if (!(w.state === "working" || w.state === "break") || !w.start) return false;
+    const mins = (nowMs - at(d, w.start)) / 60000;
+    return d === todayStr() || (d === addDays(todayStr(), -1) && mins >= 0 && mins < SHIFT_MAX);
+  }
+  // 근로기준법 54조: 4시간 근무에 30분, 8시간 근무에 1시간 이상 휴게. span = 출근~퇴근(휴게 포함) minutes.
+  // The smallest break b in {0, 30, 60} with (span − b) needing no more than b.
+  const legalBreak = (span) => (span < 240 ? 0 : span < 510 ? 30 : 60);
+  // Minutes worked between 22:00 and 06:00 (야간), breaks taken out. e may pass midnight (+1440).
+  function nightMin(s, e, breaks = []) {
+    if (s == null || e == null || !(e > s)) return 0;
+    const night = [[-120, 360], [1320, 1800], [2760, 3240]];
+    const fix = (m) => (m < s ? m + 1440 : m);
+    const brk = breaks.map((b) => [fix(toMin(b.s)), b.e ? fix(toMin(b.e)) : e]);
+    let sum = 0;
+    for (const [a, b] of night) {
+      const lo = Math.max(a, s), hi = Math.min(b, e);
+      if (hi <= lo) continue;
+      sum += hi - lo;
+      for (const [p, q] of brk) sum -= Math.max(0, Math.min(hi, q) - Math.max(lo, p));
+    }
+    return Math.max(0, sum);
+  }
+  // The latest thing recorded on a day after 출근 — the best guess for a missed 퇴근: a 수집 확인, an issue's start or
+  // end, a receipt, a break's end. Times before 출근 count as after midnight.
+  function lastActivity(d, w, issues, receipts, log) {
+    const s = toMin(w.start); if (s == null) return null;
+    const fix = (m) => (m < s ? m + 1440 : m);
+    const c = [];
+    for (const x of log || []) if (toMin(x.t) != null) c.push([fix(toMin(x.t)), "수집 확인"]);
+    for (const x of issues) {
+      if (x.date === d && toMin(x.time) != null) c.push([fix(toMin(x.time)), "이슈"]);
+      if ((x.endDate || x.date) === d && toMin(x.endTime) != null) c.push([fix(toMin(x.endTime)), "이슈 끝"]);
+    }
+    for (const r of receipts || []) if (toMin(r.time) != null) c.push([fix(toMin(r.time)), "영수증"]);
+    for (const b of w.breaks || []) if (toMin(b.e) != null) c.push([fix(toMin(b.e)), "휴게 끝"]);
+    const best = c.filter(([m]) => m > s && m < s + 1440).sort((a, b) => b[0] - a[0])[0];
+    return best ? { t: hhmmOf(best[0]), why: best[1] } : null;
+  }
+
   // Minutes worked so far today (no default break while still working; recorded breaks, including an open one, count).
   function liveWork(w, now = nowMin()) {
     const s = toMin(w.start); if (s == null) return null;
@@ -2544,7 +2588,7 @@ ${mail.body}` : ""}`;
   }
   const ampm = (t) => { const m = toMin(t); if (m == null) return ""; const h = Math.floor(m / 60); return `${h < 12 ? "오전" : "오후"} ${((h + 11) % 12) + 1}:${pad2(m % 60)}`; };
 
-  function WorkDock({ w, onAct, onOpen }) {
+  function WorkDock({ w, onAct, onOpen, prevDay }) {
     const live = w.state === "working" || w.state === "break";
     useSecondTick(live);
     const now = new Date(), n = nowHM(), nowM = now.getHours() * 60 + now.getMinutes();
@@ -2554,7 +2598,7 @@ ${mail.body}` : ""}`;
     if (w.state === "휴무") { big = "휴무"; small = "오늘은 쉬는 날"; }
     else if (w.state === "before") { big = "출근 전"; small = `기준 ${hm(w.std)}`; }
     else if (w.state === "break") { big = `휴게 ${hm(breakFor)}`; small = `${w.onBreak.s}부터 · 근무 ${hmShort(worked)}에서 멈춤`; }
-    else if (w.state === "working") { big = html`<span id="wTimer">${hm(worked)}</span>`; small = `근무 · ${w.start} 출근`; }
+    else if (w.state === "working") { big = html`<span id="wTimer">${hm(worked)}</span>`; small = `근무 · ${prevDay ? "어제 " : ""}${w.start} 출근`; }
     else { big = hm(worked); small = `근무 완료 · ${w.start}–${w.end}`; }
     const two = (label, time) => html`<span className="flex flex-col items-center leading-tight"><span className="text-xs font-semibold opacity-80">${label}</span><span className="text-[0.9375rem] font-bold tabular-nums">${ampm(time)}</span></span>`;
     const primary = cn(BTN_BASE, "h-12 rounded-xl bg-primary px-4 text-primary-foreground hover:bg-primary/90");
@@ -2581,6 +2625,79 @@ ${mail.body}` : ""}`;
           ${w.state === "done" && html`<button type="button" onClick=${onOpen} className=${secondary}>기록 보기</button>`}
         </div>
       </section>`;
+  }
+
+  // 근무 확정 (flex: [지금 퇴근] → this sheet → [퇴근하기]). Shows what the day will be with this 퇴근 time — 근무, 휴게,
+  // 연장, 야간, this week against 52 h — offers to fill a break that is short of the legal minimum, and asks why when
+  // the time is entered late. Also used for a missed 퇴근 on a past day, with the day's last record as the suggestion.
+  function EndSheet({ date, isToday, doc, list, trip, weekOther, suggest, onSave, onClose }) {
+    const n = nowHM();
+    const [end, setEnd] = useState(suggest?.t || n);
+    const [fill, setFill] = useState(true);
+    const [note, setNote] = useState("");
+    const [busy, setBusy] = useState(false);
+    const base = workOf(list, doc, trip);
+    const s = toMin(base.start);
+    // An open break ends at 퇴근.
+    const closed = base.breaks.map((b) => ({ s: b.s, e: b.e || end }));
+    const w0 = workOf(list, { ...doc, end, breaks: closed }, trip);
+    const span = w0.start && end ? toMin(end) + (toMin(end) < s ? 1440 : 0) - s : 0;
+    const need = legalBreak(span), used = w0.breakUsed || 0, lack = Math.max(0, need - used);
+    // The missing minutes go right before 퇴근, as a break block that can be moved later.
+    const e1 = s + span, fillBlock = lack && fill ? { s: hhmmOf(e1 - lack), e: hhmmOf(e1) } : null;
+    const breaks = fillBlock ? [...closed, fillBlock] : closed;
+    const w1 = workOf(list, { ...doc, end, breaks }, trip);
+    const night = nightMin(s, e1, w1.breaks);
+    const week = (weekOther || 0) + (w1.worked || 0);
+    const late = !isToday || Math.abs((toMin(end) - toMin(n) + 2160) % 1440 - 720) > 10;
+    const bad = !w0.start ? "출근 기록이 없습니다." : "";
+    const warn = !bad && span <= 0 ? "출근과 같은 시각입니다. 맞는지 확인해 주세요." : "";
+    async function save() {
+      if (bad) return;
+      setBusy(true);
+      const what = `퇴근 ${end}${fillBlock ? ` · 휴게 ${lack}분 추가` : ""}`;
+      const edits = [...(doc?.edits || []), { at: new Date().toISOString(), what, ...(note.trim() ? { reason: note.trim().slice(0, 200) } : {}), late }];
+      const ok = await onSave({ end, breaks, ...(late || fillBlock ? { edits } : {}) });
+      if (ok !== false) onClose(); else setBusy(false);
+    }
+    const row = (k, v, sub, tone) => html`<div className="flex items-baseline justify-between gap-3 py-2.5"><span className="text-sm text-muted-foreground">${k}</span>
+      <span className="text-right"><span className=${cn("font-semibold tabular-nums", tone)}>${v}</span>${sub && html`<span className="block text-xs text-muted-foreground">${sub}</span>`}</span></div>`;
+    return html`
+      <${Sheet} id="endSheet" onClose=${onClose} title="근무 확정" desc=${isToday ? "퇴근하기 전에 오늘 근무를 확인하세요" : `${short(date)} 퇴근을 넣습니다`}
+        footer=${html`<${SheetFoot} onCancel=${onClose} primary=${html`<${Button} id="endConfirm" size="lg" disabled=${!!bad || busy} onClick=${save}>${busy ? "저장 중…" : "퇴근하기"}<//>`} />`}>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-xl border border-input bg-background px-3.5 py-3"><p className="text-xs font-semibold text-muted-foreground">출근</p><p className="mt-0.5 text-[1.75rem] font-semibold leading-tight tabular-nums">${base.start || "--:--"}</p><p className="text-xs text-muted-foreground">${short(date)}</p></div>
+          <div className="grid content-start gap-1"><span id="endTimeL" className="text-xs font-semibold text-muted-foreground">퇴근</span>
+            <${TimeField} id="endTime" label="퇴근" value=${end} presets=${[suggest?.t, n].filter(Boolean)} onChange=${(v) => setEnd(v || n)} />
+            <span className="text-xs text-muted-foreground">${toMin(end) < s ? "다음 날 " + end + " (자정 넘김)" : suggest?.t === end ? `마지막 기록(${suggest.why}) 시각` : end === n ? "지금" : ""}</span></div>
+        </div>
+        <${Msg} id="endMsg" m=${bad ? [bad, "err"] : warn ? [warn, "info"] : null} />
+        ${!bad && html`<section aria-labelledby="endSumT" className="grid gap-1">
+          <h3 id="endSumT" className="text-base font-bold">오늘 근무</h3>
+          <div className="divide-y rounded-xl bg-card px-4">
+            ${row("근무", hm(w1.worked), `${base.start}–${end} · 휴게 ${hm(w1.breakUsed || 0)}${w1.breakDefault ? " (기본)" : ""}`)}
+            ${row("연장", w1.over ? hm(w1.over) : "없음", `기준 ${hm(w1.std)}`, w1.over ? "text-warning" : "")}
+            ${row("야간 (22:00~06:00)", night ? hm(night) : "없음", "", night ? "text-warning" : "")}
+            ${row("이번 주", hm(week), week > 52 * 60 ? "주 52시간을 넘습니다" : `52시간까지 ${hm(Math.max(0, 52 * 60 - week))}`, week > 52 * 60 ? "text-destructive" : "")}
+          </div>
+        </section>`}
+        ${!bad && lack > 0 && html`<label className="flex items-start gap-3 rounded-xl bg-warning/15 px-3.5 py-3 text-sm">
+          <input id="endFill" type="checkbox" checked=${fill} onChange=${(e) => setFill(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+          <span><b className="font-semibold">휴게가 ${lack}분 부족합니다.</b> ${hm(span)} 일하면 휴게 ${need}분 이상이 필요합니다(근로기준법 54조). 켜 두면 퇴근 직전 ${lack}분(${fillBlock ? fillBlock.s + "–" + fillBlock.e : hhmmOf(e1 - lack) + "–" + end})을 휴게로 넣습니다. 나중에 시각을 고칠 수 있습니다.</span>
+        </label>`}
+        ${late && !bad && html`<${Field} label="늦게 넣는 이유 (선택)" htmlFor="endNote">
+          <${Textarea} id="endNote" rows="2" value=${note} placeholder="예: 퇴근 버튼을 깜빡함" onInput=${(e) => setNote(e.target.value)} />
+        <//>`}
+      <//>`;
+  }
+
+  // A past day clocked in but never out (flex: 퇴근 누락). Shown on 오늘 until it is filled in.
+  function MissedCard({ date, w, suggest, onFill }) {
+    return html`<section id="missed" aria-labelledby="missedT" className="grid gap-2 rounded-2xl bg-warning/15 p-4">
+      <h2 id="missedT" className="flex items-center gap-2 text-base font-bold"><${Icon} n="alert" size=${18} />${short(date)} 퇴근 기록이 없습니다</h2>
+      <p className="text-sm">${w.start} 출근만 있습니다. 퇴근을 넣어야 그날 근무 시간과 효율이 맞습니다.${suggest ? ` 마지막 기록은 ${suggest.t}(${suggest.why})입니다.` : ""}</p>
+      <${Button} id="missedFill" className="justify-self-start" onClick=${onFill}>퇴근 넣기<//>
+    </section>`;
   }
 
   // The selected day on an hour axis: a thick bar for work, gaps for breaks, amber past the standard day, a line at "now".
@@ -3158,6 +3275,8 @@ ${mail.body}` : ""}`;
             if (Number.isFinite(Number(x.collect)) && x.collect !== "" && x.collect != null) v.collect = Math.max(0, Math.round(Number(x.collect)));
             if (Array.isArray(x.collectLog)) v.collectLog = x.collectLog.filter((c) => c && /^\d{2}:\d{2}$/.test(c.t) && Number.isFinite(Number(c.m))).map((c) => ({ t: c.t, m: Math.max(0, Math.round(Number(c.m))) }));
             if (Array.isArray(x.breaks)) v.breaks = x.breaks.filter((b) => b && /^\d{2}:\d{2}$/.test(b.s)).map((b) => ({ s: b.s, e: /^\d{2}:\d{2}$/.test(b.e || "") ? b.e : "" }));
+            // 수정 기록: what changed, when, and the reason given for a late entry.
+            if (Array.isArray(x.edits)) v.edits = x.edits.filter((e) => e && e.what).slice(-30).map((e) => ({ at: String(e.at || ""), what: String(e.what).slice(0, 120), ...(e.reason ? { reason: String(e.reason).slice(0, 200) } : {}), ...(e.late ? { late: true } : {}) }));
             next.set(d.id, v);
           }
           R.days = next; setDays(next);
@@ -3359,12 +3478,29 @@ ${mail.body}` : ""}`;
     };
     const closeSheet = () => setSheet(null);
     // One-tap attendance from the ＋ sheet: 출근 · 휴게 시작 · 휴게 끝 · 퇴근 (closes an open break on the way out).
+    // The shift the dock works on: today, or yesterday's shift still running past midnight (flex: work belongs to the
+    // day it started). missedDay: the latest earlier day clocked in and never out (퇴근 누락).
+    const yd = addDays(t, -1), ydw = workOf(rDays.get(yd) || [], days.get(yd), trip);
+    const shiftDay = workOf(rDays.get(t) || [], days.get(t), trip).state === "before" && openShift(yd, ydw) ? yd : t;
+    const missedDay = [...dates].reverse().find((d) => d < t && d !== shiftDay && ["working", "break"].includes(workOf(rDays.get(d) || [], days.get(d), trip).state) && days.get(d)?.type !== "휴무");
+    const suggestEnd = (d) => lastActivity(d, workOf(rDays.get(d) || [], days.get(d), trip), issueList, rDays.get(d) || [], days.get(d)?.collectLog);
+    // Minutes worked on the other days of d's week (Mon–Sun), for the 52-hour line in 근무 확정.
+    const weekOther = (d) => {
+      const [y, m, dd] = d.split("-").map(Number), b = new Date(y, m - 1, dd); b.setDate(b.getDate() - ((b.getDay() + 6) % 7));
+      let sum = 0;
+      for (let i = 0; i < 7; i++) { const x = new Date(b); x.setDate(b.getDate() + i); const k = todayStr(x); if (k !== d) sum += workOf(rDays.get(k) || [], days.get(k), trip).worked || 0; }
+      return sum;
+    };
+    const openEnd = (d, suggest) => setSheet({ type: "end", key: Date.now(), date: d, suggest });
     const clock = (k) => {
-      const tw = workOf(rDays.get(t) || [], days.get(t), trip), n = nowHM();
+      const sd = shiftDay, tw = workOf(rDays.get(sd) || [], days.get(sd), trip), n = nowHM();
+      // flex: 퇴근 is two steps — [지금 퇴근] opens 근무 확정, [퇴근하기] there records it.
+      if (k === "end") { openEnd(sd, null); return; }
       const closeOpen = () => tw.breaks.map((b) => ({ s: b.s, e: b === tw.onBreak ? n : b.e }));
-      const patch = k === "start" ? { start: n } : k === "end" ? { end: n, ...(tw.onBreak ? { breaks: closeOpen() } : {}) }
-        : k === "breakStart" ? { breaks: [...tw.breaks.map((b) => ({ s: b.s, e: b.e })), { s: n, e: "" }] } : { breaks: closeOpen() };
-      saveDay(t, patch); setSel(t); say(clockMsg(patch, tw));
+      const patch = k === "start" ? { start: n } : k === "breakStart" ? { breaks: [...tw.breaks.map((b) => ({ s: b.s, e: b.e })), { s: n, e: "" }] } : { breaks: closeOpen() };
+      saveDay(sd, patch); setSel(sd);
+      if (k === "start") { const prev = days.get(sd)?.start; say(clockMsg(patch, tw), () => saveDay(sd, { start: prev ?? "" })); return; }
+      say(clockMsg(patch, tw));
     };
     const goDay = (d) => { setSel(d); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
@@ -3386,7 +3522,7 @@ ${mail.body}` : ""}`;
     // ---------- render ----------
     const TITLES = { day: day === t ? "오늘" : short(day), act: "활동", money: "경비", report: "보고" };
     const openWork = () => setSheet({ type: "work", key: Date.now() });
-    const tw = day === t ? w : workOf(rDays.get(t) || [], days.get(t), trip); // the dock is always about today
+    const tw = day === shiftDay ? w : workOf(rDays.get(shiftDay) || [], days.get(shiftDay), trip); // the dock is about the running shift
     const goTab = (k) => { setTab(k); window.scrollTo({ top: 0 }); };
     return html`<${IssueCtx.Provider} value=${issueAct}>
       <a href="#main" className="skip" onClick=${(e) => { e.preventDefault(); const m = document.getElementById("main"); m?.focus(); m?.scrollIntoView(); }}>본문 바로가기</a>
@@ -3442,6 +3578,7 @@ ${mail.body}` : ""}`;
 
         ${tab === "day" && html`
           <div id="tab-day" className="grid grid-cols-1 gap-5">
+            ${missedDay && html`<${MissedCard} date=${missedDay} w=${workOf(rDays.get(missedDay) || [], days.get(missedDay), trip)} suggest=${suggestEnd(missedDay)} onFill=${() => openEnd(missedDay, suggestEnd(missedDay))} />`}
             <${WorkSummary} w=${w} isToday=${day === t} date=${day} weekTotal=${week.reduce((a, x) => a + (x.m || 0), 0)} onOpen=${openWork} />
             <${GoalCard} g=${goal} onOpen=${() => setSheet({ type: "goal", key: Date.now() })} onSetup=${() => setSheet({ type: "settings", key: Date.now() })} />
             ${day === t && html`<${Shortcuts} onFiles=${enqueue} onIssue=${() => openIssue(null)} onCollect=${() => setSheet({ type: "collect", key: Date.now() })} />`}
@@ -3483,7 +3620,7 @@ ${mail.body}` : ""}`;
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">${toast ? toast.text : ""}</div>
 
       <div id="bottomBar" className="nav fixed inset-x-0 bottom-0 z-40 bg-background shadow-[0_-1px_0_hsl(var(--border)),0_-6px_20px_rgb(0_0_0/0.07)]">
-      <${WorkDock} w=${tw} onAct=${clock} onOpen=${() => { setSel(t); setSheet({ type: "work", key: Date.now() }); }} />
+      <${WorkDock} w=${tw} prevDay=${shiftDay !== t} onAct=${clock} onOpen=${() => { setSel(shiftDay); setSheet({ type: "work", key: Date.now() }); }} />
       <nav id="tabs" aria-label="주요 메뉴">
         <div className="mx-auto grid h-14 max-w-xl grid-cols-4 items-center px-2">
           ${[["day", "오늘", "home"], ["act", "활동", "list"], ["money", "경비", "wallet"], ["report", "보고", "file"]].map(([k, label, icon]) => html`
@@ -3502,8 +3639,11 @@ ${mail.body}` : ""}`;
       ${sheet?.type === "issue" && html`<${IssueSheet} key=${sheet.key} init=${sheet} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "quick" && html`<${QuickSheet} key=${sheet.key} onClose=${closeSheet} onFiles=${enqueue} onIssue=${() => openIssue(null)} onManual=${() => openReceipt(null)}
         onMail=${caps.mail && caps.sample ? () => setSheet({ type: "mail", key: Date.now() }) : null}
-        isToday=${true} w=${workOf(rDays.get(t) || [], days.get(t), trip)} onClock=${clock} hasSample=${caps.sample} />`}
+        isToday=${true} w=${tw} onClock=${clock} hasSample=${caps.sample} />`}
       ${sheet?.type === "mail" && html`<${GmailSheet} key=${sheet.key} mcp=${R.mcp} sample=${R.sample} dates=${dates} receipts=${receipts} onSave=${saveMail} onClose=${closeSheet} />`}
+      ${sheet?.type === "end" && html`<${EndSheet} key=${sheet.key} date=${sheet.date} isToday=${sheet.date === shiftDay} doc=${days.get(sheet.date)} list=${rDays.get(sheet.date) || []} trip=${trip}
+        weekOther=${weekOther(sheet.date)} suggest=${sheet.suggest} onClose=${closeSheet}
+        onSave=${async (patch) => { const ok = await saveDay(sheet.date, patch); if (ok) { setSel(sheet.date); say(`퇴근 ${patch.end} 기록했습니다 · 근무 확정`); } return ok; }} />`}
       ${sheet?.type === "trips" && html`<${TripsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "settings" && html`<${SettingsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "help" && html`<${HelpSheet} key=${sheet.key} onClose=${closeSheet} />`}
@@ -3515,6 +3655,12 @@ ${mail.body}` : ""}`;
         <div className="-mx-5 -mt-1"><${WorkCard} inSheet date=${day} isToday=${day === t} w=${w} trip=${trip} week=${week} onDay=${(d) => setSel(d)}
           onType=${(type) => saveDay(day, { type })} onPatch=${(patch) => { saveDay(day, patch); if (day === t) say(clockMsg(patch, w)); }}
           onReset=${() => saveDay(day, { start: null, end: null })} onFocusLog=${() => { closeSheet(); goTab("act"); setTimeout(focusLog, 80); }} /></div>
+        ${w.start && !w.end && day !== shiftDay && html`<${Button} id="wsFillEnd" onClick=${() => openEnd(day, suggestEnd(day))}>퇴근 넣기 (근무 확정)<//>`}
+        ${(days.get(day)?.edits || []).length > 0 && html`<${SheetSection} id="editsT" title="수정 기록" hint="늦게 넣은 기록과 이유">
+          <ul id="editsList" className="grid gap-2 text-sm">${days.get(day).edits.slice().reverse().map((x, i) => html`<li key=${i} className="rounded-xl bg-card px-3.5 py-2.5">
+            <span className="font-semibold">${x.what}</span>${x.late && html`<span className="text-muted-foreground"> · 늦게 입력</span>`}
+            <span className="block text-xs text-muted-foreground tabular-nums">${mailWhen(x.at)}에 기록${x.reason ? ` · 이유: ${x.reason}` : ""}</span></li>`)}</ul>
+        <//>`}
       <//>`}
       ${sheet?.type === "chart" && html`<${Sheet} key=${sheet.key} id="chartSheet" title="수집과 효율" desc=${cRows.length ? `${cRows.length}일 · 평균 효율 ${pctStr(sumStats(cRows).eff)} · 막대를 누르면 그날로` : "기록이 쌓이면 그래프가 나옵니다"} onClose=${closeSheet}>
         <${SheetSection} id="chDayT" title=${`${day === t ? "오늘" : short(day)} 효율 흐름`} hint=${daySt.cps.length ? `수집 확인 ${daySt.cps.length}번` : ""}>

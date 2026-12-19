@@ -113,7 +113,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.click("#breakEndNow"); await sleep(300);
   log("after 휴게 끝:", await p.textContent("#wState"), "| toast:", await p.textContent("#toast"));
   await p.screenshot({ path: "shots/T-work-live.png", fullPage: true });
-  await p.click("#endNow"); await sleep(300);
+  await p.click("#endNow"); await p.waitForSelector("#endSheet"); log("근무 확정:", (await p.innerText("#endSheet")).replace(/\n/g, " | ").slice(0, 300));
+  await p.click("#endConfirm"); await sleep(400);
   log("after 퇴근하기:", await p.textContent("#wState"), "| big:", await p.textContent("#wHours"), "| doc:", await store("days/" + D[2]));
   // add a break by hand on the finished day
   await p.click("#heroMore"); await sleep(200);
