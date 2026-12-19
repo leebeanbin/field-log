@@ -1,0 +1,6 @@
+harness/node_modules/
+harness/shots/
+harness/tour/
+harness/imgs-*/
+*.log
+.DS_Store

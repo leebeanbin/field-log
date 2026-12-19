@@ -1,0 +1,65 @@
+# 출장 경비 장부
+
+해외 출장 현장 팀(3명)을 위한 휴대폰 웹앱입니다. 손으로 하던 다섯 가지 일을 자동화했습니다.
+- **영수증 정리:** 사진이나 PDF를 올리면 Claude가 날짜·시각·업체·금액·분류를 읽어 장부에 넣고, 팀 하루 한도와 비교합니다.
+- **출퇴근 기록:** 교통 영수증 시각으로 출퇴근을 채우고, 휴게와 연장, 주 52시간까지 계산합니다.
+- **이슈와 업무 일지:** 현장 이슈를 시각과 함께 남기고, 기간·진행 기록·해결 여부를 관리합니다.
+- **수집 효율:** 중간중간 모인 수집 시간을 적으면 그 시각 기준 효율(수집 ÷ 순수 업무)을 다시 계산합니다.
+- **보고:** 일일·중간·출장 전체 보고서를 기록에서 조립하고, Claude로 초안을 다듬습니다. 목표(예: 마감까지 80시간)까지 날마다 얼마를 모아야 하는지 계산합니다.
+
+claude.ai 아티팩트(HTML 한 장)로 만들었습니다. 실제 출장에서 이틀 동안 쓰면서 **23개 버전**을 거쳤습니다.
+
+| 오늘 | 수집 목표 | 수집 확인 | 이슈 |
+|---|---|---|---|
+| ![](docs/screenshots/demo-home.png) | ![](docs/screenshots/goal.png) | ![](docs/screenshots/checks.png) | ![](docs/screenshots/issue-sheet.png) |
+
+**23개 버전의 변화:** [docs/evolution/all-versions.png](docs/evolution/all-versions.png)
+
+## 데모
+
+- **링크:** https://claude.ai/artifact/5BUwv5jc1Jtmz4zXc7BmDL
+- 지어낸 예시 데이터만 들어 있습니다([demo/](demo)). 실제 출장 장부와는 별도의 아티팩트입니다.
+- claude.ai 아티팩트라서 **소유자가 공유(Share)한 사람만** 열 수 있습니다. 보기 전용으로 공유하는 것을 권합니다.
+
+## 문서
+
+| 문서 | 내용 |
+|---|---|
+| [CHANGELOG](docs/CHANGELOG.md) | 0단계(폴더 정리)부터 v23까지 버전마다 요청 · 바뀐 것 · 판단 · 확인 |
+| [DECISIONS](docs/DECISIONS.md) | 설계 결정 18개: 상황, 검토한 안, 결정, 대가 |
+| [CALCULATIONS](docs/CALCULATIONS.md) | 경비·근무·이슈 시간·효율·수집 확인·목표 계산 규칙과 손으로 맞춘 예시 |
+| [ACCESSIBILITY](docs/ACCESSIBILITY.md) | KWCAG 2.2 항목별 구현과 확인 방법, 검사로 찾은 문제 |
+| [DESIGN](docs/DESIGN.md) | Uber Base 공개 규칙과 flex 출퇴근 패턴을 어떻게 가져왔는지 |
+| [ARCHITECTURE](docs/ARCHITECTURE.md) | 아티팩트 런타임, 데이터 모델, 코드 구성 |
+| [TESTING](docs/TESTING.md) | mock 런타임과 실제 Claude CLI를 쓰는 테스트, 찾은 버그 |
+
+## 저장소 구성
+
+```
+app/expense-app.html   앱 전체 (claude.ai에 게시하는 파일)
+harness/               로컬 테스트: mock 런타임, 서버, Playwright 테스트 6종
+demo/seed.json         데모 아티팩트에 넣은 예시 데이터
+docs/                  위 문서, 화면 캡처, 버전별 첫 화면
+```
+
+## 버전 이력 보기
+
+```sh
+git log --oneline          # 버전 하나당 커밋 하나, 커밋 본문에 요청 · 판단 · 확인
+git show v14               # 특정 버전의 코드와 설명
+git diff v17 v18 -- app/   # 두 버전 사이에 바뀐 코드
+```
+
+v1·v2는 작업 대화 기록에 남아 있던 원본 파일로, v4는 게시 2분 전 원본으로 복원했습니다. v20은 단독 파일이 남아 있지 않아 v21 커밋에 함께 들어 있습니다.
+
+## 테스트
+
+```sh
+cd harness && npm install && npm test
+```
+
+결과는 `PASS test7 · test8 · test9 · test10 · test11 · a11y`입니다. 자세한 내용은 [TESTING](docs/TESTING.md)에 있습니다.
+
+## 개인정보
+
+이 저장소에는 실제 출장의 사람 이름, 연락처, 카드 정보, 원본 영수증이 없습니다. 화면 캡처와 테스트 데이터는 모두 지어낸 값입니다.
