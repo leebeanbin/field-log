@@ -183,7 +183,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.fill("#" + did + "Text", (await p.inputValue("#" + did + "Text")) + "\n- 추가: 안전 교육 30분"); await p.locator("#" + did + "Text").blur(); await sleep(400);
   log("saved doc:", await p.evaluate((k) => { const v = window.__store.get(k); return v && JSON.stringify({ source: v.source, notes: v.notes, tail: v.text.slice(-14) }); }, "reports/" + did));
   await p.screenshot({ path: "shots/T-report-edit.png", fullPage: true });
-  if (await p.isVisible("#" + did + "Draft")) {
+  if (process.env.SKIP_CLAUDE) console.log("claude draft: skipped (SKIP_CLAUDE)");
+  else if (await p.isVisible("#" + did + "Draft")) {
     await p.click("#" + did + "Draft");
     await p.waitForFunction((id) => !document.querySelector("#" + id + "Draft .spin"), did, { timeout: 240000 });
     await sleep(400);

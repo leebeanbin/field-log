@@ -9,6 +9,8 @@
 
 claude.ai 아티팩트(HTML 한 장)로 만들었습니다. 실제 출장에서 이틀 동안 쓰면서 **23개 버전**을 거쳤습니다.
 
+**GitHub:** https://github.com/leebeanbin/trip-ledger
+
 | 오늘 | 수집 목표 | 수집 확인 | 이슈 |
 |---|---|---|---|
 | ![](docs/screenshots/demo-home.png) | ![](docs/screenshots/goal.png) | ![](docs/screenshots/checks.png) | ![](docs/screenshots/issue-sheet.png) |
@@ -60,7 +62,7 @@ v1·v2는 작업 대화 기록에 남아 있던 원본 파일로, v4는 게시 2
 cd harness && npm install && npm test
 ```
 
-결과는 `PASS test7 · test8 · test9 · test10 · test11 · a11y`입니다. 자세한 내용은 [TESTING](docs/TESTING.md)에 있습니다.
+결과는 `PASS test7 · test8 · test9 · test10 · test11 · a11y`입니다. test9의 보고서 초안 단계는 실제 Claude CLI를 부르므로, Claude CLI가 없으면 `SKIP_CLAUDE=1 npm test`로 건너뜁니다. 자세한 내용은 [TESTING](docs/TESTING.md)에 있습니다.
 
 ## 개인정보
 

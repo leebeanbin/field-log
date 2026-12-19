@@ -42,7 +42,7 @@ PASS  test11
 PASS  a11y
 ```
 
-test9의 보고서 초안 단계는 실제 Claude CLI를 부르므로, 이 컴퓨터에 `claude`가 설치되고 로그인되어 있어야 합니다.
+test9의 보고서 초안 단계는 실제 Claude CLI를 부르므로, 이 컴퓨터에 `claude`가 설치되고 로그인되어 있어야 합니다. 없으면 `SKIP_CLAUDE=1 npm test`로 그 단계만 건너뜁니다.
 
 ## 무엇을 숫자로 검증했나
 
