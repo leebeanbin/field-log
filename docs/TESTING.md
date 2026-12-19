@@ -6,7 +6,7 @@
 harness/
   server.js       앱을 mock 런타임과 함께 띄우는 로컬 서버.
                   /sample 요청(영수증 분석·보고서 초안)은 실제 Claude CLI(`claude -p`)로 넘깁니다
-  mock.js         window.claude.use() 흉내: db(메모리 저장 + onSnapshot), assets, sample, downloads
+  mock.js         window.claude.use() 흉내: db(메모리 저장 + onSnapshot), assets, sample, downloads, mcp(가짜 Gmail 메일함)
   env.js          브라우저 경로(CHROMIUM_PATH), 앱 주소(APP_URL)
   run-all.js      서버를 띄우고 모든 브라우저 테스트를 차례로 돌려 PASS/FAIL을 찍습니다
   calc.js         앱 HTML에서 계산 함수를 그대로 꺼내 시계를 고정한 채 불러옵니다(단위 테스트용)
@@ -20,6 +20,7 @@ harness/
                   보고서 초안(실제 Claude 호출)
     test10.js     중간 보고 글: 진행·수집 흐름·오늘/지난 이슈·다음 계획
     test11.js     수집 목표: 설정 → 카드 → 분석 창 숫자, 중간 보고의 목표 줄, axe 검사
+    test12.js     메일에서 가져오기: 전달받은 메일 찾기, 중복·영수증 아닌 메일, 확인 전 저장 안 함, 다시 가져오기, 되돌리기, 연결 오류 안내, axe
     a11y.js       axe-core(밝은·어두운 화면 × 탭 4개와 창들), 입력 오류 초점, 창 안 초점 가두기, 닫은 뒤 초점 복귀,
                   44pt 터치 영역, 125% 글자 360px 가로 넘침
     tour.js       모든 탭과 창을 찍어 docs/ 캡처를 만듭니다(밝은·어두운 화면)
@@ -47,6 +48,7 @@ PASS  test8
 PASS  test9
 PASS  test10
 PASS  test11
+PASS  test12
 PASS  a11y
 ```
 

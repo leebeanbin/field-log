@@ -571,8 +571,10 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     } catch { return file; }
     finally { URL.revokeObjectURL(url); }
   }
-  function buildPrompt(pages) {
-    return `You are reading ${pages > 1 ? pages + " page images of one receipt" : "one receipt image"} for a business-trip expense ledger. Today is ${todayStr()}.
+  // pages: how many images; mail: {subject, date, body} when the receipt is an email's text instead.
+  function buildPrompt(pages, mail) {
+    const what = mail ? "one receipt email (its text is at the end)" : pages > 1 ? pages + " page images of one receipt" : "one receipt image";
+    return `You are reading ${what} for a business-trip expense ledger. Today is ${todayStr()}.
 Extract the purchase and reply with ONLY one JSON object, no prose:
 {"is_receipt": true, "date": "YYYY-MM-DD", "time": "HH:MM", "vendor": "...", "category": "식비", "amount": 12.34, "currency": "${CFG.currency}", "note": ""}
 
@@ -583,7 +585,14 @@ Rules:
 - currency: ISO code of the amount as printed (the trip's currency is ${CFG.currency}).
 - category: "교통" for rides, taxis, transit, parking, fuel, flights, car rental; "식비" for restaurants, cafes, food delivery, groceries/snacks; "숙박" for hotels and lodging; otherwise "기타".
 - note: Korean, at most 20 characters, only for tip/discount facts (e.g. "팁 $14.10 포함", "프로모션 적용") or an airport trip ("공항 → 숙소"). Never include street addresses, car type or city names. Otherwise "".
-- If the image is not a receipt, reply {"is_receipt": false}.`;
+- For an email: the date and time come from the receipt in the body (for a ride, the trip date and time at the top of the receipt). The email's sent time is only a fallback.
+- If it is not a receipt, reply {"is_receipt": false}.${mail ? `
+
+[email]
+Subject: ${mail.subject}
+Sent: ${mail.date}
+
+${mail.body}` : ""}`;
   }
   function normalize(x) {
     if (!x || typeof x !== "object" || x.is_receipt === false) throw new Error("영수증으로 읽지 못했습니다.");
@@ -618,6 +627,45 @@ Rules:
     }
   }
 
+  // ---------- Gmail (the viewer's own claude.ai connector) ----------
+  // The page never sees mail credentials: every call runs through the viewer's Gmail connector, which asks once
+  // before this page may use it. Only two read tools are declared in the manifest: search_threads and get_message.
+  const GMAIL = "Gmail";
+  const gmailDate = (d) => d.replace(/-/g, "/");
+  // Receipt mails from the day before the trip's first record through today. The word matches the sender OR the
+  // subject, so receipts forwarded from another mailbox ("Fwd: … trip with Uber") are found too.
+  function mailQuery(word, dates) {
+    const first = dates[0] || todayStr(), w = String(word || "uber").replace(/[{}()"]/g, " ").trim() || "uber";
+    return `{from:${w} subject:${w}} after:${gmailDate(addDays(first, -1))} before:${gmailDate(addDays(todayStr(), 1))}`;
+  }
+  // search_threads payload → one row per message from the receipt sender (newest first).
+  function mailRows(payload) {
+    const out = [];
+    for (const t of (payload && payload.threads) || []) {
+      for (const m of t.messages || []) {
+        if (!m || !m.id) continue;
+        out.push({ id: String(m.id), subject: String(m.subject || t.subject || "(제목 없음)").slice(0, 120), snippet: String(m.snippet || "").slice(0, 140), date: String(m.date || "") });
+      }
+    }
+    return out.sort((a, b) => b.date.localeCompare(a.date));
+  }
+  const mailWhen = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : `${d.getMonth() + 1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+  // One message per error code that has its own fix; the rest fall back to the connector's message.
+  function mailErr(e) {
+    switch (e && e.code) {
+      case "server_not_connected": case "selection_required": case "server_not_found":
+        return "Gmail이 연결되어 있지 않습니다. claude.ai 설정 → 커넥터에서 Gmail을 연결한 뒤 다시 검색해 주세요.";
+      case "needs_reauth": return "Gmail 연결이 만료됐습니다. claude.ai 설정 → 커넥터에서 Gmail을 다시 연결해 주세요.";
+      case "not_in_manifest": case "not_granted": case "consent_required":
+        return "이 장부가 Gmail을 읽도록 허용되지 않았습니다. 다시 검색하면 허용할지 묻습니다.";
+      case "blocked_by_policy": return "이 계정에서는 Gmail 읽기를 쓸 수 없습니다.";
+      case "server_unavailable": case "rate_limited": case "upstream_error":
+        return "Gmail이 잠시 응답하지 않습니다. 잠시 뒤 다시 검색해 주세요.";
+      case "tool_error": return "Gmail이 요청을 처리하지 못했습니다: " + (e.message || "");
+      default: return (e && (e.message || e.code)) || "알 수 없는 오류";
+    }
+  }
+
   // ================= ui primitives (shadcn/ui) =================
   const ICONS = {
     settings: ["M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z", "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0"],
@@ -632,6 +680,7 @@ Rules:
     copy: ["M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z", "M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"],
     sparkles: ["M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.13a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.13 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.13a.5.5 0 0 1-.96 0z", "M20 3v4", "M22 5h-4"],
     loader: ["M21 12a9 9 0 1 1-6.22-8.56"],
+    mail: ["M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"],
     receipt: ["M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z", "M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8", "M12 17.5v-11"],
     image: ["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M9 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4", "m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"],
     undo: ["M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5"],
@@ -2349,7 +2398,7 @@ Rules:
   }
 
   // ＋ in the bottom bar: every way to add something, as large thumb-sized rows.
-  function QuickSheet({ onClose, onFiles, onIssue, onManual, isToday, w, onClock, hasSample }) {
+  function QuickSheet({ onClose, onFiles, onIssue, onManual, onMail, isToday, w, onClock, hasSample }) {
     const pick = (fs) => { onClose(); onFiles(fs); };
     const body = (icon, tone, title, meta) => html`<${RowBody} lead=${html`<${Mark} icon=${icon} tone=${tone} />`} title=${title} meta=${meta} />`;
     const file = (id, props, row) => html`<li><label className=${cn(ROW, "relative cursor-pointer focus-within:outline focus-within:outline-[3px] focus-within:-outline-offset-[3px] focus-within:outline-[hsl(var(--ring))]")}>${row}<input id=${id} type="file" ...${props} className="absolute inset-0 cursor-pointer opacity-0" onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) pick(fs); }} /></label></li>`;
@@ -2364,6 +2413,7 @@ Rules:
           <${Group}><ul className="divide-y">
             ${file("upCam", { accept: "image/*", capture: "environment", "aria-label": "영수증 촬영" }, body("camera", "text-foreground", "영수증 촬영", "카메라로 바로 찍기"))}
             ${file("upFile", { accept: "image/*,application/pdf", multiple: true, "aria-label": "영수증 사진 또는 PDF 올리기" }, body("image", "text-foreground", "사진·PDF에서 고르기", "여러 장 한 번에 · Uber PDF 가능"))}
+            ${onMail && act("mailQuick", onMail, body("mail", "text-foreground", "메일에서 가져오기", "Gmail의 Uber 영수증 · 확인 후 넣기"))}
             ${act("manualQuick", onManual, body("pen", "text-foreground", "영수증 직접 입력", "종이 영수증·현금"))}
           </ul><//>
           <h3 className="mt-3 text-base font-bold">현장</h3>
@@ -2372,6 +2422,92 @@ Rules:
             ${clocks.map(([k, label, icon], i) => act(i ? "qClock" + k : "qClock", () => onClock(k), body(icon, "text-foreground", label, "지금 " + n)))}
           </ul><//>
         </div>
+      <//>`;
+  }
+
+  // 메일에서 가져오기: search the viewer's Gmail for receipt mails → pick → Claude reads each mail's text →
+  // review every row (date, time, amount, duplicates) → only then add them to the ledger. Nothing is saved before 넣기.
+  function GmailSheet({ mcp, sample, dates, receipts, onSave, onClose }) {
+    const imported = useMemo(() => new Set([...receipts.values()].map((r) => r.gmailId).filter(Boolean)), [receipts]);
+    const [from, setFrom] = useState("uber");
+    const [rows, setRows] = useState(null); // found mails
+    const [pick, setPick] = useState(new Set());
+    const [read, setRead] = useState(null); // [{id, subject, r?, err?, dup?, on}]
+    const [busy, setBusy] = useState("");
+    const [msg, setMsg] = useState(null);
+    async function search() {
+      setBusy("search"); setMsg(null); setRead(null);
+      try {
+        const res = await mcp.callTool(GMAIL, "search_threads", { query: mailQuery(from.trim(), dates), pageSize: 50, view: "THREAD_VIEW_MINIMAL" });
+        const found = mailRows(res.payload);
+        setRows(found);
+        setPick(new Set(found.filter((m) => !imported.has(m.id)).map((m) => m.id)));
+        setMsg(found.length ? [`메일 ${found.length}통을 찾았습니다${imported.size ? " · 이미 넣은 메일은 선택하지 않았습니다" : ""}`, "info"] : ["찾은 메일이 없습니다. 보낸 사람이나 Gmail 계정을 확인해 주세요.", "info"]);
+      } catch (e) { setRows(null); setMsg([mailErr(e), "err"]); }
+      setBusy("");
+    }
+    useEffect(() => { search(); }, []);
+    async function readPicked() {
+      const list = rows.filter((m) => pick.has(m.id));
+      setBusy("read"); setMsg(null);
+      const out = [];
+      for (const m of list) {
+        setMsg([`메일 읽는 중… ${out.length + 1}/${list.length}`, "info"]);
+        try {
+          const res = await mcp.callTool(GMAIL, "get_message", { messageId: m.id, messageFormat: "PLAIN_TEXT" });
+          const p = res.payload || {};
+          const body = String(p.plaintextBody || p.snippet || "").slice(0, 8000);
+          if (!body) throw new Error("본문이 비어 있습니다.");
+          const r = normalize(await sample.json(buildPrompt(0, { subject: String(p.subject || m.subject), date: String(p.date || m.date), body }), { modelTier: "default" }));
+          const dup = findDuplicate(receipts, r);
+          out.push({ id: m.id, subject: m.subject, r, dup: !!dup, on: !dup });
+        } catch (e) { out.push({ id: m.id, subject: m.subject, err: e && e.code ? mailErr(e) : errText(e), on: false }); }
+        setRead([...out]);
+      }
+      setBusy("");
+      const ok = out.filter((x) => x.r).length;
+      setMsg([`${ok}건을 읽었습니다. 확인한 뒤 장부에 넣어 주세요.`, ok ? "ok" : "err"]);
+    }
+    const chosen = read ? read.filter((x) => x.on && x.r) : [];
+    async function save() {
+      setBusy("save");
+      try { await onSave(chosen.map((x) => ({ ...x.r, gmailId: x.id }))); onClose(); }
+      catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || ""), "err"]); setBusy(""); }
+    }
+    const toggle = (set, id, on) => { const n = new Set(set); on ? n.add(id) : n.delete(id); return n; };
+    const primary = read
+      ? html`<${Button} id="mailSave" size="lg" disabled=${!chosen.length || !!busy} onClick=${save}>${busy === "save" ? "넣는 중…" : `${chosen.length}건 장부에 넣기`}<//>`
+      : html`<${Button} id="mailRead" size="lg" disabled=${!rows || !pick.size || !!busy} onClick=${readPicked}>${busy === "read" ? "읽는 중…" : `${pick.size}통 읽기`}<//>`;
+    return html`
+      <${Sheet} id="mailSheet" onClose=${onClose} title="메일에서 가져오기" desc="내 Gmail에서 영수증 메일을 찾아 Claude가 읽습니다. 확인한 것만 장부에 들어갑니다."
+        footer=${html`<${SheetFoot} onCancel=${onClose} primary=${primary} />`}>
+        <${SheetSection} id="mailFromT" title="찾을 메일" hint="보낸 사람이나 제목에 이 단어가 있는 메일. 다른 메일함에서 전달받은 영수증도 찾습니다.">
+          <div className="flex gap-2">
+            <${Input} id="mailFrom" aria-labelledby="mailFromT" value=${from} onInput=${(e) => setFrom(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") search(); }} autoComplete="off" spellCheck=${false} />
+            <${Button} id="mailSearch" variant="secondary" size="lg" disabled=${!!busy} onClick=${search}>${busy === "search" ? "찾는 중…" : "다시 찾기"}<//>
+          </div>
+          <p className="text-xs text-muted-foreground">${mailQuery(from.trim(), dates)}</p>
+        <//>
+        <${Msg} id="mailMsg" m=${msg} />
+        ${!read && rows && rows.length > 0 && html`<${SheetSection} id="mailListT" title=${`찾은 메일 ${rows.length}통`}>
+          <${Group}><ul id="mailList" className="divide-y">${rows.map((m) => html`<li key=${m.id}>
+            <label className=${cn(ROW, "cursor-pointer items-start")}>
+              <input id=${"mp-" + m.id} type="checkbox" checked=${pick.has(m.id)} disabled=${!!busy} onChange=${(e) => setPick(toggle(pick, m.id, e.target.checked))} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">${m.subject}</span>
+                <span className="block text-sm text-muted-foreground">${mailWhen(m.date)}${imported.has(m.id) ? " · 이미 넣음" : ""}</span></span>
+            </label></li>`)}</ul><//>
+        <//>`}
+        ${read && html`<${SheetSection} id="mailReadT" title="장부에 넣을 영수증" hint="금액과 시각을 확인하세요. 넣은 뒤에도 각 영수증을 눌러 고칠 수 있습니다.">
+          <${Group}><ul id="mailRead" className="divide-y">${read.map((x) => html`<li key=${x.id}>
+            <label className=${cn(ROW, "items-start", x.r ? "cursor-pointer" : "cursor-default")}>
+              <input id=${"mr-" + x.id} type="checkbox" checked=${x.on} disabled=${!x.r || !!busy} onChange=${(e) => setRead(read.map((y) => (y.id === x.id ? { ...y, on: e.target.checked } : y)))} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+              <span className="min-w-0 flex-1">${x.r
+                ? html`<span className="flex items-baseline justify-between gap-2"><span className="truncate font-semibold">${x.r.vendor}</span><span className="shrink-0 font-semibold tabular-nums">${money(x.r.cents)}</span></span>
+                    <span className="block text-sm text-muted-foreground">${short(x.r.date)}${x.r.time ? " " + x.r.time : ""} · ${x.r.category}${x.r.note ? " · " + x.r.note : ""}</span>
+                    ${x.dup && html`<span className="block text-sm font-semibold text-warning-foreground">이미 있는 영수증 같아서 선택하지 않았습니다</span>`}`
+                : html`<span className="block truncate font-semibold">${x.subject}</span><span className="block text-sm font-semibold text-destructive">읽지 못함 · ${x.err}</span>`}</span>
+            </label></li>`)}</ul><//>
+        <//>`}
       <//>`;
   }
 
@@ -2898,7 +3034,7 @@ Rules:
     applyCfg(trip);
     const [loaded, setLoaded] = useState(false);
     const [banner, setBanner] = useState("");
-    const [caps, setCaps] = useState({ assets: false, sample: false, dict: false, downloads: false });
+    const [caps, setCaps] = useState({ assets: false, sample: false, dict: false, downloads: false, mail: false });
     const [toast, setToast] = useState(null);
     const [online, setOnline] = useState(() => navigator.onLine !== false);
     const [lastPayer, setLastPayerState] = useState(() => { try { return localStorage.getItem("payer") || ""; } catch { return ""; } });
@@ -2943,6 +3079,8 @@ Rules:
           return n;
         }));
 
+        // Gmail import needs the connector bridge and Claude; it can take a while to answer, so it does not hold up the rest.
+        Promise.resolve(window.claude?.use?.("mcp")).then((m) => { R.mcp = m || null; setCaps((c) => ({ ...c, mail: !!m })); }).catch(() => {});
         R.assets = await window.claude?.use?.("assets");
         R.sample = await window.claude?.use?.("sample");
         const lim = R.sample ? await R.sample.limits().catch(() => null) : null;
@@ -2955,7 +3093,7 @@ Rules:
           R.dict.onState(({ state }) => setMicOn(state === "listening" || state === "starting" ? R.dictTarget?.key || null : null));
         }
         R.downloads = await window.claude?.use?.("downloads");
-        setCaps({ assets: !!R.assets, sample: !!R.sample, dict: !!R.dict, downloads: !!R.downloads });
+        setCaps((c) => ({ ...c, assets: !!R.assets, sample: !!R.sample, dict: !!R.dict, downloads: !!R.downloads }));
       })();
     }, []);
 
@@ -2972,7 +3110,7 @@ Rules:
           const next = new Map();
           for (const d of qs.docs) {
             const x = d.data() || {};
-            next.set(d.id, { date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: x.createdAt || "", source: x.source || "" });
+            next.set(d.id, { date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "" });
           }
           setReceipts(next);
         }, (err) => { done = true; clearTimeout(timer); setLoaded(true); setBanner("영수증을 불러오지 못했습니다: " + (err?.message || "")); }),
@@ -3140,6 +3278,15 @@ Rules:
           { label: "직접 입력", onClick: () => openReceipt(null, upload ? { fileId: upload.id, fileType: upload.contentType } : null) },
         ] });
       }
+    }
+    // Rows confirmed in the mail sheet: one batch, then a toast that can take them all back out.
+    async function saveMail(list) {
+      if (!R.db) throw new Error("저장소에 연결되지 않았습니다.");
+      const now = new Date().toISOString(), ids = [];
+      const payer = R.trip.members.includes(R.lastPayer) ? R.lastPayer : "";
+      for (const r of list) { const ref = await R.col("receipts").add({ ...r, payer, source: "gmail", createdAt: now, updatedAt: now }); ids.push(ref.id); markFresh(ref.id); }
+      if (list[0]) setSel(list[0].date);
+      say(`메일 영수증 ${ids.length}건을 넣었습니다`, async () => { for (const id of ids) await R.col("receipts").doc(id).delete().catch(() => {}); });
     }
     const enqueue = (files) => { for (const f of files) R.chain = R.chain.then(() => processFile(f)); };
     R.enqueue = enqueue;
@@ -3322,7 +3469,9 @@ Rules:
       ${sheet?.type === "receipt" && html`<${ReceiptSheet} key=${sheet.key} init=${sheet} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "issue" && html`<${IssueSheet} key=${sheet.key} init=${sheet} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "quick" && html`<${QuickSheet} key=${sheet.key} onClose=${closeSheet} onFiles=${enqueue} onIssue=${() => openIssue(null)} onManual=${() => openReceipt(null)}
+        onMail=${caps.mail && caps.sample ? () => setSheet({ type: "mail", key: Date.now() }) : null}
         isToday=${true} w=${workOf(rDays.get(t) || [], days.get(t), trip)} onClock=${clock} hasSample=${caps.sample} />`}
+      ${sheet?.type === "mail" && html`<${GmailSheet} key=${sheet.key} mcp=${R.mcp} sample=${R.sample} dates=${dates} receipts=${receipts} onSave=${saveMail} onClose=${closeSheet} />`}
       ${sheet?.type === "trips" && html`<${TripsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "settings" && html`<${SettingsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "help" && html`<${HelpSheet} key=${sheet.key} onClose=${closeSheet} />`}

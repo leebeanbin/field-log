@@ -11,9 +11,10 @@
 | `sample` | Claude 호출: 영수증 분석(`sample.json` + 이미지), 보고서 초안(스트리밍) |
 | `dictation` | 업무 일지·이슈 말로 입력 |
 | `downloads` | ZIP·CSV·TXT 내보내기 |
+| `mcp` | 메일에서 가져오기: 보는 사람의 claude.ai Gmail 커넥터로 `search_threads`·`get_message`만 호출(읽기 전용) |
 
 **부르는 순서:**
-- 기능마다 사용할 수 없을 수 있다고 보고 만들었습니다. `use()`가 `null`을 돌려주면 그 버튼을 숨기거나 다른 방법으로 대신합니다. 예를 들어 파일 저장이 안 되면 복사로 대신합니다.
+- 기능마다 사용할 수 없을 수 있다고 보고 만들었습니다. `use()`가 `null`을 돌려주면 그 버튼을 숨기거나 다른 방법으로 대신합니다. 예를 들어 파일 저장이 안 되면 복사로 대신합니다. `mcp`는 응답이 늦을 수 있어 다른 기능을 기다리게 하지 않고 따로 받습니다.
 - 화면은 저장소의 응답을 기다리지 않고 먼저 그립니다. 10초 동안 응답이 없으면 안내를 띄웁니다.
 
 **외부 라이브러리:**
@@ -27,7 +28,7 @@ ZIP 압축기는 아티팩트에서 쓸 수 있는 외부 스크립트가 제한
 
 ```
 config/trip                         첫 출장의 설정 (v1부터 같은 자리, 옮기지 않음)
-receipts/{id}                       영수증 { date, time, category, vendor, cents, note, payer, fileId, fileType, source: auto|manual }
+receipts/{id}                       영수증 { date, time, category, vendor, cents, note, payer, fileId, fileType, source: auto|manual|gmail, gmailId }
 days/{YYYY-MM-DD}                   날짜 기록 { type, start, end, breaks[{s,e}], log, plan, collect, collectLog[{t,m}] }
 issues/{id}                         이슈 { date, time, endDate, endTime, blocking, kind, text, fileId, updates[{date,time,text}] }
 reports/{id}                        보고서 초안 { text, notes, source, base, claudeText }   (id: d-날짜 · i-날짜 · trip)

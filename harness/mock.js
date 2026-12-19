@@ -41,6 +41,8 @@
   };
   sample.limits = async () => ({ maxPromptBytes: 262144, images: { maxCount: 5, maxInputBytes: 20e6, mediaTypes: ["image/jpeg", "image/png", "image/gif", "image/webp"] } });
   sample.json = async (prompt, opts = {}) => {
+    // A test can answer text-only prompts itself (no Claude CLI needed): window.__sampleFake(prompt) → object.
+    if (window.__sampleFake && !opts.images) { window.__sampleCalls = (window.__sampleCalls || 0) + 1; return window.__sampleFake(prompt); }
     const imgs = await Promise.all([].concat(opts.images || []).map(b64));
     window.__sampleCalls = (window.__sampleCalls || 0) + 1;
     window.__lastImages = imgs.map((s) => s.length);
@@ -59,6 +61,27 @@
     return { status: "saved" };
   } };
   const dictation = null;
-  window.claude = { use: async (name) => ({ db, assets, sample, downloads })[name] ?? null };
+  // The viewer's Gmail connector: a fake mailbox in window.__mailbox ([{id, from, subject, date, body}]).
+  // window.__mcpError = "needs_reauth" (etc.) makes every call reject with that code. Calls are logged in __mcpCalls.
+  const mcp = {
+    async callTool(server, tool, input = {}) {
+      (window.__mcpCalls = window.__mcpCalls || []).push({ server, tool, input });
+      if (window.__mcpError) throw { code: window.__mcpError, message: "mock " + window.__mcpError, server };
+      if (server !== "Gmail") throw { code: "server_not_connected", message: "no " + server, server };
+      const box = window.__mailbox || [];
+      if (tool === "search_threads") {
+        const w = (String(input.query).match(/from:(\S+)/) || [, ""])[1].toLowerCase();
+        const hits = box.filter((m) => m.from.toLowerCase().includes(w) || m.subject.toLowerCase().includes(w));
+        return { content: [], payload: hits.length ? { threads: hits.map((m) => ({ id: "t" + m.id, messages: [{ id: m.id, subject: m.subject, snippet: m.body.slice(0, 60), sender: m.from, date: m.date }] })) } : {} };
+      }
+      if (tool === "get_message") {
+        const m = box.find((x) => x.id === input.messageId);
+        if (!m) throw { code: "tool_error", message: "not found", server };
+        return { content: [], payload: { id: m.id, subject: m.subject, date: m.date, sender: m.from, plaintextBody: m.body } };
+      }
+      throw { code: "not_in_manifest", message: tool, server };
+    },
+  };
+  window.claude = { use: async (name) => ({ db, assets, sample, downloads, mcp })[name] ?? null };
   window.__store = store;
 })();
