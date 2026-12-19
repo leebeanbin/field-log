@@ -173,3 +173,48 @@ test("목표: 오늘 안에 못 채우는 예상 시각은 시각 대신 표시 
   assert.equal(p.eta, null);
   assert.equal(p.etaLate, true);
 });
+
+test("이슈 시간: 휴게와 겹친 부분은 빼지 않음 (휴게에서 이미 빠짐, v25)", () => {
+  // 09:00~18:00, 휴게 12:00~13:00 → 근무 8:00. 이슈 11:30~13:30 중 휴게와 겹친 1시간은 이슈에서 제외 → 1:00
+  const w = day({ start: "09:00", end: "18:00", breaks: [{ s: "12:00", e: "13:00" }] });
+  const s = c.dayStats(D, w, [iss(D, "11:30", "13:30")], 240, []);
+  assert.equal(s.work, 480);
+  assert.equal(s.issue, 60);
+  assert.equal(s.pure, 420);
+  // 수집 확인 시각 기준 계산도 같게: 14:00 확인 → 근무 4:00, 이슈 1:00, 순수 3:00
+  const cp = c.checkpoints(D, w, [iss(D, "11:30", "13:30")], [{ t: "14:00", m: 120 }])[0];
+  assert.equal(cp.work, 240);
+  assert.equal(cp.issue, 60);
+  assert.equal(cp.pure, 180);
+});
+
+test("퇴근 없이 지난 날은 마지막 수집 확인까지로 계산 (v25)", () => {
+  // 오늘은 12/18. 12/17에 퇴근을 안 찍음: 09:00 출근, 휴게 13:00~15:00, 이슈 10:00~10:30, 확인 18:00 = 2:00
+  const w = day({ start: "09:00", breaks: [{ s: "13:00", e: "15:00" }] });
+  const s = c.dayStats(D, w, [iss(D, "10:00", "10:30")], null, [{ t: "18:00", m: 120 }]);
+  assert.equal(s.noEnd, true);
+  assert.equal(s.work, 420); // 9:00 − 휴게 2:00
+  assert.equal(s.issue, 30);
+  assert.equal(s.pure, 390);
+  assert.equal(s.asOf, "18:00");
+  assert.equal(c.pctStr(s.eff), "31%"); // 2:00 ÷ 6:30
+  // 수집 확인도 없으면 계산하지 않음(평균에서 빠짐)
+  assert.equal(c.dayStats(D, w, [], null, []).work, null);
+});
+
+test("0~1분으로 기록된 이슈를 세어 알려 줌 (v25)", () => {
+  const issues = [iss(D, "15:14", "15:14"), iss(D, "11:37", "11:38"), iss(D, "16:50", "17:01"), iss(D, "09:00", "09:00", { blocking: false })];
+  assert.equal(c.dayStats(D, day({ start: "08:00", end: "18:00" }), issues, null, []).tiny, 2);
+});
+
+test("목표: 평소 효율에 오늘의 마지막 수집 확인까지 포함 (v25)", () => {
+  const [g, a] = goalArgs({});
+  const before = g.goalPlan(a);
+  assert.equal(before.eff, 60 / 300); // 지난날(12/17)만: 20%
+  a.todaySt = { collect: 190, cps: [{ t: "22:43", m: 190, pure: 474, work: 703, issue: 229 }] };
+  const p = g.goalPlan(a);
+  assert.equal(p.eff, (60 + 190) / (300 + 474)); // 32%
+  assert.equal(p.issueShare, (100 + 229) / (400 + 703));
+  assert.equal(p.pace, 60); // 하루 평균 수집량은 끝난 날만
+  assert.equal(p.withToday, true);
+});

@@ -14,7 +14,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const R = [["2026-12-15","16:29","교통","Uber",5310,"공항 → 숙소"],["2026-12-16","08:35","교통","Uber",1475,"출근"],["2026-12-16","18:33","교통","Uber",1288,"퇴근"],["2026-12-16","19:37","식비","Chili's",7930,"3명 저녁"],["2026-12-17","08:40","교통","Uber",1460,"출근"],["2026-12-17","09:16","식비","Starbucks (Uber Eats)",515,""]];
     window.__db.seed("config/trip", { name: "출장 경비 장부", people: 3, perPerson: 80 });
     window.__db.seed("days/2026-12-16", { log: "A동 배관 점검 완료" });
-    window.__db.seed("issues/a", { date: "2026-12-17", time: "09:10", kind: "자재·장비", text: "책상 미준비", updates: [{ date: "2026-12-17", time: "14:00", text: "조립 중" }] });
+    window.__db.seed("issues/a", { date: "2026-12-17", time: "09:10", kind: "자재·장비", text: "작업대 미설치", updates: [{ date: "2026-12-17", time: "14:00", text: "조립 중" }] });
     R.forEach((r, i) => window.__db.seed("receipts/x" + i, { date: r[0], time: r[1], category: r[2], vendor: r[3], cents: r[4], note: r[5], fileId: "f" + i, fileType: i === 3 ? "image/png" : "application/pdf" }));
   });
   await sleep(700);

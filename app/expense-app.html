@@ -253,7 +253,20 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   // Minutes of [S, E] (epoch ms) covered by at least one work-stopping issue; overlaps count once.
   // An issue counts on the day it started and, if it ran past midnight and was closed, on the day it ended —
   // never on the days in between, so a long-running "waiting" issue does not swallow whole working days.
-  function issueMinutesIn(S, E, issues, d) {
+  // [start, end] intervals (ms) merged where they touch or overlap.
+  function mergeIv(iv) {
+    const out = [];
+    for (const [p, q] of iv.slice().sort((a, b) => a[0] - b[0])) { const l = out[out.length - 1]; if (l && p <= l[1]) l[1] = Math.max(l[1], q); else out.push([p, q]); }
+    return out;
+  }
+  // Recorded breaks of a day as ms intervals (times after midnight move to the next day; an open break runs to E).
+  function breakIv(d, w, E) {
+    if (!w.start) return [];
+    const S = at(d, w.start), fix = (x) => { const v = at(d, x); return v < S ? v + 864e5 : v; };
+    return (w.breaks || []).map((b) => [fix(b.s), b.e ? fix(b.e) : E]);
+  }
+  // gaps: break intervals. Issue time inside a break is not counted, because the break is already taken out of 근무.
+  function issueMinutesIn(S, E, issues, d, gaps = []) {
     if (!(E > S)) return 0;
     const iv = [];
     for (const x of issues) {
@@ -263,17 +276,16 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
       const lo = Math.max(a, S), hi = Math.min(b, E);
       if (hi > lo) iv.push([lo, hi]);
     }
-    iv.sort((p, q) => p[0] - q[0]);
-    let sum = 0, cs = -Infinity, ce = -Infinity;
-    for (const [p, q] of iv) { if (p > ce) { if (ce > cs) sum += ce - cs; cs = p; ce = q; } else ce = Math.max(ce, q); }
-    if (ce > cs) sum += ce - cs;
+    const g = mergeIv(gaps.map(([p, q]) => [Math.max(p, S), Math.min(q, E)]).filter(([p, q]) => q > p));
+    let sum = 0;
+    for (const [p, q] of mergeIv(iv)) { sum += q - p; for (const [a, b] of g) sum -= Math.max(0, Math.min(q, b) - Math.max(p, a)); }
     return Math.round(sum / 60000);
   }
   function issueMinutes(d, w, issues) {
     if (!w.start) return 0;
     const S = at(d, w.start);
     const E = w.end ? at(d, w.end) + (w.overnight ? 864e5 : 0) : d === todayStr() ? Date.now() : NaN;
-    return issueMinutesIn(S, E, issues, d);
+    return issueMinutesIn(S, E, issues, d, breakIv(d, w, E));
   }
   // Work, issue time and pure work from 출근 up to clock time t (capped at 퇴근). Recorded breaks inside the window are
   // subtracted; the default break only once the whole finished day is inside the window.
@@ -288,7 +300,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     brk /= 60000;
     if (!w.breaks.length && endAbs != null && E >= endAbs) brk = w.breakUsed || 0;
     const work = Math.max(0, Math.round((E - S) / 60000 - brk));
-    const issue = Math.min(work, issueMinutesIn(S, E, issues, d));
+    const issue = Math.min(work, issueMinutesIn(S, E, issues, d, breakIv(d, w, E)));
     return { work, issue, pure: Math.max(0, work - issue) };
   }
   // 수집 확인 기록 (t = clock time, m = minutes collected so far): cumulative efficiency at each check, and the
@@ -307,17 +319,23 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   }
   // One day's numbers: 근무 (after breaks; live today), 이슈, 순수 업무 = 근무 − 이슈, 수집, 효율 = 수집 ÷ 순수 업무.
   // With 수집 확인 records, 수집 is the latest check; until the day is closed, 효율 is measured at that check's time.
+  // A past day left without 퇴근 (noEnd) stops at its last 수집 확인, the last time it was known to be running, so it
+  // still counts in the averages and the goal plan. tiny: work-stopping issues recorded as 0–1 min (start = end),
+  // which barely move the numbers and usually mean the start time was not filled in.
   function dayStats(d, w, issues, collect, log) {
     const live = d === todayStr() && (w.state === "working" || w.state === "break");
-    const work = w.worked ?? (live ? liveWork(w) : null);
-    const issue = work != null ? Math.min(work, issueMinutes(d, w, issues)) : 0;
-    const pure = work != null ? Math.max(0, work - issue) : null;
     const cps = log && log.length ? checkpoints(d, w, issues, log) : [];
     const last = cps[cps.length - 1];
-    const c = last ? last.m : Number.isFinite(collect) ? collect : null;
     const closed = !!w.end && w.worked != null;
+    const noEnd = !!w.start && !w.end && !live && w.type !== "휴무";
+    const fromLast = noEnd && last && last.work != null;
+    const work = fromLast ? last.work : w.worked ?? (live ? liveWork(w) : null);
+    const issue = fromLast ? last.issue : work != null ? Math.min(work, issueMinutes(d, w, issues)) : 0;
+    const pure = work != null ? Math.max(0, work - issue) : null;
+    const c = last ? last.m : Number.isFinite(collect) ? collect : null;
     const eff = last && !closed ? last.eff : c != null && pure ? c / pure : null;
-    return { d, work, issue, pure, collect: c, eff, live, cps, asOf: last && !closed ? last.t : null };
+    const tiny = issues.filter((x) => x.date === d && x.blocking !== false && x.time && x.endTime && (issueSpan(x).mins ?? 9) <= 1).length;
+    return { d, work, issue, pure, collect: c, eff, live, cps, asOf: last && !closed ? last.t : null, noEnd, tiny };
   }
   const pctStr = (r) => (r == null ? "—" : Math.round(r * 100) + "%");
 
@@ -1293,6 +1311,7 @@ ${mail.body}` : ""}`;
           meta=${`${x.kind} · ${issueRange(x, withDate)}`}
           extra=${html`<span className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <${Badge} variant=${s.open ? "warning" : "success"}>${s.open ? "진행 중" : "해결"}<//>
+              ${!s.open && x.blocking !== false && s.mins != null && s.mins <= 1 && html`<${Badge} variant="warning">${s.mins}분 · 시작 시각 확인<//>`}
               ${last && html`<span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">→ ${last.time} ${last.text}${x.updates.length > 1 ? ` (후속 ${x.updates.length}건)` : ""}</span>`}
             </span>`}
           value=${x.fileId ? html`<img src=${blobUrl(x.fileId)} alt="현장 사진" loading="lazy" className="h-11 w-11 rounded-lg border object-cover" />` : null} />
@@ -2682,8 +2701,17 @@ ${mail.body}` : ""}`;
             sub=${lim ? `팀 한도 ${money(lim)}` : "한도 없음"} onClick=${onMoney} aria=${`한도 경비 ${money(free)}${lim ? `, 팀 한도 ${money(lim)}` : ""}. 경비 보기`} />
         </ul>
         <p id="kFormula" className="text-xs text-muted-foreground">
-          ${s.work != null ? html`근무 <b className="font-semibold text-foreground tabular-nums">${hmShort(s.work)}</b> − 이슈 <b className="font-semibold text-foreground tabular-nums">${hmShort(s.issue)}</b> = 순수 업무 <b className="font-semibold text-foreground tabular-nums">${hmShort(s.pure)}</b>${s.live ? " (진행 중)" : ""}` : "출근을 기록하면 순수 업무 시간과 효율이 계산됩니다."}
+          ${(() => {
+            // With a 수집 확인 before the day is closed, show the numbers the efficiency was measured on (at that check).
+            const cp = s.asOf ? s.cps[s.cps.length - 1] : null, f = cp && cp.work != null ? cp : s;
+            if (f.work == null) return "출근을 기록하면 순수 업무 시간과 효율이 계산됩니다.";
+            return html`${cp ? `${cp.t} 기준 ` : ""}근무 <b className="font-semibold text-foreground tabular-nums">${hmShort(f.work)}</b> − 이슈 <b className="font-semibold text-foreground tabular-nums">${hmShort(f.issue)}</b> = 순수 업무 <b className="font-semibold text-foreground tabular-nums">${hmShort(f.pure)}</b>${cp ? html` · 수집 <b className="font-semibold text-foreground tabular-nums">${hmShort(cp.m)}</b> → ${pctStr(cp.eff)}` : s.live ? " (진행 중)" : ""}`;
+          })()}
         </p>
+        ${(s.noEnd || s.tiny > 0) && html`<div id="kWarn" role="note" className="grid gap-1.5 rounded-xl bg-warning/15 px-3.5 py-3 text-sm">
+          ${s.noEnd && html`<p>퇴근 기록이 없습니다. ${s.asOf ? `마지막 수집 확인(${s.asOf})까지로 계산했습니다.` : "근무 시간과 효율을 계산하지 못했습니다."} <button id="kWarnEnd" type="button" className="font-semibold underline underline-offset-4" onClick=${onWork}>퇴근 넣기</button></p>`}
+          ${s.tiny > 0 && html`<p>0~1분으로 기록된 이슈 ${s.tiny}건은 효율에 거의 반영되지 않습니다. 실제로 멈춘 시각을 넣어 주세요. <button id="kWarnIssues" type="button" className="font-semibold underline underline-offset-4" onClick=${onIssues}>이슈 보기</button></p>`}
+        </div>`}
       </section>`;
   }
 
@@ -2751,10 +2779,14 @@ ${mail.body}` : ""}`;
       return { ...c, need, by: acc, last: c.d === trip.goalDate };
     });
     const hist = cRows.filter((r) => r.d < today && r.collect != null && r.pure).slice(-5);
-    const hs = sumStats(hist);
+    // Efficiency and issue share also take today up to its last 수집 확인 (collection and pure work measured at the
+    // same moment), so one bad early day does not decide "usual" on its own. Pace (per full day) stays past days only.
+    const lastCp = (todaySt.cps || [])[(todaySt.cps || []).length - 1];
+    const todayRow = lastCp && lastCp.pure ? [{ collect: lastCp.m, pure: lastCp.pure, work: lastCp.work, issue: lastCp.issue }] : [];
+    const hs = sumStats([...hist, ...todayRow]);
     const eff = hs.eff ?? todaySt.eff ?? null;
     const issueShare = hs.work ? hs.issue / hs.work : todaySt.work ? todaySt.issue / todaySt.work : 0;
-    const pace = hist.length ? hs.collect / hist.length : null; // per standard day
+    const pace = hist.length ? sumStats(hist).collect / hist.length : null; // per standard day
     const perDay = n ? needAll / n : null;
     const todayTarget = todayCounts ? plan[0].need : 0;
     const todayLeft = Math.max(0, todayTarget - soFar);
@@ -2791,7 +2823,7 @@ ${mail.body}` : ""}`;
     }
     return { goal, before, soFar, total, remain, n, plan, todayCounts, perDay, todayTarget, todayLeft, eff, issueShare, pace, needPure, needWork,
       from, end, needEff, eta: eta != null && eta < 24 * 60 ? eta : null, etaLate: eta != null && eta >= 24 * 60, slots, projected, finish,
-      deadline: trip.goalDate, endTime: trip.goalEndTime || "", offDays: trip.goalOff || [], prior, priorNote: trip.goalPriorNote, histDays: hist.length,
+      deadline: trip.goalDate, endTime: trip.goalEndTime || "", offDays: trip.goalOff || [], prior, priorNote: trip.goalPriorNote, histDays: hist.length, withToday: todayRow.length > 0,
       onTrack: projected != null ? projected >= goal : null };
   }
 

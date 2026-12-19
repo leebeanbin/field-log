@@ -13,7 +13,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const R = [["2026-12-16","08:35","교통","Uber",1475,""],["2026-12-16","18:33","교통","Uber",1288,""],["2026-12-16","19:37","식비","Chili's",7930,"3명 저녁"],["2026-12-17","08:40","교통","Uber",1460,""],["2026-12-17","09:16","식비","Starbucks",515,""]];
     window.__db.seed("config/trip", { name: "출장 경비 장부", people: 3, perPerson: 80, members: ["홍길동"] });
     window.__db.seed("days/2026-12-16", { log: "A동 배관 점검 완료\nB동 자재 확인" });
-    window.__db.seed("issues/a", { date: "2026-12-17", time: "09:10", kind: "자재·장비", text: "책상 미준비" });
+    window.__db.seed("issues/a", { date: "2026-12-17", time: "09:10", kind: "자재·장비", text: "작업대 미설치" });
     R.forEach((r, i) => window.__db.seed("receipts/x" + i, { date: r[0], time: r[1], category: r[2], vendor: r[3], cents: r[4], note: r[5], source: i < 4 ? "auto" : "manual" }));
   });
   await sleep(700);
