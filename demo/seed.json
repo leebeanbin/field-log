@@ -28,13 +28,13 @@
     "안전",
     "기타"
    ],
-   "createdAt": "2026-12-14T15:00:00Z",
+   "createdAt": "2026-12-15T15:00:00Z",
    "goalHours": 45,
-   "goalDate": "2026-12-23",
+   "goalDate": "2026-12-24",
    "goalEndTime": "18:00",
    "goalWeekends": true,
    "goalOff": [
-    "2026-12-21"
+    "2026-12-22"
    ],
    "goalPrior": 180,
    "goalPriorNote": "예비 수집"
@@ -43,18 +43,18 @@
  {
   "op": "set",
   "collection": "days",
-  "doc_id": "2026-12-14",
+  "doc_id": "2026-12-15",
   "data": {
    "type": "이동",
    "log": "공항 도착 → 숙소 이동\n현장 출입증 발급 일정 확인",
    "plan": "장비 반입과 셋업",
-   "updatedAt": "2026-12-18T19:00:00Z"
+   "updatedAt": "2026-12-19T19:00:00Z"
   }
  },
  {
   "op": "set",
   "collection": "days",
-  "doc_id": "2026-12-15",
+  "doc_id": "2026-12-16",
   "data": {
    "start": "08:30",
    "end": "18:10",
@@ -77,13 +77,13 @@
     }
    ],
    "collect": 150,
-   "updatedAt": "2026-12-18T19:00:00Z"
+   "updatedAt": "2026-12-19T19:00:00Z"
   }
  },
  {
   "op": "set",
   "collection": "days",
-  "doc_id": "2026-12-16",
+  "doc_id": "2026-12-17",
   "data": {
    "start": "08:20",
    "end": "18:40",
@@ -110,13 +110,13 @@
     }
    ],
    "collect": 395,
-   "updatedAt": "2026-12-18T19:00:00Z"
+   "updatedAt": "2026-12-19T19:00:00Z"
   }
  },
  {
   "op": "set",
   "collection": "days",
-  "doc_id": "2026-12-17",
+  "doc_id": "2026-12-18",
   "data": {
    "start": "08:25",
    "end": "19:20",
@@ -143,13 +143,13 @@
     }
    ],
    "collect": 410,
-   "updatedAt": "2026-12-18T19:00:00Z"
+   "updatedAt": "2026-12-19T19:00:00Z"
   }
  },
  {
   "op": "set",
   "collection": "days",
-  "doc_id": "2026-12-18",
+  "doc_id": "2026-12-19",
   "data": {
    "start": "08:40",
    "log": "시나리오 D 수집",
@@ -165,7 +165,7 @@
     }
    ],
    "collect": 150,
-   "updatedAt": "2026-12-18T19:00:00Z"
+   "updatedAt": "2026-12-19T19:00:00Z"
   }
  },
  {
@@ -173,22 +173,22 @@
   "collection": "issues",
   "doc_id": "i1",
   "data": {
-   "date": "2026-12-15",
+   "date": "2026-12-16",
    "time": "10:20",
-   "endDate": "2026-12-15",
+   "endDate": "2026-12-16",
    "endTime": "11:40",
    "kind": "자재·장비",
    "text": "캘리브레이션 지그 누락, 현장에서 대체품 제작",
    "blocking": true,
    "updates": [
     {
-     "date": "2026-12-15",
+     "date": "2026-12-16",
      "time": "11:10",
      "text": "대체 지그로 보정 진행"
     }
    ],
-   "createdAt": "2026-12-15T10:20:00",
-   "updatedAt": "2026-12-15T10:20:00"
+   "createdAt": "2026-12-16T10:20:00",
+   "updatedAt": "2026-12-16T10:20:00"
   }
  },
  {
@@ -196,16 +196,16 @@
   "collection": "issues",
   "doc_id": "i2",
   "data": {
-   "date": "2026-12-15",
+   "date": "2026-12-16",
    "time": "15:00",
-   "endDate": "2026-12-15",
+   "endDate": "2026-12-16",
    "endTime": "15:20",
    "kind": "고객 요청",
    "text": "수집 시나리오 순서 변경 요청",
    "blocking": false,
    "updates": [],
-   "createdAt": "2026-12-15T15:00:00",
-   "updatedAt": "2026-12-15T15:00:00"
+   "createdAt": "2026-12-16T15:00:00",
+   "updatedAt": "2026-12-16T15:00:00"
   }
  },
  {
@@ -213,22 +213,22 @@
   "collection": "issues",
   "doc_id": "i3",
   "data": {
-   "date": "2026-12-16",
+   "date": "2026-12-17",
    "time": "09:40",
-   "endDate": "2026-12-16",
+   "endDate": "2026-12-17",
    "endTime": "10:25",
    "kind": "자재·장비",
    "text": "손목 센서 신호 끊김, 센서 교체",
    "blocking": true,
    "updates": [
     {
-     "date": "2026-12-16",
+     "date": "2026-12-17",
      "time": "10:20",
      "text": "예비 센서로 교체 후 재보정"
     }
    ],
-   "createdAt": "2026-12-16T09:40:00",
-   "updatedAt": "2026-12-16T09:40:00"
+   "createdAt": "2026-12-17T09:40:00",
+   "updatedAt": "2026-12-17T09:40:00"
   }
  },
  {
@@ -236,16 +236,16 @@
   "collection": "issues",
   "doc_id": "i4",
   "data": {
-   "date": "2026-12-16",
+   "date": "2026-12-17",
    "time": "16:10",
-   "endDate": "2026-12-16",
+   "endDate": "2026-12-17",
    "endTime": "16:30",
    "kind": "안전",
    "text": "작업 구역 바닥 케이블 정리",
    "blocking": true,
    "updates": [],
-   "createdAt": "2026-12-16T16:10:00",
-   "updatedAt": "2026-12-16T16:10:00"
+   "createdAt": "2026-12-17T16:10:00",
+   "updatedAt": "2026-12-17T16:10:00"
   }
  },
  {
@@ -253,27 +253,27 @@
   "collection": "issues",
   "doc_id": "i5",
   "data": {
-   "date": "2026-12-17",
+   "date": "2026-12-18",
    "time": "13:30",
-   "endDate": "2026-12-17",
+   "endDate": "2026-12-18",
    "endTime": "14:45",
    "kind": "자재·장비",
    "text": "현장 와이파이 끊김으로 업로드 중단",
    "blocking": true,
    "updates": [
     {
-     "date": "2026-12-17",
+     "date": "2026-12-18",
      "time": "14:10",
      "text": "공유기 교체"
     },
     {
-     "date": "2026-12-17",
+     "date": "2026-12-18",
      "time": "14:40",
      "text": "업로드 재개"
     }
    ],
-   "createdAt": "2026-12-17T13:30:00",
-   "updatedAt": "2026-12-17T13:30:00"
+   "createdAt": "2026-12-18T13:30:00",
+   "updatedAt": "2026-12-18T13:30:00"
   }
  },
  {
@@ -281,16 +281,16 @@
   "collection": "issues",
   "doc_id": "i6",
   "data": {
-   "date": "2026-12-17",
+   "date": "2026-12-18",
    "time": "17:00",
-   "endDate": "2026-12-17",
+   "endDate": "2026-12-18",
    "endTime": "17:15",
    "kind": "일정 변경",
    "text": "중간 점검 회의 내일 오전으로 변경",
    "blocking": false,
    "updates": [],
-   "createdAt": "2026-12-17T17:00:00",
-   "updatedAt": "2026-12-17T17:00:00"
+   "createdAt": "2026-12-18T17:00:00",
+   "updatedAt": "2026-12-18T17:00:00"
   }
  },
  {
@@ -298,16 +298,16 @@
   "collection": "issues",
   "doc_id": "i7",
   "data": {
-   "date": "2026-12-18",
+   "date": "2026-12-19",
    "time": "09:15",
-   "endDate": "2026-12-18",
+   "endDate": "2026-12-19",
    "endTime": "09:45",
    "kind": "자재·장비",
    "text": "배터리 교체 대기",
    "blocking": true,
    "updates": [],
-   "createdAt": "2026-12-18T09:15:00",
-   "updatedAt": "2026-12-18T09:15:00"
+   "createdAt": "2026-12-19T09:15:00",
+   "updatedAt": "2026-12-19T09:15:00"
   }
  },
  {
@@ -315,7 +315,7 @@
   "collection": "issues",
   "doc_id": "i8",
   "data": {
-   "date": "2026-12-18",
+   "date": "2026-12-19",
    "time": "10:50",
    "endDate": "",
    "endTime": "",
@@ -324,13 +324,13 @@
    "blocking": false,
    "updates": [
     {
-     "date": "2026-12-18",
+     "date": "2026-12-19",
      "time": "11:20",
      "text": "담당 연구원 회신 대기"
     }
    ],
-   "createdAt": "2026-12-18T10:50:00",
-   "updatedAt": "2026-12-18T10:50:00"
+   "createdAt": "2026-12-19T10:50:00",
+   "updatedAt": "2026-12-19T10:50:00"
   }
  },
  {
@@ -338,7 +338,7 @@
   "collection": "receipts",
   "doc_id": "r01",
   "data": {
-   "date": "2026-12-14",
+   "date": "2026-12-15",
    "time": "16:05",
    "category": "교통",
    "vendor": "Uber",
@@ -346,8 +346,8 @@
    "note": "공항 → 숙소",
    "payer": "김현장",
    "source": "manual",
-   "createdAt": "2026-12-14T16:05:00",
-   "updatedAt": "2026-12-14T16:05:00"
+   "createdAt": "2026-12-15T16:05:00",
+   "updatedAt": "2026-12-15T16:05:00"
   }
  },
  {
@@ -355,7 +355,7 @@
   "collection": "receipts",
   "doc_id": "r02",
   "data": {
-   "date": "2026-12-14",
+   "date": "2026-12-15",
    "time": "19:30",
    "category": "식비",
    "vendor": "Taqueria Sol",
@@ -363,8 +363,8 @@
    "note": "3명 저녁",
    "payer": "김현장",
    "source": "auto",
-   "createdAt": "2026-12-14T19:30:00",
-   "updatedAt": "2026-12-14T19:30:00"
+   "createdAt": "2026-12-15T19:30:00",
+   "updatedAt": "2026-12-15T19:30:00"
   }
  },
  {
@@ -372,7 +372,7 @@
   "collection": "receipts",
   "doc_id": "r03",
   "data": {
-   "date": "2026-12-15",
+   "date": "2026-12-16",
    "time": "08:10",
    "category": "교통",
    "vendor": "Uber",
@@ -380,8 +380,8 @@
    "note": "",
    "payer": "이수집",
    "source": "auto",
-   "createdAt": "2026-12-15T08:10:00",
-   "updatedAt": "2026-12-15T08:10:00"
+   "createdAt": "2026-12-16T08:10:00",
+   "updatedAt": "2026-12-16T08:10:00"
   }
  },
  {
@@ -389,7 +389,7 @@
   "collection": "receipts",
   "doc_id": "r04",
   "data": {
-   "date": "2026-12-15",
+   "date": "2026-12-16",
    "time": "12:20",
    "category": "식비",
    "vendor": "Deli Corner",
@@ -397,8 +397,8 @@
    "note": "3명 점심",
    "payer": "이수집",
    "source": "auto",
-   "createdAt": "2026-12-15T12:20:00",
-   "updatedAt": "2026-12-15T12:20:00"
+   "createdAt": "2026-12-16T12:20:00",
+   "updatedAt": "2026-12-16T12:20:00"
   }
  },
  {
@@ -406,7 +406,7 @@
   "collection": "receipts",
   "doc_id": "r05",
   "data": {
-   "date": "2026-12-15",
+   "date": "2026-12-16",
    "time": "18:25",
    "category": "교통",
    "vendor": "Uber",
@@ -414,8 +414,8 @@
    "note": "",
    "payer": "이수집",
    "source": "manual",
-   "createdAt": "2026-12-15T18:25:00",
-   "updatedAt": "2026-12-15T18:25:00"
+   "createdAt": "2026-12-16T18:25:00",
+   "updatedAt": "2026-12-16T18:25:00"
   }
  },
  {
@@ -423,7 +423,7 @@
   "collection": "receipts",
   "doc_id": "r06",
   "data": {
-   "date": "2026-12-15",
+   "date": "2026-12-16",
    "time": "19:40",
    "category": "식비",
    "vendor": "Pho House",
@@ -431,8 +431,8 @@
    "note": "3명 저녁",
    "payer": "박기록",
    "source": "auto",
-   "createdAt": "2026-12-15T19:40:00",
-   "updatedAt": "2026-12-15T19:40:00"
+   "createdAt": "2026-12-16T19:40:00",
+   "updatedAt": "2026-12-16T19:40:00"
   }
  },
  {
@@ -440,7 +440,7 @@
   "collection": "receipts",
   "doc_id": "r07",
   "data": {
-   "date": "2026-12-16",
+   "date": "2026-12-17",
    "time": "08:05",
    "category": "교통",
    "vendor": "Uber",
@@ -448,8 +448,8 @@
    "note": "",
    "payer": "김현장",
    "source": "auto",
-   "createdAt": "2026-12-16T08:05:00",
-   "updatedAt": "2026-12-16T08:05:00"
+   "createdAt": "2026-12-17T08:05:00",
+   "updatedAt": "2026-12-17T08:05:00"
   }
  },
  {
@@ -457,7 +457,7 @@
   "collection": "receipts",
   "doc_id": "r08",
   "data": {
-   "date": "2026-12-16",
+   "date": "2026-12-17",
    "time": "12:25",
    "category": "식비",
    "vendor": "Burger Lab",
@@ -465,8 +465,8 @@
    "note": "3명 점심",
    "payer": "김현장",
    "source": "auto",
-   "createdAt": "2026-12-16T12:25:00",
-   "updatedAt": "2026-12-16T12:25:00"
+   "createdAt": "2026-12-17T12:25:00",
+   "updatedAt": "2026-12-17T12:25:00"
   }
  },
  {
@@ -474,7 +474,7 @@
   "collection": "receipts",
   "doc_id": "r09",
   "data": {
-   "date": "2026-12-16",
+   "date": "2026-12-17",
    "time": "18:55",
    "category": "교통",
    "vendor": "Uber",
@@ -482,8 +482,8 @@
    "note": "",
    "payer": "박기록",
    "source": "manual",
-   "createdAt": "2026-12-16T18:55:00",
-   "updatedAt": "2026-12-16T18:55:00"
+   "createdAt": "2026-12-17T18:55:00",
+   "updatedAt": "2026-12-17T18:55:00"
   }
  },
  {
@@ -491,7 +491,7 @@
   "collection": "receipts",
   "doc_id": "r10",
   "data": {
-   "date": "2026-12-16",
+   "date": "2026-12-17",
    "time": "20:10",
    "category": "식비",
    "vendor": "Noodle Bar",
@@ -499,8 +499,8 @@
    "note": "3명 저녁 · 팁 포함",
    "payer": "박기록",
    "source": "auto",
-   "createdAt": "2026-12-16T20:10:00",
-   "updatedAt": "2026-12-16T20:10:00"
+   "createdAt": "2026-12-17T20:10:00",
+   "updatedAt": "2026-12-17T20:10:00"
   }
  },
  {
@@ -508,7 +508,7 @@
   "collection": "receipts",
   "doc_id": "r11",
   "data": {
-   "date": "2026-12-17",
+   "date": "2026-12-18",
    "time": "08:10",
    "category": "교통",
    "vendor": "Uber",
@@ -516,8 +516,8 @@
    "note": "",
    "payer": "이수집",
    "source": "auto",
-   "createdAt": "2026-12-17T08:10:00",
-   "updatedAt": "2026-12-17T08:10:00"
+   "createdAt": "2026-12-18T08:10:00",
+   "updatedAt": "2026-12-18T08:10:00"
   }
  },
  {
@@ -525,7 +525,7 @@
   "collection": "receipts",
   "doc_id": "r12",
   "data": {
-   "date": "2026-12-17",
+   "date": "2026-12-18",
    "time": "14:50",
    "category": "기타",
    "vendor": "Tech Mart",
@@ -533,8 +533,8 @@
    "note": "예비 공유기",
    "payer": "이수집",
    "source": "auto",
-   "createdAt": "2026-12-17T14:50:00",
-   "updatedAt": "2026-12-17T14:50:00"
+   "createdAt": "2026-12-18T14:50:00",
+   "updatedAt": "2026-12-18T14:50:00"
   }
  },
  {
@@ -542,7 +542,7 @@
   "collection": "receipts",
   "doc_id": "r13",
   "data": {
-   "date": "2026-12-17",
+   "date": "2026-12-18",
    "time": "19:35",
    "category": "교통",
    "vendor": "Uber",
@@ -550,8 +550,8 @@
    "note": "",
    "payer": "김현장",
    "source": "manual",
-   "createdAt": "2026-12-17T19:35:00",
-   "updatedAt": "2026-12-17T19:35:00"
+   "createdAt": "2026-12-18T19:35:00",
+   "updatedAt": "2026-12-18T19:35:00"
   }
  },
  {
@@ -559,7 +559,7 @@
   "collection": "receipts",
   "doc_id": "r14",
   "data": {
-   "date": "2026-12-18",
+   "date": "2026-12-19",
    "time": "08:20",
    "category": "교통",
    "vendor": "Uber",
@@ -567,8 +567,8 @@
    "note": "",
    "payer": "박기록",
    "source": "auto",
-   "createdAt": "2026-12-18T08:20:00",
-   "updatedAt": "2026-12-18T08:20:00"
+   "createdAt": "2026-12-19T08:20:00",
+   "updatedAt": "2026-12-19T08:20:00"
   }
  },
  {
@@ -576,7 +576,7 @@
   "collection": "receipts",
   "doc_id": "r15",
   "data": {
-   "date": "2026-12-18",
+   "date": "2026-12-19",
    "time": "12:15",
    "category": "식비",
    "vendor": "Salad Stop",
@@ -584,8 +584,8 @@
    "note": "3명 점심",
    "payer": "박기록",
    "source": "auto",
-   "createdAt": "2026-12-18T12:15:00",
-   "updatedAt": "2026-12-18T12:15:00"
+   "createdAt": "2026-12-19T12:15:00",
+   "updatedAt": "2026-12-19T12:15:00"
   }
  }
 ]

@@ -6,34 +6,37 @@
 - **영수증 정리:** 사진이나 PDF를 올리거나 **Gmail의 영수증 메일을 가져오면**(MCP 커넥터) Claude가 날짜·시각·업체·금액·분류를 읽어 장부에 넣고, 팀 하루 한도와 비교합니다.
 - **출퇴근 기록:** flex처럼 지금 출근 → 휴게 → 지금 퇴근 → 근무 확정의 순서로 기록합니다. 확정할 때 법정 휴게, 연장, 야간, 주 52시간을 확인하고, 퇴근 누락은 다음 날 알려 줍니다. 교통 영수증 시각으로 출퇴근을 채울 수도 있습니다.
 - **이슈와 업무 일지:** 현장 이슈를 시각과 함께 남기고, 기간·진행 기록·해결 여부를 관리합니다.
-- **수집 효율:** 중간중간 모인 수집 시간을 적으면 그 시각 기준 효율(수집 ÷ 순수 업무)을 다시 계산합니다.
+- **수집 효율:** 중간중간 모인 수집 시간을 적으면 그 시각 기준 효율(수집 ÷ 순수 업무)을 다시 계산합니다. 휴게와 이슈 시간을 빼고, 기록이 모자라 숫자가 틀릴 수 있으면(휴게 시각 없음, 시각 없는 이슈 등) 알리고 고칠 곳으로 보냅니다.
 - **보고:** 일일·중간·출장 전체 보고서를 기록에서 조립하고, Claude로 초안을 다듬습니다. 목표(예: 마감까지 80시간)까지 날마다 얼마를 모아야 하는지 계산합니다.
 
-claude.ai 아티팩트(HTML 한 장)로 만들었습니다. 실제 출장에서 쓰면서 **26개 버전**을 거쳤습니다.
+claude.ai 아티팩트(HTML 한 장)로 만들었습니다. 실제 출장에서 쓰면서 **30개 버전**을 거쳤습니다.
 
 **GitHub:** https://github.com/leebeanbin/trip-ledger
 
-| 오늘 | 수집 목표 | 수집 확인 | 이슈 |
-|---|---|---|---|
-| ![](docs/screenshots/demo-home.png) | ![](docs/screenshots/goal.png) | ![](docs/screenshots/checks.png) | ![](docs/screenshots/issue-sheet.png) |
+| 오늘 | 숫자와 알림 | 수집 목표 | 수집과 효율 | 근무 확정 |
+|---|---|---|---|---|
+| ![](docs/screenshots/demo-home.png) | ![](docs/screenshots/stats.png) | ![](docs/screenshots/goal.png) | ![](docs/screenshots/checks.png) | ![](docs/screenshots/end-sheet.png) |
+
+화면은 모두 데모의 지어낸 데이터로 v30에서 찍었습니다(시계 12/19 14:00 고정).
 
 **버전별 첫 화면:** [docs/evolution/all-versions.png](docs/evolution/all-versions.png) — v1~v22를 같은 예시 데이터로 띄운 21장입니다. v20은 단독 파일이 남지 않아 빠졌고, v23은 v22와 화면이 같습니다.
 
-**케이스 스터디:** https://claude.ai/artifact/MhKYqb34jconjoAQnY4d49 — 문제, v23까지의 요청과 판단, 검산, 한계를 한 페이지에 정리했습니다(소유자가 공유한 사람만 열 수 있음).
+**케이스 스터디:** https://claude.ai/artifact/MhKYqb34jconjoAQnY4d49 — 문제, v30까지의 요청과 판단, 검산, 테스트, 한계를 한 페이지에 정리했습니다(소유자가 공유한 사람만 열 수 있음).
 
 ## 데모
 
 - **링크:** https://claude.ai/artifact/5BUwv5jc1Jtmz4zXc7BmDL
 - 지어낸 예시 데이터만 들어 있습니다([demo/](demo)). 실제 출장 장부와는 별도의 아티팩트입니다.
+- 앱 코드는 실제 장부와 같은 v30입니다. 메일에서 가져오기만 꺼 두었습니다. 지어낸 데이터만 두는 데모에 실제 메일이 섞이지 않게 하기 위해서입니다.
 - claude.ai 아티팩트라서 **소유자가 공유(Share)한 사람만** 열 수 있습니다. 보기 전용으로 공유하는 것을 권합니다.
 
 ## 문서
 
 | 문서 | 내용 |
 |---|---|
-| [CHANGELOG](docs/CHANGELOG.md) | 0단계(폴더 정리)부터 v26까지 버전마다 요청 · 바뀐 것 · 판단 · 확인 |
-| [DECISIONS](docs/DECISIONS.md) | 설계 결정 20개: 상황, 검토한 안, 결정, 대가 |
-| [CALCULATIONS](docs/CALCULATIONS.md) | 경비·근무·이슈 시간·효율·수집 확인·목표 계산 규칙과 손으로 맞춘 예시 |
+| [CHANGELOG](docs/CHANGELOG.md) | 0단계(폴더 정리)부터 v30까지 버전마다 요청 · 바뀐 것 · 판단 · 확인 |
+| [DECISIONS](docs/DECISIONS.md) | 설계 결정 21개: 상황, 검토한 안, 결정, 대가 |
+| [CALCULATIONS](docs/CALCULATIONS.md) | 경비·근무·출퇴근·이슈 시간·효율·수집 확인·목표 계산 규칙, 손으로 맞춘 예시, 틀릴 수 있을 때의 알림 |
 | [ACCESSIBILITY](docs/ACCESSIBILITY.md) | KWCAG 2.2 항목별 구현과 확인 방법, 검사로 찾은 문제 |
 | [DESIGN](docs/DESIGN.md) | Uber Base 공개 규칙과 flex 출퇴근 패턴을 어떻게 가져왔는지 |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | 아티팩트 런타임, 데이터 모델, 코드 구성 |
