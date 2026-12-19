@@ -1667,7 +1667,7 @@ Rules:
         <div className="grid gap-4 px-4 pb-4">
           ${gaps?.length > 0 && html`<div className="flex flex-wrap items-center gap-2 rounded-xl bg-warning/10 px-3.5 py-2.5 text-sm font-medium text-warning">
             <${Icon} n="alert" size=${16} />${gaps.join(", ")} 기록이 비어 있습니다.
-            <${Button} variant="link" size="none" className="text-sm text-warning" onClick=${onFill}>채우러 가기<//></div>`}
+            <${Button} variant="link" size="none" className="text-sm !text-warning" onClick=${onFill}>채우러 가기<//></div>`}
 
           <ol className="grid gap-4">
             <li className="grid gap-2">
