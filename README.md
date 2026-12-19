@@ -43,7 +43,7 @@ claude.ai 아티팩트(HTML 한 장)로 만들었습니다. 실제 출장에서 
 
 ```
 app/expense-app.html   앱 전체 (claude.ai에 게시하는 파일)
-harness/               테스트: 계산 단위 테스트 26가지, mock 런타임(가짜 Gmail 포함)과 Playwright 브라우저 테스트 8종
+harness/               테스트: 계산 단위 테스트 27가지, mock 런타임(가짜 Gmail 포함)과 Playwright 브라우저 테스트 9종
 demo/seed.json         데모 아티팩트에 넣은 예시 데이터
 docs/                  위 문서, 화면 캡처, 버전별 첫 화면
 ```
@@ -64,8 +64,8 @@ v1·v2는 작업 대화 기록에 남아 있던 원본 파일로, v4는 게시 2
 cd harness && npm install && npm test
 ```
 
-- **단위 테스트(26가지):** 계산 함수를 게시하는 HTML에서 그대로 꺼내 검사합니다. 1초 안에 끝납니다(`npm run test:unit`).
-- **브라우저 테스트(8종):** 결과는 `PASS test7 · test8 · test9 · test10 · test11 · test12 · test13 · a11y`입니다.
+- **단위 테스트(27가지):** 계산 함수를 게시하는 HTML에서 그대로 꺼내 검사합니다. 1초 안에 끝납니다(`npm run test:unit`).
+- **브라우저 테스트(9종):** 결과는 `PASS test7 · test8 · test9 · test10 · test11 · test12 · test13 · test14 · a11y`입니다.
 - push할 때마다 GitHub Actions가 둘 다 돌립니다.
 
 test9의 보고서 초안 단계는 실제 Claude CLI를 부르므로, Claude CLI가 없으면 `SKIP_CLAUDE=1 npm test`로 건너뜁니다. 자세한 내용은 [TESTING](docs/TESTING.md)에 있습니다.

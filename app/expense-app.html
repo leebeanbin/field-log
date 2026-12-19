@@ -338,7 +338,19 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     const c = last ? last.m : Number.isFinite(collect) ? collect : null;
     const eff = last && !closed ? last.eff : c != null && pure ? c / pure : null;
     const tiny = issues.filter((x) => x.date === d && x.blocking !== false && x.time && x.endTime && (issueSpan(x).mins ?? 9) <= 1).length;
-    return { d, work, issue, pure, collect: c, eff, live, cps, asOf: last && !closed ? last.t : null, noEnd, tiny };
+    // Numbers that may be off, so the screen can say so. untimed: work-stopping issues left out for lack of a start or
+    // end time. carried: issues open since an earlier day, which count today only once they are closed (D11).
+    // breakGuess: a closed day with only the default break and some issue time — where the break fell is unknown, so
+    // an issue over lunch may be taken out twice. breakLive: 4 h+ worked today with no break recorded yet.
+    const blk = issues.filter((x) => x.blocking !== false);
+    // An old record without an end time that falls inside another issue's span adds nothing, so it is not flagged.
+    const spans = blk.filter((x) => x.time && x.endTime).map((x) => [at(x.date, x.time), at(x.endDate || x.date, x.endTime)]);
+    const covered = (x) => spans.some(([a, b]) => at(x.date, x.time) >= a && at(x.date, x.time) <= b);
+    const untimed = blk.filter((x) => x.date === d && (!x.time || (!x.endTime && x.legacyDone && !covered(x)))).length;
+    const carried = d === todayStr() ? blk.filter((x) => x.date < d && x.time && issueSpan(x).open).length : 0;
+    const breakGuess = closed && w.breakDefault && w.breakUsed > 0 && issue > 0;
+    const breakLive = live && !w.breaks.length && (work || 0) >= 240;
+    return { d, work, issue, pure, collect: c, eff, live, cps, asOf: last && !closed ? last.t : null, noEnd, tiny, untimed, carried, breakGuess, breakLive };
   }
   const pctStr = (r) => (r == null ? "—" : Math.round(r * 100) + "%");
 
@@ -2824,10 +2836,20 @@ ${mail.body}` : ""}`;
             return html`${cp ? `${cp.t} 기준 ` : ""}근무 <b className="font-semibold text-foreground tabular-nums">${hmShort(f.work)}</b> − 이슈 <b className="font-semibold text-foreground tabular-nums">${hmShort(f.issue)}</b> = 순수 업무 <b className="font-semibold text-foreground tabular-nums">${hmShort(f.pure)}</b>${cp ? html` · 수집 <b className="font-semibold text-foreground tabular-nums">${hmShort(cp.m)}</b> → ${pctStr(cp.eff)}` : ""}`;
           })()}
         </p>
-        ${(s.noEnd || s.tiny > 0) && html`<div id="kWarn" role="note" className="grid gap-1.5 rounded-xl bg-warning/15 px-3.5 py-3 text-sm">
-          ${s.noEnd && html`<p className="flex items-baseline justify-between gap-2"><span>퇴근 기록 없음${s.asOf ? ` · ${s.asOf}까지로 계산` : ""}</span><button id="kWarnEnd" type="button" className="shrink-0 font-semibold underline underline-offset-4" onClick=${onWork}>퇴근 넣기</button></p>`}
-          ${s.tiny > 0 && html`<p className="flex items-baseline justify-between gap-2"><span>1분 이하 이슈 ${s.tiny}건</span><button id="kWarnIssues" type="button" className="shrink-0 font-semibold underline underline-offset-4" onClick=${onIssues}>이슈 보기</button></p>`}
-        </div>`}
+        ${(() => {
+          // Everything that makes today's numbers less than exact, each with the place to fix it.
+          const W = [
+            s.noEnd && ["kWarnEnd", `퇴근 기록 없음${s.asOf ? ` · ${s.asOf}까지로 계산` : ""}`, "퇴근 넣기", onWork],
+            s.breakGuess && ["kWarnBreak", "휴게 시각 없음 · 이슈와 겹치면 두 번 빠짐", "휴게 넣기", onWork],
+            s.breakLive && ["kWarnBreakLive", "휴게 기록 없음 · 효율에 미반영", "휴게 넣기", onWork],
+            s.tiny > 0 && ["kWarnIssues", `1분 이하 이슈 ${s.tiny}건`, "이슈 보기", onIssues],
+            s.untimed > 0 && ["kWarnUntimed", `시각 없는 이슈 ${s.untimed}건 · 효율에서 빠짐`, "이슈 보기", onIssues],
+            s.carried > 0 && ["kWarnCarried", `전날부터 진행 중 ${s.carried}건 · 끝나면 반영`, "이슈 보기", onIssues],
+          ].filter(Boolean);
+          return W.length > 0 && html`<div id="kWarn" role="note" className="grid gap-1.5 rounded-xl bg-warning/15 px-3.5 py-3 text-sm">
+            ${W.map(([id, text, act, fn]) => html`<p key=${id} className="flex items-baseline justify-between gap-2"><span>${text}</span><button id=${id} type="button" className="shrink-0 font-semibold underline underline-offset-4" onClick=${fn}>${act}</button></p>`)}
+          </div>`;
+        })()}
       </section>`;
   }
 

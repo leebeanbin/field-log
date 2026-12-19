@@ -270,3 +270,24 @@ test("이슈 시간: 자정을 넘긴 근무에서 자정 뒤 이슈도 그 근�
   assert.equal(cp.work, 890);
   assert.equal(cp.issue, 30);
 });
+
+test("정확하지 않을 수 있는 숫자를 알려 줌 (v30)", () => {
+  // 휴게 기록 없이 끝난 날 + 이슈 → 기본 휴게 위치를 몰라 겹침을 못 가림
+  const noBrk = day({ start: "09:00", end: "18:00", breaks: [] });
+  assert.equal(c.dayStats(D, noBrk, [iss(D, "12:00", "13:00")], 300, []).breakGuess, true);
+  assert.equal(c.dayStats(D, noBrk, [], 300, []).breakGuess, false); // 이슈 없으면 영향 없음
+  const brk = day({ start: "09:00", end: "18:00", breaks: [{ s: "12:00", e: "13:00" }] });
+  assert.equal(c.dayStats(D, brk, [iss(D, "12:00", "13:00")], 300, []).breakGuess, false);
+  // 시각이 없어 효율에서 빠진 이슈: 시작 시각 없음, 끝 시각 없는 예전 기록. 작업이 안 멈춘 이슈는 제외
+  const un = [iss(D, "", ""), iss(D, "10:00", "", { legacyDone: true }), iss(D, "", "", { blocking: false })];
+  assert.equal(c.dayStats(D, brk, un, 300, []).untimed, 2);
+  // 다른 이슈 시간(09:30~11:00) 안에 든 예전 기록은 더할 게 없으니 알리지 않음
+  assert.equal(c.dayStats(D, brk, [...un, iss(D, "09:30", "11:00")], 300, []).untimed, 1);
+  // 오늘(12/18 14:00) 근무 중: 4시간 넘게 휴게 기록 없음, 전날부터 진행 중인 이슈
+  const T = "2026-12-18";
+  const live = day({ start: "09:00", breaks: [] });
+  const st = c.dayStats(T, live, [iss(D, "16:00", "")], null, []);
+  assert.equal(st.breakLive, true); // 5시간째
+  assert.equal(st.carried, 1);
+  assert.equal(c.dayStats(T, day({ start: "11:00", breaks: [] }), [], null, []).breakLive, false); // 3시간째
+});
