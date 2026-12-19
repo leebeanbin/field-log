@@ -271,8 +271,11 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     const iv = [];
     for (const x of issues) {
       if (!x.time || x.blocking === false) continue;
-      if (d && x.date !== d && !(x.endTime && (x.endDate || x.date) === d)) continue;
-      const a = at(x.date, x.time), b = x.endTime ? at(x.endDate || x.date, x.endTime) : issueSpan(x).open ? Date.now() : NaN;
+      let a = at(x.date, x.time), b = x.endTime ? at(x.endDate || x.date, x.endTime) : issueSpan(x).open ? Date.now() : NaN;
+      // A shift past midnight: an issue written on the start date with an after-midnight time is the next morning.
+      if (x.date === d && a < S && a + 864e5 < E) { a += 864e5; if (x.endTime && !x.endDate) b += 864e5; }
+      // An issue that starts inside this shift (e.g. dated the next day, after midnight) always belongs to it.
+      if (d && x.date !== d && !(x.endTime && (x.endDate || x.date) === d) && !(a >= S && a < E)) continue;
       const lo = Math.max(a, S), hi = Math.min(b, E);
       if (hi > lo) iv.push([lo, hi]);
     }

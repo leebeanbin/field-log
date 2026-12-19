@@ -254,3 +254,19 @@ test("출퇴근: 퇴근 누락 때 넣어 둘 마지막 기록 시각", () => {
   assert.deepEqual({ ...c.lastActivity(D, w, issues, [{ time: "00:20" }], []) }, { t: "00:20", why: "영수증" });
   assert.equal(c.lastActivity(D, day({}), [], [], []), null);
 });
+
+test("이슈 시간: 자정을 넘긴 근무에서 자정 뒤 이슈도 그 근무에 (v29)", () => {
+  // 12/17 09:00 ~ 12/18 01:00, 휴게 13:00~14:00 → 근무 15:00. 이슈 00:10~00:40 → 30분, 순수 14:30
+  const w = day({ start: "09:00", end: "01:00", breaks: [{ s: "13:00", e: "14:00" }] });
+  const next = c.dayStats(D, w, [iss("2026-12-18", "00:10", "00:40")], 300, []); // 다음 날 날짜로 남긴 이슈
+  assert.equal(next.work, 900);
+  assert.equal(next.issue, 30);
+  assert.equal(next.pure, 870);
+  assert.equal(c.dayStats(D, w, [iss(D, "00:10", "00:40")], 300, []).issue, 30); // 근무 시작한 날짜로 남긴 이슈
+  // 다음 날 근무(09:00~)에는 다시 세지 않음
+  assert.equal(c.issueMinutesIn(ms("2026-12-18", "09:00"), ms("2026-12-18", "18:00"), [iss("2026-12-18", "00:10", "00:40")], "2026-12-18"), 0);
+  // 수집 확인 00:50 → 근무 14:50, 이슈 0:30
+  const cp = c.checkpoints(D, w, [iss("2026-12-18", "00:10", "00:40")], [{ t: "00:50", m: 300 }])[0];
+  assert.equal(cp.work, 890);
+  assert.equal(cp.issue, 30);
+});
