@@ -1,10 +1,12 @@
 {
   "name": "trip-ledger-harness",
   "private": true,
-  "description": "Browser tests for the trip ledger artifact: a mock of the claude.ai runtime (db, assets, sample, downloads) plus Playwright scripts.",
+  "description": "Tests for the trip ledger artifact: unit tests of the calculation functions taken straight from the app, and browser tests against a mock of the claude.ai runtime (db, assets, sample, downloads).",
   "scripts": {
     "serve": "node server.js ../app/expense-app.html 8765",
-    "test": "node run-all.js"
+    "test:unit": "node --test unit/*.test.js",
+    "test:browser": "node run-all.js",
+    "test": "npm run test:unit && npm run test:browser"
   },
   "dependencies": {
     "axe-core": "4.10.2",

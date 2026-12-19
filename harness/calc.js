@@ -1,0 +1,48 @@
+// Loads the app's pure calculation functions straight out of app/expense-app.html, so the unit tests check the exact
+// code that is published (the app stays one HTML file). The clock is fixed: `now` is the local time the functions see
+// through Date.now(), new Date(), todayStr() and nowMin().
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+
+const SRC = fs.readFileSync(process.env.CALC_APP || path.join(__dirname, "..", "app", "expense-app.html"), "utf8");
+const NAMES = ["CFG", "pad2", "toMin", "hasStr", "isFree", "status", "sums", "limitOf", "workOf", "at", "issueSpan",
+  "issueMinutesIn", "issueMinutes", "pureAt", "checkpoints", "dayStats", "pctStr", "liveWork", "sumStats", "todayStr", "nowMin",
+  "addDays", "hhmmOf", "goalPlan"];
+
+// Index just past the bracket that closes the one at `i` (skips strings and comments).
+function close(s, i) {
+  const open = s[i], shut = { "(": ")", "{": "}", "[": "]" }[open];
+  let depth = 0;
+  for (; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '"' || ch === "'" || ch === "`") { const q = ch; for (i++; s[i] !== q; i++) if (s[i] === "\\") i++; continue; }
+    if (ch === "/" && s[i + 1] === "/") { i = s.indexOf("\n", i); continue; }
+    if (ch === open) depth++;
+    else if (ch === shut && --depth === 0) return i + 1;
+  }
+  throw new Error("unbalanced " + open);
+}
+function extract(name) {
+  const fn = SRC.indexOf(`  function ${name}(`);
+  if (fn >= 0) { const p = close(SRC, SRC.indexOf("(", fn)); return SRC.slice(fn, close(SRC, SRC.indexOf("{", p))); }
+  const c = SRC.indexOf(`  const ${name} = `);
+  if (c < 0) throw new Error(`${name} not found in the app`);
+  // A const runs to the first ";" outside brackets and strings.
+  let i = c + 9 + name.length;
+  while (SRC[i] !== ";") { if ("({[".includes(SRC[i])) i = close(SRC, i); else if ("\"'`".includes(SRC[i])) i = close2(i); else i++; }
+  return SRC.slice(c, i + 1);
+}
+function close2(i) { const q = SRC[i]; for (i++; SRC[i] !== q; i++) if (SRC[i] === "\\") i++; return i + 1; }
+
+function load(now) {
+  const T = now.getTime();
+  class FixedDate extends Date {
+    constructor(...a) { super(...(a.length ? a : [T])); }
+    static now() { return T; }
+  }
+  const ctx = vm.createContext({ Date: FixedDate, Math, Number, String, JSON, Map, Set, Array, Object, Intl, isNaN, Infinity, NaN });
+  vm.runInContext(NAMES.map(extract).join("\n") + `\n;({ ${NAMES.join(", ")} })`, ctx);
+  return vm.runInContext(`({ ${NAMES.join(", ")} })`, ctx);
+}
+module.exports = { load };

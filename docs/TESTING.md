@@ -8,7 +8,10 @@ harness/
                   /sample 요청(영수증 분석·보고서 초안)은 실제 Claude CLI(`claude -p`)로 넘깁니다
   mock.js         window.claude.use() 흉내: db(메모리 저장 + onSnapshot), assets, sample, downloads
   env.js          브라우저 경로(CHROMIUM_PATH), 앱 주소(APP_URL)
-  run-all.js      서버를 띄우고 모든 테스트를 차례로 돌려 PASS/FAIL을 찍습니다
+  run-all.js      서버를 띄우고 모든 브라우저 테스트를 차례로 돌려 PASS/FAIL을 찍습니다
+  calc.js         앱 HTML에서 계산 함수를 그대로 꺼내 시계를 고정한 채 불러옵니다(단위 테스트용)
+  unit/
+    calc.test.js  계산 규칙 17가지: 경비 한도, 근무(자정 넘김·휴게·자동 출퇴근), 이슈 시간, 효율, 수집 확인, 목표 계획
   tests/
     test7.js      모바일 사용: 결제자 기억, 삭제와 되돌리기, 좌우 밀기, + 메뉴, 시트 끌어 닫기, ZIP·CSV·TXT 내보내기
     test8.js      여러 출장: 예전 데이터 호환, 새 출장 데이터 분리, JPY·한도 없음·숙박 포함, 이슈 종류 직접 정하기
@@ -22,7 +25,9 @@ harness/
     tour.js       모든 탭과 창을 찍어 docs/ 캡처를 만듭니다(밝은·어두운 화면)
 ```
 
-모든 테스트는 **아이폰 15 크기(393×852pt, 기기 배율 2배, 터치)**로 돌립니다.
+테스트는 두 층입니다.
+- **단위 테스트:** 계산 함수만 Node로 바로 검사합니다. 1초 안에 끝나고 브라우저가 필요 없습니다. 앱을 HTML 한 장으로 유지해야 해서 함수를 별도 파일로 옮기지 않고, `calc.js`가 게시하는 파일에서 함수 본문을 그대로 꺼내 씁니다. 그래서 테스트하는 코드와 게시하는 코드가 항상 같습니다.
+- **브라우저 테스트:** 화면을 실제로 조작합니다. 모두 **아이폰 15 크기(393×852pt, 기기 배율 2배, 터치)**로 돌립니다.
 
 ## 실행
 
@@ -30,10 +35,13 @@ harness/
 cd harness
 npm install
 npx playwright install chromium      # 또는 CHROMIUM_PATH=/path/to/chrome
-npm test
+npm test               # 단위 테스트 → 브라우저 테스트
+npm run test:unit      # 단위 테스트만
 ```
 
 ```
+ℹ pass 17
+ℹ fail 0
 PASS  test7
 PASS  test8
 PASS  test9
@@ -43,6 +51,20 @@ PASS  a11y
 ```
 
 test9의 보고서 초안 단계는 실제 Claude CLI를 부르므로, 이 컴퓨터에 `claude`가 설치되고 로그인되어 있어야 합니다. 없으면 `SKIP_CLAUDE=1 npm test`로 그 단계만 건너뜁니다.
+
+## 단위 테스트가 실제로 버그를 잡는지
+
+예전에 고친 버그 세 가지를 앱 사본에 다시 넣고(`CALC_APP=사본경로 npm run test:unit`) 단위 테스트가 실패하는지 확인했습니다.
+
+| 다시 넣은 버그 | 실패한 테스트 |
+|---|---|
+| v12: 0분 근무가 사라짐(`e >= s` → `e > s`) | 1개 |
+| v19: 며칠 이어진 이슈가 사이의 날까지 덮음 | 1개 |
+| v22: 마지막 날이 반올림 나머지를 안 가져감 | 3개 |
+
+## CI
+
+GitHub에 push하면 [Actions](../.github/workflows/test.yml)가 단위 테스트와 브라우저 테스트를 따로 돌립니다. CI에는 Claude CLI가 없어서 `SKIP_CLAUDE=1`로 보고서 초안 단계만 건너뛰고, 한글 글꼴(Noto CJK)을 설치해 글자 넘침 검사를 합니다.
 
 ## 무엇을 숫자로 검증했나
 

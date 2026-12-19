@@ -1,5 +1,7 @@
 # 출장 경비 장부
 
+[![test](https://github.com/leebeanbin/trip-ledger/actions/workflows/test.yml/badge.svg)](https://github.com/leebeanbin/trip-ledger/actions/workflows/test.yml) [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 해외 출장 현장 팀(3명)을 위한 휴대폰 웹앱입니다. 손으로 하던 다섯 가지 일을 자동화했습니다.
 - **영수증 정리:** 사진이나 PDF를 올리면 Claude가 날짜·시각·업체·금액·분류를 읽어 장부에 넣고, 팀 하루 한도와 비교합니다.
 - **출퇴근 기록:** 교통 영수증 시각으로 출퇴근을 채우고, 휴게와 연장, 주 52시간까지 계산합니다.
@@ -41,7 +43,7 @@ claude.ai 아티팩트(HTML 한 장)로 만들었습니다. 실제 출장에서 
 
 ```
 app/expense-app.html   앱 전체 (claude.ai에 게시하는 파일)
-harness/               로컬 테스트: mock 런타임, 서버, Playwright 테스트 6종
+harness/               테스트: 계산 단위 테스트 17가지, mock 런타임과 Playwright 브라우저 테스트 6종
 demo/seed.json         데모 아티팩트에 넣은 예시 데이터
 docs/                  위 문서, 화면 캡처, 버전별 첫 화면
 ```
@@ -62,7 +64,15 @@ v1·v2는 작업 대화 기록에 남아 있던 원본 파일로, v4는 게시 2
 cd harness && npm install && npm test
 ```
 
-결과는 `PASS test7 · test8 · test9 · test10 · test11 · a11y`입니다. test9의 보고서 초안 단계는 실제 Claude CLI를 부르므로, Claude CLI가 없으면 `SKIP_CLAUDE=1 npm test`로 건너뜁니다. 자세한 내용은 [TESTING](docs/TESTING.md)에 있습니다.
+- **단위 테스트(17가지):** 계산 함수를 게시하는 HTML에서 그대로 꺼내 검사합니다. 1초 안에 끝납니다(`npm run test:unit`).
+- **브라우저 테스트(6종):** 결과는 `PASS test7 · test8 · test9 · test10 · test11 · a11y`입니다.
+- push할 때마다 GitHub Actions가 둘 다 돌립니다.
+
+test9의 보고서 초안 단계는 실제 Claude CLI를 부르므로, Claude CLI가 없으면 `SKIP_CLAUDE=1 npm test`로 건너뜁니다. 자세한 내용은 [TESTING](docs/TESTING.md)에 있습니다.
+
+## 라이선스
+
+[MIT](LICENSE)
 
 ## 개인정보
 

@@ -1,0 +1,175 @@
+// Unit tests for the calculation rules in docs/CALCULATIONS.md. Every expected value is worked out by hand in the comment
+// next to it. The clock is fixed at 2026-12-18 (Fri) 14:00 local time.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { load } = require("../calc");
+
+const NOW = new Date(2026, 11, 18, 14, 0);
+const c = load(NOW);
+const TRIP = { stdHours: 8, breakMin: 60 };
+const D = "2026-12-17";
+const day = (x) => c.workOf([], x, TRIP);
+const iss = (date, time, endTime, more = {}) => ({ date, time, endTime, ...more });
+const ms = (d, t) => Date.parse(`${d}T${t}`);
+
+test("경비: 팀 한도와 상태", () => {
+  assert.equal(c.limitOf({ people: 3, perPerson: 80 }), 24000); // 3명 × $80 = $240, 100배 정수
+  assert.deepEqual([...c.status(10000, 24000)], ["ok", "여유"]);
+  assert.deepEqual([...c.status(19200, 24000)], ["warn", "주의"]); // 정확히 80%
+  assert.deepEqual([...c.status(24000, 24000)], ["warn", "주의"]); // 한도와 같으면 아직 초과 아님
+  assert.deepEqual([...c.status(24001, 24000)], ["over", "초과"]);
+  assert.deepEqual([...c.status(5000, 0)], ["ok", "한도 없음"]);
+  // 기본 한도 항목은 식비·기타, 교통은 실비
+  const s = c.sums([{ category: "식비", cents: 1250 }, { category: "교통", cents: 3000 }, { category: "기타", cents: 50 }]);
+  assert.deepEqual({ ...s }, { free: 1300, trans: 3000 });
+});
+
+test("근무: 자정 넘긴 퇴근과 기본 휴게", () => {
+  const w = day({ start: "08:35", end: "01:30" });
+  assert.equal(w.overnight, true);
+  assert.equal(w.worked, 955); // 08:35 → 다음 날 01:30 = 16:55, 기본 휴게 60분 → 15:55
+  assert.equal(w.over, 475); // 15:55 − 8:00
+  assert.equal(w.breakDefault, true);
+});
+
+test("근무: 기록한 휴게가 있으면 기본 휴게 대신 그 합", () => {
+  const w = day({ start: "09:00", end: "18:00", breaks: [{ s: "12:00", e: "12:30" }, { s: "15:00", e: "15:10" }] });
+  assert.equal(w.worked, 500); // 9:00 − 0:40
+  assert.equal(w.breakDefault, false);
+});
+
+test("근무: 같은 분에 출근·퇴근하면 0분 (v12 버그)", () => {
+  const w = day({ start: "09:00", end: "09:00" });
+  assert.equal(w.worked, 0);
+  assert.equal(w.state, "done");
+});
+
+test("근무: 휴무와 출근 전", () => {
+  assert.equal(day({ type: "휴무" }).state, "휴무");
+  assert.equal(day({ type: "휴무" }).worked, null);
+  assert.equal(day({}).state, "before");
+});
+
+test("근무: 교통 영수증으로 출퇴근 자동, 직접 넣은 값이 우선", () => {
+  const rides = [{ category: "교통", time: "08:10" }, { category: "교통", time: "13:00" }, { category: "교통", time: "18:40" }, { category: "식비", time: "07:00" }];
+  const w = c.workOf(rides, {}, TRIP);
+  assert.equal(w.start, "08:10"); // 12시 전 첫 교통
+  assert.equal(w.end, "18:40"); // 15시 이후 마지막 교통
+  assert.equal(w.startAuto, true);
+  const typed = c.workOf(rides, { start: "08:30" }, TRIP);
+  assert.equal(typed.start, "08:30");
+  assert.equal(typed.startAuto, false);
+  assert.equal(typed.canReset, true);
+});
+
+test("근무 중: 지금까지 일한 시간", () => {
+  assert.equal(c.liveWork(day({ start: "09:00", breaks: [{ s: "12:00", e: "12:30" }] }), 13 * 60), 210); // 4:00 − 0:30
+  assert.equal(c.liveWork(day({ start: "22:00" }), 60), 180); // 22:00 → 01:00
+  assert.equal(c.liveWork(day({ start: "09:00", breaks: [{ s: "12:00" }] }), 12 * 60 + 20), 180); // 휴게 중인 20분은 빠짐
+});
+
+test("이슈 시간: 겹치면 한 번만, 작업이 안 멈춘 이슈는 제외", () => {
+  const issues = [iss(D, "10:00", "11:00"), iss(D, "10:30", "12:00"), iss(D, "13:00", "14:00", { blocking: false })];
+  assert.equal(c.issueMinutesIn(ms(D, "09:00"), ms(D, "18:00"), issues, D), 120); // 10:00~12:00
+  // 근무 시간 밖으로 나간 부분은 잘림
+  assert.equal(c.issueMinutesIn(ms(D, "10:45"), ms(D, "18:00"), issues, D), 75);
+});
+
+test("이슈 시간: 며칠 이어진 이슈는 시작한 날과 끝난 날에만 (v19 버그)", () => {
+  const long = [iss("2026-12-15", "10:00", "11:00", { endDate: D })];
+  assert.equal(c.issueMinutesIn(ms("2026-12-15", "09:00"), ms("2026-12-15", "18:00"), long, "2026-12-15"), 480); // 10:00~18:00
+  assert.equal(c.issueMinutesIn(ms("2026-12-16", "09:00"), ms("2026-12-16", "18:00"), long, "2026-12-16"), 0); // 사이의 날
+  assert.equal(c.issueMinutesIn(ms(D, "09:00"), ms(D, "18:00"), long, D), 120); // 09:00~11:00
+});
+
+test("이슈 시간: 진행 중이면 지금까지, 끝 시각 없는 예전 이슈는 제외", () => {
+  const T = "2026-12-18";
+  assert.equal(c.issueMinutesIn(ms(T, "09:00"), Date.now(), [iss(T, "13:00")], T), 60); // 13:00 → 지금 14:00
+  assert.equal(c.issueMinutesIn(ms(T, "09:00"), Date.now(), [iss(T, "13:00", undefined, { legacyDone: true })], T), 0);
+});
+
+test("하루 효율: 수집 ÷ 순수 업무 (CALCULATIONS 예시)", () => {
+  const w = day({ start: "09:00", end: "18:30" }); // 9:30 − 기본 휴게 1:00 = 8:30
+  const s = c.dayStats(D, w, [iss(D, "10:00", "12:30")], 300, []);
+  assert.equal(s.work, 510);
+  assert.equal(s.issue, 150);
+  assert.equal(s.pure, 360); // 8:30 − 2:30
+  assert.equal(c.pctStr(s.eff), "83%"); // 5:00 ÷ 6:00
+});
+
+test("수집 확인: 확인 시각 기준 효율과 직전 이후 효율 (CALCULATIONS 예시)", () => {
+  const w = day({ start: "07:45", end: "17:00" });
+  const issues = [iss(D, "09:15", "12:00")];
+  const cps = c.checkpoints(D, w, issues, [{ t: "11:30", m: 100 }, { t: "10:00", m: 95 }]); // 순서가 섞여도 시각순
+  assert.deepEqual(cps.map((x) => x.t), ["10:00", "11:30"]);
+  assert.equal(cps[0].work, 135); // 07:45~10:00
+  assert.equal(cps[0].issue, 45); // 09:15~10:00
+  assert.equal(cps[0].pure, 90);
+  assert.equal(c.pctStr(cps[0].eff), "106%"); // 1:35 ÷ 1:30
+  assert.equal(cps[1].pure, 90); // 그 사이는 전부 이슈 시간
+  assert.equal(cps[1].dp, 0);
+  assert.equal(cps[1].ieff, null); // 화면에는 "—"
+  // 하루가 끝나기 전에는 마지막 확인 시각 기준
+  const open = c.dayStats(D, day({ start: "07:45" }), issues, null, [{ t: "10:00", m: 95 }]);
+  assert.equal(open.asOf, "10:00");
+});
+
+test("수집 확인: 끝난 날은 하루 전체로 다시 계산", () => {
+  const w = day({ start: "07:45", end: "17:00" }); // 9:15 − 1:00 = 8:15
+  const s = c.dayStats(D, w, [iss(D, "09:15", "12:00")], null, [{ t: "10:00", m: 95 }, { t: "16:30", m: 240 }]);
+  assert.equal(s.asOf, null);
+  assert.equal(s.pure, 495 - 165); // 8:15 − 2:45
+  assert.equal(s.eff, 240 / 330);
+});
+
+// 목표: 12/30 18:00까지 80시간, 12/25 제외, 이전 수집 23:11 + 12/17 수집 1:00. 오늘은 12/18(금).
+const goalArgs = (trip, today = "2026-12-18") => {
+  const g = load(new Date(today + "T09:00"));
+  const t = { ...TRIP, goalHours: 80, goalDate: "2026-12-30", goalEndTime: "18:00", goalOff: ["2026-12-25"], goalWeekends: true, goalPrior: 1391, ...trip };
+  return [g, { trip: t, cRows: [{ d: D, collect: 60, pure: 300, work: 400, issue: 100 }], todaySt: { collect: 0 },
+    w: g.workOf([], {}, t), days: new Map(), today, nowM: 9 * 60 }];
+};
+
+test("목표: 남은 날에 나누고 마지막 날이 나머지를 가져가 정확히 80:00 (v22 버그)", () => {
+  const [g, a] = goalArgs({});
+  const p = g.goalPlan(a);
+  assert.equal(p.before, 1451); // 23:11 + 1:00 = 24:11
+  assert.equal(p.n, 12); // 12/18~12/30 13일 중 12/25 제외
+  assert.equal(Math.floor(p.perDay / 60) + ":" + String(Math.floor(p.perDay % 60)).padStart(2, "0"), "4:39"); // (80:00 − 24:11) ÷ 12
+  const xmas = p.plan.find((x) => x.d === "2026-12-25");
+  assert.equal(xmas.off, "수집 못 하는 날");
+  assert.equal(xmas.need, 0);
+  assert.equal(p.plan[0].need, 279); // round(3349 ÷ 12)
+  const last = p.plan[p.plan.length - 1];
+  assert.equal(last.need, 280); // 3349 − 279 × 11
+  assert.equal(last.by, 4800);
+  assert.equal(p.plan.reduce((s, x) => s + x.need, 0), 3349);
+});
+
+test("목표: 마감 시각이 이르면 마지막 날 몫이 줄어듦", () => {
+  const [g, a] = goalArgs({ goalEndTime: "15:00" });
+  const p = g.goalPlan(a);
+  const last = p.plan[p.plan.length - 1];
+  assert.equal(last.cap, 300); // 09:00~15:00 = 6:00 − 휴게 1:00
+  assert.ok(last.need < p.plan[0].need);
+  assert.equal(last.by, 4800);
+});
+
+test("목표: 주말 제외를 켜면 토·일은 빠짐", () => {
+  const [g, a] = goalArgs({ goalWeekends: false });
+  const p = g.goalPlan(a);
+  assert.equal(p.plan[1].off, "주말"); // 12/19는 토요일
+  assert.equal(p.n, 8); // 12/18, 12/21~24, 12/28~30 (12/25 제외)
+  assert.equal(p.plan[p.plan.length - 1].by, 4800);
+});
+
+test("목표: 오늘 안에 못 채우는 예상 시각은 시각 대신 표시 (v21 버그)", () => {
+  // 지금 23:00, 오늘 몫이 남았는데 평소 효율이 낮아 자정을 넘김
+  const [g, a] = goalArgs({});
+  a.nowM = 23 * 60;
+  a.w = g.workOf([], { start: "15:00" }, a.trip);
+  a.cRows[0].collect = 60; a.cRows[0].pure = 600; // 평소 효율 10%
+  const p = g.goalPlan(a);
+  assert.equal(p.eta, null);
+  assert.equal(p.etaLate, true);
+});
