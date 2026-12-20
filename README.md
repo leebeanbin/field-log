@@ -6,10 +6,10 @@
 - **영수증 정리:** 사진이나 PDF를 올리거나 **Gmail의 영수증 메일을 가져오면**(MCP 커넥터) Claude가 날짜·시각·업체·금액·분류를 읽어 장부에 넣고, 팀 하루 한도와 비교합니다.
 - **출퇴근 기록:** flex처럼 지금 출근 → 휴게 → 지금 퇴근 → 근무 확정의 순서로 기록합니다. 확정할 때 법정 휴게, 연장, 야간, 주 52시간을 확인하고, 퇴근 누락은 다음 날 알려 줍니다. 교통 영수증 시각으로 출퇴근을 채울 수도 있습니다.
 - **이슈와 업무 일지:** 현장 이슈를 시각과 함께 남기고, 기간·진행 기록·해결 여부를 관리합니다.
-- **수집 효율:** 중간중간 모인 수집 시간을 적으면 그 시각 기준 효율(수집 ÷ 순수 업무)을 다시 계산합니다. 휴게와 이슈 시간을 빼고, 기록이 모자라 숫자가 틀릴 수 있으면(휴게 시각 없음, 시각 없는 이슈 등) 알리고 고칠 곳으로 보냅니다.
+- **수집 효율:** 중간중간 모인 수집 시간을 적으면 그 시각 기준 효율(수집 ÷ 순수 업무)과 시간당 수집(수집 ÷ 근무)을 다시 계산합니다. 휴게와 이슈 시간을 빼고, 기록이 모자라 숫자가 틀릴 수 있으면(휴게 시각 없음, 시각 없는 이슈 등) 알리고 고칠 곳으로 보냅니다.
 - **보고:** 일일·중간·출장 전체 보고서를 기록에서 조립하고, Claude로 초안을 다듬습니다. 목표(예: 마감까지 80시간)까지 날마다 얼마를 모아야 하는지 계산합니다.
 
-claude.ai 아티팩트(HTML 한 장)로 만들었습니다. 실제 출장에서 쓰면서 **30개 버전**을 거쳤습니다.
+claude.ai 아티팩트(HTML 한 장)로 만들었습니다. 실제 출장에서 쓰면서 **31개 버전**을 거쳤습니다.
 
 **GitHub:** https://github.com/leebeanbin/trip-ledger
 
@@ -17,7 +17,7 @@ claude.ai 아티팩트(HTML 한 장)로 만들었습니다. 실제 출장에서 
 |---|---|---|---|---|
 | ![](docs/screenshots/demo-home.png) | ![](docs/screenshots/stats.png) | ![](docs/screenshots/goal.png) | ![](docs/screenshots/checks.png) | ![](docs/screenshots/end-sheet.png) |
 
-화면은 모두 데모의 지어낸 데이터로 v30에서 찍었습니다(시계 12/19 14:00 고정).
+화면은 모두 데모의 지어낸 데이터로 v31에서 찍었습니다(시계 12/19 14:00 고정).
 
 **버전별 첫 화면:** [docs/evolution/all-versions.png](docs/evolution/all-versions.png) — v1~v22를 같은 예시 데이터로 띄운 21장입니다. v20은 단독 파일이 남지 않아 빠졌고, v23은 v22와 화면이 같습니다.
 
@@ -34,7 +34,7 @@ claude.ai 아티팩트(HTML 한 장)로 만들었습니다. 실제 출장에서 
 
 | 문서 | 내용 |
 |---|---|
-| [CHANGELOG](docs/CHANGELOG.md) | 0단계(폴더 정리)부터 v30까지 버전마다 요청 · 바뀐 것 · 판단 · 확인 |
+| [CHANGELOG](docs/CHANGELOG.md) | 0단계(폴더 정리)부터 v31까지 버전마다 요청 · 바뀐 것 · 판단 · 확인 |
 | [DECISIONS](docs/DECISIONS.md) | 설계 결정 21개: 상황, 검토한 안, 결정, 대가 |
 | [CALCULATIONS](docs/CALCULATIONS.md) | 경비·근무·출퇴근·이슈 시간·효율·수집 확인·목표 계산 규칙, 손으로 맞춘 예시, 틀릴 수 있을 때의 알림 |
 | [ACCESSIBILITY](docs/ACCESSIBILITY.md) | KWCAG 2.2 항목별 구현과 확인 방법, 검사로 찾은 문제 |
@@ -46,7 +46,7 @@ claude.ai 아티팩트(HTML 한 장)로 만들었습니다. 실제 출장에서 
 
 ```
 app/expense-app.html   앱 전체 (claude.ai에 게시하는 파일)
-harness/               테스트: 계산 단위 테스트 27가지, mock 런타임(가짜 Gmail 포함)과 Playwright 브라우저 테스트 9종
+harness/               테스트: 계산 단위 테스트 28가지, mock 런타임(가짜 Gmail 포함)과 Playwright 브라우저 테스트 9종
 demo/seed.json         데모 아티팩트에 넣은 예시 데이터
 docs/                  위 문서, 화면 캡처, 버전별 첫 화면
 ```
@@ -67,7 +67,7 @@ v1·v2는 작업 대화 기록에 남아 있던 원본 파일로, v4는 게시 2
 cd harness && npm install && npm test
 ```
 
-- **단위 테스트(27가지):** 계산 함수를 게시하는 HTML에서 그대로 꺼내 검사합니다. 1초 안에 끝납니다(`npm run test:unit`).
+- **단위 테스트(28가지):** 계산 함수를 게시하는 HTML에서 그대로 꺼내 검사합니다. 1초 안에 끝납니다(`npm run test:unit`).
 - **브라우저 테스트(9종):** 결과는 `PASS test7 · test8 · test9 · test10 · test11 · test12 · test13 · test14 · a11y`입니다.
 - push할 때마다 GitHub Actions가 둘 다 돌립니다.
 

@@ -34,7 +34,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.addScriptTag({ content: AXE });
   const axe = async (n) => console.log("axe", n, JSON.stringify(await p.evaluate(async () => (await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map((v) => v.id + ":" + v.nodes.map((x) => x.target.join(" ")).slice(0, 2).join(",")))));
   await axe("goal-sheet");
-  for (const id of ["gsPlanT", "gsTodayT", "gsProjT"]) { const sec = p.locator(`section[aria-labelledby="${id}"]`); await sec.scrollIntoViewIfNeeded(); await sec.screenshot({ path: `shots/T-${id}.png` }); }
+  for (const id of ["gsTodayT", "gsProjT"]) { const sec = p.locator(`section[aria-labelledby="${id}"]`); await sec.scrollIntoViewIfNeeded(); await sec.screenshot({ path: `shots/T-${id}.png` }); }
   await p.screenshot({ path: "shots/T-goal-full.png", fullPage: true });
   await p.keyboard.press("Escape"); await sleep(200);
   await p.click("#toInterim"); await sleep(400);

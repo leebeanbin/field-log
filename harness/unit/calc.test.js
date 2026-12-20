@@ -291,3 +291,34 @@ test("정확하지 않을 수 있는 숫자를 알려 줌 (v30)", () => {
   assert.equal(st.carried, 1);
   assert.equal(c.dayStats(T, day({ start: "11:00", breaks: [] }), [], null, []).breakLive, false); // 3시간째
 });
+
+test("시간당 수집 = 수집 ÷ 근무, 확인 사이 시간당과 오늘 필요한 시간당 (v31)", () => {
+  // 하루: 09:00~18:30, 기본 휴게 1:00 → 근무 8:30, 수집 5:00 → 시간당 300 ÷ 510 × 60 = 35분 (효율 83%와 다름)
+  const s = c.dayStats(D, day({ start: "09:00", end: "18:30" }), [iss(D, "10:00", "12:30")], 300, []);
+  assert.equal(c.perHr(s.rate), "35분");
+  // 확인 사이: 07:45 출근, 10:00에 1:35 → 근무 2:15, 시간당 95 ÷ 135 × 60 = 42분
+  //            11:30에 1:40 → 그 사이 근무 1:30에 +5분 → 시간당 3분 (이슈로 멈춰 있었음)
+  const cps = c.checkpoints(D, day({ start: "07:45", end: "17:00" }), [iss(D, "09:15", "12:00")], [{ t: "10:00", m: 95 }, { t: "11:30", m: 100 }]);
+  assert.equal(c.perHr(cps[0].rate), "42분");
+  assert.equal(cps[1].dw, 90);
+  assert.equal(c.perHr(cps[1].irate), "3분");
+  // 오늘(12/18 14:00): 09:00 출근, 휴게 기록 없음, 14:00 확인 2:00 → 근무 5:00, 지금 시간당 24분
+  // 오늘 목표 4:39 → 남은 2:39. 남은 근무 14:00~18:00 − 휴게 1:00 = 3:00 → 필요 시간당 159 ÷ 180 × 60 = 53분
+  // 지금 속도면 3:00 × 0.4 = 1:12만 더 모음 → 1:27 부족
+  const g = load(new Date(2026, 11, 18, 14, 0));
+  const T = { ...TRIP, goalHours: 80, goalDate: "2026-12-30", goalEndTime: "18:00", goalOff: ["2026-12-25"], goalWeekends: true, goalPrior: 1391 };
+  const w = g.workOf([], { start: "09:00" }, T);
+  const todaySt = g.dayStats("2026-12-18", w, [], null, [{ t: "14:00", m: 120 }]);
+  const p = g.goalPlan({ trip: T, cRows: [{ d: D, collect: 60, pure: 300, work: 400, issue: 100 }], todaySt, w, days: new Map(), today: "2026-12-18", nowM: 14 * 60 });
+  assert.equal(p.todayTarget, 279);
+  assert.equal(c.perHr(p.todayRate), "24분");
+  assert.equal(p.workLeft, 180);
+  assert.equal(c.perHr(p.needRate), "53분");
+  assert.equal(p.paceShort, 87);
+  assert.equal(p.paceEta, null);
+  // 지금 속도가 충분하면 채우는 시각: 14:00 확인 4:00 → 시간당 48분, 남은 0:39 ÷ 0.8 = 49분 + 휴게 1:00 → 15:49
+  const fast = g.dayStats("2026-12-18", w, [], null, [{ t: "14:00", m: 240 }]);
+  const q = g.goalPlan({ trip: T, cRows: [{ d: D, collect: 60, pure: 300, work: 400, issue: 100 }], todaySt: fast, w, days: new Map(), today: "2026-12-18", nowM: 14 * 60 });
+  assert.equal(q.paceShort, 0);
+  assert.equal(g.hhmmOf(Math.round(q.paceEta)), "15:49");
+});
