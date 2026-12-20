@@ -81,7 +81,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // report + export
   await p.locator('[data-tab="report"]').click(); await sleep(200);
-  await p.locator('#rMode button[data-v="출장 전체"]').click(); await p.waitForTimeout(150); await p.evaluate(() => { window.__sec = (v) => document.querySelector(`#rSec button[data-v="${v}"]`)?.click(); }); await sleep(250);
+  await p.locator('#rMode button[data-v="기간 보고"]').click(); await p.waitForTimeout(150); await p.evaluate(() => { window.__sec = (v) => document.querySelector(`#rSec button[data-v="${v}"]`)?.click(); }); await sleep(250);
   await p.evaluate((v) => document.querySelector(`#rSec button[data-v="${v}"]`)?.click(), "요약"); await sleep(200);
     log("payers:", await txt("#rPayers"));
   await p.evaluate((v) => document.querySelector(`#rSec button[data-v="${v}"]`)?.click(), "내보내기"); await sleep(200);

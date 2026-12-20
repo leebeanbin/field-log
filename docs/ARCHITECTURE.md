@@ -65,7 +65,7 @@ trips/{tripId}/receipts|days|issues|reports/{id}
    - 활동: `DayTimeline`, `IssueRow`, `WorkLog`
    - 경비: `MoneyCard`, `ReceiptList`
    - 수집과 목표: `CollectSheet`, `CheckpointPanel`, `CollectChart`, `GoalCard`, `GoalSheet`, `TodayChart`
-   - 보고: `ReportEditor`, `InterimSheet`, `ReportView`
+   - 보고: `ReportEditor`, `InterimSheet`, `ReportView`, `RangePicker`(기간 보고의 기간 고르기)
    - 오늘 숫자: `StatCards`(효율 계산식과 정확하지 않을 수 있는 숫자 알림)
    - 메일: `GmailSheet`(찾기 → 고르기 → 읽기 → 확인 → 저장)
    - 검색과 설정: `SearchSheet`, `SettingsSheet`, `HelpSheet`

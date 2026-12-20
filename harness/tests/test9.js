@@ -79,7 +79,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   log("timeline:", (await p.innerText("#tlCard")).replace(/\n/g, " | "));
   await p.screenshot({ path: "shots/T-timeline.png", fullPage: true });
   // 6) report
-  await p.locator('[data-tab="report"]').click(); await p.locator('#rMode button[data-v="출장 전체"]').click(); await p.waitForTimeout(150); await p.evaluate(() => { window.__sec = (v) => document.querySelector(`#rSec button[data-v="${v}"]`)?.click(); }); await sleep(200);
+  await p.locator('[data-tab="report"]').click(); await p.locator('#rMode button[data-v="기간 보고"]').click(); await p.waitForTimeout(150); await p.evaluate(() => { window.__sec = (v) => document.querySelector(`#rSec button[data-v="${v}"]`)?.click(); }); await sleep(200);
   await p.evaluate((v) => document.querySelector(`#rSec button[data-v="${v}"]`)?.click(), "요약"); await sleep(200);
     log("issue stat:", (await p.innerText("#rIssues")) , "|", (await p.locator("#rIssues + p").innerText().catch(() => "")));
   await p.evaluate((v) => document.querySelector(`#rSec button[data-v="${v}"]`)?.click(), "보고서"); await sleep(200);
@@ -193,7 +193,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     log("claude draft source:", v.source, "| mentions 재점검:", /재점검/.test(v.text), "\n" + v.text.split("\n").slice(0, 14).join("\n"));
     await p.screenshot({ path: "shots/T-report-claude.png", fullPage: true });
   }
-  await p.locator('[data-tab="report"]').click(); await p.locator('#rMode button[data-v="출장 전체"]').click(); await p.waitForTimeout(150); await p.evaluate(() => { window.__sec = (v) => document.querySelector(`#rSec button[data-v="${v}"]`)?.click(); }); await sleep(250);
+  await p.locator('[data-tab="report"]').click(); await p.locator('#rMode button[data-v="기간 보고"]').click(); await p.waitForTimeout(150); await p.evaluate(() => { window.__sec = (v) => document.querySelector(`#rSec button[data-v="${v}"]`)?.click(); }); await sleep(250);
   await p.evaluate((v) => document.querySelector(`#rSec button[data-v="${v}"]`)?.click(), "수집"); await sleep(200);
     log("collect card:", (await p.innerText("#collectCard")).replace(/\n/g, " | ").slice(0, 400));
   await p.screenshot({ path: "shots/T-report-collect.png", fullPage: true });

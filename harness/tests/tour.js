@@ -28,7 +28,7 @@ const scheme = process.argv[2] || "light";
   await p.locator('[data-tab="act"]').click(); await sleep(300); await full("act");
   await p.locator('[data-tab="money"]').click(); await sleep(300); await full("money");
   await p.locator('[data-tab="report"]').click(); await sleep(300); await full("report-daily");
-  await p.locator('#rMode button[data-v="출장 전체"]').click(); await sleep(300); await full("report-trip");
+  await p.locator('#rMode button[data-v="기간 보고"]').click(); await sleep(300); await full("report-trip");
   await p.locator('[data-tab="day"]').click(); await sleep(300);
   for (const [sel, n] of [["#addBtn", "quick"], ["#settingsBtn", "settings"], ["#tripName", "trips"], ["#helpBtn", "help"], ["#searchBtn", "search"]]) { await p.click(sel); await sleep(350); await view(n); await p.keyboard.press("Escape"); await sleep(250); }
   await p.locator('[data-tab="money"]').click(); await sleep(200); await p.click("#manualBtn"); await sleep(350); await view("receipt"); await p.keyboard.press("Escape"); await sleep(250);

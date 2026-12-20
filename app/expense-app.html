@@ -538,11 +538,12 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     return L.join("\n");
   }
 
-  function reportText(st, trip) {
+  // range = {from, to} for a chosen period; without it the whole trip.
+  function reportText(st, trip, range) {
     if (!st.rows.length) return "";
-    const first = st.rows[0].d, last = st.rows[st.rows.length - 1].d;
+    const first = range ? range.from : st.rows[0].d, last = range ? range.to : st.rows[st.rows.length - 1].d;
     const L = [];
-    L.push(`[${trip.name || "출장"} 보고] ${short(first)} ~ ${short(last)} · ${st.rows.length}일 · ${trip.people}명`);
+    L.push(`[${range ? "기간 보고" : (trip.name || "출장") + " 보고"}] ${short(first)}${last !== first ? ` ~ ${short(last)}` : ""} · 기록 ${st.rows.length}일 · ${trip.people}명${range && trip.name ? ` · ${trip.name}` : ""}`);
     L.push(`- 총 근무 ${hm(st.hours)} (근무 기록 ${st.workDays}일), 초과근무 ${st.over ? hm(st.over) : "없음"} (기준 하루 ${trip.stdHours}시간, 휴게 ${trip.breakMin}분 제외)`);
     if (limitOf(trip)) L.push(`- ${limitLabel()} ${money(st.free)} / 누적 한도 ${money(st.limTotal)} (팀 하루 ${money(limitOf(trip))}), 한도 초과 ${st.overDays ? st.overDays + "일" : "없음"}`);
     else L.push(`- ${limitLabel()} ${money(st.free)} (하루 한도 없음)`);
@@ -552,7 +553,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     L.push(`- 이슈 ${st.issueCount ? `${st.issueCount}건 (해결 ${st.issueCount - openN} · 진행 중 ${openN})` : "없음"}`);
     if (st.cRows?.length) {
       const c = sumStats(st.cRows);
-      L.push(`- 수집 ${hm(c.collect)} (입력 ${c.days}일) · 순수 업무 ${hm(c.pure)} · 이슈로 멈춘 시간 ${hm(c.issue)} · 평균 효율 ${pctStr(c.eff)}`);
+      L.push(`- 수집 ${hm(c.collect)} (입력 ${c.days}일) · 순수 업무 ${hm(c.pure)} · 이슈로 멈춘 시간 ${hm(c.issue)} · 평균 효율 ${pctStr(c.eff)} · 시간당 ${perHr(c.rate)}`);
     }
     L.push("", "[날짜별]");
     for (const { d, w, s } of st.rows) {
@@ -1750,6 +1751,8 @@ ${mail.body}` : ""}`;
 이슈는 [종류] 내용, 기간(시작~끝 · 걸린 시간 또는 진행 중)을 남기고, 다음 줄에 "→ 조치/진행". 비어 있는 섹션은 "(기록 없음)".`,
     interim: `아래는 출장 현장의 지금 시각 기준 기록이다. 상사에게 메신저로 보낼 중간 보고를 6~9줄로 써라.
 첫 줄은 시각과 현재 효율(직전 확인 대비 변화 포함). 다음 수집 진행, 오늘 이슈(진행 중을 먼저, 기간 포함), 지난 이슈 중 아직 진행 중인 것, 다음 계획. 줄마다 "- "로 시작하는 보고체.`,
+    period: `아래는 출장 팀의 정해진 기간 동안의 근무·수집·경비·이슈 기록이다. 상사에게 보낼 기간 보고서 초안을 써라.
+맨 위에 3줄 요약(기간·근무·수집과 효율 / 그 기간 업무 진행 핵심 / 이슈 해결 현황). 그 다음 ■ 근무 ■ 수집 ■ 경비 ■ 이슈(종류별, 기간과 해결 여부) ■ 날짜별 주요 업무.`,
     trip: `아래는 출장 팀의 근무·경비·이슈 기록이다. 상사에게 보낼 출장 보고서 초안을 써라.
 맨 위에 3줄 요약(기간·인원·총 근무·연장·경비 합계 / 업무 진행 핵심 / 이슈 해결 현황). 그 다음 ■ 근무 ■ 경비 ■ 이슈(종류별, 기간과 해결 여부) ■ 날짜별 주요 업무.`,
   };
@@ -1858,7 +1861,29 @@ ${mail.body}` : ""}`;
       <//>`;
   }
 
-  function ReportView({ st, trip, sel, onDay, onIssue, onSearch, sampleOk, sample, downloads, ctx, savedTrip }) {
+  // Which days a report covers: the whole trip (range null) or a chosen from–to, by preset or by date.
+  function RangePicker({ dates, today, range, onChange }) {
+    const first = dates[0] || today, last = today > (dates[dates.length - 1] || "") ? today : dates[dates.length - 1];
+    const clamp = (d) => (d < first ? first : d > last ? last : d);
+    const P = { "전체": null, "오늘": [today, today], "어제": [addDays(today, -1), addDays(today, -1)], "최근 3일": [addDays(today, -2), today], "최근 7일": [addDays(today, -6), today] };
+    const pick = (k) => { const v = P[k]; onChange(v ? { from: clamp(v[0]), to: clamp(v[1]) } : null); };
+    const cur = range || { from: first, to: last };
+    const on = Object.keys(P).find((k) => (P[k] ? range && clamp(P[k][0]) === range.from && clamp(P[k][1]) === range.to : !range)) || "";
+    const set = (k) => (e) => { const v = e.target.value; if (!v) return; let r = { ...cur, [k]: clamp(v) }; if (r.from > r.to) r = k === "from" ? { from: r.from, to: r.from } : { from: r.to, to: r.to }; onChange(r.from === first && r.to === last ? null : r); };
+    return html`
+      <${Card} aria-labelledby="rRangeT" id="rRange">
+        <${CardHeader} id="rRangeT" title="보고 기간" desc=${range ? `${short(range.from)}${range.to !== range.from ? ` ~ ${short(range.to)}` : ""} · ${Math.round((Date.parse(range.to) - Date.parse(range.from)) / 864e5) + 1}일` : `출장 전체 · ${short(first)} ~ ${short(last)}`} />
+        <div className="grid gap-3 px-4 pb-4">
+          <${Chips} id="rPreset" label="기간 빠르게 고르기" value=${on} options=${Object.keys(P)} onChange=${(k) => pick(k || "전체")} />
+          <div className="grid grid-cols-2 gap-2">
+            <${Field} label="시작" htmlFor="rFrom"><${Input} id="rFrom" type="date" min=${first} max=${last} value=${cur.from} onChange=${set("from")} /><//>
+            <${Field} label="끝" htmlFor="rTo"><${Input} id="rTo" type="date" min=${first} max=${last} value=${cur.to} onChange=${set("to")} /><//>
+          </div>
+        </div>
+      <//>`;
+  }
+
+  function ReportView({ st, trip, sel, onDay, onIssue, onSearch, sampleOk, sample, downloads, ctx, savedTrip, range, setRange, dates, today }) {
     const [ex, setEx] = useState({ busy: "", msg: ["", ""] });
     const [msg, setMsg] = useState(["", ""]);
     const [copied, setCopied] = useState(false);
@@ -1890,7 +1915,7 @@ ${mail.body}` : ""}`;
       if (downloads) return save("csv", base + "_경비내역.csv", csv);
       copy(csv.replace(/^\uFEFF/, "").replace(/,/g, "\t"), "csv"); setEx({ busy: "", msg: ["표를 복사했습니다. 엑셀이나 시트에 붙여 넣으세요.", "ok"] });
     };
-    const saveTxt = () => save("txt", base + "_보고서.txt", reportText(st, trip));
+    const saveTxt = () => save("txt", base + "_보고서.txt", reportText(st, trip, range));
     const saveZip = async () => {
       setEx({ busy: "zip", msg: ["영수증 파일 모으는 중…", ""] });
       const files = [], seen = new Set();
@@ -1907,7 +1932,7 @@ ${mail.body}` : ""}`;
         } catch { miss++; }
       }
       const enc = new TextEncoder();
-      files.push({ name: "경비내역.csv", data: enc.encode(receiptsCsv(st.rows)) }, { name: "보고서.txt", data: enc.encode(reportText(st, trip)) });
+      files.push({ name: "경비내역.csv", data: enc.encode(receiptsCsv(st.rows)) }, { name: "보고서.txt", data: enc.encode(reportText(st, trip, range)) });
       await save("zip", base + "_영수증.zip", makeZip(files));
       if (miss) setEx((x) => ({ ...x, msg: [x.msg[0] + ` (${miss}개 파일은 받지 못했습니다)`, "err"] }));
     };
@@ -1917,10 +1942,11 @@ ${mail.body}` : ""}`;
     const setSec = (v) => { setSecState(v); try { localStorage.setItem("rSec", v); } catch {} };
     return html`
       <div className="grid grid-cols-1 gap-3">
+        <${RangePicker} dates=${dates} today=${today} range=${range} onChange=${setRange} />
         <${Chips} id="rSec" label="보고 구역" value=${sec} options=${SECS} onChange=${(v) => v && setSec(v)} />
         ${sec === "요약" && html`
         <${Card} aria-labelledby="rTitle">
-          <${CardHeader} id="rTitle" title="출장 전체" desc=${st.rows.length ? `${short(st.rows[0].d)} ~ ${short(st.rows[st.rows.length - 1].d)} · ${st.rows.length}일 · ${trip.people}명` : "아직 기록이 없습니다"} />
+          <${CardHeader} id="rTitle" title=${range ? "선택한 기간" : "출장 전체"} desc=${st.rows.length ? `${short(st.rows[0].d)} ~ ${short(st.rows[st.rows.length - 1].d)} · 기록 ${st.rows.length}일 · ${trip.people}명` : range ? "이 기간에는 기록이 없습니다" : "아직 기록이 없습니다"} />
           <${CardContent} className="grid gap-4">
             <div className="grid grid-cols-2 gap-x-3 gap-y-3">
               <${Stat} id="rHours" label="총 근무" value=${st.workDays ? `${hm(st.hours)}` : "—"} />
@@ -1981,8 +2007,8 @@ ${mail.body}` : ""}`;
 
         `}
         ${sec === "보고서" && html`
-        <${ReportEditor} id="trip" kind="trip" title="출장 보고서" desc=${null}
-          base=${reportText(st, trip)} saved=${savedTrip} ctx=${ctx} sampleOk=${sampleOk} sample=${sample}
+        <${ReportEditor} key=${range ? `p-${range.from}~${range.to}` : "trip"} id=${range ? `p-${range.from}~${range.to}` : "trip"} kind=${range ? "period" : "trip"} title=${range ? "기간 보고서" : "출장 보고서"} desc=${null}
+          base=${reportText(st, trip, range)} saved=${savedTrip} ctx=${ctx} sampleOk=${sampleOk} sample=${sample}
           copyId="copyBtn" shareId="shareBtn" shareTitle=${trip.name || "출장 보고"} />
 
         `}
@@ -3233,6 +3259,8 @@ ${mail.body}` : ""}`;
     const [chartOpen, setChartOpen] = useOpen("chart", true);
     const [rMode, setRModeState] = useState(() => { try { const v = localStorage.getItem("rMode"); return v === "trip" ? "trip" : "daily"; } catch { return "daily"; } });
     const setRMode = (m) => { setRModeState(m); try { localStorage.setItem("rMode", m); } catch {} };
+    const [range, setRangeState] = useState(() => { try { const v = JSON.parse(localStorage.getItem("rRange") || "null"); return v && /^\d{4}-\d{2}-\d{2}$/.test(v.from) && /^\d{4}-\d{2}-\d{2}$/.test(v.to) ? v : null; } catch { return null; } });
+    const setRange = (v) => { setRangeState(v); try { localStorage.setItem("rRange", JSON.stringify(v)); } catch {} };
     const [, setTick] = useState(0);
 
     // Long-lived handles that async callbacks read without re-subscribing.
@@ -3384,6 +3412,8 @@ ${mail.body}` : ""}`;
     const todaySt = day === t ? daySt : dayStats(t, workOf(rDays.get(t) || [], days.get(t), trip), issueList, days.get(t)?.collect, days.get(t)?.collectLog);
     const goal = goalPlan({ trip, cRows, todaySt, w: day === t ? w : workOf(rDays.get(t) || [], days.get(t), trip), days, today: t, nowM: new Date().getHours() * 60 + new Date().getMinutes() });
     const st = useMemo(() => ({ ...tripStats(rDays, iDays, days, trip, dates), cRows }), [rDays, iDays, days, trip, dates, cRows]);
+    const inRange = (d) => !range || (d >= range.from && d <= range.to);
+    const stR = useMemo(() => range ? { ...tripStats(rDays, iDays, days, trip, dates.filter(inRange)), cRows: cRows.filter((r) => inRange(r.d)) } : st, [st, range]);
     const dayN = dates[0] && dates[0] <= t ? Math.round((Date.parse(t) - Date.parse(dates[0])) / 864e5) + 1 : 0;
 
     // ---------- writes ----------
@@ -3641,11 +3671,11 @@ ${mail.body}` : ""}`;
 
         ${tab === "report" && html`
           <div id="tab-report" className="grid grid-cols-1 gap-3">
-            <${Segmented} id="rMode" className="flex" label="보고 종류" value=${rMode === "trip" ? "출장 전체" : "일일 보고"} options=${["일일 보고", "출장 전체"]}
-              onChange=${(v) => setRMode(v === "출장 전체" ? "trip" : "daily")} />
+            <${Segmented} id="rMode" className="flex" label="보고 종류" value=${rMode === "trip" ? "기간 보고" : "일일 보고"} options=${["일일 보고", "기간 보고"]}
+              onChange=${(v) => setRMode(v === "기간 보고" ? "trip" : "daily")} />
             ${rMode !== "trip" ? html`<${DailyReport} date=${day} w=${w} text=${dailyText(day, w, list, dayIssues, trip, daySt)} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)} ctx=${ctx} saved=${reports.get("d-" + day)}
-              onEdit=${() => { goTab("act"); setTimeout(focusLog, 50); }} />` : html`<${ReportView} st=${st} trip=${trip} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)}
-              downloads=${caps.downloads ? R.downloads : null} onDay=${(d) => { setSel(d); goTab("day"); }} onIssue=${openIssue} onSearch=${() => setSheet({ type: "search", key: Date.now(), scope: "이슈" })} ctx=${ctx} savedTrip=${reports.get("trip")} sel=${day} />`}
+              onEdit=${() => { goTab("act"); setTimeout(focusLog, 50); }} />` : html`<${ReportView} st=${stR} range=${range} setRange=${setRange} dates=${dates} today=${t} trip=${trip} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)}
+              downloads=${caps.downloads ? R.downloads : null} onDay=${(d) => { setSel(d); goTab("day"); }} onIssue=${openIssue} onSearch=${() => setSheet({ type: "search", key: Date.now(), scope: "이슈" })} ctx=${ctx} savedTrip=${reports.get(range ? `p-${range.from}~${range.to}` : "trip")} sel=${day} />`}
           </div>`}
         </main>
       </div>

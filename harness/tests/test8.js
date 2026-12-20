@@ -20,7 +20,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const txt = async (s) => (await p.locator(s).first().innerText()).replace(/\n/g, " | ");
   log("legacy header:", await txt("header"));
   log("legacy work:", (await txt("#workSum")).slice(0, 120));
-  await p.locator('[data-tab="report"]').click(); await p.locator('#rMode button[data-v="출장 전체"]').click(); await p.waitForTimeout(150); await p.evaluate(() => { window.__sec = (v) => document.querySelector(`#rSec button[data-v="${v}"]`)?.click(); }); await sleep(200);
+  await p.locator('[data-tab="report"]').click(); await p.locator('#rMode button[data-v="기간 보고"]').click(); await p.waitForTimeout(150); await p.evaluate(() => { window.__sec = (v) => document.querySelector(`#rSec button[data-v="${v}"]`)?.click(); }); await sleep(200);
   await p.evaluate((v) => document.querySelector(`#rSec button[data-v="${v}"]`)?.click(), "수집"); await sleep(200);
     log("auto card:", await txt("#autoCard"));
   await p.screenshot({ path: "shots/H-report.png", fullPage: true });
