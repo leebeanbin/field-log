@@ -71,6 +71,7 @@ cd harness && npm install && npm test
 - **브라우저 테스트(10종):** 결과는 `PASS test7 · test8 · test9 · test10 · test11 · test12 · test13 · test14 · test15 · a11y`입니다.
 - **변이 테스트:** 계산 규칙마다 실수를 하나씩 심은 30개를 단위 테스트가 모두 잡는지 봅니다(`npm run test:mutate`).
 - push할 때마다 GitHub Actions가 셋 다 돌립니다.
+- **교차검증:** `npm run verify`는 손계산 → 변이 → 교차검증 → 사용 흐름 순서로 돕니다. 교차검증에서는 1분 단위 독립 계산과 크롬·iPhone Safari·Mac Safari 화면, VoiceOver 트리를 서로 대조합니다([TESTING](docs/TESTING.md)).
 - **측정:** `npm run bench`가 매일 하는 작업의 탭 수와 첫 화면까지 시간을 잽니다. 출근은 1탭, 퇴근은 2탭, 수집 확인은 2탭에 2칸 입력입니다.
 
 test9의 보고서 초안 단계는 실제 Claude CLI를 부르므로, Claude CLI가 없으면 `SKIP_CLAUDE=1 npm test`로 건너뜁니다. 자세한 내용은 [TESTING](docs/TESTING.md)에 있습니다.

@@ -8,6 +8,8 @@
     "test:browser": "node run-all.js",
     "test:mutate": "node mutate.js",
     "bench": "node bench.js",
+    "crosscheck": "node crosscheck/run.js",
+    "verify": "npm run test:unit && npm run test:mutate && npm run crosscheck && npm run test:browser",
     "test": "npm run test:unit && npm run test:browser"
   },
   "dependencies": {
