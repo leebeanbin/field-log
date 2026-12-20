@@ -2782,7 +2782,7 @@ ${mail.body}` : ""}`;
   }
 
   // Four big targets for what people add during the day.
-  function Shortcuts({ onFiles, onIssue, onCollect, hasAssets }) {
+  function Shortcuts({ onFiles, onIssue, onCollect, onInterim }) {
     const tile = "relative flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-card px-1 py-3.5 text-center text-xs font-semibold transition-colors hover:bg-accent active:bg-accent";
     const file = (id, label, icon, props) => html`<li><label className=${cn(tile, "cursor-pointer focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-[hsl(var(--ring))]")}>
       <${Icon} n=${icon} size=${24} sw=${1.8} />${label}
@@ -2792,11 +2792,23 @@ ${mail.body}` : ""}`;
         <h2 id="scT" className="sr-only">바로 기록하기</h2>
         <ul className="grid grid-cols-4 gap-2">
           ${file("scCam", "영수증 촬영", "camera", { accept: "image/*", capture: "environment", "aria-label": "영수증 촬영" })}
-          ${file("scFile", "사진·PDF", "image", { accept: "image/*,application/pdf", multiple: true, "aria-label": "영수증 사진 또는 PDF 올리기" })}
           <li><button id="issueTab" type="button" aria-haspopup="dialog" onClick=${onIssue} className=${cn(tile, "w-full")}><${Icon} n="flag" size=${24} sw=${1.8} />이슈</button></li>
           <li><button id="scCollect" type="button" aria-haspopup="dialog" onClick=${onCollect} className=${cn(tile, "w-full")}><${Icon} n="chart" size=${24} sw=${1.8} />수집 확인</button></li>
+          <li><button id="toInterim" type="button" aria-haspopup="dialog" onClick=${onInterim} className=${cn(tile, "w-full")}><${Icon} n="share" size=${24} sw=${1.8} />중간 보고</button></li>
         </ul>
       </section>`;
+  }
+
+  // The arithmetic behind 효율, at the moment it was measured (the last 수집 확인 until the day is closed).
+  function Formula({ s }) {
+    return html`<p id="kFormula" className="text-sm text-muted-foreground">
+          ${(() => {
+            // With a 수집 확인 before the day is closed, show the numbers the efficiency was measured on (at that check).
+            const cp = s.asOf ? s.cps[s.cps.length - 1] : null, f = cp && cp.work != null ? cp : s;
+            if (f.work == null) return "출근을 기록하면 순수 업무 시간과 효율이 계산됩니다.";
+            return html`${cp ? `${cp.t} 기준 ` : ""}근무 <b className="font-semibold text-foreground tabular-nums">${hmShort(f.work)}</b> − 이슈 <b className="font-semibold text-foreground tabular-nums">${hmShort(f.issue)}</b> = 순수 업무 <b className="font-semibold text-foreground tabular-nums">${hmShort(f.pure)}</b>${cp ? html` · 수집 <b className="font-semibold text-foreground tabular-nums">${hmShort(cp.m)}</b> → ${pctStr(cp.eff)}` : ""}`;
+          })()}
+        </p>`;
   }
 
   // Swipeable stat cards; each opens where that number comes from.
@@ -2812,30 +2824,17 @@ ${mail.body}` : ""}`;
       </button></li>`;
     return html`
       <section aria-labelledby="statsT" className="grid gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <h2 id="statsT" className="sr-only">오늘 숫자</h2>
-          ${onInterim && html`<${Button} id="toInterim" variant="secondary" size="sm" className="rounded-full" onClick=${onInterim}><${Icon} n="share" size=${15} />중간 보고<//>`}
-        </div>
+        <h2 id="statsT" className="sr-only">오늘 숫자</h2>
         <ul className="no-swipe no-bar -mx-[16px] flex snap-x gap-2 overflow-x-auto scroll-px-[16px] px-[16px] pb-1">
           <${Item} id="kCollect" label="수집" valueId="kCollectV" value=${s.collect != null ? hmShort(s.collect) : "–:––"} tone=${s.collect == null && "text-muted-foreground"}
             sub=${s.rate != null ? `시간당 ${perHr(s.rate)}` : s.asOf ? `${s.asOf} 확인` : ""} onClick=${onCollect} aria=${`수집 ${s.collect != null ? hm(s.collect) : "입력 안 함"}. 눌러서 입력`} />
           <${Item} id="kEffCard" label="효율" valueId="kEff" value=${pctStr(s.eff)} tone=${effTone} bar=${{ v: s.eff || 0, tone: s.eff >= 0.7 ? "bg-success" : s.eff >= 0.4 ? "bg-warning" : "bg-destructive" }}
-            sub=${(() => { const c = s.cps || [], a = c[c.length - 1], b = c[c.length - 2];
-              if (a && b && a.eff != null && b.eff != null) { const d = Math.round((a.eff - b.eff) * 100); return `${a.t} 기준 · 직전보다 ${d >= 0 ? "+" : "−"}${Math.abs(d)}%p`; }
-              return a ? `${a.t} 기준` : ""; })()} onClick=${onChart} aria=${`효율 ${pctStr(s.eff)}. 일자별 그래프 보기`} />
+            sub=${s.asOf ? `${s.asOf} 기준` : ""} onClick=${onChart} aria=${`효율 ${pctStr(s.eff)}. 일자별 그래프 보기`} />
           <${Item} id="kIssueCard" label="이슈 시간" valueId="kIssue" value=${hmShort(s.issue)} tone=${s.issue ? "text-warning" : "text-muted-foreground"}
             sub=${s.work ? `근무의 ${Math.round((s.issue / s.work) * 100)}%` : "근무 기록 없음"} onClick=${onIssues} aria=${`이슈로 멈춘 시간 ${hm(s.issue)}. 활동 보기`} />
           <${Item} id="kMoney" label="한도 경비" value=${money(free)} tone=${lim && free > lim ? "text-destructive" : ""} bar=${lim ? { v: free / lim, tone: free > lim ? "bg-destructive stripes" : free >= lim * 0.8 ? "bg-warning" : "bg-success" } : null}
             sub=${lim ? `/ ${money(lim)}` : "한도 없음"} onClick=${onMoney} aria=${`한도 경비 ${money(free)}${lim ? `, 팀 한도 ${money(lim)}` : ""}. 경비 보기`} />
         </ul>
-        <p id="kFormula" className="text-xs text-muted-foreground">
-          ${(() => {
-            // With a 수집 확인 before the day is closed, show the numbers the efficiency was measured on (at that check).
-            const cp = s.asOf ? s.cps[s.cps.length - 1] : null, f = cp && cp.work != null ? cp : s;
-            if (f.work == null) return "출근을 기록하면 순수 업무 시간과 효율이 계산됩니다.";
-            return html`${cp ? `${cp.t} 기준 ` : ""}근무 <b className="font-semibold text-foreground tabular-nums">${hmShort(f.work)}</b> − 이슈 <b className="font-semibold text-foreground tabular-nums">${hmShort(f.issue)}</b> = 순수 업무 <b className="font-semibold text-foreground tabular-nums">${hmShort(f.pure)}</b>${cp ? html` · 수집 <b className="font-semibold text-foreground tabular-nums">${hmShort(cp.m)}</b> → ${pctStr(cp.eff)}` : ""}`;
-          })()}
-        </p>
         ${(() => {
           // Everything that makes today's numbers less than exact, each with the place to fix it.
           const W = [
@@ -2853,7 +2852,7 @@ ${mail.body}` : ""}`;
       </section>`;
   }
 
-  // The last three things that happened today, newest first.
+  // The last two things that happened today, newest first.
   function Recent({ receipts, issues, onReceipt, onIssue, onAll, fresh }) {
     const all = [...receipts.map((r) => ({ k: "r", t: r.time, x: r })), ...issues.map((i) => ({ k: "i", t: i.time, x: i }))].sort((a, b) => (b.t || "").localeCompare(a.t || ""));
     return html`
@@ -2863,7 +2862,7 @@ ${mail.body}` : ""}`;
           ${all.length > 0 && html`<${Button} id="recentAll" variant="ghost" size="sm" className="-mr-2" onClick=${onAll}>모두 보기<//>`}
         </div>
         ${!all.length ? html`<p className="rounded-2xl bg-card px-4 py-5 text-sm text-muted-foreground">아직 기록이 없습니다. 위 바로가기로 영수증이나 이슈를 남겨 보세요.</p>`
-          : html`<${Group}><ul className="divide-y">${all.slice(0, 3).map(({ k, x }) => k === "r"
+          : html`<${Group}><ul className="divide-y">${all.slice(0, 2).map(({ k, x }) => k === "r"
             ? html`<li key=${"r" + x.id}><${ListRow} className=${cn("ti", fresh.has(x.id) && "flash")} onClick=${() => onReceipt(x)} lead=${html`<${CatMark} cat=${x.category} small />`}
                 title=${x.vendor} meta=${[x.time, isFree(x) ? x.category : x.category + " 실비", x.note].filter(Boolean).join(" · ")} value=${money(x.cents)} /></li>`
             : html`<li key=${"i" + x.id}><${IssueRow} x=${x} onOpen=${onIssue} /></li>`)}</ul><//>`}
@@ -3022,7 +3021,6 @@ ${mail.body}` : ""}`;
           </div>
           <p className="mt-0.5 text-2xl font-bold tabular-nums"><span id="goalTotal">${hm(g.total)}</span><span className="text-base font-semibold text-muted-foreground"> / ${hm(g.goal)} · ${Math.round(pct * 100)}%</span></p>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary" aria-hidden="true"><div className="h-full rounded-full bg-foreground" style=${{ width: pct * 100 + "%" }} /></div>
-          <p className="mt-2 text-sm text-muted-foreground">남은 <b className="font-semibold text-foreground tabular-nums">${hmShort(g.remain)}</b> · ${g.n}일${g.perDay != null && !(g.todayCounts && Math.abs(g.todayTarget - g.perDay) < 1) ? html` · 하루 <b id="goalPerDay" className="font-semibold text-foreground tabular-nums">${hmShort(Math.round(g.perDay))}</b>` : ""}</p>
           ${g.todayCounts && g.todayTarget > 0 && html`<p id="goalToday" className="mt-3 flex items-baseline justify-between gap-2 rounded-xl bg-background px-3 py-2.5 text-sm">
             <span>오늘 <b className="tabular-nums">${hmShort(g.soFar)}</b><span className="text-muted-foreground"> / ${hmShort(g.todayTarget)}</span></span>
             ${g.todayLeft > 0
@@ -3547,6 +3545,7 @@ ${mail.body}` : ""}`;
               <span className="truncate">${trip.name}</span><${Icon} n="chevron" size=${15} sw=${2.6} className="rotate-90" /><span className="sr-only">(출장 바꾸기)</span>
             </button>
             <div className="-mr-1 flex shrink-0 items-center gap-0.5">
+              <${Button} id="searchBtn" variant="ghost" size="icon" className="rounded-full" aria-label="검색: 이슈·영수증·업무 일지" aria-haspopup="dialog" onClick=${() => setSheet({ type: "search", key: Date.now() })}><${Icon} n="search" size=${21} /><//>
               <${Button} id="helpBtn" variant="ghost" size="icon" className="rounded-full" aria-label="도움말과 화면 설정 (글자 크기·고대비)" aria-haspopup="dialog" onClick=${() => setSheet({ type: "help", key: Date.now() })}><${Icon} n="help" size=${21} /><//>
               <${Button} id="settingsBtn" variant="ghost" size="icon" className="rounded-full" aria-label="출장 설정" aria-haspopup="dialog" onClick=${() => setSheet({ type: "settings", key: Date.now() })}><${Icon} n="settings" size=${21} /><//>
               <button id="addBtn" type="button" aria-label="기록하기: 영수증·이슈·출퇴근" aria-haspopup="dialog" onClick=${() => setSheet({ type: "quick", key: Date.now() })}
@@ -3560,9 +3559,6 @@ ${mail.body}` : ""}`;
             <h1 className="text-[2rem] font-extrabold leading-tight tracking-tight">${TITLES[tab]}</h1>
             <p id="tripSub" className="text-sm text-muted-foreground">${[dayLabel(day), dayN ? `${dayN}일차` : ""].filter(Boolean).join(" · ")}</p>
           </div>
-          ${(tab === "day" || tab === "act") && html`<button id="searchBtn" type="button" aria-haspopup="dialog" aria-label="검색: 이슈·영수증·업무 일지" onClick=${() => setSheet({ type: "search", key: Date.now() })}
-            className="flex h-12 w-full items-center gap-3 rounded-full bg-card px-4 text-left text-base font-semibold text-muted-foreground hover:bg-accent">
-            <${Icon} n="search" size=${20} sw=${2.4} className="text-foreground" />검색</button>`}
           ${tab !== "report" && html`<div className="flex items-center gap-1">
             <${Button} id="prevDay" variant="ghost" size="icon-sm" className="shrink-0 rounded-full" aria-label="이전 날짜" disabled=${dates.indexOf(day) <= 0} onClick=${() => setSel(dates[dates.indexOf(day) - 1])}><${Icon} n="left" size=${18} sw=${2.4} /><//>
             <div className="no-bar no-swipe min-w-0 flex-1 overflow-x-auto" ref=${stripRef}>
@@ -3592,9 +3588,9 @@ ${mail.body}` : ""}`;
         ${tab === "day" && html`
           <div id="tab-day" className="grid grid-cols-1 gap-5">
             ${missedDay && html`<${MissedCard} date=${missedDay} w=${workOf(rDays.get(missedDay) || [], days.get(missedDay), trip)} suggest=${suggestEnd(missedDay)} onFill=${() => openEnd(missedDay, suggestEnd(missedDay))} />`}
-            <${WorkSummary} w=${w} isToday=${day === t} date=${day} weekTotal=${week.reduce((a, x) => a + (x.m || 0), 0)} onOpen=${openWork} />
+            ${!(day === shiftDay && openShift(day, w)) && html`<${WorkSummary} w=${w} isToday=${day === t} date=${day} weekTotal=${week.reduce((a, x) => a + (x.m || 0), 0)} onOpen=${openWork} />`}
             <${GoalCard} g=${goal} onOpen=${() => setSheet({ type: "goal", key: Date.now() })} onSetup=${() => setSheet({ type: "settings", key: Date.now() })} />
-            ${day === t && html`<${Shortcuts} onFiles=${enqueue} onIssue=${() => openIssue(null)} onCollect=${() => setSheet({ type: "collect", key: Date.now() })} />`}
+            ${day === t && html`<${Shortcuts} onFiles=${enqueue} onIssue=${() => openIssue(null)} onCollect=${() => setSheet({ type: "collect", key: Date.now() })} onInterim=${() => setSheet({ type: "interim", key: Date.now() })} />`}
             ${w.type !== "휴무" && html`<${StatCards} s=${daySt} free=${sums(list).free} lim=${lim} weekTotal=${week.reduce((a, x) => a + (x.m || 0), 0)} std=${w.std}
               onCollect=${() => setSheet({ type: "collect", key: Date.now() })} onChart=${() => setSheet({ type: "chart", key: Date.now() })}
               onIssues=${() => goTab("act")} onMoney=${() => goTab("money")} onWork=${openWork} onInterim=${() => setSheet({ type: "interim", key: Date.now() })} />`}
@@ -3677,6 +3673,7 @@ ${mail.body}` : ""}`;
       <//>`}
       ${sheet?.type === "chart" && html`<${Sheet} key=${sheet.key} id="chartSheet" title="수집과 효율" desc=${cRows.length ? `${cRows.length}일 · 효율 ${pctStr(sumStats(cRows).eff)} · 시간당 ${perHr(sumStats(cRows).rate)}` : "기록이 쌓이면 그래프가 나옵니다"} onClose=${closeSheet}>
         <${SheetSection} id="chDayT" title=${`${day === t ? "오늘" : short(day)} 효율 흐름`} hint=${daySt.cps.length ? `수집 확인 ${daySt.cps.length}번` : ""}>
+          <${Formula} s=${daySt} />
           <${CheckpointPanel} cps=${daySt.cps} onAdd=${() => setSheet({ type: "collect", key: Date.now() })} />
         <//>
         <${SheetSection} id="chDaysT" title="일자별">

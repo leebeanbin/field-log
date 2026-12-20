@@ -150,7 +150,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.click("#toToday").catch(() => {}); await sleep(150);
   await p.evaluate((D) => { window.__db.seed("days/" + D[2], { start: "07:45", end: "19:05", collect: 0, log: "x" }); window.__db.seed("issues/old", { ...window.__store.get("issues/old"), blocking: false }); }, D);
   await sleep(300);
-  log("kpi before:", (await p.innerText("#kFormula")), "| issue tile:", await p.textContent("#kIssue"));
+  log("kpi before: eff", await p.textContent("#kEff"), "| issue tile:", await p.textContent("#kIssue"));
   await p.click("#kCollect"); await sleep(200);
   await p.fill("#cHour", "05"); await p.fill("#cMin", "20"); await p.locator("#cMin").blur();
   await p.screenshot({ path: "shots/T-collect-sheet.png" });
