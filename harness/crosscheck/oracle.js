@@ -13,7 +13,9 @@ const abs = (d, t) => dayNo(d) + MIN(t);
 const addDay = (d, n) => new Date((dayNo(d) + n * 1440) * 60000).toISOString().slice(0, 10);
 
 function clockFromRides(receipts, d) {
-  const rides = receipts.filter((r) => r.date === d && r.category === "교통" && MIN(r.time) != null).sort((a, b) => MIN(a.time) - MIN(b.time));
+  // Only 출퇴근 rides (or rides with no purpose; a note with 출근/퇴근 counts as 출퇴근) set the clock.
+  const commute = (r) => { const p = ["출퇴근", "식사 이동", "업무 이동"].includes(r.purpose) ? r.purpose : /출근|퇴근/.test(r.note || "") ? "출퇴근" : ""; return p === "" || p === "출퇴근"; };
+  const rides = receipts.filter((r) => r.date === d && r.category === "교통" && MIN(r.time) != null && commute(r)).sort((a, b) => MIN(a.time) - MIN(b.time));
   const start = rides.find((r) => MIN(r.time) < 720)?.time || "";
   const end = [...rides].reverse().find((r) => MIN(r.time) >= 900)?.time || "";
   return { start, end };

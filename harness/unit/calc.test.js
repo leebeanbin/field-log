@@ -346,3 +346,17 @@ test("수집 확인: 직전 이후 효율은 그 사이 늘어난 양끼리, 퇴
   // 오늘 09:00 출근, 11:00 확인 1:30, 지금 14:00 → 효율은 11:00 기준 90 ÷ 120 = 75% (지금 기준 90 ÷ 300 = 30% 아님)
   assert.equal(c.pctStr(c.dayStats("2026-12-18", day({ start: "09:00" }), [], null, [{ t: "11:00", m: 90 }]).eff), "75%");
 });
+
+// v37: Uber 용도. 모든 교통은 실비(정산, 한도 미차감)이고, 출퇴근 자동 기록에는 출퇴근(또는 용도 없음)만 쓴다.
+test("교통 용도: 식사 이동은 퇴근으로 잡지 않고, 정산에는 용도별로 나뉨", () => {
+  const ride = (time, cents, more = {}) => ({ date: D, time, category: "교통", vendor: "Uber", cents, ...more });
+  const list = [ride("08:35", 1475, { note: "출근" }), ride("12:10", 1200, { purpose: "식사 이동" }), ride("18:30", 1288, { purpose: "출퇴근" }),
+    ride("19:40", 1100, { purpose: "식사 이동" }), { date: D, time: "19:55", category: "식비", vendor: "Chili's", cents: 7930 }];
+  const w = c.workOf(list, {}, TRIP);
+  assert.equal(w.start, "08:35"); // 메모 "출근" → 출퇴근
+  assert.equal(w.end, "18:30"); // 19:40 식사 이동은 퇴근이 아님
+  assert.deepEqual({ ...c.sums(list) }, { free: 7930, trans: 1475 + 1200 + 1288 + 1100 }); // 교통은 모두 실비
+  assert.equal(JSON.stringify(c.ridesBy(list)), JSON.stringify([["출퇴근", 1475 + 1288], ["식사 이동", 1200 + 1100]]));
+  assert.equal(c.purposeOf({ category: "식비", purpose: "출퇴근" }), ""); // 교통이 아니면 용도 없음
+  assert.equal(JSON.stringify(c.ridesBy([ride("10:00", 500)])), JSON.stringify([["기타 교통", 500]]));
+});

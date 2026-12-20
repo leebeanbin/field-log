@@ -181,6 +181,16 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   const pct = (a, b) => Math.min(100, b ? (a / b) * 100 : 0);
   const blobUrl = (id) => "/_blob/" + encodeURIComponent(id);
   const CATS = ["식비", "교통", "숙박", "기타"];
+  // What a ride was for. Every ride is settled at cost (실비) and never counts toward the daily limit; only 출퇴근 rides
+  // (or rides with no purpose set, as before) set the day's clock-in/out automatically.
+  const PURPOSES = ["출퇴근", "식사 이동", "업무 이동"];
+  const purposeOf = (r) => (r.category !== "교통" ? "" : PURPOSES.includes(r.purpose) ? r.purpose : /출근|퇴근/.test(r.note || "") ? "출퇴근" : "");
+  // 실비 by ride purpose, for settlement: [["출퇴근", cents], ["식사 이동", cents], ..., ["기타 교통", cents]] (non-zero only).
+  function ridesBy(list) {
+    const m = new Map();
+    for (const r of list) if (r.category === "교통" && !isFree(r)) { const k = purposeOf(r) || "기타 교통"; m.set(k, (m.get(k) || 0) + r.cents); }
+    return [...PURPOSES, "기타 교통"].filter((k) => m.get(k)).map((k) => [k, m.get(k)]);
+  }
   const TYPES = ["근무", "이동", "휴무"];
   const ISSUES_DEFAULT = ["일정 변경", "고객 요청", "자재·장비", "안전", "기타"];
   const PALETTE = ["#4e8cf0", "#9b6cf0", "#e8892e", "#e5484d", "#2fa37a", "#d4a017", "#8b8f98"];
@@ -220,7 +230,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   function workOf(list, d, trip) {
     d = d || {};
     const type = d.type || "근무";
-    const rides = (list || []).filter((r) => r.category === "교통" && r.time);
+    const rides = (list || []).filter((r) => r.category === "교통" && r.time && (purposeOf(r) === "" || purposeOf(r) === "출퇴근"));
     const sugStart = rides.find((r) => toMin(r.time) < 12 * 60)?.time || "";
     const sugEnd = [...rides].reverse().find((r) => toMin(r.time) >= 15 * 60)?.time || "";
     const useAuto = type === "근무" && CFG.autoClock;
@@ -491,7 +501,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     }
     L.push("", `■ 이슈 ${di.length ? di.length + "건" : "없음"}`, ...di.flatMap((x) => issueLines(x, false)));
     if (plan.length) L.push("", "■ 내일 할 일", ...plan.map((x) => "- " + x));
-    L.push("", `■ 경비: ${limitLabel()} ${money(free)}${limitOf(trip) ? ` / 팀 한도 ${money(limitOf(trip))}` : ""} · ${costLabel()} 실비 ${money(trans)}${homeOf(trip, free + trans) ? ` (≈ ${homeOf(trip, free + trans)})` : ""}`);
+    L.push("", `■ 경비: ${limitLabel()} ${money(free)}${limitOf(trip) ? ` / 팀 한도 ${money(limitOf(trip))}` : ""} · ${costLabel()} 실비 ${money(trans)}${ridesBy(list).length ? ` (${ridesBy(list).map(([k, c]) => `${k} ${money(c)}`).join(", ")})` : ""}${homeOf(trip, free + trans) ? ` (≈ ${homeOf(trip, free + trans)})` : ""}`);
     return L.join("\n");
   }
 
@@ -550,7 +560,8 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     L.push(`- 총 근무 ${hm(st.hours)} (근무 기록 ${st.workDays}일), 초과근무 ${st.over ? hm(st.over) : "없음"} (기준 하루 ${trip.stdHours}시간, 휴게 ${trip.breakMin}분 제외)`);
     if (limitOf(trip)) L.push(`- ${limitLabel()} ${money(st.free)} / 누적 한도 ${money(st.limTotal)} (팀 하루 ${money(limitOf(trip))}), 한도 초과 ${st.overDays ? st.overDays + "일" : "없음"}`);
     else L.push(`- ${limitLabel()} ${money(st.free)} (하루 한도 없음)`);
-    L.push(`- ${costLabel()} 실비 ${money(st.trans)} · 전체 지출 ${money(st.free + st.trans)}${homeOf(trip, st.free + st.trans) ? ` (≈ ${homeOf(trip, st.free + st.trans)}, 1 ${trip.currency} = ${trip.homeRate}원)` : ""}`);
+    const rb = ridesBy(st.rows.flatMap((r) => r.list));
+    L.push(`- ${costLabel()} 실비 ${money(st.trans)}${rb.length ? ` (${rb.map(([k, c]) => `${k} ${money(c)}`).join(", ")})` : ""} · 한도에서 빠지고 정산 · 전체 지출 ${money(st.free + st.trans)}${homeOf(trip, st.free + st.trans) ? ` (≈ ${homeOf(trip, st.free + st.trans)}, 1 ${trip.currency} = ${trip.homeRate}원)` : ""}`);
     if (st.payers.length) L.push(`- 결제자별: ${st.payers.map(([k, c]) => `${k || "미지정"} ${money(c)}`).join(" · ")}`);
     const openN = st.rows.flatMap((r) => r.di).filter((x) => issueSpan(x).open).length;
     L.push(`- 이슈 ${st.issueCount ? `${st.issueCount}건 (해결 ${st.issueCount - openN} · 진행 중 ${openN})` : "없음"}`);
@@ -580,9 +591,9 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   // Same naming as the original folders: 날짜/구분/날짜_시각_업체_금액USD.ext
   const receiptPath = (r) => `${r.date}/${r.category}/${r.date}_${(r.time || "0000").replace(":", "")}_${safeName(r.vendor)}_${amountStr(r.cents)}${CFG.currency}.${EXT[r.fileType] || "bin"}`;
   function receiptsCsv(rows) {
-    const L = [["날짜", "시각", "구분", "하루 한도", "업체", `금액(${CFG.currency})`, "결제자", "메모", "첨부"].join(",")];
+    const L = [["날짜", "시각", "구분", "용도", "하루 한도", "업체", `금액(${CFG.currency})`, "결제자", "메모", "첨부"].join(",")];
     for (const { list } of rows) for (const r of list)
-      L.push([r.date, r.time, r.category, isFree(r) ? "포함" : "실비", r.vendor, amountStr(r.cents), r.payer, r.note, r.fileId ? receiptPath(r) : ""].map(csvCell).join(","));
+      L.push([r.date, r.time, r.category, purposeOf(r), isFree(r) ? "포함" : "실비", r.vendor, amountStr(r.cents), r.payer, r.note, r.fileId ? receiptPath(r) : ""].map(csvCell).join(","));
     return "\uFEFF" + L.join("\r\n") + "\r\n";
   }
   // Minimal stored (uncompressed) ZIP writer: receipts are already-compressed JPG/PDF, so deflate would gain little.
@@ -664,7 +675,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     const what = mail ? "one receipt email (its text is at the end)" : pages > 1 ? pages + " page images of one receipt" : "one receipt image";
     return `You are reading ${what} for a business-trip expense ledger. Today is ${todayStr()}.
 Extract the purchase and reply with ONLY one JSON object, no prose:
-{"is_receipt": true, "date": "YYYY-MM-DD", "time": "HH:MM", "vendor": "...", "category": "식비", "amount": 12.34, "currency": "${CFG.currency}", "note": ""}
+{"is_receipt": true, "date": "YYYY-MM-DD", "time": "HH:MM", "vendor": "...", "category": "식비", "amount": 12.34, "currency": "${CFG.currency}", "note": "", "purpose": ""}
 
 Rules:
 - date/time: when the purchase happened, 24-hour. For Uber/Lyft ride receipts use the date and time printed at the very TOP of the receipt (next to the date), NOT the pickup/drop-off times and NOT the payment timestamp. For other receipts use the order or transaction time. If the year is missing use ${new Date().getFullYear()}. time "" if not shown.
@@ -672,6 +683,7 @@ Rules:
 - vendor: short merchant name exactly as printed. An Uber/Lyft ride → "Uber" / "Lyft". A delivery order → "<store> (Uber Eats)" or "<store> (DoorDash)". If no merchant name is printed anywhere, use "" (do not guess).
 - currency: ISO code of the amount as printed (the trip's currency is ${CFG.currency}).
 - category: "교통" for rides, taxis, transit, parking, fuel, flights, car rental; "식비" for restaurants, cafes, food delivery, groceries/snacks; "숙박" for hotels and lodging; otherwise "기타".
+- purpose: rides only (category "교통"), else "". "출퇴근" for a trip between lodging and a work site; "식사 이동" when the pickup or drop-off is a restaurant, cafe or food place; "업무 이동" for other work trips; "" if you cannot tell (do not guess).
 - note: Korean, at most 20 characters, only for tip/discount facts (e.g. "팁 $14.10 포함", "프로모션 적용") or an airport trip ("공항 → 숙소"). Never include street addresses, car type or city names. Otherwise "".
 - For an email: the date and time come from the receipt in the body (for a ride, the trip date and time at the top of the receipt). The email's sent time is only a fallback.
 - If it is not a receipt, reply {"is_receipt": false}.${mail ? `
@@ -696,7 +708,8 @@ ${mail.body}` : ""}`;
     let note = String(x.note || "").trim().slice(0, 80);
     const cur = String(x.currency || CFG.currency).toUpperCase();
     if (cur && cur !== CFG.currency) note = (note ? note + " · " : "") + `${cur} 금액 · 환산 필요`;
-    return { date, time, vendor, category, cents: Math.round(amount * 100), note };
+    const purpose = category === "교통" && PURPOSES.includes(x.purpose) ? x.purpose : "";
+    return { date, time, vendor, category, cents: Math.round(amount * 100), note, ...(purpose ? { purpose } : {}) };
   }
   function findDuplicate(receipts, r) {
     for (const [id, x] of receipts) {
@@ -1472,7 +1485,10 @@ ${mail.body}` : ""}`;
             <span>인당 <span className="tabular-nums">${money(Math.round(free / Math.max(1, trip.people)))}</span></span>
           </div>
           <${Separator} />
-          <div className="flex justify-between text-sm"><span className="text-muted-foreground">${costLabel()} 실비</span><span className="font-medium tabular-nums">${money(trans)}</span></div>
+          <div className="grid gap-1">
+            <div className="flex justify-between text-sm"><span className="text-muted-foreground">${costLabel()} 실비 <span className="text-xs">(정산 · 한도 미차감)</span></span><span id="dTrans" className="font-medium tabular-nums">${money(trans)}</span></div>
+            ${ridesBy(list).length > 0 && html`<p id="dRides" className="text-xs text-muted-foreground">${ridesBy(list).map(([k, c]) => `${k} ${money(c)}`).join(" · ")}</p>`}
+          </div>
         <//>
       <//>`;
   }
@@ -1498,7 +1514,7 @@ ${mail.body}` : ""}`;
                 : html`<div className="flex min-h-11 items-center justify-between bg-secondary/50 px-4 text-xs font-semibold text-muted-foreground">${head}</div>`}
               ${!shut && html`<${List}>${rows.map((r) => html`<li key=${r.id}><${ListRow} className=${cn("row", fresh.has(r.id) && "flash")} onClick=${() => onOpen(r)}
                 lead=${html`<${CatMark} cat=${r.category} />`} title=${r.vendor}
-                meta=${[r.category, r.time, r.payer, r.note].filter(Boolean).join(" · ") + (r.fileId ? " · 첨부" : "")} value=${money(r.cents)} /></li>`)}<//>`}
+                meta=${[purposeOf(r) || r.category, r.time, r.payer, r.note].filter(Boolean).join(" · ") + (r.fileId ? " · 첨부" : "")} value=${money(r.cents)} /></li>`)}<//>`}
             </div>`; })}
       <//>`;
   }
@@ -1954,7 +1970,7 @@ ${mail.body}` : ""}`;
             <div className="grid grid-cols-2 gap-x-3 gap-y-3">
               <${Stat} id="rHours" label="총 근무" value=${st.workDays ? `${hm(st.hours)}` : "—"} />
               <${Stat} id="rOver" label="초과근무" value=${st.over ? "+" + hm(st.over) : "없음"} tone=${st.over && "text-warning"} />
-              <${Stat} id="rTrans" label=${costLabel() + " 실비"} value=${money(st.trans)} />
+              <${Stat} id="rTrans" label=${costLabel() + " 실비"} value=${money(st.trans)} sub=${ridesBy(st.rows.flatMap((r) => r.list)).map(([k, c]) => `${k} ${money(c)}`).join(" · ")} />
               <${Stat} id="rIssues" label="이슈" value=${st.issueCount ? `${st.issueCount}건` : "없음"} sub=${st.issueCount ? `진행 중 ${openIss} · 해결 ${st.issueCount - openIss}` : ""} tone=${openIss > 0 && "text-warning"} />
             </div>
             <div className="grid gap-2 rounded-xl bg-secondary/60 p-3.5">
@@ -2040,6 +2056,7 @@ ${mail.body}` : ""}`;
     const r = init.r || {};
     const editing = !!r.id;
     const [cat, setCat] = useState(CATS.includes(r.category) ? r.category : "식비");
+    const [purpose, setPurpose] = useState(purposeOf(r));
     const [date, setDate] = useState(r.date || init.date);
     const [time, setTime] = useState(editing ? r.time || "" : (r.date || init.date) === todayStr() ? nowHM() : "");
     const [vendor, setVendor] = useState(r.vendor && r.vendor !== "업체 미확인" ? r.vendor : "");
@@ -2062,7 +2079,7 @@ ${mail.body}` : ""}`;
       setBusy(true);
       try {
         const now = new Date().toISOString();
-        const data = { date, time: time || "", category: cat, vendor: vendor.trim(), cents: Math.round(amt * 100), note: note.trim(), payer, updatedAt: now };
+        const data = { date, time: time || "", category: cat, purpose: cat === "교통" ? purpose : "", vendor: vendor.trim(), cents: Math.round(amt * 100), note: note.trim(), payer, updatedAt: now };
         if (payer) ctx.setLastPayer(payer);
         if (file) {
           setMsg(["파일 올리는 중…", ""]);
@@ -2099,6 +2116,10 @@ ${mail.body}` : ""}`;
           primary=${html`<${Button} id="fSubmit" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${save}>${busy && html`<${Icon} n="loader" className="spin" />`}${editing ? "저장" : "추가"}<//>`} />`}>
         <form className="grid gap-6" onSubmit=${(e) => { e.preventDefault(); save(); }}>
           <${SheetSection} id="rsCat" title="분류"><${Chips} id="catSeg" label="분류" value=${cat} options=${CATS} onChange=${(v) => v && setCat(v)} /><//>
+          ${cat === "교통" && html`<${SheetSection} id="rsPurpose" title="용도" hint="(정산은 되고 한도에서는 빠짐)">
+            <${Chips} id="purposeSeg" label="용도" value=${purpose} options=${PURPOSES} onChange=${setPurpose} />
+            <p className="text-xs text-muted-foreground">출퇴근만 출퇴근 시각 자동 기록에 쓰입니다. 식사·업무 이동은 정산에만 들어갑니다.</p>
+          <//>`}
           <${SheetSection} id="rsWhen" title="언제">
             <div className="grid grid-cols-2 gap-3">
               <${Field} label="날짜" req htmlFor="fDate"><${Input} id="fDate" ...${inv("fDate")} aria-required="true" type="date" value=${date} onChange=${(e) => setDate(e.target.value)} /><//>
@@ -3324,7 +3345,7 @@ ${mail.body}` : ""}`;
           const next = new Map();
           for (const d of qs.docs) {
             const x = d.data() || {};
-            next.set(d.id, { date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "" });
+            next.set(d.id, { date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", purpose: PURPOSES.includes(x.purpose) ? x.purpose : "", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "" });
           }
           setReceipts(next);
         }, (err) => { done = true; clearTimeout(timer); setLoaded(true); setBanner("영수증을 불러오지 못했습니다: " + (err?.message || "")); }),
@@ -3446,7 +3467,7 @@ ${mail.body}` : ""}`;
     const qAdd = (name) => { const id = ++R.qid; setQueue((q) => [{ id, kind: "busy", head: "분석 중…", sub: name }, ...q]); return id; };
     const qSet = (id, patch) => setQueue((q) => q.map((x) => (x.id === id ? { ...x, ...patch } : x)));
     const qDel = (id) => setQueue((q) => q.filter((x) => x.id !== id));
-    const describe = (r) => `${dayLabel(r.date)}${r.time ? " " + r.time : ""} · ${r.category}${r.note ? " · " + r.note : ""}`;
+    const describe = (r) => `${dayLabel(r.date)}${r.time ? " " + r.time : ""} · ${r.category}${purposeOf(r) ? " · " + purposeOf(r) : ""}${r.note ? " · " + r.note : ""}`;
     const openReceipt = (r, file) => setSheet({ type: "receipt", key: Date.now(), r, file, date: day });
     const openIssue = (x) => setSheet({ type: "issue", key: Date.now(), x, date: day });
 
