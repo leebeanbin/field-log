@@ -21,7 +21,7 @@ claude.ai 아티팩트(HTML 한 장)로 만들었습니다. 실제 출장에서 
 
 **버전별 첫 화면:** [docs/evolution/all-versions.png](docs/evolution/all-versions.png) — v1~v22를 같은 예시 데이터로 띄운 21장입니다. v20은 단독 파일이 남지 않아 빠졌고, v23은 v22와 화면이 같습니다.
 
-**케이스 스터디:** https://claude.ai/artifact/MhKYqb34jconjoAQnY4d49 — 문제, v30까지의 요청과 판단, 검산, 테스트, 한계를 한 페이지에 정리했습니다(소유자가 공유한 사람만 열 수 있음).
+**케이스 스터디:** https://claude.ai/artifact/MhKYqb34jconjoAQnY4d49 — 문제, v31까지의 요청과 판단, 검산, 테스트, 한계를 한 페이지에 정리했습니다(소유자가 공유한 사람만 열 수 있음).
 
 ## 데모
 
