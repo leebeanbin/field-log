@@ -954,7 +954,7 @@ ${mail.body}` : ""}`;
       box.addEventListener("focusin", focus);
       document.documentElement.style.overflow = "hidden";
       // Everything under this dialog is inert: no focus, no screen-reader browsing, no taps.
-      const behind = under ? [under] : ["shell", "bottomBar"].map((x) => document.getElementById(x)).filter(Boolean);
+      const behind = under ? [under] : [...["shell", "bottomBar"].map((x) => document.getElementById(x)), document.querySelector("a.skip")].filter(Boolean);
       behind.forEach((el) => (el.inert = true));
       // Base: never stack overlays. A sheet opened from a sheet takes its place; the one below comes back on close.
       const underScrim = under?.parentElement;
@@ -2230,8 +2230,8 @@ ${mail.body}` : ""}`;
         <//>
         <${SheetSection} id="isEffT" title="효율 계산">
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-input p-3.5">
-            <input id="isBlocking" type="checkbox" checked=${blocking} onChange=${(e) => setBlocking(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
-            <span className="text-sm"><span className="block font-semibold">이 이슈로 작업이 멈췄음</span><span className="text-muted-foreground">켜 두면 이 기간이 이슈 시간으로 잡혀 순수 업무와 효율에서 빠집니다(시작한 날과 끝난 날만). 기다리기만 하는 이슈면 끄세요.</span></span>
+            <input id="isBlocking" type="checkbox" aria-labelledby="isBlockingL" aria-describedby="isBlockingD" checked=${blocking} onChange=${(e) => setBlocking(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+            <span className="text-sm"><span id="isBlockingL" className="block font-semibold">이 이슈로 작업이 멈췄음</span><span id="isBlockingD" className="text-muted-foreground">켜 두면 이 기간이 이슈 시간으로 잡혀 순수 업무와 효율에서 빠집니다(시작한 날과 끝난 날만). 기다리기만 하는 이슈면 끄세요.</span></span>
           </label>
         <//>
         ${editing && html`<${SheetSection} id="isUpdT" title="진행 기록" hint="(어떻게 됐는지 이어 적기)">
@@ -2814,7 +2814,7 @@ ${mail.body}` : ""}`;
   function Shortcuts({ onFiles, onIssue, onCollect, onInterim }) {
     const tile = "relative flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-card px-1 py-3.5 text-center text-xs font-semibold transition-colors hover:bg-accent active:bg-accent";
     const file = (id, label, icon, props) => html`<li><label className=${cn(tile, "cursor-pointer focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-[hsl(var(--ring))]")}>
-      <${Icon} n=${icon} size=${24} sw=${1.8} />${label}
+      <${Icon} n=${icon} size=${24} sw=${1.8} /><span aria-hidden="true">${label}</span>
       <input id=${id} type="file" ...${props} className="absolute inset-0 cursor-pointer opacity-0" onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) onFiles(fs); }} /></label></li>`;
     return html`
       <section aria-labelledby="scT">
