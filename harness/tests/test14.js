@@ -31,6 +31,8 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   let w = await warn(); console.log("   오늘:", w);
   check(/휴게 기록 없음 · 효율에 미반영/.test(w) && await p.locator("#kWarnBreakLive").count(), "근무 4시간 넘게 휴게 기록 없음 → 알림");
   check(/전날부터 진행 중 1건/.test(w), "전날부터 진행 중인 이슈 1건 → 끝나면 반영");
+  const small = await p.$$eval("#kWarn button", (bs) => bs.filter((b) => b.getBoundingClientRect().height < 44).map((b) => b.id));
+  check(!small.length, "알림 버튼 높이 44pt 이상 " + JSON.stringify(small)); // v35: iPhone 시뮬레이터에서 57×22로 찾음
   await axe("오늘 알림");
 
   // 어제(끝난 날): 기본 휴게만 + 이슈 → 겹침 모름, 끝 시각 없는 예전 기록 중 다른 이슈 밖에 있는 1건만

@@ -110,6 +110,9 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
 /* iPhone (HIG) touch targets: controls drawn at 36–40pt get an invisible hit area that reaches 44×44pt. */
 .hit { position: relative; }
 .hit::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+/* iOS Safari gives date fields a wide built-in minimum width, so two side by side ran past their card. */
+input[type="date"] { -webkit-appearance: none; appearance: none; min-width: 0; }
+input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 /* 반복 영역 건너뛰기 */
 .skip:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
@@ -2871,8 +2874,8 @@ ${mail.body}` : ""}`;
             s.untimed > 0 && ["kWarnUntimed", `시각 없는 이슈 ${s.untimed}건 · 효율에서 빠짐`, "이슈 보기", onIssues],
             s.carried > 0 && ["kWarnCarried", `전날부터 진행 중 ${s.carried}건 · 끝나면 반영`, "이슈 보기", onIssues],
           ].filter(Boolean);
-          return W.length > 0 && html`<div id="kWarn" role="note" className="grid gap-1.5 rounded-xl bg-warning/15 px-3.5 py-3 text-sm">
-            ${W.map(([id, text, act, fn]) => html`<p key=${id} className="flex items-baseline justify-between gap-2"><span>${text}</span><button id=${id} type="button" className="shrink-0 font-semibold underline underline-offset-4" onClick=${fn}>${act}</button></p>`)}
+          return W.length > 0 && html`<div id="kWarn" role="note" className="grid rounded-xl bg-warning/15 px-3.5 py-1 text-sm">
+            ${W.map(([id, text, act, fn]) => html`<p key=${id} className="flex items-center justify-between gap-2"><span>${text}</span><button id=${id} type="button" className="min-h-11 shrink-0 font-semibold underline underline-offset-4" onClick=${fn}>${act}</button></p>`)}
           </div>`;
         })()}
       </section>`;
