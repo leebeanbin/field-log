@@ -322,3 +322,14 @@ test("시간당 수집 = 수집 ÷ 근무, 확인 사이 시간당과 오늘 필
   assert.equal(q.paceShort, 0);
   assert.equal(g.hhmmOf(Math.round(q.paceEta)), "15:49");
 });
+
+test("평균은 오늘도 수집과 근무를 같은 시각(마지막 확인)으로 맞춤 (v33)", () => {
+  // 오늘(12/18 14:00): 09:00 출근, 휴게 기록 없음, 11:00 확인 1:30 → 그 시각 근무 2:00 → 효율 75%, 시간당 45분
+  // 지금(14:00) 근무 5:00으로 나누면 30%로 낮게 나옴 → 쓰지 않음
+  const st = c.dayStats("2026-12-18", day({ start: "09:00" }), [], null, [{ t: "11:00", m: 90 }]);
+  assert.equal(st.rWork, 120);
+  assert.equal(st.rPure, 120);
+  const sum = c.sumStats([st, { collect: 60, pure: 120, work: 120 }]); // 어제 1:00 / 2:00
+  assert.equal(c.pctStr(sum.eff), "63%"); // 150 ÷ 240
+  assert.equal(c.perHr(sum.rate), "38분"); // 150 ÷ 240 × 60 = 37.5 → 38
+});
