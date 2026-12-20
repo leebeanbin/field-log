@@ -1,0 +1,71 @@
+// Mutation test: plants one small, realistic mistake at a time in a copy of the app's calculation code and runs the
+// unit tests against it. A mutant is "killed" when at least one test fails. Survivors show rules the tests don't pin.
+// Usage: node mutate.js   (prints one line per mutant and the score; exits 1 if a mutant can't be applied)
+const fs = require("fs");
+const path = require("path");
+const os = require("os");
+const { spawnSync } = require("child_process");
+const SRC = fs.readFileSync(path.join(__dirname, "..", "app", "expense-app.html"), "utf8");
+
+// [area, what the mistake is, exact text, replacement]
+const M = [
+  ["경비", "80% 경계를 초과로 (>= → >)", "if (spent >= limit * 0.8)", "if (spent > limit * 0.8)"],
+  ["경비", "한도와 같으면 초과", "if (spent > limit) return", "if (spent >= limit) return"],
+  ["경비", "한도 항목 판정 뒤집기", "(isFree(r) ? (free += r.cents) : (trans += r.cents))", "(!isFree(r) ? (free += r.cents) : (trans += r.cents))"],
+  ["근무", "자정 넘김 판정 빠짐", "const overnight = s != null && e != null && e < s;", "const overnight = false;"],
+  ["근무", "기록한 휴게가 있어도 기본 휴게", "breakUsed = breakDefault ? Math.min(Number(trip.breakMin) || 0, e - s) : breakRec;", "breakUsed = Math.min(Number(trip.breakMin) || 0, e - s);"],
+  ["근무", "연장 기준을 휴게 포함 근무로", "over = type === \"근무\" ? Math.max(0, worked - std) : 0;", "over = type === \"근무\" ? Math.max(0, e - s - std) : 0;"],
+  ["근무", "같은 분 출퇴근(0분) 사라짐", "if (type !== \"휴무\" && s != null && e != null && e >= s)", "if (type !== \"휴무\" && s != null && e != null && e > s)"],
+  ["이슈 시간", "겹친 이슈를 두 번 셈", "if (l && p <= l[1]) l[1]", "if (false) l[1]"],
+  ["이슈 시간", "작업이 멈추지 않은 이슈도 셈", "if (!x.time || x.blocking === false) continue;", "if (!x.time) continue;"],
+  ["이슈 시간", "휴게와 겹친 이슈를 두 번 뺌", "for (const [a, b] of g) sum -= Math.max(0, Math.min(q, b) - Math.max(p, a));", ""],
+  ["이슈 시간", "자정 뒤 이슈를 다음 날로 안 옮김", "if (x.date === d && a < S && a + 864e5 < E) {", "if (false) {"],
+  ["이슈 시간", "며칠 이어진 이슈가 사이의 날도 덮음", "if (d && x.date !== d && !(x.endTime && (x.endDate || x.date) === d) && !(a >= S && a < E)) continue;", ""],
+  ["이슈 시간", "진행 중 이슈를 지금까지 안 셈", "issueSpan(x).open ? Date.now() : NaN;", "NaN;"],
+  ["수집 확인", "확인 사이 휴게를 안 뺌", "brk += Math.max(0, Math.min(q, E) - Math.max(p, S)); }", "}"],
+  ["수집 확인", "퇴근 뒤 확인을 퇴근에서 안 자름", "const E = endAbs != null ? Math.min(fix(t), endAbs) : fix(t);", "const E = fix(t);"],
+  ["수집 확인", "직전 이후 효율에 누적값 사용", "ieff: dp > 0 ? dm / dp : null", "ieff: dp > 0 ? c.m / p.pure : null"],
+  ["효율", "효율을 근무로 나눔", "eff: p && p.pure ? c.m / p.pure : null", "eff: p && p.work ? c.m / p.work : null"],
+  ["효율", "근무 중에도 지금 시각 기준 효율", "const eff = last && !closed ? last.eff : c != null && pure ? c / pure : null;", "const eff = c != null && pure ? c / pure : null;"],
+  ["효율", "시간당을 순수 업무로 나눔", "const rate = c != null && rWork ? c / rWork : null;", "const rate = c != null && rPure ? c / rPure : null;"],
+  ["효율", "퇴근 안 찍은 날을 마지막 확인까지로 안 셈", "const fromLast = noEnd && last && last.work != null;", "const fromLast = false;"],
+  ["알림", "다른 이슈 안의 예전 기록도 알림", "(!x.endTime && x.legacyDone && !covered(x))", "(!x.endTime && x.legacyDone)"],
+  ["알림", "근무 중 휴게 알림 기준 4시간 → 0", "(work || 0) >= 240", "(work || 0) >= 0"],
+  ["출퇴근 규칙", "8시간 기준을 9시간으로", "span < 510 ? 30 : 60", "span < 540 ? 30 : 60"],
+  ["목표", "이전 수집분 빠짐", "const prior = trip.goalPrior || 0;", "const prior = 0;"],
+  ["목표", "수집 못 하는 날을 셈", "if ((trip.goalOff || []).includes(d)) return \"수집 못 하는 날\";", ""],
+  ["목표", "마지막 날이 나머지를 안 가져감", "c.d === lastUsable ? needAll - given : ", ""],
+  ["목표", "남은 휴게를 남은 근무에서 안 뺌", "const workLeft = Math.max(0, span - breakLeft)", "const workLeft = Math.max(0, span)"],
+  ["목표", "지금 속도를 평소 속도로", "const cur = todayRate ?? rate;", "const cur = rate;"],
+  ["목표", "마감일 끝 시각 무시", "if (d !== trip.goalDate || endT == null) return std;", "return std;"],
+  ["표시", "시간당 분 환산 빠짐", "`${Math.round(r * 60)}분`", "`${Math.round(r)}분`"],
+];
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mut-"));
+const run = (f) => {
+  const r = spawnSync(process.execPath, ["--test", path.join(__dirname, "unit", "calc.test.js")], { env: { ...process.env, CALC_APP: f }, encoding: "utf8" });
+  const tests = Number((r.stdout.match(/^ℹ tests (\d+)/m) || [])[1] || 0), fails = Number((r.stdout.match(/^ℹ fail (\d+)/m) || [])[1] || 0);
+  return { tests, fails };
+};
+// The unchanged copy must pass every test, or a "kill" would mean nothing.
+const base = path.join(tmp, "base.html"); fs.writeFileSync(base, SRC);
+const b0 = run(base);
+if (!b0.tests || b0.fails) { console.log(`기준 실행이 통과하지 않음: 테스트 ${b0.tests}, 실패 ${b0.fails}`); process.exit(1); }
+console.log(`기준: 테스트 ${b0.tests}개 모두 통과\n`);
+let killed = 0, bad = 0;
+const rows = [];
+for (const [area, what, a, b] of M) {
+  const n = SRC.split(a).length - 1;
+  if (n !== 1) { console.log(`SKIP  ${area} · ${what} (찾은 곳 ${n}개)`); bad++; continue; }
+  const f = path.join(tmp, "app.html");
+  fs.writeFileSync(f, SRC.replace(a, b));
+  const { tests, fails } = run(f);
+  if (!tests) { console.log(`SKIP  ${area} · ${what} (테스트가 돌지 않음)`); bad++; continue; }
+  if (fails) killed++;
+  rows.push([area, what, fails]);
+  console.log(`${fails ? "KILL" : "LIVE"}  ${area} · ${what}${fails ? ` (실패 ${fails})` : ""}`);
+}
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log(`\n잡은 변이 ${killed}/${rows.length} (${Math.round((killed / rows.length) * 100)}%)`);
+// Fails when a mutant can't be planted or survives, so CI notices a rule the tests stopped pinning.
+process.exit(bad || killed < rows.length ? 1 : 0);

@@ -6,6 +6,8 @@
     "serve": "node server.js ../app/expense-app.html 8765",
     "test:unit": "node --test unit/*.test.js",
     "test:browser": "node run-all.js",
+    "test:mutate": "node mutate.js",
+    "bench": "node bench.js",
     "test": "npm run test:unit && npm run test:browser"
   },
   "dependencies": {

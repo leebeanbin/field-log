@@ -18,6 +18,8 @@ jobs:
         with:
           node-version: 22
       - run: npm run test:unit
+      - name: 변이 테스트 (심은 계산 버그 30개를 테스트가 모두 잡는지)
+        run: npm run test:mutate
 
   browser:
     name: 브라우저 테스트 (iPhone 15 크기)
