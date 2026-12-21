@@ -9,6 +9,13 @@ const SRC = fs.readFileSync(path.join(__dirname, "..", "app", "expense-app.html"
 
 // [area, what the mistake is, exact text, replacement]
 const M = [
+  ["특이사항", "이슈별 특이사항을 시간순으로 안 둠", "all.sort(order); for (const l of byIssue.values()) l.sort(order);", "all.sort(order);"],
+  ["특이사항", "이슈 연결을 저장 때 버림", "refs: ids(n.refs), issues: ids(n.issues) })", "refs: ids(n.refs), issues: [] })"],
+  ["검색", "미리 만든 글의 초성을 안 씀", "const h = typeof hay === \"string\" ? squash(hay) : hay.h, c = typeof hay === \"string\" ? chosung(h) : hay.c;", "const h = typeof hay === \"string\" ? squash(hay) : hay.h, c = typeof hay === \"string\" ? chosung(h) : hay.h;"],
+  ["메시지 흐름", "멈춤 기준을 이상으로 (> → >=)", "return ageMin(m.at, now) > MSG_STUCK_MIN ?", "return ageMin(m.at, now) >= MSG_STUCK_MIN ?"],
+  ["메시지 흐름", "되돌린 메일도 실패로", "const isUndone = (m) => m.state === \"dead\" && m.why === \"되돌림\";", "const isUndone = (m) => false;"],
+  ["메시지 흐름", "메일함 확인 실패를 확인 필요에서 빠뜨림", "+ (producer.level === \"err\" ? 1 : 0)", ""],
+  ["메시지 흐름", "늦어진 확인을 정상으로", "ageMin(poll.at, now) > MSG_POLL_LATE_MIN ?", "false ?"],
   ["경비", "80% 경계를 초과로 (>= → >)", "if (spent >= limit * 0.8)", "if (spent > limit * 0.8)"],
   ["경비", "한도와 같으면 초과", "if (spent > limit) return", "if (spent >= limit) return"],
   ["경비", "한도 항목 판정 뒤집기", "(isFree(r) ? (free += r.cents) : (trans += r.cents))", "(!isFree(r) ? (free += r.cents) : (trans += r.cents))"],

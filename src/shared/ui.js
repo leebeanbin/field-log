@@ -182,7 +182,7 @@
         ${action && html`<div className="-my-0.5 shrink-0">${action}</div>`}
       </div>
       ${summary}
-      ${open && html`<div id=${id + "B"}>${children}</div>`}
+      ${open && html`<div id=${id + "B"} className="fold-body">${children}</div>`}
     <//>`;
 
   const Separator = ({ className }) => html`<div role="separator" className=${cn("h-px w-full bg-border", className)} />`;

@@ -74,7 +74,14 @@
     const asOf = `${short(today)} ${nowHM()}`;
     const lead1 = goal ? `목표 ${hm(goal)} 중 ${Math.round(Math.min(1, total / goal) * 100)}% · 수집한 날 ${S.days}일` : `수집한 날 ${S.days}일`;
     const nowScope = scopeNow(changes).filter((s) => !s.out).map((s) => s.scenario);
+    // 목차: the six sections as chips that scroll to each one (the page is long on a phone).
+    const toc = [["anKpiT", "지표"], ["anCumT", "추이"], ["anGoalT", "전망"], ["anDaysT", "일자별"], ["anScopeT", "범위"], ["anIssueT", "이슈"]];
+    const jump = (id) => { const el = document.getElementById(id); if (!el) return; window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 12, behavior: "smooth" }); };
     return html`<div id="tab-analysis" className="grid grid-cols-1 gap-3">
+      <nav id="anToc" aria-label="분석 목차" className="no-bar no-swipe -mx-1 overflow-x-auto px-1">
+        <ol className="flex w-max gap-1.5 py-0.5">${toc.map(([id, label], i) => html`<li key=${id}><button type="button" onClick=${() => jump(id)}
+          className="hit inline-flex h-8 items-center gap-1 rounded-full bg-card px-3 text-xs font-semibold hover:bg-accent"><span className="tabular-nums text-muted-foreground">0${i + 1}</span>${label}</button></li>`)}</ol>
+      </nav>
       <${ASection} n="01" id="anKpiT" title="핵심 지표" lead=${lead1}>
         <dl className="grid grid-cols-2 gap-2">
           <${Kpi} id="anTotal" k="누적 수집" v=${hmShort(total)} sub=${goal ? `목표 ${hmShort(goal)} · ${Math.round(Math.min(1, total / goal) * 100)}%` : prior ? `이전 ${hmShort(prior)} 포함` : ""} />

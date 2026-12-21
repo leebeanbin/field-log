@@ -1,0 +1,66 @@
+// 이슈에 대한 특이사항(v47): 이슈 창에서 원인·조치·영향을 남기고, 이슈↔특이사항이 양쪽에서 보이고(여러 날 포함),
+// 검색은 특이사항을 그 글과 연결된 이슈로 찾고, 이슈를 그 특이사항의 글로도 찾는다. 일일 보고에 종류와 관련 이슈.
+const { chromium } = require("playwright-core");
+const { EXE, BASE } = require("../env");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (!ok) throw new Error("check failed: " + what); };
+(async () => {
+  const b = await chromium.launch({ executablePath: EXE });
+  const p = await (await b.newContext({ viewport: { width: 393, height: 852 } })).newPage();
+  const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+  await p.clock.install({ time: new Date(2026, 11, 21, 15, 0, 0) });
+  await p.goto(BASE); await p.waitForSelector("#tabs");
+  await p.evaluate(() => {
+    const S = (k, v) => window.__db.seed(k, v);
+    S("config/trip", { name: "데모 출장", people: 3, perPerson: 80 });
+    S("days/2026-12-20", { start: "08:00", end: "18:00", collect: 300, notes: [{ t: "17:00", text: "벨트 모터 과열 흔적", kind: "원인", issues: ["conv"] }] });
+    S("days/2026-12-21", { start: "08:00" });
+    S("issues/conv", { date: "2026-12-20", time: "16:00", kind: "자재·장비", text: "컨베이어 고장", endTime: "", blocking: false, updates: [] });
+    S("issues/i2", { date: "2026-12-21", time: "10:00", endDate: "2026-12-21", endTime: "10:20", kind: "기타", text: "전원 점검", updates: [] });
+  });
+  await sleep(800);
+  const txt = (s) => p.locator(s).first().textContent().catch(() => "");
+  await p.click('[data-tab="act"]'); await p.click("#viewTimeline"); await sleep(300);
+
+  // 1. 전날부터 이어진 이슈에 전날 특이사항 1건이 붙어 보임
+  check(/특이사항 1/.test(await txt('#tlCard .irow:has-text("컨베이어 고장")')), "이어지는 이슈에 '특이사항 1'");
+  // 2. 이슈 창 → 특이사항 목록과 추가 버튼
+  await p.locator('#tlCard .irow:has-text("컨베이어 고장")').click(); await p.waitForSelector("#isNotes");
+  check(/원인/.test(await txt("#isNotes")) && /벨트 모터 과열/.test(await txt("#isNotes")) && /12\/20/.test(await txt("#isNotes")), "이슈 창: 다른 날 특이사항(원인)까지");
+  await p.click("#isNoteAdd"); await p.waitForSelector("#noteSheet");
+  check(await p.locator('#ntIssues input[data-id="conv"]').isChecked() && /조치/.test(await txt('#ntKind [aria-pressed="true"], #ntKind [aria-checked="true"]')), "이 이슈로 남기기: 이슈가 골라져 있고 종류는 조치");
+  await p.fill("#ntText", "벨트 교체 요청, 역방향 셋업 유지");
+  await p.click("#ntSave"); await sleep(500);
+  const notes = await p.evaluate(() => window.__store.get("days/2026-12-21").notes);
+  check(notes.length === 1 && notes[0].kind === "조치" && JSON.stringify(notes[0].issues) === '["conv"]', "오늘 날짜에 저장: 종류 조치, 이슈 conv");
+  // 3. 타임라인의 특이사항에 이슈 표시, 이슈에는 2건
+  check(/컨베이어 고장/.test(await txt("#timeline .nrow")) && /조치/.test(await txt("#timeline .nrow")), "타임라인 특이사항: 종류와 관련 이슈");
+  check(/특이사항 2/.test(await txt('#tlCard .irow:has-text("컨베이어 고장")')), "이슈에 특이사항 2건");
+  // 4. 검색: 특이사항을 그 글로, 이슈 이름으로; 이슈를 특이사항 글로
+  await p.keyboard.press("Meta+k"); await p.waitForSelector("#searchSheet");
+  await p.fill("#searchQ", "모터");
+  await sleep(200);
+  check(/특이사항 1/.test(await txt("#searchCount")) && /이슈 1/.test(await txt("#searchCount")), "'모터' → 특이사항 1건 + 그 특이사항이 붙은 이슈 1건");
+  await p.fill("#searchQ", "컨베이어"); await sleep(200);
+  check(/특이사항 2/.test(await txt("#searchCount")), "이슈 이름 '컨베이어' → 연결된 특이사항 2건");
+  await p.fill("#searchQ", "ㅂㅌ ㄱㅊ"); await sleep(200);
+  check(/특이사항 1/.test(await txt("#searchCount")), "초성 'ㅂㅌ ㄱㅊ'(벨트 교체)도 찾음");
+  await p.locator('#searchSheet .nrow').first().click(); await p.waitForSelector("#noteSheet");
+  check((await p.inputValue("#ntText")) === "벨트 교체 요청, 역방향 셋업 유지", "검색 결과 → 그 특이사항 열림");
+  await p.keyboard.press("Escape"); await sleep(300);
+  // 5. 일일 보고
+  await p.click('[data-tab="report"]'); await sleep(300);
+  const rep = await p.evaluate(() => document.querySelector("#tab-report").innerText);
+  check(/\[조치\] 벨트 교체 요청, 역방향 셋업 유지 \(관련: 이슈 컨베이어 고장\)/.test(rep), "일일 보고: [조치] … (관련: 이슈 컨베이어 고장)");
+  // 6. 키 입력마다 다시 만들지 않음: 200건 기록에서도 한 글자 반응이 빠름
+  await p.evaluate(() => { for (let i = 0; i < 200; i++) window.__db.seed("issues/b" + i, { date: "2026-12-19", time: "09:00", endTime: "09:10", kind: "기타", text: "부하 " + i, updates: [] }); });
+  await sleep(500);
+  await p.keyboard.press("Meta+k"); await p.waitForSelector("#searchQ");
+  const ms = await p.evaluate(async () => { const el = document.querySelector("#searchQ"), set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; const t0 = performance.now(); for (const v of ["부", "부하", "부하 1", "부하 19"]) { set.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); await new Promise((r) => requestAnimationFrame(r)); } return performance.now() - t0; });
+  console.log("   4글자 입력:", Math.round(ms), "ms");
+  check(ms < 800, "200건+에서 4번 입력이 0.8초 안에");
+  const over = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+  check(!over, "가로 넘침 없음");
+  console.log("errors:", errs.length ? errs : "none");
+  await b.close();
+})().catch((e) => { console.error("CRASH", e.message.slice(0, 400)); process.exit(1); });

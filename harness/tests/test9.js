@@ -46,7 +46,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   await p.keyboard.press("Escape"); await sleep(200);
   // 3) receipt sheet: time field opens nested picker; Escape closes only the picker
-  await p.locator('[data-tab="money"]').click(); await sleep(150);
+  await p.locator('[data-tab=\"act\"]').click().then(() => p.click('#viewMoney')); await sleep(150);
   await p.click("#manualBtn"); await sleep(250);
   await p.click("#fTime"); await sleep(250);
   log("nested picker:", await p.isVisible("#timeSheet"), "| receipt sheet still:", await p.isVisible("#receiptSheet"));
@@ -73,7 +73,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   log("issue saved:", await p.evaluate(() => JSON.stringify([...window.__store.entries()].find(([k, v]) => v.text === "크레인 대기")?.[1], ["date", "time", "endDate", "endTime", "kind"])));
 
   // 5) timeline: today's issue resolved + carried open issue from 2 days ago
-  await p.locator('[data-tab="act"]').click(); await sleep(200);
+  await p.locator('[data-tab=\"act\"]').click().then(() => p.click('#viewTimeline')); await sleep(200);
   if ((await p.getAttribute("#tlCard h2 button", "aria-expanded")) === "false") await p.click("#tlCard h2 button");
   await sleep(150);
   log("timeline:", (await p.innerText("#tlCard")).replace(/\n/g, " | "));
@@ -85,7 +85,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.evaluate((v) => document.querySelector(`#rSec button[data-v="${v}"]`)?.click(), "보고서"); await sleep(200);
     const txt = await p.evaluate(async () => { document.querySelector("#copyBtn").click(); await new Promise((r) => setTimeout(r, 300)); return navigator.clipboard.readText(); });
   log("report issue lines:\n" + txt.split("\n").filter((l) => /이슈|~/.test(l)).join("\n"));
-  await p.locator('[data-tab="act"]').click(); await sleep(100);
+  await p.locator('[data-tab=\"act\"]').click().then(() => p.click('#viewTimeline')); await sleep(100);
   await p.click("#nextDay").catch(() => {}); await p.click("#prevDay"); await sleep(150);
   log("yesterday timeline carried:", (await p.innerText("#tlCard")).replace(/\n/g, " | ").slice(0, 220));
   // one-tap 해결 on the carried issue, then undo
@@ -161,8 +161,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // two more checks during the day: efficiency per check and since the previous one
   await p.evaluate((D) => { const v = window.__store.get("days/" + D[2]); window.__db.seed("days/" + D[2], { ...v, end: "", collectLog: [{ t: "10:00", m: 95 }, { t: "11:30", m: 140 }] }); }, D);
   await sleep(400);
-  log("checks →", await p.textContent("#kEff"), "|", await p.evaluate(() => document.querySelector("#kEffCard").innerText.replace(/\n/g, " ")));
-  await p.click("#kEffCard"); await sleep(300);
+  log("checks →", await p.textContent("#kEff"), "|", await p.evaluate(() => document.querySelector("#flow-analysis").innerText.replace(/\n/g, " ")));
+  await p.click("#flow-analysis"); await sleep(300);
   log("check table:", (await p.innerText("#cpBody")).replace(/\n/g, " | ").replace(/\t/g, " "));
   await p.screenshot({ path: "shots/T-checks.png" });
   await p.locator('[data-tab="day"]').click(); await sleep(200);
@@ -171,7 +171,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   log("decreasing total →", await p.textContent("#collectSheet [role=alert]").catch(() => "no error"));
   await p.keyboard.press("Escape"); await sleep(200);
   await p.screenshot({ path: "shots/T-dashboard.png", fullPage: true });
-  await p.click("#kEffCard"); await sleep(250);
+  await p.click("#flow-analysis"); await sleep(250);
   log("chart bars:", await p.locator("#collectChart li").count(), "| first bar label:", await p.getAttribute("#collectChart li button", "aria-label"));
   await p.screenshot({ path: "shots/T-chart-sheet.png" });
   await p.keyboard.press("Escape"); await sleep(200);

@@ -24,7 +24,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
     window.__db.seed("receipts/a", { date: "2026-12-20", time: "08:20", category: "교통", purpose: "출퇴근", vendor: "Uber", cents: 1245, fileId: "f1", fileType: "application/pdf", fileHash: hash });
   }, hash);
   await sleep(600);
-  await p.locator('[data-tab="money"]').click(); await sleep(300);
+  await p.locator('[data-tab=\"act\"]').click().then(() => p.click('#viewMoney')); await sleep(300);
   check(await p.isVisible("#dropMoney"), "경비 탭에 놓기 영역이 보임(데스크톱)");
   await p.addScriptTag({ content: AXE });
   const v = await p.evaluate(async () => (await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map((v) => v.id));
@@ -53,7 +53,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   const m = await (await b.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true })).newPage();
   m.on("pageerror", (e) => errs.push(e.message));
   await m.goto(BASE); await m.waitForSelector("#tabs"); await m.evaluate(() => window.__db.seed("config/trip", { name: "x", people: 3, perPerson: 80 })); await sleep(400);
-  await m.locator('[data-tab="money"]').click(); await sleep(300);
+  await m.locator('[data-tab=\"act\"]').click().then(() => m.click('#viewMoney')); await sleep(300);
   check(!(await m.isVisible("#dropMoney")), "휴대폰에서는 놓기 영역 숨김");
   console.log("errors:", errs.length ? errs : "none");
   await b.close();

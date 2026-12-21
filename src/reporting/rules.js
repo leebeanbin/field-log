@@ -23,7 +23,7 @@
   }
 
   // One day's report in a fixed shape: hours → work done → issues (with follow-ups) → tomorrow → spend.
-  function dailyText(date, w, list, di, trip, cs, ch = []) {
+  function dailyText(date, w, list, di, trip, cs, ch = [], issuesAll = null) {
     const { free, trans } = sums(list);
     const L = [`[일일 보고] ${dayLabel(date)} · ${trip.name || "출장"} · ${trip.people}명`];
     if (w.type === "휴무") L.push("■ 근무: 휴무");
@@ -37,8 +37,9 @@
     }
     L.push("", `■ 이슈 ${di.length ? di.length + "건" : "없음"}`, ...di.flatMap((x) => issueLines(x, false)));
     if ((w.notes || []).length) L.push("", "■ 특이사항", ...w.notes.map((n) => {
-      const rel = n.refs.map((id) => list.find((r) => r.id === id)).filter(Boolean).map((r) => `${r.time ? r.time + " " : ""}${r.vendor} ${money(r.cents)}`);
-      return `- ${n.t ? n.t + " " : ""}${n.text}${rel.length ? ` (관련: ${rel.join(", ")})` : ""}`;
+      const rel = [...(n.issues || []).map((id) => (issuesAll || di).find((x) => x.id === id)).filter(Boolean).map((x) => `이슈 ${x.text || x.kind}`),
+        ...n.refs.map((id) => list.find((r) => r.id === id)).filter(Boolean).map((r) => `${r.time ? r.time + " " : ""}${r.vendor} ${money(r.cents)}`)];
+      return `- ${n.t ? n.t + " " : ""}${n.kind && n.kind !== "메모" ? `[${n.kind}] ` : ""}${n.text}${rel.length ? ` (관련: ${rel.join(", ")})` : ""}`;
     }));
     if (ch.length) L.push("", "■ 수집 범위 변경", ...changeOrder(ch).map((c) => `- ${changeTitle(c)} · ${c.from} ${c.status}${c.text ? ` · ${c.text}` : ""}`));
     if (plan.length) L.push("", "■ 내일 할 일", ...plan.map((x) => "- " + x));

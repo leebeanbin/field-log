@@ -504,23 +504,30 @@
   }
 
   // 특이사항 as a timeline row: what was out of the ordinary that day, and which receipts it explains.
-  function NoteRow({ n, receipts, onOpen }) {
+  function NoteRow({ n, receipts, issueMap, onOpen, withDate }) {
     const rel = n.refs.map((id) => receipts.find((r) => r.id === id)).filter(Boolean);
-    return html`<button type="button" onClick=${onOpen} aria-label=${`특이사항: ${n.text}. 눌러서 고치기`}
+    const iss = (n.issues || []).map((id) => issueMap?.get(id)).filter(Boolean);
+    const plain = typeof n.text === "string" ? n.text : n.plain; // search passes highlighted text plus the plain words
+    return html`<button type="button" onClick=${onOpen} aria-label=${`특이사항${n.kind && n.kind !== "메모" ? " · " + n.kind : ""}: ${plain}${iss.length ? `. 관련 이슈: ${iss.map((x) => x.text || x.kind).join(", ")}` : ""}. 눌러서 고치기`}
       className=${cn(ROW, "nrow ti relative !items-start before:absolute before:inset-y-2 before:left-1.5 before:w-1 before:rounded-full before:bg-warning")}>
-      <span className="w-11 shrink-0 pt-0.5 text-xs font-semibold tabular-nums text-muted-foreground">${n.t || "—"}</span>
+      <span className="w-11 shrink-0 pt-0.5 text-xs font-semibold tabular-nums text-muted-foreground">${withDate ? html`<span className="block">${short(n.date)}</span>` : ""}${n.t || "—"}</span>
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-warning/15 text-warning"><${Icon} n="pen" size=${17} /></span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-warning">특이사항</span>
+        <span className="block text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-warning">특이사항${n.kind && n.kind !== "메모" ? ` · ${n.kind}` : ""}</span>
         <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">${n.text}</span>
+        ${iss.length > 0 && html`<span className="mt-1 flex flex-wrap gap-1">${iss.map((x) => html`<span key=${x.id} className="inline-flex max-w-full items-center gap-1 rounded-md bg-secondary px-1.5 py-0.5 text-xs font-medium"><${Icon} n="flag" size=${12} sw=${2.4} className=${issueSpan(x).open ? "text-warning" : "text-success"} /><span className="truncate">${x.text || x.kind}</span></span>`)}</span>`}
         ${rel.length > 0 && html`<span className="block text-sm text-muted-foreground">관련: ${rel.map((r) => `${r.time ? r.time + " " : ""}${r.vendor} ${money(r.cents)}`).join(", ")}</span>`}
       </span>
     </button>`;
   }
 
   // 특이사항 남기기·고치기: a line of text, the time, and the receipts of that day it explains.
-  function NoteSheet({ date, i, refs, notes, receipts, onSave, onClose }) {
+  // issues: the ones a note of this day can be about (that day's, the ones still open then, and any it already names).
+  function NoteSheet({ date, i, refs, issueIds, notes, receipts, issues = [], onSave, onClose }) {
     const cur = i >= 0 ? notes[i] : null;
+    const [kind, setKind] = useState(cur?.kind || (issueIds?.length ? "조치" : "메모"));
+    const [iss, setIss] = useState(() => new Set(cur?.issues || issueIds || []));
+    const toggleIss = (id) => { const s2 = new Set(iss); s2.has(id) ? s2.delete(id) : s2.add(id); setIss(s2); };
     const [text, setText] = useState(cur?.text || "");
     const [t, setT] = useState(cur?.t || (date === todayStr() ? nowHM() : ""));
     const [sel, setSel] = useState(() => new Set(cur?.refs || refs || []));
@@ -528,7 +535,7 @@
     const toggle = (id) => { const s = new Set(sel); s.has(id) ? s.delete(id) : s.add(id); setSel(s); };
     const save = () => {
       if (!text.trim()) { setMsg(["무슨 일이 있었는지 한 줄 적어 주세요.", "err"]); document.getElementById("ntText")?.focus(); return; }
-      const n = { t, text: text.trim(), refs: [...sel] };
+      const n = { t, text: text.trim(), kind, refs: [...sel], issues: [...iss] };
       onSave(i >= 0 ? notes.map((x, j) => (j === i ? n : x)) : [...notes, n], i >= 0 ? "특이사항을 고쳤습니다" : "특이사항을 남겼습니다");
       onClose();
     };
@@ -542,6 +549,15 @@
         <${SheetSection} id="ntWhatT" title="무슨 일인가요">
           <${Textarea} id="ntText" autoFocus rows="2" maxLength="300" value=${text} aria-labelledby="ntWhatT" placeholder="예: 동료 지각으로 출근 Uber를 한 번 더 부름" onChange=${(e) => setText(e.target.value)} />
         <//>
+        <${SheetSection} id="ntKindT" title="종류" hint=${iss.size ? "(이슈에 대해)" : "(선택)"}>
+          <${Chips} id="ntKind" label="특이사항 종류" value=${kind} options=${NOTE_KINDS} onChange=${(v) => v && setKind(v)} />
+        <//>
+        ${issues.length > 0 && html`<${SheetSection} id="ntIssT" title="관련 이슈" hint="(이 일이 어느 이슈에 대한 것인지)">
+          <ul id="ntIssues" className="grid gap-2">${issues.map((x) => html`<li key=${x.id}><label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-input px-3.5 py-2.5">
+            <input type="checkbox" className="ntIss h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" data-id=${x.id} checked=${iss.has(x.id)} onChange=${() => toggleIss(x.id)} />
+            <${Icon} n="flag" size=${16} className=${issueSpan(x).open ? "text-warning" : "text-success"} />
+            <span className="min-w-0 flex-1 text-sm"><span className="font-semibold [overflow-wrap:anywhere]">${x.text || "(사진 이슈)"}</span><span className="text-muted-foreground"> · ${x.date !== date ? short(x.date) + " " : ""}${x.time || ""} · ${issueSpan(x).open ? "진행 중" : "해결"}</span></span></label></li>`)}</ul>
+        <//>`}
         <${SheetSection} id="ntWhenT" title="시각" hint="(선택)">
           <div className="max-w-[12rem]"><${TimeField} id="ntTime" label="특이사항 시각" value=${t} onChange=${setT} /></div>
         <//>

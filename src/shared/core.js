@@ -91,10 +91,12 @@
 
   const dateWords = (d) => { const p = parts(d); return `${d} ${p.m}/${p.dd} ${p.m}월${p.dd}일 ${p.wd}요일`; };
 
+  const prepHay = (text) => { const h = squash(text); return { h, c: chosung(h) }; };
   function makeMatcher(q) {
     const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (!terms.length) return null;
-    const test = (hay) => { const h = squash(hay), c = chosung(h); return terms.every((t) => (/^[ㄱ-ㅎ]+$/.test(t) ? c.includes(t) : h.includes(t))); };
+    // hay: text, or one prepared once by prepHay (the search index does this, so typing doesn't redo it per record).
+    const test = (hay) => { const h = typeof hay === "string" ? squash(hay) : hay.h, c = typeof hay === "string" ? chosung(h) : hay.c; return terms.every((t) => (/^[ㄱ-ㅎ]+$/.test(t) ? c.includes(t) : h.includes(t))); };
     test.terms = terms.filter((t) => !/^[ㄱ-ㅎ]+$/.test(t));
     return test;
   }

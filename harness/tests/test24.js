@@ -23,9 +23,9 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   const txt = (s) => p.locator(s).first().innerText().catch(() => "");
 
   // 1. 오늘 한눈에: 활동·경비·분석이 한 줄씩, 누르면 그 탭으로
-  check(/이슈 1건 · 모두 해결/.test(await txt("#flow-act")) && /영수증 2건 · \$35\.09/.test(await txt("#flow-money")) && /누적/.test(await txt("#flow-analysis")), "오늘 한눈에: 활동·경비·분석 상태");
+  check(/이슈 1건 · 모두 해결/.test(await txt("#flow-act")) && /영수증 2건 · 모두 \$35\.09/.test(await txt("#flow-money")) && /수집 3:30/.test(await txt("#flow-analysis")) && /0:40/.test(await txt("#flow-act")), "오늘 한눈에: 타임라인·경비·수집 줄마다 대표 숫자");
   await p.click("#flow-money"); await sleep(300);
-  check(await p.locator("#tab-money").count() === 1, "경비 줄 → 경비 탭");
+  check(await p.locator("#tab-money").count() === 1 && await p.getAttribute('[data-tab="act"]', "aria-current") === "page", "경비 줄 → 기록 탭의 경비 보기");
   await p.click('[data-tab="day"]'); await sleep(200);
 
   // 2. 특이사항: 두 번째 출근 Uber의 이유를 남기고 영수증에 연결
@@ -36,7 +36,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   const notes = (await store("days/2026-12-21")).notes;
   check(notes.length === 1 && JSON.stringify(notes[0].refs) === '["r2"]' && notes[0].t === "15:00", "특이사항 저장: 시각 15:00, 관련 영수증 r2");
   check(/특이사항 1건/.test(await txt("#flow-act")), "오늘 한눈에 활동 줄에 특이사항 1건");
-  await p.click('[data-tab="money"]'); await sleep(300);
+  await p.click('[data-tab="act"]').then(() => p.click('#viewMoney')); await sleep(300);
   check(/특이사항 1/.test(await txt("#rideToggle")), "접힌 실비 묶음 제목에 '특이사항 1'");
   await p.click("#rideToggle"); await sleep(200);
   check(/특이사항: 동료 지각/.test(await txt("#tab-money")), "펼치면 08:30 Uber에 특이사항 내용");
@@ -51,7 +51,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   await p.click("#chSave"); await sleep(500);
   const ch = await p.evaluate(() => [...window.__store.entries()].filter(([k]) => k.startsWith("changes/")).map(([, v]) => v));
   check(ch.length === 1 && ch[0].scenario === "박스" && ch[0].item === "영상" && ch[0].change === "제외" && ch[0].status === "요청" && ch[0].from === "고객", "범위 변경 저장: 박스 · 영상 제외 · 고객 요청");
-  await p.click('[data-tab="act"]'); await sleep(300);
+  await p.click('[data-tab="act"]').then(() => p.click('#viewTimeline')); await sleep(300);
   check(/수집 범위 변경 · 고객/.test(await txt("#timeline .crow")) && /박스 · 영상 제외/.test(await txt("#timeline .crow")), "활동 타임라인에 범위 변경(별도 모양)");
   check(await p.locator("#timeline .nrow").count() === 1, "활동 타임라인에 특이사항");
   await p.click('[data-tab="report"]'); await sleep(300);

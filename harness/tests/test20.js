@@ -34,7 +34,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   check(!("box" in r), "종이 영역 상자는 장부에 남기지 않음");
 
   // 2. 영수증 창: 스캔본 보기 + 원본 보기
-  await p.locator('[data-tab="money"]').click(); await sleep(300);
+  await p.locator('[data-tab=\"act\"]').click().then(() => p.click('#viewMoney')); await sleep(300);
   await p.locator("#queue button", { hasText: "수정" }).first().click();
   await p.waitForSelector("#fOrig", { timeout: 5000 }); await sleep(700); // 창이 다 열린 뒤(투명도 애니메이션 끝) 검사
   check((await p.getAttribute("#fOrig", "href")).includes(r.origId), "영수증 창에 '원본 보기' (원본 파일로)");

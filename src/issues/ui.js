@@ -18,6 +18,7 @@
           extra=${html`<span className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <${Badge} variant=${s.open ? "warning" : "success"}>${s.open ? "진행 중" : "해결"}<//>
               ${!s.open && x.blocking !== false && s.mins != null && s.mins <= 1 && html`<${Badge} variant="warning">${s.mins}분 · 시각 확인<//>`}
+              ${act?.notes && act.notes(x.id).length > 0 && html`<span className="inote inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold"><${Icon} n="pen" size=${12} sw=${2.4} />특이사항 ${act.notes(x.id).length}</span>`}
               ${last && html`<span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">→ ${last.time} ${last.text}${x.updates.length > 1 ? ` (후속 ${x.updates.length}건)` : ""}</span>`}
             </span>`}
           value=${x.fileId ? html`<img src=${blobUrl(x.fileId)} alt="현장 사진" loading="lazy" className="h-11 w-11 rounded-lg border object-cover" />` : null} />
@@ -29,6 +30,7 @@
   }
 
   function IssueSheet({ init, onClose, ctx }) {
+    const act = React.useContext(IssueCtx); // its 특이사항 (notes index) and how to add one
     const x = init.x || {};
     const editing = !!x.id;
     const [text, setText] = useState(x.text || "");
@@ -141,6 +143,14 @@
             </li>`)}
           </ol>`}
           <label htmlFor="isFollow" className="sr-only">진행 기록 추가</label><${Input} id="isFollow" value=${follow} maxLength="160" onChange=${(e) => setFollow(e.target.value)} placeholder="예: 14시 조립 완료, 오후부터 사용" />
+        <//>`}
+        ${editing && act?.notes && html`<${SheetSection} id="isNotesT" title=${`특이사항 ${act.notes(x.id).length}건`} hint="(원인·조치·영향을 따로 남기고 추적)">
+          ${act.notes(x.id).length > 0 && html`<ol id="isNotes" className="divide-y border-y">${act.notes(x.id).map((e) => html`<li key=${e.key}>
+            <button type="button" className="flex min-h-11 w-full items-start gap-3 py-2 text-left text-sm hover:bg-accent/60" onClick=${() => { onClose(); act.openNoteAt(e); }}>
+              <span className="w-12 shrink-0 font-semibold leading-tight tabular-nums text-muted-foreground"><span className="block">${Number(e.date.slice(5, 7))}/${Number(e.date.slice(8))}</span>${e.t}</span>
+              <span className="min-w-0 flex-1"><span className="mr-1.5 rounded bg-secondary px-1.5 py-0.5 text-xs font-bold">${e.kind}</span><span className="[overflow-wrap:anywhere]">${e.text}</span></span>
+            </button></li>`)}</ol>`}
+          <${Button} id="isNoteAdd" variant="secondary" className="justify-self-start rounded-full" onClick=${() => { onClose(); act.addNote(x); }}><${Icon} n="pen" size=${16} />이 이슈에 특이사항 남기기<//>
         <//>`}
         ${(ctx.hasAssets || preview) && html`<${SheetSection} id="isPhotoT" title="사진" hint="(선택)">
           <div className="flex items-center gap-3">

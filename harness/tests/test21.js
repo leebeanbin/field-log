@@ -44,7 +44,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
 
   // 2. 영수증 창: 메일 원본 보기, 고쳐 저장해도 메일 연결이 남음
   await p.evaluate(() => window.__store.get("receipts/r1")); // noop
-  await p.locator('[data-tab="money"]').click(); await sleep(300);
+  await p.locator('[data-tab=\"act\"]').click().then(() => p.click('#viewMoney')); await sleep(300);
   await p.evaluate((d) => { document.querySelector(`#prevDay`)?.click(); }, null); await sleep(300);
   // open r1 through search for reliability
   await p.click("#searchBtn"); await p.fill("#searchQ", "Uber 12.45"); await sleep(300);

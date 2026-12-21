@@ -236,44 +236,19 @@
   }
 
   // Swipeable stat cards; each opens where that number comes from.
-  function StatCards({ s, free, lim, weekTotal, std, onCollect, onChart, onIssues, onMoney, onWork, onInterim }) {
-    const card = "flex h-full w-full flex-col items-start rounded-2xl bg-card p-3.5 text-left transition-colors hover:bg-accent";
-    const effTone = s.eff == null ? "text-muted-foreground" : s.eff >= 0.7 ? "text-success" : s.eff >= 0.4 ? "text-warning" : "text-destructive";
-    const Item = ({ id, label, value, valueId, tone, sub, onClick, aria, bar }) => html`<li className="min-w-0">
-      <button id=${id} type="button" onClick=${onClick} aria-label=${aria} className=${card}>
-        <span className="text-xs font-semibold text-muted-foreground">${label}</span>
-        <span id=${valueId} className=${cn("mt-1.5 text-2xl font-bold leading-none tabular-nums", tone)}>${value}</span>
-        ${bar != null && html`<span aria-hidden="true" className="mt-2 h-1 w-full overflow-hidden rounded-full bg-secondary"><span className=${cn("block h-full rounded-full", bar.tone)} style=${{ width: Math.min(100, bar.v * 100) + "%" }} /></span>`}
-        <span className="mt-1.5 text-xs text-muted-foreground">${sub}</span>
-      </button></li>`;
-    return html`
-      <section aria-labelledby="statsT" className="grid gap-2">
-        <h2 id="statsT" className="sr-only">오늘 숫자</h2>
-        <ul className="grid grid-cols-2 gap-2">
-          <${Item} id="kCollect" label="수집" valueId="kCollectV" value=${s.collect != null ? hmShort(s.collect) : "–:––"} tone=${s.collect == null && "text-muted-foreground"}
-            sub=${s.rate != null ? `시간당 ${perHr(s.rate)}` : s.asOf ? `${s.asOf} 확인` : ""} onClick=${onCollect} aria=${`수집 ${s.collect != null ? hm(s.collect) : "입력 안 함"}. 눌러서 입력`} />
-          <${Item} id="kEffCard" label="효율" valueId="kEff" value=${pctStr(s.eff)} tone=${effTone} bar=${{ v: s.eff || 0, tone: s.eff >= 0.7 ? "bg-success" : s.eff >= 0.4 ? "bg-warning" : "bg-destructive" }}
-            sub=${s.asOf ? `${s.asOf} 기준` : ""} onClick=${onChart} aria=${`효율 ${pctStr(s.eff)}. 일자별 그래프 보기`} />
-          <${Item} id="kIssueCard" label="이슈 시간" valueId="kIssue" value=${hmShort(s.issue)} tone=${s.issue ? "text-warning" : "text-muted-foreground"}
-            sub=${s.work ? `근무의 ${Math.round((s.issue / s.work) * 100)}%` : "근무 기록 없음"} onClick=${onIssues} aria=${`이슈로 멈춘 시간 ${hm(s.issue)}. 활동 보기`} />
-          <${Item} id="kMoney" label="한도 경비" value=${money(free)} tone=${lim && free > lim ? "text-destructive" : ""} bar=${lim ? { v: free / lim, tone: free > lim ? "bg-destructive stripes" : free >= lim * 0.8 ? "bg-warning" : "bg-success" } : null}
-            sub=${lim ? `/ ${money(lim)}` : "한도 없음"} onClick=${onMoney} aria=${`한도 경비 ${money(free)}${lim ? `, 팀 한도 ${money(lim)}` : ""}. 경비 보기`} />
-        </ul>
-        ${(() => {
-          // Everything that makes today's numbers less than exact, each with the place to fix it.
-          const W = [
-            s.noEnd && ["kWarnEnd", `퇴근 기록 없음${s.asOf ? ` · ${s.asOf}까지로 계산` : ""}`, "퇴근 넣기", onWork],
-            s.breakGuess && ["kWarnBreak", "휴게 시각 없음 · 이슈와 겹치면 두 번 빠짐", "휴게 넣기", onWork],
-            s.breakLive && ["kWarnBreakLive", "휴게 기록 없음 · 효율에 미반영", "휴게 넣기", onWork],
-            s.tiny > 0 && ["kWarnIssues", `1분 이하 이슈 ${s.tiny}건`, "이슈 보기", onIssues],
-            s.untimed > 0 && ["kWarnUntimed", `시각 없는 이슈 ${s.untimed}건 · 효율에서 빠짐`, "이슈 보기", onIssues],
-            s.carried > 0 && ["kWarnCarried", `전날부터 진행 중 ${s.carried}건 · 끝나면 반영`, "이슈 보기", onIssues],
-          ].filter(Boolean);
-          return W.length > 0 && html`<div id="kWarn" role="note" className="grid rounded-xl bg-warning/15 px-3.5 py-1 text-sm">
-            ${W.map(([id, text, act, fn]) => html`<p key=${id} className="flex items-center justify-between gap-2"><span>${text}</span><button id=${id} type="button" className="min-h-11 shrink-0 font-semibold underline underline-offset-4" onClick=${fn}>${act}</button></p>`)}
-          </div>`;
-        })()}
-      </section>`;
+  // Everything that makes today's numbers less than exact, each with the place to fix it (under 오늘 한눈에).
+  function NumberWarn({ s, onWork, onIssues }) {
+    const W = [
+      s.noEnd && ["kWarnEnd", `퇴근 기록 없음${s.asOf ? ` · ${s.asOf}까지로 계산` : ""}`, "퇴근 넣기", onWork],
+      s.breakGuess && ["kWarnBreak", "휴게 시각 없음 · 이슈와 겹치면 두 번 빠짐", "휴게 넣기", onWork],
+      s.breakLive && ["kWarnBreakLive", "휴게 기록 없음 · 효율에 미반영", "휴게 넣기", onWork],
+      s.tiny > 0 && ["kWarnIssues", `1분 이하 이슈 ${s.tiny}건`, "이슈 보기", onIssues],
+      s.untimed > 0 && ["kWarnUntimed", `시각 없는 이슈 ${s.untimed}건 · 효율에서 빠짐`, "이슈 보기", onIssues],
+      s.carried > 0 && ["kWarnCarried", `전날부터 진행 중 ${s.carried}건 · 끝나면 반영`, "이슈 보기", onIssues],
+    ].filter(Boolean);
+    return W.length > 0 && html`<div id="kWarn" role="note" className="grid rounded-xl bg-warning/15 px-3.5 py-1 text-sm">
+      ${W.map(([id, text, act, fn]) => html`<p key=${id} className="flex items-center justify-between gap-2"><span>${text}</span><button id=${id} type="button" className="min-h-11 shrink-0 font-semibold underline underline-offset-4" onClick=${fn}>${act}</button></p>`)}
+    </div>`;
   }
 
   // Today: collection checks (solid) against the even path to today's target by the planned end (dotted),

@@ -137,11 +137,14 @@ flowchart LR
 
 - **수집 범위 변경(scope 도메인):** `changes/<id>` = { date, time?, scenario, item, change(추가·제외·단축·연장·변경), status(요청·수용·보류·거절), from, text }.
   - `scopeNow`는 시나리오별로 지금 걸려 있는 변경을 냅니다. 보류·거절은 범위를 바꾸지 않습니다.
+- **메시지 흐름(messaging 도메인):** 저장하는 것이 없습니다. `mailHealth(mailq 행, { 자동 여부, 읽기 가능, 이 기기의 마지막 확인 })`가 생산·큐·소비 단계의 상태(정상·주의·오류)를 내고, `msgStage`가 메시지 하나의 자리(대기·멈춤·반영·실패·되돌림)를 냅니다. 조치는 intake의 생산자(`submitMails`)와 소비자(`submitQueued`)를 다시 부릅니다.
   - `changeOrder`가 매기는 번호를 그래프, 이력, 타임라인이 같이 씁니다.
   - 이슈가 아니라서 issueMinutes·효율과 무관합니다.
 - **특이사항:** 그날 문서 `days/<날짜>.notes = [{ t, text, refs }]`.
   - `noteOf`가 영수증 id에서 특이사항을 찾아, 목록의 영수증에 `flag`를 붙입니다.
   - `dailyText`가 "■ 특이사항"과 "■ 수집 범위 변경"을 씁니다.
+  - v47: `kind`(메모·원인·조치·영향)와 `issues`(관련 이슈 id)를 더했습니다. `notesIndex(days)`가 이슈→특이사항·영수증→특이사항 색인을 만들고(날짜 문서가 바뀔 때만), 이슈 줄·이슈 창·검색이 이 색인을 씁니다.
+- **검색:** `prepHay`로 소문자·공백 제거·초성 글을 데이터가 바뀔 때 한 번 만들고, `makeMatcher`는 그 글에서만 찾습니다.
 - **분석 탭:** `AnalysisView`가 누적(`cumSeries`), 목표(`GoalBody`, 예전 목표 창), 일자별(`CollectChart`), 범위(`ScopePanel`), 이슈를 한 화면에 모읍니다.
 - **탭 흐름:** 오늘(상태·바로 기록·한눈에) → 활동(무슨 일: 이슈·범위 변경·특이사항·영수증 시간순, 업무 일지) → 경비(돈) → 분석(숫자) → 보고(글).
 

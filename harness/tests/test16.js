@@ -43,7 +43,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   check(/18:30/.test(await p.innerText("body")) && !/19:40 퇴근/.test(await p.innerText("body")), "퇴근은 18:30 출퇴근 Uber 기준");
 
   // 경비: 한도 경비는 식비만, 교통은 실비로 용도별
-  await p.click('[data-tab="money"]'); await sleep(300);
+  await p.click('[data-tab="act"]').then(() => p.click('#viewMoney')); await sleep(300);
   const trans = await p.innerText("#dTrans"), rides = await p.innerText("#dRides");
   console.log("   실비:", trans, "|", rides);
   check(trans === "$40.93", "교통 실비 14.75 + 12.88 + 11.00 = $40.93");

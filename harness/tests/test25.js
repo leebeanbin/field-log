@@ -1,0 +1,99 @@
+// 좌우로 넘기기(v47): 본문을 손가락이나 트랙패드 두 손가락으로 옆으로 밀면 오늘 → 기록·타임라인 → 기록·경비 → 분석 → 보고로 넘어가고, 제목·날짜 줄을 밀면
+// 날짜가 바뀐다. 끝 탭에서는 더 넘어가지 않고, 옆으로 스크롤되는 표 위에서는 표가 먼저 움직인다.
+const { chromium } = require("playwright-core");
+const { EXE, BASE } = require("../env");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (!ok) throw new Error("check failed: " + what); };
+(async () => {
+  const b = await chromium.launch({ executablePath: EXE });
+  const p = await (await b.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true })).newPage();
+  const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+  await p.clock.install({ time: new Date(2026, 11, 21, 15, 0, 0) });
+  await p.goto(BASE); await p.waitForSelector("#tabs");
+  await p.evaluate(() => {
+    const S = (k, v) => window.__db.seed(k, v);
+    S("config/trip", { name: "데모 출장", people: 3, perPerson: 80, goalHours: 80, goalDate: "2026-12-30" });
+    for (const d of ["2026-12-20", "2026-12-21"]) S("days/" + d, { start: "08:00", end: d === "2026-12-21" ? "" : "18:00", collect: 300 });
+    S("receipts/r1", { date: "2026-12-21", time: "08:16", category: "교통", vendor: "Uber", cents: 1537, purpose: "출퇴근" });
+    S("issues/i1", { date: "2026-12-21", time: "10:00", endDate: "2026-12-21", endTime: "10:40", kind: "자재·장비", text: "장비 점검", updates: [] });
+  });
+  await sleep(600);
+  // The page: the bottom tab, and for 기록 which view (act = 타임라인, money = 경비).
+  const cur = async () => { const t = await p.getAttribute('[data-tab][aria-current="page"]', "data-tab"); return t === "act" && (await p.getAttribute("#viewMoney", "aria-pressed")) === "true" ? "money" : t; };
+  const sel = () => p.getAttribute('.dchip[aria-pressed="true"]', "data-date");
+  const touch = (sel, dx, steps = 6) => p.evaluate(([sel, dx, steps]) => {
+    const el = document.querySelector(sel);
+    const mk = (x) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 420 });
+    el.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [mk(200)], changedTouches: [mk(200)] }));
+    for (let i = 1; i <= steps; i++) el.dispatchEvent(new TouchEvent("touchmove", { bubbles: true, touches: [mk(200 + dx * i / steps)], changedTouches: [mk(200 + dx * i / steps)] }));
+    el.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [], changedTouches: [mk(200 + dx)] }));
+  }, [sel, dx, steps]);
+  // A two-finger trackpad swipe: a run of wheel events with deltaX, then momentum that must not turn a second tab.
+  const pad = async (dx, n = 12) => { await p.mouse.move(200, 500); for (let i = 0; i < n; i++) { await p.mouse.wheel(dx, 0); await sleep(16); } await sleep(300); };
+
+  check(await cur() === "day", "처음은 오늘 탭");
+  // 손가락: 왼쪽으로 밀면 다음 탭, 따라오는 동안 화면이 움직인다
+  await p.evaluate(() => {
+    const el = document.querySelector("#tab-day"), mk = (x) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 420 });
+    el.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [mk(300)], changedTouches: [mk(300)] }));
+    el.dispatchEvent(new TouchEvent("touchmove", { bubbles: true, touches: [mk(240)], changedTouches: [mk(240)] }));
+    el.dispatchEvent(new TouchEvent("touchmove", { bubbles: true, touches: [mk(200)], changedTouches: [mk(200)] }));
+  });
+  check(/translateX\(-100px\)/.test(await p.evaluate(() => document.querySelector("#pager").style.transform)), "미는 동안 화면이 손가락을 따라옴");
+  await p.evaluate(() => { const el = document.querySelector("#tab-day"), t = new Touch({ identifier: 1, target: el, clientX: 200, clientY: 420 }); el.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [], changedTouches: [t] })); });
+  await sleep(400);
+  check(await cur() === "act" && await p.locator("#tab-act").count() === 1, "왼쪽으로 밀기 → 기록 탭(타임라인)");
+  check(await sel() === "2026-12-21", "본문을 밀어도 날짜는 그대로");
+  check(await p.locator("#dayStrip").count() === 1 && /근무 08:00~지금/.test(await p.getAttribute("#dayStrip", "aria-label")), "타임라인 위 하루 막대(근무·휴게·이슈·영수증·지금)");
+  check(/오전 8시/.test(await p.locator("#timeline").innerText()) && /오전 10시/.test(await p.locator("#timeline").innerText()), "타임라인은 시간대별 묶음");
+  await touch("#tab-act", 160); await sleep(400);
+  check(await cur() === "day", "오른쪽으로 밀기 → 오늘 탭");
+  await touch("#tab-day", 160); await sleep(400);
+  check(await cur() === "day", "첫 탭에서 더 오른쪽으로는 안 넘어감");
+  check(await p.evaluate(() => document.querySelector("#pager").style.transform === ""), "끝에서 놓으면 제자리로");
+  await touch("#tab-day", 30); await sleep(300);
+  check(await cur() === "day", "짧게 밀면 그대로");
+
+  // 트랙패드: 한 번 쓸면 한 탭(관성으로 두 탭 넘어가지 않음)
+  await pad(30); check(await cur() === "act", "트랙패드 왼쪽 쓸기 → 기록·타임라인");
+  await pad(30); check(await cur() === "money" && await p.locator("#tab-money").count() === 1, "다시 쓸기 → 기록·경비");
+  await pad(30); check(await cur() === "analysis", "다시 쓸기 → 분석");
+  await pad(-30); check(await cur() === "money", "반대로 쓸기 → 기록·경비");
+  await pad(4, 3); check(await cur() === "money", "살짝 쓸면 그대로");
+  for (let i = 0; i < 4; i++) await pad(30);
+  check(await cur() === "report", "끝(보고)에서 멈춤");
+  check(await p.evaluate(() => getComputedStyle(document.querySelector("#tabMark")).transform.includes("matrix")), "탭 표시 막대가 현재 탭으로 이동");
+  check(await p.locator("#tabs [data-tab]").count() === 4, "하단 탭 4개: 오늘·기록·분석·보고");
+  // 탭을 눌러도 같은 방향으로 미끄러져 들어옴
+  await p.click('[data-tab="analysis"]'); await sleep(20);
+  check(/transform/.test(await p.evaluate(() => document.querySelector("#pager").style.transition)), "탭을 눌러도 미끄러져 들어옴");
+  await sleep(400);
+  // 검색 단축키
+  await p.keyboard.press("Meta+k"); await sleep(300);
+  check(await p.locator("#searchSheet, [role=dialog]").count() > 0, "⌘K → 검색 창");
+  await p.keyboard.press("Escape"); await sleep(300);
+  await p.keyboard.press("Control+k"); await sleep(300);
+  check(await p.locator("[role=dialog]").count() > 0, "Ctrl+K → 검색 창");
+  await p.keyboard.press("Escape"); await sleep(300);
+  await p.keyboard.press("/"); await sleep(300);
+  check(await p.locator("[role=dialog]").count() > 0, "/ → 검색 창");
+  await p.keyboard.press("Escape"); await sleep(300);
+  await p.click('[data-tab="day"]'); await sleep(300);
+  // 세로 스크롤은 그대로
+  await p.mouse.move(200, 500); await p.mouse.wheel(0, 400); await sleep(300);
+  check(await cur() === "day", "세로 스크롤로는 탭이 안 바뀜");
+
+  // 제목·날짜 줄을 밀면 날짜
+  await touch("header h1", 160); await sleep(300);
+  check(await sel() === "2026-12-20" && await cur() === "day", "제목 줄 오른쪽으로 밀기 → 전날, 탭은 그대로");
+
+  // 대화상자 안에서는 넘기지 않음
+  await p.click("#addBtn"); await sleep(250);
+  await pad(30); check(await cur() === "day", "대화상자가 열려 있으면 트랙패드로 안 넘어감");
+  await p.keyboard.press("Escape"); await sleep(250);
+
+  const over = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+  check(!over, "가로 넘침 없음");
+  console.log("errors:", errs.length ? errs : "none");
+  await b.close();
+})().catch((e) => { console.error("CRASH", e.message.slice(0, 400)); process.exit(1); });

@@ -56,7 +56,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.fill("#fVendor", "APA Hotel"); await p.fill("#fAmount", "12000"); await p.click("#fSubmit"); await sleep(300);
   log("toast:", await txt("#toast"));
   log("stored under trip:", await p.evaluate((t) => [...window.__store.keys()].filter((k) => k.startsWith("trips/" + t + "/")).join(","), tid));
-  await p.locator('[data-tab="money"]').click(); await sleep(200);
+  await p.locator('[data-tab=\"act\"]').click().then(() => p.click('#viewMoney')); await sleep(200);
   log("money card:", await txt("#tab-money"));
   await p.click("#addBtn"); await sleep(200); await p.click("#issueBtn"); await sleep(200); log("issue kinds:", await txt("#isKinds")); await p.keyboard.press("Escape"); await sleep(150);
   await p.locator('[data-tab="report"]').click(); await sleep(200);
@@ -71,7 +71,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   log("back to main header:", await txt("header"));
   await p.evaluate((v) => document.querySelector(`#rSec button[data-v="${v}"]`)?.click(), "수집"); await sleep(200);
     log("main receipts count in report:", await txt("#autoCard"));
-  for (const tab of ["day", "money", "report"]) {
+  for (const tab of ["day", "act", "report"]) {
     await p.locator(`[data-tab="${tab}"]`).click(); await sleep(150);
     await p.setViewportSize({ width: 360, height: 760 });
     log(`overflow 360 ${tab}:`, await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth));

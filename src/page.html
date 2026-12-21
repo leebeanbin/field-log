@@ -30,7 +30,7 @@
           accent: { DEFAULT: c("accent"), foreground: c("accent-foreground") },
           card: { DEFAULT: c("card"), foreground: c("card-foreground") },
           destructive: c("destructive"), success: c("success"), warning: c("warning"),
-          brand: c("brand"), food: c("food"), ride: c("ride"),
+          brand: c("brand"), food: c("food"), ride: c("ride"), scope: c("scope"),
         },
         fontSize: {
           xs: ["0.8125rem", "1.15rem"], sm: ["0.9375rem", "1.4rem"], base: ["1.0625rem", "1.6rem"],
@@ -123,6 +123,9 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
 .skip:focus { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); z-index: 100;
   background: hsl(var(--foreground)); color: hsl(var(--background)); padding: .75rem 1rem; border-radius: 8px; font-weight: 600; }
 
+html, body { overscroll-behavior-x: none; } /* the app's own left/right swipe, not the browser's back/forward */
+.pager { touch-action: pan-y pinch-zoom; }
+#main { overflow-x: clip; } /* a tab sliding in must not widen the page (phones would zoom out and everything shifts) */ /* no will-change: a transform would trap fixed sheets inside */
 .no-bar { scrollbar-width: none; } .no-bar::-webkit-scrollbar { display: none; }
 .stripes { background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,.3) 0 6px, transparent 6px 12px); }
 /* Ledger rule under the header: a dashed tear line like the top of a receipt roll. */
@@ -137,6 +140,18 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
 .toast { animation: toast-in .18s ease; }
 .scrim { animation: fade-in .15s ease; }
 .flash { animation: flash 2.4s ease; }
+/* Motion (all of it off under 움직임 줄이기 / prefers-reduced-motion below): rows rise in, day-strip bars grow from
+   the left, a new day or view fades in, folds open softly, pressed controls give a little. */
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes grow { from { transform: scaleX(0); } }
+.tl-in { animation: rise .28s cubic-bezier(.2,.8,.2,1) both; }
+.tl-group:nth-child(2) .tl-in { animation-delay: .03s; } .tl-group:nth-child(3) .tl-in { animation-delay: .06s; } .tl-group:nth-child(n+4) .tl-in { animation-delay: .09s; }
+.tl-bar { transform-origin: left; animation: grow .5s cubic-bezier(.2,.8,.2,1) both; }
+.day-in { animation: fade-in .22s ease both; }
+.fold-body { animation: rise .22s ease both; }
+button:not(:disabled):active, label:active { transition: transform .08s; }
+#tabs button, #recView button { transition: color .2s, background-color .2s, font-weight .2s; }
+#tabMark { transition: transform .32s cubic-bezier(.2,.8,.2,1); }
 .spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pulse-ring { 50% { box-shadow: 0 0 0 5px hsl(var(--destructive) / .25); } }
 .mic-on { animation: pulse-ring 1.4s ease infinite; }

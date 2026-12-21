@@ -30,9 +30,28 @@
 
   // 특이사항: notes on the day that explain something out of the ordinary (an extra ride, a late start), each with the
   // receipts it explains. Kept in the day's doc: days/<date>.notes = [{ t, text, refs: [receipt id] }].
-  const normNotes = (a) => (Array.isArray(a) ? a.filter((n) => n && String(n.text || "").trim()).map((n) => ({ t: /^\d{2}:\d{2}$/.test(String(n.t || "")) ? n.t : "", text: String(n.text).trim().slice(0, 300), refs: Array.isArray(n.refs) ? n.refs.map(String).slice(0, 10) : [] })).slice(0, 30) : []);
+  // 특이사항 = { t, text, kind, refs: [receipt id], issues: [issue id] } in days/<date>.notes. kind says what the note is
+  // to its issue — 원인 · 조치 · 영향 — or just 메모. An issue's notes can sit on any day (the issue may run for days).
+  const NOTE_KINDS = ["메모", "원인", "조치", "영향"];
+  const ids = (v) => (Array.isArray(v) ? [...new Set(v.map(String).filter(Boolean))].slice(0, 10) : []);
+  const normNotes = (a) => (Array.isArray(a) ? a.filter((n) => n && String(n.text || "").trim()).map((n) => ({ t: /^\d{2}:\d{2}$/.test(String(n.t || "")) ? n.t : "", text: String(n.text).trim().slice(0, 300),
+    kind: NOTE_KINDS.includes(n.kind) ? n.kind : "메모", refs: ids(n.refs), issues: ids(n.issues) })).slice(0, 30) : []);
   // receipt id → the 특이사항 that explains it
   const noteOf = (notes) => new Map(notes.flatMap((n) => n.refs.map((id) => [id, n.text])));
+  // Every note of the trip once, with where it lives (date, i) and both directions of its links, so an issue finds its
+  // notes and the search finds a note by what it is linked to without scanning the days again on each keystroke.
+  function notesIndex(days) {
+    const all = [], byIssue = new Map(), byReceipt = new Map();
+    for (const [date, d] of days) normNotes(d?.notes).forEach((n, i) => {
+      const e = { ...n, date, i, key: `${date}#${i}` };
+      all.push(e);
+      for (const id of n.issues) (byIssue.get(id) || byIssue.set(id, []).get(id)).push(e);
+      for (const id of n.refs) (byReceipt.get(id) || byReceipt.set(id, []).get(id)).push(e);
+    });
+    const order = (a, b) => (a.date + a.t).localeCompare(b.date + b.t);
+    all.sort(order); for (const l of byIssue.values()) l.sort(order);
+    return { all, byIssue, byReceipt };
+  }
 
   // The breaks to save for a clock action. Only recorded breaks are stored; ending a planned break early records it
   // from its start to now (which then replaces the plan's window for the day).
@@ -83,7 +102,7 @@
     }
     const state = type === "휴무" ? "휴무" : s == null ? "before" : e != null ? "done" : onBreak ? "break" : "working";
     return { type, start, end, startAuto: !hs && !!start, endAuto: !he && !!end, canReset, overnight, worked, over, std,
-      breaks, recBreaks, breakPlan: plan, planned, onBreak, breakRec, breakUsed, breakDefault, state, log: d.log || "", plan: d.plan || "", notes: d.notes || [] };
+      breaks, recBreaks, breakPlan: plan, planned, onBreak, breakRec, breakUsed, breakDefault, state, log: d.log || "", plan: d.plan || "", notes: normNotes(d.notes) };
   }
 
   // Toast text for an attendance change.

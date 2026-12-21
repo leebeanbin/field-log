@@ -40,7 +40,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   log("saved:", JSON.stringify(cvs[1]), "| toast:", await txt("#toast"), "| lastPayer:", await p.evaluate(() => localStorage.getItem("payer")));
 
   // delete + undo
-  await p.locator('[data-tab="money"]').click(); await sleep(200);
+  await p.locator('[data-tab=\"act\"]').click().then(() => p.click('#viewMoney')); await sleep(200);
   await p.locator(".row", { hasText: "CVS" }).click(); await sleep(200);
   log("vendor datalist:", await p.evaluate(() => [...document.querySelectorAll("#vendorList option")].map((o) => o.value).join(",")));
   await p.click("#fDelete"); await sleep(250);
@@ -48,9 +48,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.click("#toastUndo"); await sleep(250);
   log("after undo exists:", await p.evaluate((id) => window.__store.has(id) && window.__store.get(id).payer, cvs[0]), "| row back:", await p.locator(".row", { hasText: "CVS" }).count());
 
-  // swipe right → previous day
+  // swipe right on the header → previous day (on the body it turns tabs; test25)
   const swipe = async (dx) => p.evaluate((dx) => {
-    const el = document.querySelector("#tab-money") || document.querySelector("#tab-day");
+    const el = document.querySelector("header h1");
     const mk = (x) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 400 });
     el.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [mk(200)], changedTouches: [mk(200)] }));
     el.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [], changedTouches: [mk(200 + dx)] }));
@@ -100,7 +100,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.screenshot({ path: "shots/G-report.png", fullPage: true });
 
   // widths / dark
-  for (const tab of ["day", "money", "report"]) {
+  for (const tab of ["day", "act", "report"]) {
     await p.locator(`[data-tab="${tab}"]`).click(); await sleep(150);
     await p.setViewportSize({ width: 360, height: 760 });
     log(`overflow 360 ${tab}:`, await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth));
