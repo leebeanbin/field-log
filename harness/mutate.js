@@ -38,7 +38,7 @@ const M = [
   ["목표", "남은 휴게를 남은 근무에서 안 뺌", "const workLeft = Math.max(0, span - breakLeft)", "const workLeft = Math.max(0, span)"],
   ["목표", "지금 속도를 평소 속도로", "const cur = todayRate ?? rate;", "const cur = rate;"],
   ["목표", "마감일 끝 시각 무시", "if (d !== trip.goalDate || endT == null) return std;", "return std;"],
-  ["교통", "식사 이동도 퇴근으로 잡음", "[\"\", \"출퇴근\"].includes(ridePurpose(r, d.breaks))", "true"],
+  ["교통", "식사 이동도 퇴근으로 잡음", "[\"\", \"출퇴근\"].includes(ridePurpose(r, [...(d.breaks || []), ...plan]))", "true"],
   ["교통", "메모 출근/퇴근을 출퇴근으로 안 봄", ": /출근|퇴근/.test(r.note || \"\") ? \"출퇴근\" : \"\");", ": \"\");"],
   ["경비", "시각이 달라도 같은 업체면 중복", "(x.time && r.time ? x.time === r.time : x.vendor.toLowerCase() === r.vendor.toLowerCase())", "(x.time === r.time || x.vendor.toLowerCase() === r.vendor.toLowerCase())"],
   ["교통", "휴게 중 Uber를 식사 이동으로 안 봄", "(r.category === \"교통\" && inBreak(r.time, breaks) ? \"식사 이동\" : \"\")", "\"\""],
@@ -53,6 +53,11 @@ const M = [
   ["파일", "원본이 Mac에 있어도 스캔본을 원본으로 내보냄", "r.origId || (r.origArchived ? \"\" : r.fileId || \"\")", "r.origId || r.fileId || \"\""],
   ["파일", "보관 코드가 순서에 따라 달라짐", ".map((r) => `${r.id}:${r.sha256}`).sort().join", ".map((r) => `${r.id}:${r.sha256}`).join"],
   ["파일", "원본을 비운 영수증의 CSV 경로가 사라짐", "r.fileId || r.origArchived ? receiptPath(r) : \"\"", "r.fileId ? receiptPath(r) : \"\""],
+  ["휴게 예약", "기록한 휴게가 예약을 대신하지 못함", "if (ps >= E || rec.some(([a, b]) => a < pe && b > ps)) continue;", "if (ps >= E) continue;"],
+  ["휴게 예약", "아직 오지 않은 예약도 휴게로 셈", "if (ps >= E || rec.some", "if (rec.some"],
+  ["휴게 예약", "이날만 예약이 무시됨", "if (Array.isArray(d?.breakPlan)) return d.breakPlan;", ""],
+  ["휴게 예약", "바꾼 예약이 지난 날에도 적용", "if (p.from <= date) list = p.list;", "list = p.list;"],
+  ["휴게 예약", "예약 휴게를 일찍 끝내도 기록 안 됨", "if (w.onBreak?.plan) return [...rec, { s: w.onBreak.s, e: n }];", ""],
   ["표시", "시간당 분 환산 빠짐", "`${Math.round(r * 60)}분`", "`${Math.round(r)}분`"],
 ];
 

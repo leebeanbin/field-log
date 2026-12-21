@@ -854,12 +854,50 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   // A day's attendance. Times come from what was typed, else (근무 days, auto on) from the day's transport receipts.
   // Breaks: recorded ones are subtracted; with none recorded, the trip's default break is subtracted from a finished day.
   // state: 휴무 · before (no start) · working · break (an open break) · done (has an end)
-  function workOf(list, d, trip) {
+  // 휴게 예약 for a day: the day's own (오늘만) or else the trip's plan in force that day. A change to the trip's plan
+  // starts on a day and the earlier entries stay, so days before it keep the breaks they had.
+  function planFor(date, trip, d) {
+    if (Array.isArray(d?.breakPlan)) return d.breakPlan;
+    let list = [];
+    for (const p of trip?.breakPlans || []) if (p.from <= date) list = p.list;
+    return list;
+  }
+  // The planned breaks a shift takes: windows that begin after 출근 and before 퇴근 (today: before now), cut at 퇴근.
+  // A recorded break that overlaps a window replaces it (what was recorded wins). Now inside a window → an open break.
+  function plannedBreaks(plan, { start, end, recorded = [], live = false, now = 0 }) {
+    const s = toMin(start); if (s == null) return [];
+    const fix = (m) => (m < s ? m + 1440 : m);
+    const E = end ? fix(toMin(end)) : live ? fix(now) : Infinity;
+    const rec = recorded.map((b) => [fix(toMin(b.s)), b.e ? fix(toMin(b.e)) : Infinity]);
+    const out = [];
+    for (const p of plan) {
+      const ps = fix(toMin(p.s)); let pe = fix(toMin(p.e)); if (pe <= ps) pe += 1440;
+      if (ps >= E || rec.some(([a, b]) => a < pe && b > ps)) continue;
+      out.push({ s: p.s, e: pe <= E ? p.e : end ? hhmmOf(E) : "", plan: true });
+    }
+    return out;
+  }
+
+  // The breaks to save for a clock action. Only recorded breaks are stored; ending a planned break early records it
+  // from its start to now (which then replaces the plan's window for the day).
+  function breaksAfter(w, k, n) {
+    const rec = w.recBreaks.map((b) => ({ s: b.s, e: b.e || "" }));
+    if (k === "breakStart") return [...rec, { s: n, e: "" }];
+    if (w.onBreak?.plan) return [...rec, { s: w.onBreak.s, e: n }];
+    return rec.map((b) => (b.e ? b : { ...b, e: n }));
+  }
+  const planText = (list) => list.map((b) => `${b.s}–${b.e}`).join(" · ");
+  // The next planned break still ahead today (for "다음 휴게 12:00"), or null.
+  const nextPlanned = (w, nowM) => (w.breakPlan || []).find((b) => toMin(b.s) > nowM && !w.breaks.some((x) => x.s === b.s)) || null;
+
+  // date (optional): with it, the day's 휴게 예약 is applied.
+  function workOf(list, d, trip, date) {
     d = d || {};
     const type = d.type || "근무";
+    const plan = date ? planFor(date, trip, d) : [];
     // Only commute rides set the clock: a ride marked 출퇴근, or one with no purpose outside any break. While the day is
     // still today, only a ride marked 출퇴근 ends it, so a dinner ride never clocks you out mid-shift.
-    const rides = (list || []).filter((r) => r.category === "교통" && r.time && ["", "출퇴근"].includes(ridePurpose(r, d.breaks)));
+    const rides = (list || []).filter((r) => r.category === "교통" && r.time && ["", "출퇴근"].includes(ridePurpose(r, [...(d.breaks || []), ...plan])));
     const live = rides[0]?.date === todayStr();
     const sugStart = rides.find((r) => toMin(r.time) < 12 * 60)?.time || "";
     const sugEnd = [...rides].reverse().find((r) => toMin(r.time) >= 15 * 60 && (!live || purposeOf(r) === "출퇴근"))?.time || "";
@@ -874,7 +912,9 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     if (overnight) e += 24 * 60;
     // Break minutes, with times after midnight (before the start) moved to the next day.
     const after = (m) => (s != null && m < s ? m + 1440 : m);
-    const breaks = (d.breaks || []).slice().sort((a, b) => after(toMin(a.s)) - after(toMin(b.s)));
+    const recBreaks = d.breaks || [];
+    const planned = type === "휴무" ? [] : plannedBreaks(plan, { start, end, recorded: recBreaks, live: date === todayStr(), now: nowMin() });
+    const breaks = [...recBreaks, ...planned].sort((a, b) => after(toMin(a.s)) - after(toMin(b.s)));
     const onBreak = breaks.find((b) => !b.e) || null;
     const breakRec = breaks.filter((b) => b.e).reduce((a, b) => a + Math.max(0, after(toMin(b.e)) - after(toMin(b.s))), 0);
     const std = Math.round((Number(trip.stdHours) || 8) * 60);
@@ -887,7 +927,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     }
     const state = type === "휴무" ? "휴무" : s == null ? "before" : e != null ? "done" : onBreak ? "break" : "working";
     return { type, start, end, startAuto: !hs && !!start, endAuto: !he && !!end, canReset, overnight, worked, over, std,
-      breaks, onBreak, breakRec, breakUsed, breakDefault, state, log: d.log || "", plan: d.plan || "" };
+      breaks, recBreaks, breakPlan: plan, planned, onBreak, breakRec, breakUsed, breakDefault, state, log: d.log || "", plan: d.plan || "" };
   }
 
   // Toast text for an attendance change.
@@ -1054,7 +1094,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     };
     // Each day's share follows the hours it can collect: a normal day is the standard day; the last day ends at the
     // deadline time (from the usual start, minus the break when the day is long enough for one).
-    const starts = cRows.map((r) => toMin(workOf([], days.get(r.d), trip).start)).filter((x) => x != null).sort((a, b) => a - b);
+    const starts = cRows.map((r) => toMin(workOf([], days.get(r.d), trip, r.d).start)).filter((x) => x != null).sort((a, b) => a - b);
     const usualStart = starts.length ? starts[Math.floor(starts.length / 2)] : 9 * 60;
     const endT = toMin(trip.goalEndTime) ?? null;
     const capOf = (d) => {
@@ -1140,7 +1180,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     let autoReceipts = 0, nReceipts = 0, autoDays = 0, logLines = 0;
     for (const d of dates) {
       const list = rDays.get(d) || [], di = iDays.get(d) || [];
-      const w = workOf(list, days.get(d), trip);
+      const w = workOf(list, days.get(d), trip, d);
       const s = sums(list);
       if (!list.length && !days.has(d) && !di.length && w.worked == null) continue;
       rows.push({ d, w, s, di, list });
@@ -1840,6 +1880,10 @@ ${mail.body}` : ""}`;
 
   const strList = (a, max) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 20)))].slice(0, max) : []);
 
+  // 휴게 예약: [{ from: "YYYY-MM-DD", list: [{ s, e }] }] — each change starts on a day, oldest first.
+  const HM = /^\d{2}:\d{2}$/;
+  const normPlan = (l) => (Array.isArray(l) ? l.filter((b) => b && HM.test(b.s) && HM.test(b.e) && b.s !== b.e).map((b) => ({ s: b.s, e: b.e })).sort((a, b) => (a.s < b.s ? -1 : 1)).slice(0, 6) : []);
+  const normPlans = (a) => (Array.isArray(a) ? a.filter((p) => p && /^\d{4}-\d{2}-\d{2}$/.test(p.from)).map((p) => ({ from: p.from, list: normPlan(p.list) })).sort((a, b) => (a.from < b.from ? -1 : 1)).slice(-30) : []);
   function normTrip(d) {
     const kinds = strList(d.issueKinds, 12);
     return {
@@ -1852,6 +1896,7 @@ ${mail.body}` : ""}`;
       goalPrior: Number(d.goalPrior) > 0 ? Math.round(Number(d.goalPrior)) : 0, goalPriorNote: String(d.goalPriorNote || "").slice(0, 40),
       goalOff: Array.isArray(d.goalOff) ? [...new Set(d.goalOff.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x))))].sort().slice(0, 60) : [],
       goalEndTime: /^\d{2}:\d{2}$/.test(String(d.goalEndTime || "")) ? d.goalEndTime : "",
+      breakPlans: normPlans(d.breakPlans),
     };
   }
 
@@ -1859,7 +1904,7 @@ ${mail.body}` : ""}`;
   const tripDoc = (t) => ({ name: t.name, people: t.people, perPerson: t.perPerson, stdHours: t.stdHours, breakMin: t.breakMin, members: t.members,
     currency: t.currency, homeRate: t.homeRate, limitCats: t.limitCats, autoClock: t.autoClock, mailAuto: t.mailAuto === true, issueKinds: t.issueKinds, createdAt: t.createdAt || "",
     goalHours: t.goalHours || 0, goalDate: t.goalDate || "", goalWeekends: t.goalWeekends !== false,
-    goalPrior: t.goalPrior || 0, goalPriorNote: t.goalPriorNote || "", goalOff: t.goalOff || [], goalEndTime: t.goalEndTime || "" });
+    goalPrior: t.goalPrior || 0, goalPriorNote: t.goalPriorNote || "", goalOff: t.goalOff || [], goalEndTime: t.goalEndTime || "", breakPlans: normPlans(t.breakPlans) });
 
   // ━━━━━━━━━━ src/issues/ui.js ━━━━━━━━━━
   // An issue as a list row: what happened, kind, from–to (or 진행 중), latest follow-up.
@@ -2406,7 +2451,61 @@ ${mail.body}` : ""}`;
   }
 
   // Full attendance detail. In the 근무 기록 sheet (inSheet) the headline and clock buttons live on the home panel instead.
-  function WorkCard({ date, isToday, w, trip, week, onType, onPatch, onReset, onFocusLog, onDay, inSheet }) {
+  // 휴게 예약 표시: always on screen while a plan is set, and the way to change it.
+  function PlanChip({ w, onPlan, nowM, id = "planChip" }) {
+    const list = w.breakPlan || [];
+    if (w.state === "휴무" || !onPlan) return null;
+    const nx = nextPlanned(w, nowM);
+    const label = !list.length ? "휴게 예약 없음 · 걸기" : w.onBreak?.plan ? `예약 휴게 중 · ${w.onBreak.s}–${list.find((b) => b.s === w.onBreak.s)?.e || ""}` : `휴게 예약 ${planText(list)}${nx ? ` · 다음 ${nx.s}` : ""}`;
+    return html`<button id=${id} type="button" aria-haspopup="dialog" onClick=${onPlan} aria-label=${`${label}. 눌러서 바꾸기`}
+      className=${cn("inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border px-3 text-left text-sm", list.length ? "border-[hsl(var(--primary)/0.4)] bg-[hsl(var(--primary)/0.08)] font-medium" : "border-dashed text-muted-foreground")}>
+      <${Icon} n="clock" size=${15} className="shrink-0" /><span className="truncate">${label}</span><${Icon} n="chevron" size=${14} className="shrink-0 opacity-60" /></button>`;
+  }
+
+  // 휴게 예약 바꾸기: windows, and whether the change is for this day only or from this day on.
+  function PlanSheet({ date, w, own, onSave, onClose }) {
+    const [list, setList] = useState(() => (w.breakPlan || []).map((b) => ({ ...b })));
+    const [scope, setScope] = useState(own ? "today" : "keep");
+    const [msg, setMsg] = useState(["", ""]);
+    const [busy, setBusy] = useState(false);
+    const put = (i, k, v) => setList(list.map((b, j) => (j === i ? { ...b, [k]: v } : b)));
+    const go = async (l) => {
+      const sorted = l.slice().sort((a, b) => (a.s < b.s ? -1 : 1));
+      const bad = sorted.findIndex((b) => !b.s || !b.e || b.s === b.e);
+      if (bad >= 0) { setMsg(["예약마다 시작과 끝 시각을 넣어 주세요.", "err"]); return; }
+      if (sorted.some((b, i) => i && toMin(b.s) < toMin(sorted[i - 1].e))) { setMsg(["예약끼리 겹칩니다.", "err"]); return; }
+      setBusy(true);
+      try { await onSave(sorted, scope); onClose(); } catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || ""), "err"]); setBusy(false); }
+    };
+    const radio = (v, title, meta) => html`<label className="flex cursor-pointer items-start gap-3 rounded-xl border border-input p-3.5 has-[:checked]:border-[hsl(var(--primary))]">
+      <input type="radio" name="planScope" value=${v} checked=${scope === v} onChange=${() => setScope(v)} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+      <span className="text-sm"><span className="block font-medium">${title}</span><span className="text-muted-foreground">${meta}</span></span></label>`;
+    return ReactDOM.createPortal(html`
+      <${Sheet} id="planSheet" onClose=${onClose} title="휴게 예약" desc="예약한 시각이 되면 근무 중인 날은 휴게로 셉니다. 앱이 닫혀 있어도 같습니다. 직접 기록한 휴게가 겹치면 기록이 우선입니다."
+        footer=${html`<${SheetFoot} onCancel=${onClose}
+          danger=${(w.breakPlan || []).length > 0 && html`<${Button} id="planOff" variant="destructive-outline" size="lg" disabled=${busy} onClick=${() => go([])}>예약 끄기<//>`}
+          primary=${html`<${Button} id="planSave" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${() => go(list)}>저장<//>`} />`}>
+        <${SheetSection} id="planT" title="예약한 휴게">
+          ${list.length === 0 && html`<p className="text-sm text-muted-foreground">예약이 없습니다. 아래에서 추가하세요.</p>`}
+          ${list.map((b, i) => html`<div key=${i} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+            <${Field} label=${`${i + 1}. 시작`} htmlFor=${"plS" + i}><${TimeField} id=${"plS" + i} label=${`예약 ${i + 1} 시작`} value=${b.s} onChange=${(v) => put(i, "s", v)} presets=${BREAK_PRESETS} /><//>
+            <${Field} label="끝" htmlFor=${"plE" + i}><${TimeField} id=${"plE" + i} label=${`예약 ${i + 1} 끝`} value=${b.e} onChange=${(v) => put(i, "e", v)} presets=${BREAK_PRESETS} /><//>
+            <${Button} id=${"plDel" + i} variant="ghost" size="icon" className="h-11 w-11" aria-label=${`예약 ${i + 1} 지우기`} onClick=${() => setList(list.filter((_, j) => j !== i))}><${Icon} n="x" size=${18} /><//>
+          </div>`)}
+          <${Button} id="planAdd" variant="ghost" className="-ml-2 justify-self-start" disabled=${list.length >= 6}
+            onClick=${() => setList([...list, list.length ? { s: "19:00", e: "20:00" } : { s: "12:00", e: "13:00" }])}><${Icon} n="plus" size=${17} />휴게 예약 추가<//>
+        <//>
+        <${SheetSection} id="planScopeT" title="언제부터">
+          <div role="radiogroup" aria-labelledby="planScopeT" className="grid gap-2">
+            ${radio("keep", `${dayLabel(date)}부터 계속`, "앞으로 매일 이 예약을 씁니다. 지난 날의 근무 시간은 바뀌지 않습니다.")}
+            ${radio("today", `${dayLabel(date)}만`, "이날만 바꾸고, 다음 날부터는 원래 예약으로 돌아갑니다.")}
+          </div>
+        <//>
+        <${Msg} m=${msg} />
+      <//>`, document.body);
+  }
+
+  function WorkCard({ date, isToday, w, trip, week, onType, onPatch, onReset, onFocusLog, onDay, inSheet, onPlan }) {
     const [open, setOpen] = useOpen("work", false);
     const [pick, setPick] = useState(null);   // "start" | "end" while the time picker is open
     const [brk, setBrk] = useState(null);     // { i, s, e } while the break sheet is open (i = -1 for a new one)
@@ -2426,8 +2525,8 @@ ${mail.body}` : ""}`;
     const setBreaks = (list) => onPatch({ breaks: list.map((b) => ({ s: b.s, e: b.e || "" })) });
     const act = {
       start: () => onPatch({ start: hhmm }),
-      breakStart: () => setBreaks([...w.breaks, { s: hhmm, e: "" }]),
-      breakEnd: () => setBreaks(w.breaks.map((b) => (b === w.onBreak ? { ...b, e: hhmm } : b))),
+      breakStart: () => onPatch({ breaks: breaksAfter(w, "breakStart", hhmm) }),
+      breakEnd: () => onPatch({ breaks: breaksAfter(w, "breakEnd", hhmm) }),
       end: () => onPatch({ end: hhmm, ...(w.onBreak ? { breaks: w.breaks.map((b) => (b === w.onBreak ? { s: b.s, e: hhmm } : { s: b.s, e: b.e })) } : {}) }),
     };
 
@@ -2444,7 +2543,8 @@ ${mail.body}` : ""}`;
     else if (live) {
       big = html`<span id="wTimer">${hms(sofar, w.state === "break" ? 0 : nowS)}</span>`;
       const left = w.std - sofar;
-      sub = w.state === "break" ? `${w.onBreak.s}부터 휴게 ${hm(Math.max(0, (nowM - toMin(w.onBreak.s) + 1440) % 1440))}째 · 근무 시간은 멈춰 있습니다`
+      sub = w.state === "break" && w.onBreak.plan ? `예약 휴게 ${w.onBreak.s}부터 ${hm(Math.max(0, (nowM - toMin(w.onBreak.s) + 1440) % 1440))}째 · 예약 끝에 근무로 돌아갑니다`
+        : w.state === "break" ? `${w.onBreak.s}부터 휴게 ${hm(Math.max(0, (nowM - toMin(w.onBreak.s) + 1440) % 1440))}째 · 근무 시간은 멈춰 있습니다`
         : w.type !== "근무" ? `${w.start} 출근 · ${w.type}일`
         : left > 0 ? `${w.start} 출근 · 기준 ${hm(w.std)}까지 ${hm(left)} 남음` : `${w.start} 출근 · 연장 ${hm(-left)}째`;
     } else if (w.worked != null) {
@@ -2463,6 +2563,7 @@ ${mail.body}` : ""}`;
           <div className="grid gap-3 px-5 pb-4">
             <p className="text-sm"><span className="font-semibold">${STATE[w.state][0]}</span><span className="text-muted-foreground"> · ${big != null && typeof big === "string" ? big : sofar != null ? hm(sofar) : ""} ${sub ? "· " + sub : ""}</span></p>
             ${w.state !== "휴무" && w.start && html`<${DayBar} w=${w} nowM=${nowM} />`}
+            <div><${PlanChip} w=${w} onPlan=${onPlan} nowM=${nowM} id="planChipCard" /></div>
           </div>` : html`
         <div className="flex items-start justify-between gap-3 px-4 pb-1 pt-4">
           <div className="min-w-0">
@@ -2497,9 +2598,10 @@ ${mail.body}` : ""}`;
           <div className="flex items-baseline justify-between gap-2 border-t px-4 pb-1 pt-4"><h3 id="recT" className="text-base font-bold">기록</h3><span className="text-xs text-muted-foreground">눌러서 고치기</span></div>
           <ul id="records" aria-labelledby="recT" className="divide-y">
             ${recRow("inStart", "clock", "bg-secondary text-foreground", "출근", srcOf("start") || "눌러서 입력", w.start || "--:--", () => setPick("start"), `출근 ${w.start || "없음"}, ${srcOf("start") || "기록 없음"}. 눌러서 바꾸기`)}
-            ${w.breaks.map((b, i) => recRow("brk" + i, "pause", "bg-secondary text-foreground", "휴게",
+            ${w.breaks.map((b, i) => recRow("brk" + i, "pause", "bg-secondary text-foreground", b.plan ? "휴게 · 예약" : "휴게",
               b.e ? `${b.s}–${b.e} · ${hm(((toMin(b.e) - toMin(b.s)) + 1440) % 1440)}` : `${b.s}부터 쉬는 중`, b.e ? hm(((toMin(b.e) - toMin(b.s)) + 1440) % 1440) : "진행 중",
-              () => setBrk({ i, s: b.s, e: b.e }), `휴게 ${b.s}부터 ${b.e || "진행 중"}. 눌러서 고치기`))}
+              b.plan && onPlan ? onPlan : () => setBrk({ i: w.recBreaks.indexOf(b), s: b.s, e: b.e }),
+              b.plan ? `예약 휴게 ${b.s}부터 ${b.e || "진행 중"}. 눌러서 예약 바꾸기` : `휴게 ${b.s}부터 ${b.e || "진행 중"}. 눌러서 고치기`))}
             ${recRow("inEnd", "home", "bg-secondary text-foreground", "퇴근", (srcOf("end") || (w.start ? "눌러서 입력" : "")) + (w.overnight ? " · 다음날" : ""), w.end || "--:--", () => setPick("end"), `퇴근 ${w.end || "없음"}. 눌러서 바꾸기`)}
           </ul>
           <div className="flex flex-wrap items-center gap-2 border-t px-4 py-2.5">
@@ -2533,8 +2635,8 @@ ${mail.body}` : ""}`;
         value=${w[pick]} presets=${pick === "start" ? START_PRESETS : END_PRESETS} allowClear=${!!w[pick] && !w[pick + "Auto"]}
         onSave=${(v) => onPatch({ [pick]: v })} onClose=${() => setPick(null)} />`}
       ${brk && html`<${BreakSheet} init=${brk} start=${w.start} end=${w.end} onClose=${() => setBrk(null)}
-        onSave=${(b) => setBreaks(brk.i < 0 ? [...w.breaks, b] : w.breaks.map((x, j) => (j === brk.i ? b : x)))}
-        onDelete=${() => setBreaks(w.breaks.filter((_, j) => j !== brk.i))} />`}`;
+        onSave=${(b) => setBreaks(brk.i < 0 ? [...w.recBreaks, b] : w.recBreaks.map((x, j) => (j === brk.i ? b : x)))}
+        onDelete=${() => setBreaks(w.recBreaks.filter((_, j) => j !== brk.i))} />`}`;
   }
 
   function WorkLog({ w, onSave, mic, micOn, onReport, open, setOpen }) {
@@ -2567,7 +2669,7 @@ ${mail.body}` : ""}`;
 
   const ampm = (t) => { const m = toMin(t); if (m == null) return ""; const h = Math.floor(m / 60); return `${h < 12 ? "오전" : "오후"} ${((h + 11) % 12) + 1}:${pad2(m % 60)}`; };
 
-  function WorkDock({ w, onAct, onOpen, prevDay }) {
+  function WorkDock({ w, onAct, onOpen, prevDay, onPlan }) {
     const live = w.state === "working" || w.state === "break";
     useSecondTick(live);
     const now = new Date(), n = nowHM(), nowM = now.getHours() * 60 + now.getMinutes();
@@ -2576,7 +2678,7 @@ ${mail.body}` : ""}`;
     let big, small;
     if (w.state === "휴무") { big = "휴무"; small = "오늘은 쉬는 날"; }
     else if (w.state === "before") { big = "출근 전"; small = `기준 ${hm(w.std)}`; }
-    else if (w.state === "break") { big = `휴게 ${hm(breakFor)}`; small = `${w.onBreak.s}부터 · 근무 ${hmShort(worked)}에서 멈춤`; }
+    else if (w.state === "break") { big = `휴게 ${hm(breakFor)}`; small = `${w.onBreak.plan ? "예약 · " : ""}${w.onBreak.s}부터 · 근무 ${hmShort(worked)}에서 멈춤`; }
     else if (w.state === "working") { big = html`<span id="wTimer">${hm(worked)}</span>`; small = `근무 · ${prevDay ? "어제 " : ""}${w.start} 출근`; }
     else { big = hm(worked); small = `근무 완료 · ${w.start}–${w.end}`; }
     const two = (label, time) => html`<span className="flex flex-col items-center leading-tight"><span className="text-xs font-semibold opacity-80">${label}</span><span className="text-[0.9375rem] font-bold tabular-nums">${ampm(time)}</span></span>`;
@@ -2603,6 +2705,7 @@ ${mail.body}` : ""}`;
             <button id="breakEndNow" type="button" onClick=${() => onAct("breakEnd")} className=${primary}>${two("휴게 끝", n)}</button>`}
           ${w.state === "done" && html`<button type="button" onClick=${onOpen} className=${secondary}>기록 보기</button>`}
         </div>
+        ${(w.breakPlan || []).length > 0 && w.state !== "휴무" && w.state !== "done" && html`<div className="mx-auto max-w-xl px-4 pb-2"><${PlanChip} w=${w} onPlan=${onPlan} nowM=${nowM} id="planChip" /></div>`}
       </section>`;
   }
 
@@ -2615,7 +2718,7 @@ ${mail.body}` : ""}`;
     const [fill, setFill] = useState(true);
     const [note, setNote] = useState("");
     const [busy, setBusy] = useState(false);
-    const base = workOf(list, doc, trip);
+    const base = workOf(list, doc, trip, date);
     const s = toMin(base.start);
     // An open break ends at 퇴근.
     const closed = base.breaks.map((b) => ({ s: b.s, e: b.e || end }));
@@ -4035,6 +4138,7 @@ ${mail.body}` : ""}`;
             if (hasStr(x.end)) v.end = x.end;
             if (Number.isFinite(Number(x.collect)) && x.collect !== "" && x.collect != null) v.collect = Math.max(0, Math.round(Number(x.collect)));
             if (Array.isArray(x.collectLog)) v.collectLog = x.collectLog.filter((c) => c && /^\d{2}:\d{2}$/.test(c.t) && Number.isFinite(Number(c.m))).map((c) => ({ t: c.t, m: Math.max(0, Math.round(Number(c.m))) }));
+            if (Array.isArray(x.breakPlan)) v.breakPlan = normPlan(x.breakPlan);
             if (Array.isArray(x.breaks)) v.breaks = x.breaks.filter((b) => b && /^\d{2}:\d{2}$/.test(b.s)).map((b) => ({ s: b.s, e: /^\d{2}:\d{2}$/.test(b.e || "") ? b.e : "" }));
             // 수정 기록: what changed, when, and the reason given for a late entry.
             if (Array.isArray(x.edits)) v.edits = x.edits.filter((e) => e && e.what).slice(-30).map((e) => ({ at: String(e.at || ""), what: String(e.what).slice(0, 120), ...(e.reason ? { reason: String(e.reason).slice(0, 200) } : {}), ...(e.late ? { late: true } : {}) }));
@@ -4090,7 +4194,7 @@ ${mail.body}` : ""}`;
       base.setDate(base.getDate() - ((base.getDay() + 6) % 7));
       return Array.from({ length: 7 }, (_, i) => {
         const x = new Date(base); x.setDate(base.getDate() + i);
-        const d = todayStr(x), dw = workOf(rDays.get(d) || [], days.get(d), trip);
+        const d = todayStr(x), dw = workOf(rDays.get(d) || [], days.get(d), trip, d);
         return { d, type: dw.type, m: dw.worked ?? (d === t && (dw.state === "working" || dw.state === "break") ? liveWork(dw) : null), today: d === t, sel: d === day, has: dates.includes(d) };
       });
     }, [day, rDays, days, trip, t, dates, Math.floor(Date.now() / 60000)]);
@@ -4100,22 +4204,30 @@ ${mail.body}` : ""}`;
       const s = issueSpan(x);
       return s.open ? day <= t : s.endDate >= day;
     }).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), [issues, day, t]);
-    const w = workOf(list, days.get(day), trip);
+    const w = workOf(list, days.get(day), trip, day);
     const lim = limitOf(trip);
     const issueList = useMemo(() => [...issues].map(([id, x]) => ({ id, ...x })), [issues]);
     const minuteNow = Math.floor(Date.now() / 60000);
     // Collection stats for every day that has work or a collection total (today keeps counting while at work).
-    const cRows = useMemo(() => dates.map((d) => dayStats(d, workOf(rDays.get(d) || [], days.get(d), trip), issueList, days.get(d)?.collect, days.get(d)?.collectLog))
+    const cRows = useMemo(() => dates.map((d) => dayStats(d, workOf(rDays.get(d) || [], days.get(d), trip, d), issueList, days.get(d)?.collect, days.get(d)?.collectLog))
       .filter((r) => r.work != null || r.collect != null), [dates, rDays, days, trip, issueList, minuteNow]);
     const daySt = dayStats(day, w, issueList, days.get(day)?.collect, days.get(day)?.collectLog);
-    const todaySt = day === t ? daySt : dayStats(t, workOf(rDays.get(t) || [], days.get(t), trip), issueList, days.get(t)?.collect, days.get(t)?.collectLog);
-    const goal = goalPlan({ trip, cRows, todaySt, w: day === t ? w : workOf(rDays.get(t) || [], days.get(t), trip), days, today: t, nowM: new Date().getHours() * 60 + new Date().getMinutes() });
+    const todaySt = day === t ? daySt : dayStats(t, workOf(rDays.get(t) || [], days.get(t), trip, t), issueList, days.get(t)?.collect, days.get(t)?.collectLog);
+    const goal = goalPlan({ trip, cRows, todaySt, w: day === t ? w : workOf(rDays.get(t) || [], days.get(t), trip, t), days, today: t, nowM: new Date().getHours() * 60 + new Date().getMinutes() });
     const st = useMemo(() => ({ ...tripStats(rDays, iDays, days, trip, dates), cRows }), [rDays, iDays, days, trip, dates, cRows]);
     const inRange = (d) => !range || (d >= range.from && d <= range.to);
     const stR = useMemo(() => range ? { ...tripStats(rDays, iDays, days, trip, dates.filter(inRange)), cRows: cRows.filter((r) => inRange(r.d)) } : st, [st, range]);
     const dayN = dates[0] && dates[0] <= t ? Math.round((Date.parse(t) - Date.parse(dates[0])) / 864e5) + 1 : 0;
 
     // ---------- writes ----------
+    // 휴게 예약 바꾸기: "today" → this day only; "keep" → from this day on (earlier days keep the plan they had).
+    const savePlan = async (date, list, scope) => {
+      if (scope === "today") { saveDay(date, { breakPlan: list }); say(list.length ? `${dayLabel(date)}만 휴게 예약: ${planText(list)}` : `${dayLabel(date)}은 휴게 예약 없이`); return; }
+      const plans = [...trip.breakPlans.filter((p) => p.from < date), { from: date, list }];
+      await R.cfgRef().update({ breakPlans: plans });
+      if (Array.isArray(days.get(date)?.breakPlan)) saveDay(date, { breakPlan: null });
+      say(list.length ? `휴게 예약 ${planText(list)} · ${dayLabel(date)}부터 계속` : `휴게 예약을 껐습니다 · ${dayLabel(date)}부터`);
+    };
     const saveDay = (date, patch) => {
       const db = R.db;
       if (!db) { setBanner("저장소에 연결되지 않았습니다."); return Promise.resolve(false); }
@@ -4152,7 +4264,7 @@ ${mail.body}` : ""}`;
       const payer = R.trip.members.includes(R.lastPayer) ? R.lastPayer : "";
       const { box, ...rest } = r;
       const data = { ...rest, payer, source: rest.source || "auto", createdAt: now, updatedAt: now };
-      if (r.category === "교통" && !r.purpose) { const p = ridePurpose(r, R.days.get(r.date)?.breaks); if (p) data.purpose = p; }
+      if (r.category === "교통" && !r.purpose) { const dd = R.days.get(r.date), p = ridePurpose(r, [...(dd?.breaks || []), ...planFor(r.date, R.trip, dd)]); if (p) data.purpose = p; }
       const f = stored?.fileId ? stored : stored ? { fileId: stored.id, fileType: stored.contentType } : null;
       if (f) Object.assign(data, f);
       const ref = await R.col("receipts").add(data);
@@ -4332,24 +4444,23 @@ ${mail.body}` : ""}`;
     // One-tap attendance from the ＋ sheet: 출근 · 휴게 시작 · 휴게 끝 · 퇴근 (closes an open break on the way out).
     // The shift the dock works on: today, or yesterday's shift still running past midnight (flex: work belongs to the
     // day it started). missedDay: the latest earlier day clocked in and never out (퇴근 누락).
-    const yd = addDays(t, -1), ydw = workOf(rDays.get(yd) || [], days.get(yd), trip);
-    const shiftDay = workOf(rDays.get(t) || [], days.get(t), trip).state === "before" && openShift(yd, ydw) ? yd : t;
-    const missedDay = [...dates].reverse().find((d) => d < t && d !== shiftDay && ["working", "break"].includes(workOf(rDays.get(d) || [], days.get(d), trip).state) && days.get(d)?.type !== "휴무");
-    const suggestEnd = (d) => lastActivity(d, workOf(rDays.get(d) || [], days.get(d), trip), issueList, rDays.get(d) || [], days.get(d)?.collectLog);
+    const yd = addDays(t, -1), ydw = workOf(rDays.get(yd) || [], days.get(yd), trip, yd);
+    const shiftDay = workOf(rDays.get(t) || [], days.get(t), trip, t).state === "before" && openShift(yd, ydw) ? yd : t;
+    const missedDay = [...dates].reverse().find((d) => d < t && d !== shiftDay && ["working", "break"].includes(workOf(rDays.get(d) || [], days.get(d), trip, d).state) && days.get(d)?.type !== "휴무");
+    const suggestEnd = (d) => lastActivity(d, workOf(rDays.get(d) || [], days.get(d), trip, d), issueList, rDays.get(d) || [], days.get(d)?.collectLog);
     // Minutes worked on the other days of d's week (Mon–Sun), for the 52-hour line in 근무 확정.
     const weekOther = (d) => {
       const [y, m, dd] = d.split("-").map(Number), b = new Date(y, m - 1, dd); b.setDate(b.getDate() - ((b.getDay() + 6) % 7));
       let sum = 0;
-      for (let i = 0; i < 7; i++) { const x = new Date(b); x.setDate(b.getDate() + i); const k = todayStr(x); if (k !== d) sum += workOf(rDays.get(k) || [], days.get(k), trip).worked || 0; }
+      for (let i = 0; i < 7; i++) { const x = new Date(b); x.setDate(b.getDate() + i); const k = todayStr(x); if (k !== d) sum += workOf(rDays.get(k) || [], days.get(k), trip, k).worked || 0; }
       return sum;
     };
     const openEnd = (d, suggest) => setSheet({ type: "end", key: Date.now(), date: d, suggest });
     const clock = (k) => {
-      const sd = shiftDay, tw = workOf(rDays.get(sd) || [], days.get(sd), trip), n = nowHM();
+      const sd = shiftDay, tw = workOf(rDays.get(sd) || [], days.get(sd), trip, sd), n = nowHM();
       // flex: 퇴근 is two steps — [지금 퇴근] opens 근무 확정, [퇴근하기] there records it.
       if (k === "end") { openEnd(sd, null); return; }
-      const closeOpen = () => tw.breaks.map((b) => ({ s: b.s, e: b === tw.onBreak ? n : b.e }));
-      const patch = k === "start" ? { start: n } : k === "breakStart" ? { breaks: [...tw.breaks.map((b) => ({ s: b.s, e: b.e })), { s: n, e: "" }] } : { breaks: closeOpen() };
+      const patch = k === "start" ? { start: n } : { breaks: breaksAfter(tw, k, n) };
       saveDay(sd, patch); setSel(sd);
       if (k === "start") { const prev = days.get(sd)?.start; say(clockMsg(patch, tw), () => saveDay(sd, { start: prev ?? "" })); return; }
       say(clockMsg(patch, tw));
@@ -4374,7 +4485,7 @@ ${mail.body}` : ""}`;
     // ---------- render ----------
     const TITLES = { day: day === t ? "오늘" : short(day), act: "활동", money: "경비", report: "보고" };
     const openWork = () => setSheet({ type: "work", key: Date.now() });
-    const tw = day === shiftDay ? w : workOf(rDays.get(shiftDay) || [], days.get(shiftDay), trip); // the dock is about the running shift
+    const tw = day === shiftDay ? w : workOf(rDays.get(shiftDay) || [], days.get(shiftDay), trip, shiftDay); // the dock is about the running shift
     const goTab = (k) => { setTab(k); window.scrollTo({ top: 0 }); };
     return html`<${IssueCtx.Provider} value=${issueAct}>
       <a href="#main" className="skip" onClick=${(e) => { e.preventDefault(); const m = document.getElementById("main"); m?.focus(); m?.scrollIntoView(); }}>본문 바로가기</a>
@@ -4429,7 +4540,7 @@ ${mail.body}` : ""}`;
 
         ${tab === "day" && html`
           <div id="tab-day" className="grid grid-cols-1 gap-5">
-            ${missedDay && html`<${MissedCard} date=${missedDay} w=${workOf(rDays.get(missedDay) || [], days.get(missedDay), trip)} suggest=${suggestEnd(missedDay)} onFill=${() => openEnd(missedDay, suggestEnd(missedDay))} />`}
+            ${missedDay && html`<${MissedCard} date=${missedDay} w=${workOf(rDays.get(missedDay) || [], days.get(missedDay), trip, missedDay)} suggest=${suggestEnd(missedDay)} onFill=${() => openEnd(missedDay, suggestEnd(missedDay))} />`}
             ${!(day === shiftDay && openShift(day, w)) && html`<${WorkSummary} w=${w} isToday=${day === t} date=${day} weekTotal=${week.reduce((a, x) => a + (x.m || 0), 0)} onOpen=${openWork} />`}
             <${GoalCard} g=${goal} onOpen=${() => setSheet({ type: "goal", key: Date.now() })} onSetup=${() => setSheet({ type: "settings", key: Date.now() })} />
             ${day === t && html`<${Shortcuts} onFiles=${enqueue} onIssue=${() => openIssue(null)} onCollect=${() => setSheet({ type: "collect", key: Date.now() })} onInterim=${() => setSheet({ type: "interim", key: Date.now() })} />`}
@@ -4472,7 +4583,7 @@ ${mail.body}` : ""}`;
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">${toast ? toast.text : ""}</div>
 
       <div id="bottomBar" className="nav fixed inset-x-0 bottom-0 z-40 bg-background shadow-[0_-1px_0_hsl(var(--border)),0_-6px_20px_rgb(0_0_0/0.07)]">
-      <${WorkDock} w=${tw} prevDay=${shiftDay !== t} onAct=${clock} onOpen=${() => { setSel(shiftDay); setSheet({ type: "work", key: Date.now() }); }} />
+      <${WorkDock} w=${tw} prevDay=${shiftDay !== t} onAct=${clock} onPlan=${() => setSheet({ type: "plan", key: Date.now(), date: shiftDay })} onOpen=${() => { setSel(shiftDay); setSheet({ type: "work", key: Date.now() }); }} />
       <nav id="tabs" aria-label="주요 메뉴">
         <div className="mx-auto grid h-14 max-w-xl grid-cols-4 items-center px-2">
           ${[["day", "오늘", "home"], ["act", "활동", "list"], ["money", "경비", "wallet"], ["report", "보고", "file"]].map(([k, label, icon]) => html`
@@ -4493,6 +4604,8 @@ ${mail.body}` : ""}`;
         onMail=${caps.mail && caps.sample ? () => setSheet({ type: "mail", key: Date.now() }) : null}
         isToday=${true} w=${tw} onClock=${clock} hasSample=${caps.sample} />`}
       ${sheet?.type === "mail" && html`<${GmailSheet} key=${sheet.key} mcp=${R.mcp} sample=${R.sample} dates=${dates} receipts=${receipts} onSave=${saveMail} onClose=${closeSheet} />`}
+      ${sheet?.type === "plan" && html`<${PlanSheet} key=${sheet.key} date=${sheet.date} w=${workOf(rDays.get(sheet.date) || [], days.get(sheet.date), trip, sheet.date)}
+        own=${Array.isArray(days.get(sheet.date)?.breakPlan)} onSave=${(list, scope) => savePlan(sheet.date, list, scope)} onClose=${() => setSheet(null)} />`}
       ${sheet?.type === "end" && html`<${EndSheet} key=${sheet.key} date=${sheet.date} isToday=${sheet.date === shiftDay} doc=${days.get(sheet.date)} list=${rDays.get(sheet.date) || []} trip=${trip}
         weekOther=${weekOther(sheet.date)} suggest=${sheet.suggest} onClose=${closeSheet}
         onSave=${async (patch) => { const ok = await saveDay(sheet.date, patch); if (ok) { setSel(sheet.date); say(`퇴근 ${patch.end} 기록했습니다 · 근무 확정`); } return ok; }} />`}
@@ -4502,9 +4615,9 @@ ${mail.body}` : ""}`;
       ${sheet?.type === "goal" && goal && html`<${GoalSheet} key=${sheet.key} g=${goal} today=${t} todaySt=${todaySt} tw=${tw} cRows=${cRows} onDay=${(d) => { closeSheet(); goDay(d); }} onClose=${closeSheet}
         onCollect=${() => { setSel(t); setSheet({ type: "collect", key: Date.now() }); }} onSettings=${() => setSheet({ type: "settings", key: Date.now() })} />`}
       ${sheet?.type === "interim" && html`<${InterimSheet} key=${sheet.key} date=${t} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)} ctx=${ctx} saved=${reports.get("i-" + t)} onClose=${closeSheet}
-        build=${(at, scope) => interimText({ date: t, at, w: workOf(rDays.get(t) || [], days.get(t), trip), cs: todaySt, dayIssues: iDays.get(t) || [], allIssues: issueList, trip, scope, goal })} />`}
+        build=${(at, scope) => interimText({ date: t, at, w: workOf(rDays.get(t) || [], days.get(t), trip, t), cs: todaySt, dayIssues: iDays.get(t) || [], allIssues: issueList, trip, scope, goal })} />`}
       ${sheet?.type === "work" && html`<${Sheet} key=${sheet.key} id="workSheet" title=${day === t ? "오늘 근무 기록" : `${short(day)} 근무 기록`} desc="출근·휴게·퇴근을 눌러 고칩니다" onClose=${closeSheet}>
-        <div className="-mx-5 -mt-1"><${WorkCard} inSheet date=${day} isToday=${day === t} w=${w} trip=${trip} week=${week} onDay=${(d) => setSel(d)}
+        <div className="-mx-5 -mt-1"><${WorkCard} inSheet onPlan=${() => setSheet({ type: "plan", key: Date.now(), date: day })} date=${day} isToday=${day === t} w=${w} trip=${trip} week=${week} onDay=${(d) => setSel(d)}
           onType=${(type) => saveDay(day, { type })} onPatch=${(patch) => { saveDay(day, patch); if (day === t) say(clockMsg(patch, w)); }}
           onReset=${() => saveDay(day, { start: null, end: null })} onFocusLog=${() => { closeSheet(); goTab("act"); setTimeout(focusLog, 80); }} /></div>
         ${w.start && !w.end && day !== shiftDay && html`<${Button} id="wsFillEnd" onClick=${() => openEnd(day, suggestEnd(day))}>퇴근 넣기 (근무 확정)<//>`}

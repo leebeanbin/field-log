@@ -104,7 +104,61 @@
   }
 
   // Full attendance detail. In the 근무 기록 sheet (inSheet) the headline and clock buttons live on the home panel instead.
-  function WorkCard({ date, isToday, w, trip, week, onType, onPatch, onReset, onFocusLog, onDay, inSheet }) {
+  // 휴게 예약 표시: always on screen while a plan is set, and the way to change it.
+  function PlanChip({ w, onPlan, nowM, id = "planChip" }) {
+    const list = w.breakPlan || [];
+    if (w.state === "휴무" || !onPlan) return null;
+    const nx = nextPlanned(w, nowM);
+    const label = !list.length ? "휴게 예약 없음 · 걸기" : w.onBreak?.plan ? `예약 휴게 중 · ${w.onBreak.s}–${list.find((b) => b.s === w.onBreak.s)?.e || ""}` : `휴게 예약 ${planText(list)}${nx ? ` · 다음 ${nx.s}` : ""}`;
+    return html`<button id=${id} type="button" aria-haspopup="dialog" onClick=${onPlan} aria-label=${`${label}. 눌러서 바꾸기`}
+      className=${cn("inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border px-3 text-left text-sm", list.length ? "border-[hsl(var(--primary)/0.4)] bg-[hsl(var(--primary)/0.08)] font-medium" : "border-dashed text-muted-foreground")}>
+      <${Icon} n="clock" size=${15} className="shrink-0" /><span className="truncate">${label}</span><${Icon} n="chevron" size=${14} className="shrink-0 opacity-60" /></button>`;
+  }
+
+  // 휴게 예약 바꾸기: windows, and whether the change is for this day only or from this day on.
+  function PlanSheet({ date, w, own, onSave, onClose }) {
+    const [list, setList] = useState(() => (w.breakPlan || []).map((b) => ({ ...b })));
+    const [scope, setScope] = useState(own ? "today" : "keep");
+    const [msg, setMsg] = useState(["", ""]);
+    const [busy, setBusy] = useState(false);
+    const put = (i, k, v) => setList(list.map((b, j) => (j === i ? { ...b, [k]: v } : b)));
+    const go = async (l) => {
+      const sorted = l.slice().sort((a, b) => (a.s < b.s ? -1 : 1));
+      const bad = sorted.findIndex((b) => !b.s || !b.e || b.s === b.e);
+      if (bad >= 0) { setMsg(["예약마다 시작과 끝 시각을 넣어 주세요.", "err"]); return; }
+      if (sorted.some((b, i) => i && toMin(b.s) < toMin(sorted[i - 1].e))) { setMsg(["예약끼리 겹칩니다.", "err"]); return; }
+      setBusy(true);
+      try { await onSave(sorted, scope); onClose(); } catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || ""), "err"]); setBusy(false); }
+    };
+    const radio = (v, title, meta) => html`<label className="flex cursor-pointer items-start gap-3 rounded-xl border border-input p-3.5 has-[:checked]:border-[hsl(var(--primary))]">
+      <input type="radio" name="planScope" value=${v} checked=${scope === v} onChange=${() => setScope(v)} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+      <span className="text-sm"><span className="block font-medium">${title}</span><span className="text-muted-foreground">${meta}</span></span></label>`;
+    return ReactDOM.createPortal(html`
+      <${Sheet} id="planSheet" onClose=${onClose} title="휴게 예약" desc="예약한 시각이 되면 근무 중인 날은 휴게로 셉니다. 앱이 닫혀 있어도 같습니다. 직접 기록한 휴게가 겹치면 기록이 우선입니다."
+        footer=${html`<${SheetFoot} onCancel=${onClose}
+          danger=${(w.breakPlan || []).length > 0 && html`<${Button} id="planOff" variant="destructive-outline" size="lg" disabled=${busy} onClick=${() => go([])}>예약 끄기<//>`}
+          primary=${html`<${Button} id="planSave" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${() => go(list)}>저장<//>`} />`}>
+        <${SheetSection} id="planT" title="예약한 휴게">
+          ${list.length === 0 && html`<p className="text-sm text-muted-foreground">예약이 없습니다. 아래에서 추가하세요.</p>`}
+          ${list.map((b, i) => html`<div key=${i} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+            <${Field} label=${`${i + 1}. 시작`} htmlFor=${"plS" + i}><${TimeField} id=${"plS" + i} label=${`예약 ${i + 1} 시작`} value=${b.s} onChange=${(v) => put(i, "s", v)} presets=${BREAK_PRESETS} /><//>
+            <${Field} label="끝" htmlFor=${"plE" + i}><${TimeField} id=${"plE" + i} label=${`예약 ${i + 1} 끝`} value=${b.e} onChange=${(v) => put(i, "e", v)} presets=${BREAK_PRESETS} /><//>
+            <${Button} id=${"plDel" + i} variant="ghost" size="icon" className="h-11 w-11" aria-label=${`예약 ${i + 1} 지우기`} onClick=${() => setList(list.filter((_, j) => j !== i))}><${Icon} n="x" size=${18} /><//>
+          </div>`)}
+          <${Button} id="planAdd" variant="ghost" className="-ml-2 justify-self-start" disabled=${list.length >= 6}
+            onClick=${() => setList([...list, list.length ? { s: "19:00", e: "20:00" } : { s: "12:00", e: "13:00" }])}><${Icon} n="plus" size=${17} />휴게 예약 추가<//>
+        <//>
+        <${SheetSection} id="planScopeT" title="언제부터">
+          <div role="radiogroup" aria-labelledby="planScopeT" className="grid gap-2">
+            ${radio("keep", `${dayLabel(date)}부터 계속`, "앞으로 매일 이 예약을 씁니다. 지난 날의 근무 시간은 바뀌지 않습니다.")}
+            ${radio("today", `${dayLabel(date)}만`, "이날만 바꾸고, 다음 날부터는 원래 예약으로 돌아갑니다.")}
+          </div>
+        <//>
+        <${Msg} m=${msg} />
+      <//>`, document.body);
+  }
+
+  function WorkCard({ date, isToday, w, trip, week, onType, onPatch, onReset, onFocusLog, onDay, inSheet, onPlan }) {
     const [open, setOpen] = useOpen("work", false);
     const [pick, setPick] = useState(null);   // "start" | "end" while the time picker is open
     const [brk, setBrk] = useState(null);     // { i, s, e } while the break sheet is open (i = -1 for a new one)
@@ -124,8 +178,8 @@
     const setBreaks = (list) => onPatch({ breaks: list.map((b) => ({ s: b.s, e: b.e || "" })) });
     const act = {
       start: () => onPatch({ start: hhmm }),
-      breakStart: () => setBreaks([...w.breaks, { s: hhmm, e: "" }]),
-      breakEnd: () => setBreaks(w.breaks.map((b) => (b === w.onBreak ? { ...b, e: hhmm } : b))),
+      breakStart: () => onPatch({ breaks: breaksAfter(w, "breakStart", hhmm) }),
+      breakEnd: () => onPatch({ breaks: breaksAfter(w, "breakEnd", hhmm) }),
       end: () => onPatch({ end: hhmm, ...(w.onBreak ? { breaks: w.breaks.map((b) => (b === w.onBreak ? { s: b.s, e: hhmm } : { s: b.s, e: b.e })) } : {}) }),
     };
 
@@ -142,7 +196,8 @@
     else if (live) {
       big = html`<span id="wTimer">${hms(sofar, w.state === "break" ? 0 : nowS)}</span>`;
       const left = w.std - sofar;
-      sub = w.state === "break" ? `${w.onBreak.s}부터 휴게 ${hm(Math.max(0, (nowM - toMin(w.onBreak.s) + 1440) % 1440))}째 · 근무 시간은 멈춰 있습니다`
+      sub = w.state === "break" && w.onBreak.plan ? `예약 휴게 ${w.onBreak.s}부터 ${hm(Math.max(0, (nowM - toMin(w.onBreak.s) + 1440) % 1440))}째 · 예약 끝에 근무로 돌아갑니다`
+        : w.state === "break" ? `${w.onBreak.s}부터 휴게 ${hm(Math.max(0, (nowM - toMin(w.onBreak.s) + 1440) % 1440))}째 · 근무 시간은 멈춰 있습니다`
         : w.type !== "근무" ? `${w.start} 출근 · ${w.type}일`
         : left > 0 ? `${w.start} 출근 · 기준 ${hm(w.std)}까지 ${hm(left)} 남음` : `${w.start} 출근 · 연장 ${hm(-left)}째`;
     } else if (w.worked != null) {
@@ -161,6 +216,7 @@
           <div className="grid gap-3 px-5 pb-4">
             <p className="text-sm"><span className="font-semibold">${STATE[w.state][0]}</span><span className="text-muted-foreground"> · ${big != null && typeof big === "string" ? big : sofar != null ? hm(sofar) : ""} ${sub ? "· " + sub : ""}</span></p>
             ${w.state !== "휴무" && w.start && html`<${DayBar} w=${w} nowM=${nowM} />`}
+            <div><${PlanChip} w=${w} onPlan=${onPlan} nowM=${nowM} id="planChipCard" /></div>
           </div>` : html`
         <div className="flex items-start justify-between gap-3 px-4 pb-1 pt-4">
           <div className="min-w-0">
@@ -195,9 +251,10 @@
           <div className="flex items-baseline justify-between gap-2 border-t px-4 pb-1 pt-4"><h3 id="recT" className="text-base font-bold">기록</h3><span className="text-xs text-muted-foreground">눌러서 고치기</span></div>
           <ul id="records" aria-labelledby="recT" className="divide-y">
             ${recRow("inStart", "clock", "bg-secondary text-foreground", "출근", srcOf("start") || "눌러서 입력", w.start || "--:--", () => setPick("start"), `출근 ${w.start || "없음"}, ${srcOf("start") || "기록 없음"}. 눌러서 바꾸기`)}
-            ${w.breaks.map((b, i) => recRow("brk" + i, "pause", "bg-secondary text-foreground", "휴게",
+            ${w.breaks.map((b, i) => recRow("brk" + i, "pause", "bg-secondary text-foreground", b.plan ? "휴게 · 예약" : "휴게",
               b.e ? `${b.s}–${b.e} · ${hm(((toMin(b.e) - toMin(b.s)) + 1440) % 1440)}` : `${b.s}부터 쉬는 중`, b.e ? hm(((toMin(b.e) - toMin(b.s)) + 1440) % 1440) : "진행 중",
-              () => setBrk({ i, s: b.s, e: b.e }), `휴게 ${b.s}부터 ${b.e || "진행 중"}. 눌러서 고치기`))}
+              b.plan && onPlan ? onPlan : () => setBrk({ i: w.recBreaks.indexOf(b), s: b.s, e: b.e }),
+              b.plan ? `예약 휴게 ${b.s}부터 ${b.e || "진행 중"}. 눌러서 예약 바꾸기` : `휴게 ${b.s}부터 ${b.e || "진행 중"}. 눌러서 고치기`))}
             ${recRow("inEnd", "home", "bg-secondary text-foreground", "퇴근", (srcOf("end") || (w.start ? "눌러서 입력" : "")) + (w.overnight ? " · 다음날" : ""), w.end || "--:--", () => setPick("end"), `퇴근 ${w.end || "없음"}. 눌러서 바꾸기`)}
           </ul>
           <div className="flex flex-wrap items-center gap-2 border-t px-4 py-2.5">
@@ -231,8 +288,8 @@
         value=${w[pick]} presets=${pick === "start" ? START_PRESETS : END_PRESETS} allowClear=${!!w[pick] && !w[pick + "Auto"]}
         onSave=${(v) => onPatch({ [pick]: v })} onClose=${() => setPick(null)} />`}
       ${brk && html`<${BreakSheet} init=${brk} start=${w.start} end=${w.end} onClose=${() => setBrk(null)}
-        onSave=${(b) => setBreaks(brk.i < 0 ? [...w.breaks, b] : w.breaks.map((x, j) => (j === brk.i ? b : x)))}
-        onDelete=${() => setBreaks(w.breaks.filter((_, j) => j !== brk.i))} />`}`;
+        onSave=${(b) => setBreaks(brk.i < 0 ? [...w.recBreaks, b] : w.recBreaks.map((x, j) => (j === brk.i ? b : x)))}
+        onDelete=${() => setBreaks(w.recBreaks.filter((_, j) => j !== brk.i))} />`}`;
   }
 
   function WorkLog({ w, onSave, mic, micOn, onReport, open, setOpen }) {
@@ -265,7 +322,7 @@
 
   const ampm = (t) => { const m = toMin(t); if (m == null) return ""; const h = Math.floor(m / 60); return `${h < 12 ? "오전" : "오후"} ${((h + 11) % 12) + 1}:${pad2(m % 60)}`; };
 
-  function WorkDock({ w, onAct, onOpen, prevDay }) {
+  function WorkDock({ w, onAct, onOpen, prevDay, onPlan }) {
     const live = w.state === "working" || w.state === "break";
     useSecondTick(live);
     const now = new Date(), n = nowHM(), nowM = now.getHours() * 60 + now.getMinutes();
@@ -274,7 +331,7 @@
     let big, small;
     if (w.state === "휴무") { big = "휴무"; small = "오늘은 쉬는 날"; }
     else if (w.state === "before") { big = "출근 전"; small = `기준 ${hm(w.std)}`; }
-    else if (w.state === "break") { big = `휴게 ${hm(breakFor)}`; small = `${w.onBreak.s}부터 · 근무 ${hmShort(worked)}에서 멈춤`; }
+    else if (w.state === "break") { big = `휴게 ${hm(breakFor)}`; small = `${w.onBreak.plan ? "예약 · " : ""}${w.onBreak.s}부터 · 근무 ${hmShort(worked)}에서 멈춤`; }
     else if (w.state === "working") { big = html`<span id="wTimer">${hm(worked)}</span>`; small = `근무 · ${prevDay ? "어제 " : ""}${w.start} 출근`; }
     else { big = hm(worked); small = `근무 완료 · ${w.start}–${w.end}`; }
     const two = (label, time) => html`<span className="flex flex-col items-center leading-tight"><span className="text-xs font-semibold opacity-80">${label}</span><span className="text-[0.9375rem] font-bold tabular-nums">${ampm(time)}</span></span>`;
@@ -301,6 +358,7 @@
             <button id="breakEndNow" type="button" onClick=${() => onAct("breakEnd")} className=${primary}>${two("휴게 끝", n)}</button>`}
           ${w.state === "done" && html`<button type="button" onClick=${onOpen} className=${secondary}>기록 보기</button>`}
         </div>
+        ${(w.breakPlan || []).length > 0 && w.state !== "휴무" && w.state !== "done" && html`<div className="mx-auto max-w-xl px-4 pb-2"><${PlanChip} w=${w} onPlan=${onPlan} nowM=${nowM} id="planChip" /></div>`}
       </section>`;
   }
 
@@ -313,7 +371,7 @@
     const [fill, setFill] = useState(true);
     const [note, setNote] = useState("");
     const [busy, setBusy] = useState(false);
-    const base = workOf(list, doc, trip);
+    const base = workOf(list, doc, trip, date);
     const s = toMin(base.start);
     // An open break ends at 퇴근.
     const closed = base.breaks.map((b) => ({ s: b.s, e: b.e || end }));

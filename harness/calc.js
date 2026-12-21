@@ -8,7 +8,7 @@ const vm = require("vm");
 const SRC = fs.readFileSync(process.env.CALC_APP || path.join(__dirname, "..", "app", "expense-app.html"), "utf8");
 const NAMES = ["CFG", "pad2", "toMin", "hasStr", "isFree", "status", "sums", "limitOf", "workOf", "at", "issueSpan",
   "mergeIv", "breakIv", "issueMinutesIn", "issueMinutes", "pureAt", "checkpoints", "dayStats", "pctStr", "SHIFT_MAX", "openShift", "legalBreak", "nightMin", "lastActivity", "liveWork", "sumStats", "todayStr", "nowMin",
-  "addDays", "hhmmOf", "goalPlan", "perHr", "PURPOSES", "purposeOf", "ridesBy", "findDuplicate", "inBreak", "ridePurpose", "createBus", "withRetry", "RETRY_CODES", "receiptPath", "vendorName", "safeName", "EXT", "amountStr", "RETENTION", "planUpkeep", "bytesStr", "SCAN", "isPhoto", "keepScan", "validBox", "originalOf", "archiveCode", "receiptsCsv", "csvCell"];
+  "addDays", "hhmmOf", "planFor", "plannedBreaks", "breaksAfter", "nextPlanned", "planText", "goalPlan", "perHr", "PURPOSES", "purposeOf", "ridesBy", "findDuplicate", "inBreak", "ridePurpose", "createBus", "withRetry", "RETRY_CODES", "receiptPath", "vendorName", "safeName", "EXT", "amountStr", "RETENTION", "planUpkeep", "bytesStr", "SCAN", "isPhoto", "keepScan", "validBox", "originalOf", "archiveCode", "receiptsCsv", "csvCell"];
 
 // Index just past the bracket that closes the one at `i` (skips strings and comments).
 function close(s, i) {

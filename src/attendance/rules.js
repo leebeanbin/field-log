@@ -4,12 +4,50 @@
   // A day's attendance. Times come from what was typed, else (근무 days, auto on) from the day's transport receipts.
   // Breaks: recorded ones are subtracted; with none recorded, the trip's default break is subtracted from a finished day.
   // state: 휴무 · before (no start) · working · break (an open break) · done (has an end)
-  function workOf(list, d, trip) {
+  // 휴게 예약 for a day: the day's own (오늘만) or else the trip's plan in force that day. A change to the trip's plan
+  // starts on a day and the earlier entries stay, so days before it keep the breaks they had.
+  function planFor(date, trip, d) {
+    if (Array.isArray(d?.breakPlan)) return d.breakPlan;
+    let list = [];
+    for (const p of trip?.breakPlans || []) if (p.from <= date) list = p.list;
+    return list;
+  }
+  // The planned breaks a shift takes: windows that begin after 출근 and before 퇴근 (today: before now), cut at 퇴근.
+  // A recorded break that overlaps a window replaces it (what was recorded wins). Now inside a window → an open break.
+  function plannedBreaks(plan, { start, end, recorded = [], live = false, now = 0 }) {
+    const s = toMin(start); if (s == null) return [];
+    const fix = (m) => (m < s ? m + 1440 : m);
+    const E = end ? fix(toMin(end)) : live ? fix(now) : Infinity;
+    const rec = recorded.map((b) => [fix(toMin(b.s)), b.e ? fix(toMin(b.e)) : Infinity]);
+    const out = [];
+    for (const p of plan) {
+      const ps = fix(toMin(p.s)); let pe = fix(toMin(p.e)); if (pe <= ps) pe += 1440;
+      if (ps >= E || rec.some(([a, b]) => a < pe && b > ps)) continue;
+      out.push({ s: p.s, e: pe <= E ? p.e : end ? hhmmOf(E) : "", plan: true });
+    }
+    return out;
+  }
+
+  // The breaks to save for a clock action. Only recorded breaks are stored; ending a planned break early records it
+  // from its start to now (which then replaces the plan's window for the day).
+  function breaksAfter(w, k, n) {
+    const rec = w.recBreaks.map((b) => ({ s: b.s, e: b.e || "" }));
+    if (k === "breakStart") return [...rec, { s: n, e: "" }];
+    if (w.onBreak?.plan) return [...rec, { s: w.onBreak.s, e: n }];
+    return rec.map((b) => (b.e ? b : { ...b, e: n }));
+  }
+  const planText = (list) => list.map((b) => `${b.s}–${b.e}`).join(" · ");
+  // The next planned break still ahead today (for "다음 휴게 12:00"), or null.
+  const nextPlanned = (w, nowM) => (w.breakPlan || []).find((b) => toMin(b.s) > nowM && !w.breaks.some((x) => x.s === b.s)) || null;
+
+  // date (optional): with it, the day's 휴게 예약 is applied.
+  function workOf(list, d, trip, date) {
     d = d || {};
     const type = d.type || "근무";
+    const plan = date ? planFor(date, trip, d) : [];
     // Only commute rides set the clock: a ride marked 출퇴근, or one with no purpose outside any break. While the day is
     // still today, only a ride marked 출퇴근 ends it, so a dinner ride never clocks you out mid-shift.
-    const rides = (list || []).filter((r) => r.category === "교통" && r.time && ["", "출퇴근"].includes(ridePurpose(r, d.breaks)));
+    const rides = (list || []).filter((r) => r.category === "교통" && r.time && ["", "출퇴근"].includes(ridePurpose(r, [...(d.breaks || []), ...plan])));
     const live = rides[0]?.date === todayStr();
     const sugStart = rides.find((r) => toMin(r.time) < 12 * 60)?.time || "";
     const sugEnd = [...rides].reverse().find((r) => toMin(r.time) >= 15 * 60 && (!live || purposeOf(r) === "출퇴근"))?.time || "";
@@ -24,7 +62,9 @@
     if (overnight) e += 24 * 60;
     // Break minutes, with times after midnight (before the start) moved to the next day.
     const after = (m) => (s != null && m < s ? m + 1440 : m);
-    const breaks = (d.breaks || []).slice().sort((a, b) => after(toMin(a.s)) - after(toMin(b.s)));
+    const recBreaks = d.breaks || [];
+    const planned = type === "휴무" ? [] : plannedBreaks(plan, { start, end, recorded: recBreaks, live: date === todayStr(), now: nowMin() });
+    const breaks = [...recBreaks, ...planned].sort((a, b) => after(toMin(a.s)) - after(toMin(b.s)));
     const onBreak = breaks.find((b) => !b.e) || null;
     const breakRec = breaks.filter((b) => b.e).reduce((a, b) => a + Math.max(0, after(toMin(b.e)) - after(toMin(b.s))), 0);
     const std = Math.round((Number(trip.stdHours) || 8) * 60);
@@ -37,7 +77,7 @@
     }
     const state = type === "휴무" ? "휴무" : s == null ? "before" : e != null ? "done" : onBreak ? "break" : "working";
     return { type, start, end, startAuto: !hs && !!start, endAuto: !he && !!end, canReset, overnight, worked, over, std,
-      breaks, onBreak, breakRec, breakUsed, breakDefault, state, log: d.log || "", plan: d.plan || "" };
+      breaks, recBreaks, breakPlan: plan, planned, onBreak, breakRec, breakUsed, breakDefault, state, log: d.log || "", plan: d.plan || "" };
   }
 
   // Toast text for an attendance change.

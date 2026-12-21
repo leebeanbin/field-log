@@ -330,6 +330,7 @@
             if (hasStr(x.end)) v.end = x.end;
             if (Number.isFinite(Number(x.collect)) && x.collect !== "" && x.collect != null) v.collect = Math.max(0, Math.round(Number(x.collect)));
             if (Array.isArray(x.collectLog)) v.collectLog = x.collectLog.filter((c) => c && /^\d{2}:\d{2}$/.test(c.t) && Number.isFinite(Number(c.m))).map((c) => ({ t: c.t, m: Math.max(0, Math.round(Number(c.m))) }));
+            if (Array.isArray(x.breakPlan)) v.breakPlan = normPlan(x.breakPlan);
             if (Array.isArray(x.breaks)) v.breaks = x.breaks.filter((b) => b && /^\d{2}:\d{2}$/.test(b.s)).map((b) => ({ s: b.s, e: /^\d{2}:\d{2}$/.test(b.e || "") ? b.e : "" }));
             // 수정 기록: what changed, when, and the reason given for a late entry.
             if (Array.isArray(x.edits)) v.edits = x.edits.filter((e) => e && e.what).slice(-30).map((e) => ({ at: String(e.at || ""), what: String(e.what).slice(0, 120), ...(e.reason ? { reason: String(e.reason).slice(0, 200) } : {}), ...(e.late ? { late: true } : {}) }));
@@ -385,7 +386,7 @@
       base.setDate(base.getDate() - ((base.getDay() + 6) % 7));
       return Array.from({ length: 7 }, (_, i) => {
         const x = new Date(base); x.setDate(base.getDate() + i);
-        const d = todayStr(x), dw = workOf(rDays.get(d) || [], days.get(d), trip);
+        const d = todayStr(x), dw = workOf(rDays.get(d) || [], days.get(d), trip, d);
         return { d, type: dw.type, m: dw.worked ?? (d === t && (dw.state === "working" || dw.state === "break") ? liveWork(dw) : null), today: d === t, sel: d === day, has: dates.includes(d) };
       });
     }, [day, rDays, days, trip, t, dates, Math.floor(Date.now() / 60000)]);
@@ -395,22 +396,30 @@
       const s = issueSpan(x);
       return s.open ? day <= t : s.endDate >= day;
     }).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), [issues, day, t]);
-    const w = workOf(list, days.get(day), trip);
+    const w = workOf(list, days.get(day), trip, day);
     const lim = limitOf(trip);
     const issueList = useMemo(() => [...issues].map(([id, x]) => ({ id, ...x })), [issues]);
     const minuteNow = Math.floor(Date.now() / 60000);
     // Collection stats for every day that has work or a collection total (today keeps counting while at work).
-    const cRows = useMemo(() => dates.map((d) => dayStats(d, workOf(rDays.get(d) || [], days.get(d), trip), issueList, days.get(d)?.collect, days.get(d)?.collectLog))
+    const cRows = useMemo(() => dates.map((d) => dayStats(d, workOf(rDays.get(d) || [], days.get(d), trip, d), issueList, days.get(d)?.collect, days.get(d)?.collectLog))
       .filter((r) => r.work != null || r.collect != null), [dates, rDays, days, trip, issueList, minuteNow]);
     const daySt = dayStats(day, w, issueList, days.get(day)?.collect, days.get(day)?.collectLog);
-    const todaySt = day === t ? daySt : dayStats(t, workOf(rDays.get(t) || [], days.get(t), trip), issueList, days.get(t)?.collect, days.get(t)?.collectLog);
-    const goal = goalPlan({ trip, cRows, todaySt, w: day === t ? w : workOf(rDays.get(t) || [], days.get(t), trip), days, today: t, nowM: new Date().getHours() * 60 + new Date().getMinutes() });
+    const todaySt = day === t ? daySt : dayStats(t, workOf(rDays.get(t) || [], days.get(t), trip, t), issueList, days.get(t)?.collect, days.get(t)?.collectLog);
+    const goal = goalPlan({ trip, cRows, todaySt, w: day === t ? w : workOf(rDays.get(t) || [], days.get(t), trip, t), days, today: t, nowM: new Date().getHours() * 60 + new Date().getMinutes() });
     const st = useMemo(() => ({ ...tripStats(rDays, iDays, days, trip, dates), cRows }), [rDays, iDays, days, trip, dates, cRows]);
     const inRange = (d) => !range || (d >= range.from && d <= range.to);
     const stR = useMemo(() => range ? { ...tripStats(rDays, iDays, days, trip, dates.filter(inRange)), cRows: cRows.filter((r) => inRange(r.d)) } : st, [st, range]);
     const dayN = dates[0] && dates[0] <= t ? Math.round((Date.parse(t) - Date.parse(dates[0])) / 864e5) + 1 : 0;
 
     // ---------- writes ----------
+    // 휴게 예약 바꾸기: "today" → this day only; "keep" → from this day on (earlier days keep the plan they had).
+    const savePlan = async (date, list, scope) => {
+      if (scope === "today") { saveDay(date, { breakPlan: list }); say(list.length ? `${dayLabel(date)}만 휴게 예약: ${planText(list)}` : `${dayLabel(date)}은 휴게 예약 없이`); return; }
+      const plans = [...trip.breakPlans.filter((p) => p.from < date), { from: date, list }];
+      await R.cfgRef().update({ breakPlans: plans });
+      if (Array.isArray(days.get(date)?.breakPlan)) saveDay(date, { breakPlan: null });
+      say(list.length ? `휴게 예약 ${planText(list)} · ${dayLabel(date)}부터 계속` : `휴게 예약을 껐습니다 · ${dayLabel(date)}부터`);
+    };
     const saveDay = (date, patch) => {
       const db = R.db;
       if (!db) { setBanner("저장소에 연결되지 않았습니다."); return Promise.resolve(false); }
@@ -447,7 +456,7 @@
       const payer = R.trip.members.includes(R.lastPayer) ? R.lastPayer : "";
       const { box, ...rest } = r;
       const data = { ...rest, payer, source: rest.source || "auto", createdAt: now, updatedAt: now };
-      if (r.category === "교통" && !r.purpose) { const p = ridePurpose(r, R.days.get(r.date)?.breaks); if (p) data.purpose = p; }
+      if (r.category === "교통" && !r.purpose) { const dd = R.days.get(r.date), p = ridePurpose(r, [...(dd?.breaks || []), ...planFor(r.date, R.trip, dd)]); if (p) data.purpose = p; }
       const f = stored?.fileId ? stored : stored ? { fileId: stored.id, fileType: stored.contentType } : null;
       if (f) Object.assign(data, f);
       const ref = await R.col("receipts").add(data);
@@ -627,24 +636,23 @@
     // One-tap attendance from the ＋ sheet: 출근 · 휴게 시작 · 휴게 끝 · 퇴근 (closes an open break on the way out).
     // The shift the dock works on: today, or yesterday's shift still running past midnight (flex: work belongs to the
     // day it started). missedDay: the latest earlier day clocked in and never out (퇴근 누락).
-    const yd = addDays(t, -1), ydw = workOf(rDays.get(yd) || [], days.get(yd), trip);
-    const shiftDay = workOf(rDays.get(t) || [], days.get(t), trip).state === "before" && openShift(yd, ydw) ? yd : t;
-    const missedDay = [...dates].reverse().find((d) => d < t && d !== shiftDay && ["working", "break"].includes(workOf(rDays.get(d) || [], days.get(d), trip).state) && days.get(d)?.type !== "휴무");
-    const suggestEnd = (d) => lastActivity(d, workOf(rDays.get(d) || [], days.get(d), trip), issueList, rDays.get(d) || [], days.get(d)?.collectLog);
+    const yd = addDays(t, -1), ydw = workOf(rDays.get(yd) || [], days.get(yd), trip, yd);
+    const shiftDay = workOf(rDays.get(t) || [], days.get(t), trip, t).state === "before" && openShift(yd, ydw) ? yd : t;
+    const missedDay = [...dates].reverse().find((d) => d < t && d !== shiftDay && ["working", "break"].includes(workOf(rDays.get(d) || [], days.get(d), trip, d).state) && days.get(d)?.type !== "휴무");
+    const suggestEnd = (d) => lastActivity(d, workOf(rDays.get(d) || [], days.get(d), trip, d), issueList, rDays.get(d) || [], days.get(d)?.collectLog);
     // Minutes worked on the other days of d's week (Mon–Sun), for the 52-hour line in 근무 확정.
     const weekOther = (d) => {
       const [y, m, dd] = d.split("-").map(Number), b = new Date(y, m - 1, dd); b.setDate(b.getDate() - ((b.getDay() + 6) % 7));
       let sum = 0;
-      for (let i = 0; i < 7; i++) { const x = new Date(b); x.setDate(b.getDate() + i); const k = todayStr(x); if (k !== d) sum += workOf(rDays.get(k) || [], days.get(k), trip).worked || 0; }
+      for (let i = 0; i < 7; i++) { const x = new Date(b); x.setDate(b.getDate() + i); const k = todayStr(x); if (k !== d) sum += workOf(rDays.get(k) || [], days.get(k), trip, k).worked || 0; }
       return sum;
     };
     const openEnd = (d, suggest) => setSheet({ type: "end", key: Date.now(), date: d, suggest });
     const clock = (k) => {
-      const sd = shiftDay, tw = workOf(rDays.get(sd) || [], days.get(sd), trip), n = nowHM();
+      const sd = shiftDay, tw = workOf(rDays.get(sd) || [], days.get(sd), trip, sd), n = nowHM();
       // flex: 퇴근 is two steps — [지금 퇴근] opens 근무 확정, [퇴근하기] there records it.
       if (k === "end") { openEnd(sd, null); return; }
-      const closeOpen = () => tw.breaks.map((b) => ({ s: b.s, e: b === tw.onBreak ? n : b.e }));
-      const patch = k === "start" ? { start: n } : k === "breakStart" ? { breaks: [...tw.breaks.map((b) => ({ s: b.s, e: b.e })), { s: n, e: "" }] } : { breaks: closeOpen() };
+      const patch = k === "start" ? { start: n } : { breaks: breaksAfter(tw, k, n) };
       saveDay(sd, patch); setSel(sd);
       if (k === "start") { const prev = days.get(sd)?.start; say(clockMsg(patch, tw), () => saveDay(sd, { start: prev ?? "" })); return; }
       say(clockMsg(patch, tw));
@@ -669,7 +677,7 @@
     // ---------- render ----------
     const TITLES = { day: day === t ? "오늘" : short(day), act: "활동", money: "경비", report: "보고" };
     const openWork = () => setSheet({ type: "work", key: Date.now() });
-    const tw = day === shiftDay ? w : workOf(rDays.get(shiftDay) || [], days.get(shiftDay), trip); // the dock is about the running shift
+    const tw = day === shiftDay ? w : workOf(rDays.get(shiftDay) || [], days.get(shiftDay), trip, shiftDay); // the dock is about the running shift
     const goTab = (k) => { setTab(k); window.scrollTo({ top: 0 }); };
     return html`<${IssueCtx.Provider} value=${issueAct}>
       <a href="#main" className="skip" onClick=${(e) => { e.preventDefault(); const m = document.getElementById("main"); m?.focus(); m?.scrollIntoView(); }}>본문 바로가기</a>
@@ -724,7 +732,7 @@
 
         ${tab === "day" && html`
           <div id="tab-day" className="grid grid-cols-1 gap-5">
-            ${missedDay && html`<${MissedCard} date=${missedDay} w=${workOf(rDays.get(missedDay) || [], days.get(missedDay), trip)} suggest=${suggestEnd(missedDay)} onFill=${() => openEnd(missedDay, suggestEnd(missedDay))} />`}
+            ${missedDay && html`<${MissedCard} date=${missedDay} w=${workOf(rDays.get(missedDay) || [], days.get(missedDay), trip, missedDay)} suggest=${suggestEnd(missedDay)} onFill=${() => openEnd(missedDay, suggestEnd(missedDay))} />`}
             ${!(day === shiftDay && openShift(day, w)) && html`<${WorkSummary} w=${w} isToday=${day === t} date=${day} weekTotal=${week.reduce((a, x) => a + (x.m || 0), 0)} onOpen=${openWork} />`}
             <${GoalCard} g=${goal} onOpen=${() => setSheet({ type: "goal", key: Date.now() })} onSetup=${() => setSheet({ type: "settings", key: Date.now() })} />
             ${day === t && html`<${Shortcuts} onFiles=${enqueue} onIssue=${() => openIssue(null)} onCollect=${() => setSheet({ type: "collect", key: Date.now() })} onInterim=${() => setSheet({ type: "interim", key: Date.now() })} />`}
@@ -767,7 +775,7 @@
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">${toast ? toast.text : ""}</div>
 
       <div id="bottomBar" className="nav fixed inset-x-0 bottom-0 z-40 bg-background shadow-[0_-1px_0_hsl(var(--border)),0_-6px_20px_rgb(0_0_0/0.07)]">
-      <${WorkDock} w=${tw} prevDay=${shiftDay !== t} onAct=${clock} onOpen=${() => { setSel(shiftDay); setSheet({ type: "work", key: Date.now() }); }} />
+      <${WorkDock} w=${tw} prevDay=${shiftDay !== t} onAct=${clock} onPlan=${() => setSheet({ type: "plan", key: Date.now(), date: shiftDay })} onOpen=${() => { setSel(shiftDay); setSheet({ type: "work", key: Date.now() }); }} />
       <nav id="tabs" aria-label="주요 메뉴">
         <div className="mx-auto grid h-14 max-w-xl grid-cols-4 items-center px-2">
           ${[["day", "오늘", "home"], ["act", "활동", "list"], ["money", "경비", "wallet"], ["report", "보고", "file"]].map(([k, label, icon]) => html`
@@ -788,6 +796,8 @@
         onMail=${caps.mail && caps.sample ? () => setSheet({ type: "mail", key: Date.now() }) : null}
         isToday=${true} w=${tw} onClock=${clock} hasSample=${caps.sample} />`}
       ${sheet?.type === "mail" && html`<${GmailSheet} key=${sheet.key} mcp=${R.mcp} sample=${R.sample} dates=${dates} receipts=${receipts} onSave=${saveMail} onClose=${closeSheet} />`}
+      ${sheet?.type === "plan" && html`<${PlanSheet} key=${sheet.key} date=${sheet.date} w=${workOf(rDays.get(sheet.date) || [], days.get(sheet.date), trip, sheet.date)}
+        own=${Array.isArray(days.get(sheet.date)?.breakPlan)} onSave=${(list, scope) => savePlan(sheet.date, list, scope)} onClose=${() => setSheet(null)} />`}
       ${sheet?.type === "end" && html`<${EndSheet} key=${sheet.key} date=${sheet.date} isToday=${sheet.date === shiftDay} doc=${days.get(sheet.date)} list=${rDays.get(sheet.date) || []} trip=${trip}
         weekOther=${weekOther(sheet.date)} suggest=${sheet.suggest} onClose=${closeSheet}
         onSave=${async (patch) => { const ok = await saveDay(sheet.date, patch); if (ok) { setSel(sheet.date); say(`퇴근 ${patch.end} 기록했습니다 · 근무 확정`); } return ok; }} />`}
@@ -797,9 +807,9 @@
       ${sheet?.type === "goal" && goal && html`<${GoalSheet} key=${sheet.key} g=${goal} today=${t} todaySt=${todaySt} tw=${tw} cRows=${cRows} onDay=${(d) => { closeSheet(); goDay(d); }} onClose=${closeSheet}
         onCollect=${() => { setSel(t); setSheet({ type: "collect", key: Date.now() }); }} onSettings=${() => setSheet({ type: "settings", key: Date.now() })} />`}
       ${sheet?.type === "interim" && html`<${InterimSheet} key=${sheet.key} date=${t} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)} ctx=${ctx} saved=${reports.get("i-" + t)} onClose=${closeSheet}
-        build=${(at, scope) => interimText({ date: t, at, w: workOf(rDays.get(t) || [], days.get(t), trip), cs: todaySt, dayIssues: iDays.get(t) || [], allIssues: issueList, trip, scope, goal })} />`}
+        build=${(at, scope) => interimText({ date: t, at, w: workOf(rDays.get(t) || [], days.get(t), trip, t), cs: todaySt, dayIssues: iDays.get(t) || [], allIssues: issueList, trip, scope, goal })} />`}
       ${sheet?.type === "work" && html`<${Sheet} key=${sheet.key} id="workSheet" title=${day === t ? "오늘 근무 기록" : `${short(day)} 근무 기록`} desc="출근·휴게·퇴근을 눌러 고칩니다" onClose=${closeSheet}>
-        <div className="-mx-5 -mt-1"><${WorkCard} inSheet date=${day} isToday=${day === t} w=${w} trip=${trip} week=${week} onDay=${(d) => setSel(d)}
+        <div className="-mx-5 -mt-1"><${WorkCard} inSheet onPlan=${() => setSheet({ type: "plan", key: Date.now(), date: day })} date=${day} isToday=${day === t} w=${w} trip=${trip} week=${week} onDay=${(d) => setSel(d)}
           onType=${(type) => saveDay(day, { type })} onPatch=${(patch) => { saveDay(day, patch); if (day === t) say(clockMsg(patch, w)); }}
           onReset=${() => saveDay(day, { start: null, end: null })} onFocusLog=${() => { closeSheet(); goTab("act"); setTimeout(focusLog, 80); }} /></div>
         ${w.start && !w.end && day !== shiftDay && html`<${Button} id="wsFillEnd" onClick=${() => openEnd(day, suggestEnd(day))}>퇴근 넣기 (근무 확정)<//>`}

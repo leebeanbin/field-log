@@ -6,7 +6,7 @@
     let autoReceipts = 0, nReceipts = 0, autoDays = 0, logLines = 0;
     for (const d of dates) {
       const list = rDays.get(d) || [], di = iDays.get(d) || [];
-      const w = workOf(list, days.get(d), trip);
+      const w = workOf(list, days.get(d), trip, d);
       const s = sums(list);
       if (!list.length && !days.has(d) && !di.length && w.worked == null) continue;
       rows.push({ d, w, s, di, list });

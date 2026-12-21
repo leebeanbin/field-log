@@ -10,7 +10,7 @@
 - **영수증 인프라:** 여러 장을 놓으면 3개씩 동시에 처리하고, 같은 파일은 지문으로 한 번만 처리합니다(팀 안에서도 먼저 잡은 사람이). 읽은 결과는 캐시하고, 팀원 화면에 "처리 중 / 넣었습니다"가 실시간으로 뜹니다. 내 Mac의 `영수증/` 폴더는 `tools/receipts`가 장부와 맞춥니다. 사진 영수증은 흑백 스캔본(원본의 약 2%)으로 보여 주고 원본은 따로 두며, 정산 뒤에는 보관 확인 코드를 거쳐 원본을 Mac으로 옮깁니다. 메일로 받은 Uber 영수증은 메일이 원본이라 앱에 파일을 두지 않습니다. 앱이 열려 있으면 5분마다 메일함을 확인해 중앙 메일 큐로 모으고, 한 곳에서 장부에 반영합니다.
 - **보고:** 일일·중간 보고와, 기간을 골라(어제·최근 3일·직접 입력·출장 전체) 그 기간을 정리한 기간 보고서를 기록에서 조립하고, Claude로 초안을 다듬습니다. 목표(예: 마감까지 80시간)까지 날마다 얼마를 모아야 하는지 계산합니다.
 
-claude.ai 아티팩트(HTML 한 장)로 만들었습니다. 실제 출장에서 쓰면서 **44개 버전**을 거쳤습니다.
+claude.ai 아티팩트(HTML 한 장)로 만들었습니다. 실제 출장에서 쓰면서 **45개 버전**을 거쳤습니다.
 
 **GitHub:** https://github.com/leebeanbin/trip-ledger
 
@@ -28,14 +28,14 @@ claude.ai 아티팩트(HTML 한 장)로 만들었습니다. 실제 출장에서 
 
 - **링크:** https://claude.ai/artifact/5BUwv5jc1Jtmz4zXc7BmDL
 - 지어낸 예시 데이터만 들어 있습니다([demo/](demo)). 실제 출장 장부와는 별도의 아티팩트입니다.
-- 앱 코드는 실제 장부와 같은 v44입니다. 메일에서 가져오기만 꺼 두었습니다. 지어낸 데이터만 두는 데모에 실제 메일이 섞이지 않게 하기 위해서입니다.
+- 앱 코드는 실제 장부와 같은 v45입니다. 메일에서 가져오기만 꺼 두었습니다. 지어낸 데이터만 두는 데모에 실제 메일이 섞이지 않게 하기 위해서입니다.
 - claude.ai 아티팩트라서 **소유자가 공유(Share)한 사람만** 열 수 있습니다. 보기 전용으로 공유하는 것을 권합니다.
 
 ## 문서
 
 | 문서 | 내용 |
 |---|---|
-| [CHANGELOG](docs/CHANGELOG.md) | 0단계(폴더 정리)부터 v44까지 버전마다 요청 · 바뀐 것 · 판단 · 확인 |
+| [CHANGELOG](docs/CHANGELOG.md) | 0단계(폴더 정리)부터 v45까지 버전마다 요청 · 바뀐 것 · 판단 · 확인 |
 | [DECISIONS](docs/DECISIONS.md) | 설계 결정 21개: 상황, 검토한 안, 결정, 대가 |
 | [CALCULATIONS](docs/CALCULATIONS.md) | 경비·근무·출퇴근·이슈 시간·효율·수집 확인·목표 계산 규칙, 손으로 맞춘 예시, 틀릴 수 있을 때의 알림 |
 | [ACCESSIBILITY](docs/ACCESSIBILITY.md) | KWCAG 2.2 항목별 구현과 확인 방법, 검사로 찾은 문제 |
@@ -53,7 +53,7 @@ src/                   앱 소스, 업무 영역별 (고칠 때는 여기)
 tools/build.js         src/ → app/expense-app.html (--check: CI에서 같은지 확인)
 tools/receipts/        내 Mac의 영수증 폴더 관리: sync · inbox --watch · verify · archive-code · status · upkeep · schedule(launchd) · daily (잠금·원자적 쓰기·이벤트 로그·캐시, 모두 크기·기한 상한)
 app/expense-app.html   빌드 결과, claude.ai에 게시하는 파일 한 장
-harness/               테스트(단위 테스트는 영역별 unit/expense·attendance·issues·collection): 계산 단위 테스트 40가지, 변이 테스트, 측정, mock 런타임(가짜 Gmail 포함)과 Playwright 브라우저 테스트 17종
+harness/               테스트(단위 테스트는 영역별 unit/expense·attendance·breakplan·issues·collection·storage): 계산 단위 테스트 47가지, 변이 테스트, 측정, mock 런타임(가짜 Gmail 포함)과 Playwright 브라우저 테스트 18종
 demo/seed.json         데모 아티팩트에 넣은 예시 데이터
 docs/                  위 문서, 화면 캡처, 버전별 첫 화면
 ```
@@ -74,9 +74,9 @@ v1·v2는 작업 대화 기록에 남아 있던 원본 파일로, v4는 게시 2
 cd harness && npm install && npm test
 ```
 
-- **단위 테스트(40가지):** 계산 함수를 게시하는 HTML에서 그대로 꺼내 검사합니다. 1초 안에 끝납니다(`npm run test:unit`).
-- **브라우저 테스트(17종):** 결과는 `PASS test7 · test8 · test9 · test10 · test11 · test12 · test13 · test14 · test15 · test16 · test17 · test18 · test19 · test20 · test21 · test22 · a11y`입니다.
-- **변이 테스트:** 계산 규칙마다 실수를 하나씩 심은 45개를 단위 테스트가 모두 잡는지 봅니다(`npm run test:mutate`).
+- **단위 테스트(47가지):** 계산 함수를 게시하는 HTML에서 그대로 꺼내 검사합니다. 1초 안에 끝납니다(`npm run test:unit`).
+- **브라우저 테스트(18종):** 결과는 `PASS test7 · test8 · test9 · test10 · test11 · test12 · test13 · test14 · test15 · test16 · test17 · test18 · test19 · test20 · test21 · test22 · test23 · a11y`입니다.
+- **변이 테스트:** 계산 규칙마다 실수를 하나씩 심은 50개를 단위 테스트가 모두 잡는지 봅니다(`npm run test:mutate`).
 - push할 때마다 GitHub Actions가 셋 다 돌립니다.
 - **교차검증:** `npm run verify`는 손계산 → 변이 → 교차검증 → 사용 흐름 순서로 돕니다. 교차검증에서는 1분 단위 독립 계산과 크롬·iPhone Safari·Mac Safari 화면, VoiceOver 트리를 서로 대조합니다([TESTING](docs/TESTING.md)).
 - **측정:** `npm run bench`가 매일 하는 작업의 탭 수와 첫 화면까지 시간을 잽니다. 출근은 1탭, 퇴근은 2탭, 수집 확인은 2탭에 2칸 입력입니다.

@@ -92,7 +92,7 @@
     };
     // Each day's share follows the hours it can collect: a normal day is the standard day; the last day ends at the
     // deadline time (from the usual start, minus the break when the day is long enough for one).
-    const starts = cRows.map((r) => toMin(workOf([], days.get(r.d), trip).start)).filter((x) => x != null).sort((a, b) => a - b);
+    const starts = cRows.map((r) => toMin(workOf([], days.get(r.d), trip, r.d).start)).filter((x) => x != null).sort((a, b) => a - b);
     const usualStart = starts.length ? starts[Math.floor(starts.length / 2)] : 9 * 60;
     const endT = toMin(trip.goalEndTime) ?? null;
     const capOf = (d) => {

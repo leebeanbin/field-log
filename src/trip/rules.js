@@ -2,6 +2,10 @@
 
   const strList = (a, max) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 20)))].slice(0, max) : []);
 
+  // 휴게 예약: [{ from: "YYYY-MM-DD", list: [{ s, e }] }] — each change starts on a day, oldest first.
+  const HM = /^\d{2}:\d{2}$/;
+  const normPlan = (l) => (Array.isArray(l) ? l.filter((b) => b && HM.test(b.s) && HM.test(b.e) && b.s !== b.e).map((b) => ({ s: b.s, e: b.e })).sort((a, b) => (a.s < b.s ? -1 : 1)).slice(0, 6) : []);
+  const normPlans = (a) => (Array.isArray(a) ? a.filter((p) => p && /^\d{4}-\d{2}-\d{2}$/.test(p.from)).map((p) => ({ from: p.from, list: normPlan(p.list) })).sort((a, b) => (a.from < b.from ? -1 : 1)).slice(-30) : []);
   function normTrip(d) {
     const kinds = strList(d.issueKinds, 12);
     return {
@@ -14,6 +18,7 @@
       goalPrior: Number(d.goalPrior) > 0 ? Math.round(Number(d.goalPrior)) : 0, goalPriorNote: String(d.goalPriorNote || "").slice(0, 40),
       goalOff: Array.isArray(d.goalOff) ? [...new Set(d.goalOff.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x))))].sort().slice(0, 60) : [],
       goalEndTime: /^\d{2}:\d{2}$/.test(String(d.goalEndTime || "")) ? d.goalEndTime : "",
+      breakPlans: normPlans(d.breakPlans),
     };
   }
 
@@ -21,4 +26,4 @@
   const tripDoc = (t) => ({ name: t.name, people: t.people, perPerson: t.perPerson, stdHours: t.stdHours, breakMin: t.breakMin, members: t.members,
     currency: t.currency, homeRate: t.homeRate, limitCats: t.limitCats, autoClock: t.autoClock, mailAuto: t.mailAuto === true, issueKinds: t.issueKinds, createdAt: t.createdAt || "",
     goalHours: t.goalHours || 0, goalDate: t.goalDate || "", goalWeekends: t.goalWeekends !== false,
-    goalPrior: t.goalPrior || 0, goalPriorNote: t.goalPriorNote || "", goalOff: t.goalOff || [], goalEndTime: t.goalEndTime || "" });
+    goalPrior: t.goalPrior || 0, goalPriorNote: t.goalPriorNote || "", goalOff: t.goalOff || [], goalEndTime: t.goalEndTime || "", breakPlans: normPlans(t.breakPlans) });
