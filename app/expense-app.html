@@ -2,7 +2,9 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap">
+<!-- Material Symbols Rounded, only the icons this app uses (icon_names keeps the file small; block = no icon-name text flashing). -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&icon_names=account_balance_wallet,add,auto_awesome,bar_chart,check,check_circle,chevron_left,chevron_right,close,content_copy,description,download,edit,error,flag,help,home,hotel,image,ios_share,layers,local_taxi,mail,mic,more_horiz,pause,photo_camera,progress_activity,radio_button_unchecked,receipt_long,restaurant,schedule,search,settings,star,sticky_note_2,undo,view_timeline&display=block">
 <script>
   // KWCAG 2.2 · 기본 언어 표시: the publish skeleton has no lang, so set it before anything renders.
   document.documentElement.lang = "ko";
@@ -31,55 +33,64 @@
           card: { DEFAULT: c("card"), foreground: c("card-foreground") },
           destructive: c("destructive"), success: c("success"), warning: c("warning"),
           brand: c("brand"), food: c("food"), ride: c("ride"), scope: c("scope"), star: c("star"),
+          tonal: { DEFAULT: c("tonal"), foreground: c("tonal-foreground") },
         },
         fontSize: {
           xs: ["0.8125rem", "1.15rem"], sm: ["0.9375rem", "1.4rem"], base: ["1.0625rem", "1.6rem"],
           lg: ["1.1875rem", "1.6rem"], xl: ["1.3125rem", "1.7rem"], "2xl": ["1.5rem", "1.9rem"], "3xl": ["1.875rem", "2.2rem"],
         },
         borderRadius: { lg: "var(--radius)", md: "calc(var(--radius) - 2px)", sm: "calc(var(--radius) - 4px)", xl: "calc(var(--radius) + 2px)", "2xl": "calc(var(--radius) + 6px)" },
-        fontFamily: { sans: ["Inter", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "system-ui", "sans-serif"] },
+        fontFamily: { sans: ["Figtree", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "system-ui", "sans-serif"] },
       },
     },
   };
 </script>
 <style>
-/* Visual language: Uber's public Base design system — black/white with the mono gray ramp (F6 · EE · E2 · 75 · 54),
-   one accent blue, black primary buttons, pill chips, gray tiles, bold tight headings, sheets for detail.
-   Layout: the 오늘 screen fits one phone screen (status panel, shortcuts, swipeable stat cards, recent activity);
-   detail opens in sheets instead of a long scroll. (Earlier notes:) phone-first single column, a site-ledger for a field crew. Header → day ledger tabs → cards; bottom bar in thumb reach.
-   Type: Inter for Latin and figures (tabular), IBM Plex Sans KR for Korean.
-   Color: cool paper neutrals with one ink-blue; every text pair ≥ 4.5:1, controls and borders ≥ 3:1 (KWCAG 2.2 · WCAG 2.2 AA). */
+/* Visual language: Material 3, the way Google's AI apps wear it — white (or #131314) page, cool blue-gray surface
+   containers (#F0F4F9 · #E9EEF6) instead of borders, Google-blue primary (#0B57D0 / #A8C7FA), light-blue tonal
+   selection (#D3E3FD), pill buttons and chips, round icon buttons, Material Symbols Rounded icons that fill when
+   active, a navigation bar with a pill indicator, 20px cards, and one soft blue→violet→rose gradient kept for AI.
+   Layout: phone-first single column; the 오늘 screen is the table of contents of the other tabs, detail in sheets.
+   Type: Figtree (Latin, figures tabular) with Noto Sans KR; titles semibold, not heavy.
+   Color: every text pair ≥ 4.5:1, controls and borders ≥ 3:1 (KWCAG 2.2 · WCAG 2.2 AA). */
 :root {
-  --page: 0 0% 100.0%;
-  --background: 0 0% 100.0%;
-  --foreground: 0 0% 0.0%;
-  --card: 0 0% 96.5%;
-  --card-foreground: 0 0% 0.0%;
-  --primary: 0 0% 0.0%;
-  --primary-foreground: 0 0% 100.0%;
-  --secondary: 0 0% 93.3%;
-  --secondary-foreground: 0 0% 0.0%;
-  --muted: 0 0% 96.5%;
-  --muted-foreground: 0 0% 32.9%;
-  --accent: 0 0% 88.6%;
-  --accent-foreground: 0 0% 0.0%;
-  --border: 0 0% 88.6%;
-  --input: 0 0% 45.9%;
-  --ring: 219 88% 54.9%;
-  --destructive: 7 100% 33.5%;
-  --success: 151 95% 22.5%;
-  --warning: 44 100% 23.9%;
-  --brand: 219 72% 41.8%;
-  --scope: 266 60% 48%;
-  --star: 38 92% 44%;
-  --food: 219 72% 41.8%;
-  --ride: 219 72% 41.8%;
-  --radius: 0.5rem;
+  --page: 0 0% 100%;
+  --background: 0 0% 100%;
+  --foreground: 0 0% 12.2%;
+  --card: 214 47% 96.1%;
+  --card-foreground: 0 0% 12.2%;
+  --primary: 217 90% 43%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 216 41% 94.1%;
+  --secondary-foreground: 0 0% 12.2%;
+  --muted: 214 47% 96.1%;
+  --muted-foreground: 210 4% 35.5%;
+  --accent: 213 27% 89%;
+  --accent-foreground: 0 0% 12.2%;
+  --border: 210 14% 87%;
+  --input: 150 1% 46%;
+  --ring: 217 90% 43%;
+  --destructive: 4 71% 41%;
+  --success: 138 69% 25%;
+  --warning: 27 100% 30%;
+  --brand: 217 90% 43%;
+  --scope: 266 55% 47%;
+  --star: 30 100% 42%;
+  --food: 217 90% 43%;
+  --ride: 217 90% 43%;
+  --tonal: 217 91% 91%;
+  --tonal-foreground: 219 89% 15%;
+  --glow-a: 217 92% 62%;
+  --glow-b: 268 62% 66%;
+  --glow-c: 352 72% 66%;
+  --glass: 214 47% 97%;
+  --glass-edge: 0 0% 100%;
+  --radius: 0.875rem;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --page: 0 0% 0.0%; --background: 0 0% 0.0%; --foreground: 0 0% 100.0%; --card: 0 0% 11.0%; --card-foreground: 0 0% 100.0%; --primary: 0 0% 100.0%; --primary-foreground: 0 0% 0.0%; --secondary: 0 0% 18.0%; --secondary-foreground: 0 0% 100.0%; --muted: 0 0% 11.0%; --muted-foreground: 0 0% 79.6%; --accent: 0 0% 22.0%; --accent-foreground: 0 0% 100.0%; --border: 0 0% 20.0%; --input: 0 0% 54.9%; --ring: 219 89% 65.9%; --destructive: 7 78% 75.1%; --success: 151 94% 39.0%; --warning: 40 100% 63.1%; --brand: 219 89% 65.9%; --scope: 266 85% 76%; --star: 45 96% 58%; --food: 219 89% 65.9%; --ride: 219 89% 65.9%; color-scheme: dark; }
+  :root:not([data-theme="light"]) { --page: 240 3% 7.5%; --background: 240 3% 7.5%; --foreground: 0 0% 89%; --card: 210 3% 12%; --card-foreground: 0 0% 89%; --primary: 217 89% 82%; --primary-foreground: 218 90% 23%; --secondary: 210 4% 16.5%; --secondary-foreground: 0 0% 89%; --muted: 210 3% 12%; --muted-foreground: 150 3% 77%; --accent: 210 3% 21%; --accent-foreground: 0 0% 89%; --border: 160 2% 27%; --input: 150 2% 56%; --ring: 217 89% 82%; --destructive: 3 72% 83%; --success: 140 55% 63%; --warning: 42 100% 74%; --brand: 217 89% 82%; --scope: 266 85% 80%; --star: 46 97% 69%; --food: 217 89% 82%; --ride: 217 89% 82%; --tonal: 205 100% 23%; --tonal-foreground: 202 100% 88%; --glow-a: 217 92% 60%; --glow-b: 268 60% 62%; --glow-c: 352 65% 60%; --glass: 210 4% 13%; --glass-edge: 0 0% 100%; color-scheme: dark; }
 }
-:root[data-theme="dark"] { --page: 0 0% 0.0%; --background: 0 0% 0.0%; --foreground: 0 0% 100.0%; --card: 0 0% 11.0%; --card-foreground: 0 0% 100.0%; --primary: 0 0% 100.0%; --primary-foreground: 0 0% 0.0%; --secondary: 0 0% 18.0%; --secondary-foreground: 0 0% 100.0%; --muted: 0 0% 11.0%; --muted-foreground: 0 0% 79.6%; --accent: 0 0% 22.0%; --accent-foreground: 0 0% 100.0%; --border: 0 0% 20.0%; --input: 0 0% 54.9%; --ring: 219 89% 65.9%; --destructive: 7 78% 75.1%; --success: 151 94% 39.0%; --warning: 40 100% 63.1%; --brand: 219 89% 65.9%; --scope: 266 85% 76%; --star: 45 96% 58%; --food: 219 89% 65.9%; --ride: 219 89% 65.9%; color-scheme: dark; }
+:root[data-theme="dark"] { --page: 240 3% 7.5%; --background: 240 3% 7.5%; --foreground: 0 0% 89%; --card: 210 3% 12%; --card-foreground: 0 0% 89%; --primary: 217 89% 82%; --primary-foreground: 218 90% 23%; --secondary: 210 4% 16.5%; --secondary-foreground: 0 0% 89%; --muted: 210 3% 12%; --muted-foreground: 150 3% 77%; --accent: 210 3% 21%; --accent-foreground: 0 0% 89%; --border: 160 2% 27%; --input: 150 2% 56%; --ring: 217 89% 82%; --destructive: 3 72% 83%; --success: 140 55% 63%; --warning: 42 100% 74%; --brand: 217 89% 82%; --scope: 266 85% 80%; --star: 46 97% 69%; --food: 217 89% 82%; --ride: 217 89% 82%; --tonal: 205 100% 23%; --tonal-foreground: 202 100% 88%; --glow-a: 217 92% 60%; --glow-b: 268 60% 62%; --glow-c: 352 65% 60%; --glass: 210 4% 13%; --glass-edge: 0 0% 100%; color-scheme: dark; }
 /* 고대비: secondary text as strong as body text, every border as visible as a control. */
 :root[data-contrast="high"] { --muted-foreground: 0 0% 15%; --border: 0 0% 46%; --input: 0 0% 20%; --card: 0 0% 100%; --muted: 0 0% 100%; }
 @media (prefers-color-scheme: dark) {
@@ -94,8 +105,10 @@ html[data-fs="xl"] { font-size: 125%; }
 
 * { border-color: hsl(var(--border)); }
 html, body { background: hsl(var(--page)); color: hsl(var(--foreground)); }
+/* The page glows faintly from the top corners (blue → violet, a touch of rose), like Google's AI home screens. */
+body { background-image: radial-gradient(40rem 22rem at 0% -4rem, hsl(var(--glow-a) / .22), transparent 70%), radial-gradient(34rem 20rem at 100% -2rem, hsl(var(--glow-b) / .2), transparent 70%), radial-gradient(26rem 14rem at 55% 4rem, hsl(var(--glow-c) / .1), transparent 70%); background-repeat: no-repeat; }
 body {
-  font-family: Inter, "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; font-size: 1rem; line-height: 1.55; font-feature-settings: "tnum" 0, "cv11" 1;
+  font-family: Figtree, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; font-size: 1rem; line-height: 1.55; font-feature-settings: "tnum" 0, "cv11" 1;
   word-break: keep-all; overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
@@ -125,6 +138,32 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
   background: hsl(var(--foreground)); color: hsl(var(--background)); padding: .75rem 1rem; border-radius: 8px; font-weight: 600; }
 
 html, body { overscroll-behavior-x: none; } /* the app's own left/right swipe, not the browser's back/forward */
+/* Icons: Material Symbols Rounded. The name is drawn from data-i by ::before, so it is never part of the text (search,
+   copy, accessible names). FILL/wght come from the inline font-variation-settings. */
+.msr { font-family: "Material Symbols Rounded"; font-weight: normal; font-style: normal; line-height: 1; letter-spacing: normal; text-transform: none;
+  display: inline-block; white-space: nowrap; direction: ltr; -webkit-font-smoothing: antialiased; font-feature-settings: "liga"; overflow: hidden; user-select: none; }
+.msr::before { content: attr(data-i); }
+/* Glass: translucent surface with a blur of what is behind and a hairline light edge. */
+.glass { background: hsl(var(--glass) / .72); -webkit-backdrop-filter: saturate(1.8) blur(20px); backdrop-filter: saturate(1.8) blur(20px); box-shadow: inset 0 1px 0 hsl(var(--glass-edge) / .35); }
+.appbar.scrolled { box-shadow: inset 0 -1px 0 hsl(var(--border) / .7), 0 6px 24px -12px rgb(0 0 0 / .18); }
+/* The AI gradient: text, bars, and a gradient ring on AI buttons. */
+.g-text { background: linear-gradient(100deg, hsl(var(--glow-a)) 0%, hsl(var(--glow-b)) 55%, hsl(var(--glow-c)) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.g-fill { background: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--glow-b)) 85%, hsl(var(--glow-c))); }
+.ai-btn { position: relative; background: linear-gradient(hsl(var(--background)), hsl(var(--background))) padding-box, linear-gradient(115deg, hsl(var(--glow-a)), hsl(var(--glow-b)), hsl(var(--glow-c))) border-box !important; border: 1.5px solid transparent; color: hsl(var(--foreground)) !important; box-shadow: 0 4px 18px -6px hsl(var(--glow-b) / .45); }
+.ai-btn:hover { box-shadow: 0 6px 24px -6px hsl(var(--glow-b) / .6); }
+.fab { background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--glow-b))); box-shadow: 0 6px 18px -6px hsl(var(--glow-b) / .7); }
+/* Working… : a light sweep across the text (Google's loading shimmer). */
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.shimmer { background: linear-gradient(90deg, currentColor 35%, hsl(var(--glow-a)) 50%, currentColor 65%) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: shimmer 1.8s linear infinite; }
+/* Touch ripple (M3 state layer), added by app/main.js on press. */
+.rp-host { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.rp { position: absolute; border-radius: 9999px; background: currentColor; opacity: .16; transform: scale(0); animation: rp .5s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes rp { to { transform: scale(1); opacity: 0; } }
+/* Cards rise in when a page opens. */
+#pager > * > * { animation: rise .35s cubic-bezier(.2,.8,.2,1) both; }
+#pager > * > *:nth-child(2) { animation-delay: .04s; } #pager > * > *:nth-child(3) { animation-delay: .08s; } #pager > * > *:nth-child(n+4) { animation-delay: .12s; }
+.scrim { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); animation: fade-in .2s ease both; }
+.ai-grad { background: linear-gradient(115deg, #4C8DF6 10%, #9B72CB 55%, #D96570 95%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .pager { touch-action: pan-y pinch-zoom; }
 #main { overflow-x: clip; } /* a tab sliding in must not widen the page (phones would zoom out and everything shifts) */ /* no will-change: a transform would trap fixed sheets inside */
 .no-bar { scrollbar-width: none; } .no-bar::-webkit-scrollbar { display: none; }
@@ -154,7 +193,7 @@ html, body { overscroll-behavior-x: none; } /* the app's own left/right swipe, n
 .fold-body { animation: rise .22s ease both; }
 button:not(:disabled):active, label:active { transition: transform .08s; }
 #tabs button, #recView button { transition: color .2s, background-color .2s, font-weight .2s; }
-#tabMark { transition: transform .32s cubic-bezier(.2,.8,.2,1); }
+.tab-pill { transition: background-color .25s, color .25s; }
 .spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pulse-ring { 50% { box-shadow: 0 0 0 5px hsl(var(--destructive) / .25); } }
 .mic-on { animation: pulse-ring 1.4s ease infinite; }
@@ -314,7 +353,16 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     flag: ["M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"],
   };
 
-  const Icon = ({ n, size = 16, className, sw = 2 }) => html`<svg width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth=${sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className=${cn("shrink-0", className)}>${ICONS[n].map((d, i) => html`<path key=${i} d=${d} />`)}</svg>`;
+  // Material Symbols Rounded names for the app's icon names (ICONS above stay as the list of names the app uses).
+  const MSR = { settings: "settings", camera: "photo_camera", alert: "error", plus: "add", x: "close", mic: "mic", check: "check", chevron: "chevron_right",
+    clock: "schedule", copy: "content_copy", sparkles: "auto_awesome", loader: "progress_activity", mail: "mail", receipt: "receipt_long", image: "image",
+    undo: "undo", file: "description", home: "home", wallet: "account_balance_wallet", share: "ios_share", download: "download", pen: "edit", left: "chevron_left",
+    help: "help", food: "restaurant", car: "local_taxi", bed: "hotel", dots: "more_horiz", pause: "pause", search: "search", chart: "bar_chart",
+    list: "view_timeline", layers: "layers", flag: "flag", star: "star", done: "check_circle", note: "sticky_note_2", open: "radio_button_unchecked" };
+  // sw (the old stroke width) picks the weight; "fill-current" in className or fill fills the shape (active / on).
+  const Icon = ({ n, size = 16, className, sw = 2, fill }) => { const f = fill || /\bfill-current\b/.test(className || ""), w = sw >= 2.6 ? 600 : sw >= 2.2 ? 500 : 400;
+    return html`<span aria-hidden="true" data-i=${MSR[n] || n} className=${cn("msr shrink-0", n === "sparkles" && "ai-grad", className)}
+      style=${{ fontSize: size + "px", width: size + "px", height: size + "px", fontVariationSettings: `'FILL' ${f ? 1 : 0}, 'wght' ${w}, 'opsz' ${Math.max(20, Math.min(48, size))}` }} />`; };
 
   // Surface   page → Card (16px radius, hairline border, no shadow). A card = header row + blocks split by hairlines.
   // Action    primary = filled ink-blue, at most one per card · secondary = tinted · ghost = text · danger = tinted red.
@@ -322,25 +370,25 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   // Choice    segments, chips, date tabs: the chosen one is always filled ink-blue with white bold text.
   // List      ListRow — leading mark, title + one meta line, trailing figure, chevron when it opens something.
   // Label     Eyebrow — small bold muted text above a group.  Status — Badge pill with an icon, never color alone.
-  const BTN_BASE = "hit inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 select-none";
+  const BTN_BASE = "hit inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 select-none";
 
   const BTN_V = {
-    default: "bg-primary text-primary-foreground hover:bg-primary/90",
+    default: "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 hover:shadow",
     secondary: "bg-secondary text-secondary-foreground hover:bg-accent",
-    outline: "bg-secondary text-secondary-foreground hover:bg-accent",
-    ghost: "text-foreground hover:bg-accent",
+    outline: "border border-input bg-transparent text-primary hover:bg-tonal/40",
+    ghost: "text-primary hover:bg-tonal/40",
     destructive: "bg-destructive text-primary-foreground hover:bg-destructive/90",
     "destructive-outline": "bg-destructive/10 text-destructive hover:bg-destructive/15",
     warning: "bg-warning/10 text-warning hover:bg-warning/15",
     link: "text-brand underline underline-offset-4",
   };
 
-  const BTN_S = { default: "h-10 px-4", sm: "h-9 px-3", xs: "h-8 px-2.5 text-xs", lg: "h-11 px-5", icon: "h-10 w-10", "icon-sm": "h-9 w-9", none: "min-h-9" };
+  const BTN_S = { default: "h-10 px-5", sm: "h-9 px-4", xs: "h-8 px-3 text-xs", lg: "h-12 px-6", icon: "h-10 w-10", "icon-sm": "h-9 w-9", none: "min-h-9" };
 
   const Button = forwardRef(({ variant = "default", size = "default", className, children, ...p }, ref) =>
-    html`<button ref=${ref} type="button" ...${p} className=${cn(BTN_BASE, BTN_V[variant], BTN_S[size], className)}>${children}</button>`);
+    html`<button ref=${ref} type="button" ...${p} className=${cn(BTN_BASE, variant === "ghost" && String(size).startsWith("icon") ? "text-foreground hover:bg-accent" : BTN_V[variant], BTN_S[size], className)}>${children}</button>`); // icon-only ghost buttons stay neutral (M3 standard icon button)
 
-  const Card = ({ className, children, ...p }) => html`<section ...${p} className=${cn("overflow-hidden rounded-2xl bg-card text-card-foreground", className)}>${children}</section>`;
+  const Card = ({ className, children, ...p }) => html`<section ...${p} className=${cn("overflow-hidden rounded-[1.25rem] bg-card text-card-foreground", className)}>${children}</section>`;
 
   const CardHeader = ({ title, desc, action, id }) => html`
     <div className="flex items-start justify-between gap-3 px-4 pb-3 pt-4">
@@ -389,7 +437,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
       ${children}
     </div>`;
 
-  const CHOSEN = "bg-primary font-bold text-primary-foreground";
+  const CHOSEN = "bg-tonal font-semibold text-tonal-foreground"; // M3: a selected chip or segment is light-blue tonal
 
   const Segmented = ({ value, options, onChange, size = "default", label, id, className }) => html`
     <div id=${id} role="group" aria-label=${label} className=${cn("inline-flex items-center gap-1 rounded-xl bg-secondary p-1", className)}>
@@ -409,7 +457,10 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   // Monochrome like the rest of Base: the icon tells the category, color is kept for status.
   const CAT_MARK = { 식비: ["food", "bg-background text-foreground"], 교통: ["car", "bg-background text-foreground"], 숙박: ["bed", "bg-background text-foreground"], 기타: ["dots", "bg-background text-foreground"] };
 
-  const Mark = ({ icon, tone, small }) => html`<span aria-hidden="true" className=${cn("grid shrink-0 place-items-center", small ? "h-9 w-9" : "h-10 w-10", String(tone || "").split(" ").filter((c) => !c.startsWith("bg-")).join(" ") || "text-foreground")}><${Icon} n=${icon} size=${small ? 17 : 19} sw=${icon === "dots" ? 3.2 : 2} className=${icon === "loader" ? "spin" : ""} /></span>`;
+  // Leading icon of a row: a soft round chip (M3 list avatar). A tone with its own bg- keeps it (status colors);
+  // otherwise the chip is the page color on a card, with the icon in ink.
+  const Mark = ({ icon, tone, small }) => { const t = String(tone || ""), bg = t.split(" ").filter((c) => c.startsWith("bg-")).join(" "), fg = t.split(" ").filter((c) => !c.startsWith("bg-")).join(" ");
+    return html`<span aria-hidden="true" className=${cn("grid shrink-0 place-items-center rounded-full", small ? "h-9 w-9" : "h-10 w-10", bg && !/bg-background/.test(bg) ? bg : "bg-background/90 shadow-[inset_0_0_0_1px_hsl(var(--border)/.6)]", fg || "text-foreground")}><${Icon} n=${icon} size=${small ? 18 : 20} sw=${icon === "dots" ? 2.6 : 2} className=${icon === "loader" ? "spin" : ""} /></span>`; };
 
   const CatMark = ({ cat, small }) => html`<${Mark} icon=${(CAT_MARK[cat] || CAT_MARK.기타)[0]} tone=${(CAT_MARK[cat] || CAT_MARK.기타)[1]} small=${small} />`;
 
@@ -551,7 +602,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     const tMove = (e) => { const d = drag.current; if (!d) return; d.dy = Math.max(0, e.touches[0].clientY - d.y); boxRef.current.style.transform = `translateY(${d.dy}px)`; };
     const tEnd = () => { const d = drag.current; drag.current = null; if (!d) return; if (d.dy > 90) closeRef.current(); else boxRef.current.style.transform = ""; };
     return html`
-      <div className="scrim fixed inset-0 flex items-end justify-center bg-black/55 sm:items-center sm:p-4" style=${{ zIndex: z }} onMouseDown=${(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="scrim fixed inset-0 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" style=${{ zIndex: z }} onMouseDown=${(e) => { if (e.target === e.currentTarget) onClose(); }}>
         <div ref=${boxRef} role="dialog" aria-modal="true" aria-labelledby=${id + "-t"} aria-describedby=${desc ? id + "-d" : undefined} id=${id} tabIndex="-1"
           className="sheet relative flex max-h-[92dvh] w-full max-w-lg flex-col gap-6 overflow-y-auto overscroll-contain rounded-t-[1.25rem] bg-background px-5 pb-0 pt-5 shadow-2xl transition-transform duration-75 sm:rounded-[1.25rem]">
           <div className="-mx-5 -mt-5 -mb-3 flex cursor-grab touch-none justify-center pb-1 pt-2.5 sm:hidden" onTouchStart=${tStart} onTouchMove=${tMove} onTouchEnd=${tEnd}>
@@ -1265,7 +1316,8 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   // video taken out — usually asked by the client. They are not issues: nothing stops, nothing gets "resolved", and
   // they do not count as issue time. They are kept as a log (changes/<id>) and read in 분석 as the current scope per
   // scenario, with markers on the cumulative chart.
-  const CHANGE_KINDS = ["추가", "제외", "단축", "연장", "변경"];
+  // 종료 = the whole scenario's collection ended from that date (like 제외, but the scenario was done, not dropped).
+  const CHANGE_KINDS = ["추가", "제외", "종료", "단축", "연장", "변경"];
   const CHANGE_STATES = ["요청", "수용", "보류", "거절"];
   const CHANGE_FROM = ["고객", "내부"];
   function normChange(id, x) {
@@ -1289,12 +1341,13 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     const by = new Map();
     changeOrder(list).forEach((c, i) => {
       const k = c.scenario || "전체";
-      if (!by.has(k)) by.set(k, { scenario: k, changes: [], out: false, added: false });
+      if (!by.has(k)) by.set(k, { scenario: k, changes: [], out: false, added: false, ended: "" });
       const s = by.get(k), n = i + 1;
       s.changes.push({ ...c, n });
       if (c.status === "요청" || c.status === "수용") {
-        if (!c.item && c.change === "제외") s.out = true;
-        if (!c.item && c.change === "추가") { s.out = false; s.added = true; }
+        if (!c.item && c.change === "제외") { s.out = true; s.ended = ""; }
+        if (!c.item && c.change === "종료") { s.out = true; s.ended = c.date; }
+        if (!c.item && c.change === "추가") { s.out = false; s.added = true; s.ended = ""; }
       }
     });
     return [...by.values()];
@@ -2142,29 +2195,36 @@ ${mail.body}` : ""}`;
   // App-wide issue actions (one-tap 해결) so every list that shows an issue can offer them.
   const IssueCtx = React.createContext(null);
 
+  // One issue as a row: time · status icon (open = amber flag, resolved = green check) · title with meta · photo.
+  // Status is the icon and the colored word in the meta line, not a separate badge; notes and follow-ups are small
+  // chips; an open issue keeps a "해결" pill on the right (outside the row button, so it is its own control).
   function IssueRow({ x, onOpen, withDate, time }) {
     const act = React.useContext(IssueCtx);
     const s = issueSpan(x);
     const last = x.updates[x.updates.length - 1];
     const plain = typeof x.text === "string" ? x.text : x.plain;
     const canResolve = s.open && act;
+    const nNotes = act?.notes ? act.notes(x.id).length : 0;
+    const tiny = !s.open && x.blocking !== false && s.mins != null && s.mins <= 1;
+    const chip = "inline-flex max-w-full items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground";
     return html`<div className="relative">
-      <button type="button" onClick=${() => onOpen(x)} className=${cn(ROW, "irow ti !items-start", canResolve && "pb-14")}>
-        <${RowBody} wrap
-          lead=${html`${time && html`<span className="w-11 shrink-0 pt-2.5 text-xs font-semibold tabular-nums text-muted-foreground">${x.time || "—"}</span>`}
-            <${Mark} small icon="flag" tone=${s.open ? "bg-warning/15 text-warning" : "bg-success/15 text-success"} />`}
-          title=${html`${x.star && html`<${Star} />`}${x.text || "(사진만)"}`}
-          meta=${`${x.kind} · ${s.open ? issueRange(x, withDate).replace(" 진행 중", "") : issueRange(x, withDate)}`}
-          extra=${html`<span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <${Badge} variant=${s.open ? "warning" : "success"}>${s.open ? "진행 중" : "해결"}<//>
-              ${!s.open && x.blocking !== false && s.mins != null && s.mins <= 1 && html`<${Badge} variant="warning">${s.mins}분 · 시각 확인<//>`}
-              ${act?.notes && act.notes(x.id).length > 0 && html`<span className="inote inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold"><${Icon} n="pen" size=${12} sw=${2.4} />특이사항 ${act.notes(x.id).length}</span>`}
-              ${last && html`<span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">→ ${last.time} ${last.text}${x.updates.length > 1 ? ` (후속 ${x.updates.length}건)` : ""}</span>`}
-            </span>`}
-          value=${x.fileId ? html`<img src=${blobUrl(x.fileId)} alt="현장 사진" loading="lazy" className="h-11 w-11 rounded-lg border object-cover" />` : null} />
+      <button type="button" onClick=${() => onOpen(x)} className=${cn(ROW, "irow ti !items-start !py-3", canResolve && "pr-24")}>
+        ${time && html`<span className="w-11 shrink-0 pt-2 text-xs font-semibold tabular-nums text-muted-foreground">${x.time || "—"}</span>`}
+        <span aria-hidden="true" className=${cn("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full", s.open ? "bg-warning/15 text-warning" : "bg-success/10 text-success")}>
+          <${Icon} n=${s.open ? "flag" : "done"} size=${18} sw=${2.2} fill=${true} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">${x.star && html`<${Star} />`}${x.text || "(사진만)"}</span>
+          <span className="mt-0.5 block text-xs text-muted-foreground">${x.kind} · ${s.open ? issueRange(x, withDate).replace(" 진행 중", "") : issueRange(x, withDate)}${s.open ? html` · <span className="font-semibold text-warning">진행 중</span>` : html`<span className="sr-only"> · 해결</span>`}${x.blocking === false ? " · 속도만 늦춤" : ""}</span>
+          ${(nNotes > 0 || last || tiny || x.fileId) && html`<span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            ${tiny && html`<span className=${cn(chip, "bg-warning/15 text-warning")}>${s.mins}분 · 시각 확인</span>`}
+            ${nNotes > 0 && html`<span className=${cn(chip, "inote")}><${Icon} n="note" size=${13} />특이사항 ${nNotes}</span>`}
+            ${last && html`<span className=${cn(chip, "min-w-0")}><${Icon} n="undo" size=${13} className="-scale-x-100" /><span className="truncate">${last.time} ${last.text}</span>${x.updates.length > 1 ? html`<span className="shrink-0 text-muted-foreground"> · 후속 ${x.updates.length}</span>` : ""}</span>`}
+            ${x.fileId && html`<img src=${blobUrl(x.fileId)} alt="현장 사진" loading="lazy" className="h-7 w-7 rounded-md object-cover" />`}
+          </span>`}
+        </span>
       </button>
-      ${canResolve && html`<div className=${cn("absolute bottom-3", time ? "left-[calc(1rem_+_2.75rem_+_0.75rem_+_2.25rem_+_0.75rem)]" : "left-[calc(1rem_+_2.25rem_+_0.75rem)]")}>
-        <${Button} variant="secondary" size="sm" className="resolve rounded-full" aria-label=${`‘${plain || "사진 이슈"}’ 지금 해결로 표시`} onClick=${() => act.resolve(x)}><${Icon} n="check" size=${16} sw=${2.6} />해결<//>
+      ${canResolve && html`<div className="absolute right-3 top-3">
+        <${Button} variant="outline" size="sm" className="resolve" aria-label=${`‘${plain || "사진 이슈"}’ 지금 해결로 표시`} onClick=${() => act.resolve(x)}><${Icon} n="check" size=${16} sw=${2.4} />해결<//>
       </div>`}
     </div>`;
   }
@@ -2500,10 +2560,10 @@ ${mail.body}` : ""}`;
   function QueueItem({ q }) {
     const tone = { busy: "bg-secondary text-secondary-foreground", ok: "bg-success/15 text-success", dup: "bg-warning/15 text-warning", err: "bg-destructive/15 text-destructive" }[q.kind];
     return html`
-      <div className=${cn("q grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-2xl border bg-card p-3.5", "q-" + q.kind)}>
+      <div className=${cn("q glass grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-2xl p-3.5", "q-" + q.kind)}>
         <${Mark} small icon=${q.kind === "busy" ? "loader" : q.kind === "ok" ? "check" : "alert"} tone=${tone} />
         <div className="min-w-0 self-center">
-          <p className="qh text-sm font-semibold [overflow-wrap:anywhere]">${q.head}</p>
+          <p className=${cn("qh text-sm font-semibold [overflow-wrap:anywhere]", q.kind === "busy" && "shimmer")}>${q.head}</p>
           <p className="qs text-xs text-muted-foreground [overflow-wrap:anywhere]">${q.sub}</p>
         </div>
         ${q.actions?.length > 0 && html`<div className="col-span-2 flex justify-end gap-1.5">
@@ -3059,14 +3119,14 @@ ${mail.body}` : ""}`;
       for (const [a, b] of brk) { work(cur, Math.max(cur, a)); segs.push(["break", Math.max(s, a), Math.min(E, b)]); cur = Math.max(cur, b); }
       work(cur, E);
     }
-    const tone = { work: "bg-foreground", over: "stripes bg-warning", break: "bg-transparent" };
+    const tone = { work: "bg-primary", over: "stripes bg-warning", break: "bg-transparent" };
     return html`
       <div aria-hidden="true">
         <div className="relative h-9">
           ${ticks.map((t) => html`<span key=${t} className="absolute inset-y-0 border-l border-dashed border-border" style=${{ left: x(t) + "%" }} />`)}
           <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" />
           ${segs.map(([k, a, b], i) => html`<span key=${i} className=${cn("absolute top-1/2 h-4 -translate-y-1/2", tone[k], k === "break" && "border-y-2 border-dashed border-muted-foreground/60")} style=${{ left: x(a) + "%", width: Math.max(0.8, x(b) - x(a)) + "%" }} />`)}
-          ${segs.length > 0 && html`<span className="absolute top-1/2 h-4 w-1 -translate-y-1/2 rounded-l-sm bg-foreground" style=${{ left: `calc(${x(s)}% - 2px)` }} />`}
+          ${segs.length > 0 && html`<span className="absolute top-1/2 h-4 w-1 -translate-y-1/2 rounded-l-sm bg-primary" style=${{ left: `calc(${x(s)}% - 2px)` }} />`}
           ${live && html`<span className="absolute -inset-y-0.5 w-0.5 rounded bg-destructive" style=${{ left: x(fix(nowM)) + "%" }} />`}
         </div>
         <div className="relative mt-1 h-4 text-[0.6875rem] font-semibold tabular-nums text-muted-foreground">
@@ -3108,19 +3168,23 @@ ${mail.body}` : ""}`;
   }
 
   // 특이사항 as a timeline row: what was out of the ordinary that day, and which receipts it explains.
+  // A 특이사항 as a row in the same grammar as an issue: time · note icon · (kind) title · linked issues and receipts.
   function NoteRow({ n, receipts, issueMap, onOpen, withDate }) {
     const rel = n.refs.map((id) => receipts.find((r) => r.id === id)).filter(Boolean);
     const iss = (n.issues || []).map((id) => issueMap?.get(id)).filter(Boolean);
     const plain = typeof n.text === "string" ? n.text : n.plain; // search passes highlighted text plus the plain words
+    const chip = "inline-flex max-w-full items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground";
     return html`<button type="button" onClick=${onOpen} aria-label=${`특이사항${n.kind && n.kind !== "메모" ? " · " + n.kind : ""}: ${plain}${iss.length ? `. 관련 이슈: ${iss.map((x) => x.text || x.kind).join(", ")}` : ""}. 눌러서 고치기`}
-      className=${cn(ROW, "nrow ti relative !items-start before:absolute before:inset-y-2 before:left-1.5 before:w-1 before:rounded-full before:bg-warning")}>
-      <span className="w-11 shrink-0 pt-0.5 text-xs font-semibold tabular-nums text-muted-foreground">${withDate ? html`<span className="block">${short(n.date)}</span>` : ""}${n.t || "—"}</span>
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-warning/15 text-warning"><${Icon} n="pen" size=${17} /></span>
+      className=${cn(ROW, "nrow ti !items-start !py-3")}>
+      <span className="w-11 shrink-0 pt-2 text-xs font-semibold tabular-nums text-muted-foreground">${withDate ? html`<span className="block">${short(n.date)}</span>` : ""}${n.t || "—"}</span>
+      <span aria-hidden="true" className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-tonal text-tonal-foreground"><${Icon} n="note" size=${18} fill=${true} /></span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-warning">특이사항${n.kind && n.kind !== "메모" ? ` · ${n.kind}` : ""}</span>
+        <span className="block text-xs font-semibold text-muted-foreground">특이사항${n.kind && n.kind !== "메모" ? ` · ${n.kind}` : ""}</span>
         <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">${n.star && html`<${Star} />`}${n.text}</span>
-        ${iss.length > 0 && html`<span className="mt-1 flex flex-wrap gap-1">${iss.map((x) => html`<span key=${x.id} className="inline-flex max-w-full items-center gap-1 rounded-md bg-secondary px-1.5 py-0.5 text-xs font-medium"><${Icon} n="flag" size=${12} sw=${2.4} className=${issueSpan(x).open ? "text-warning" : "text-success"} /><span className="truncate">${x.text || x.kind}</span></span>`)}</span>`}
-        ${rel.length > 0 && html`<span className="block text-sm text-muted-foreground">관련: ${rel.map((r) => `${r.time ? r.time + " " : ""}${r.vendor} ${money(r.cents)}`).join(", ")}</span>`}
+        ${(iss.length > 0 || rel.length > 0) && html`<span className="mt-1.5 flex flex-wrap gap-1.5">
+          ${iss.map((x) => html`<span key=${x.id} className=${chip}><${Icon} n="flag" size=${13} fill=${true} className=${issueSpan(x).open ? "text-warning" : "text-success"} /><span className="truncate">${x.text || x.kind}</span></span>`)}
+          ${rel.map((r) => html`<span key=${r.id} className=${chip}><${Icon} n="receipt" size=${13} /><span className="truncate">${r.time ? r.time + " " : ""}${r.vendor} ${money(r.cents)}</span></span>`)}
+        </span>`}
       </span>
     </button>`;
   }
@@ -3479,7 +3543,7 @@ ${mail.body}` : ""}`;
             <span className="shrink-0 text-sm font-semibold">분석<${Icon} n="chevron" size=${14} sw=${2.6} className="ml-0.5 inline" /></span>
           </div>
           <p className="mt-0.5 text-2xl font-bold tabular-nums"><span id="goalTotal">${hm(g.total)}</span><span className="text-base font-semibold text-muted-foreground"> / ${hm(g.goal)} · ${Math.round(pct * 100)}%</span></p>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary" aria-hidden="true"><div className="h-full rounded-full bg-foreground" style=${{ width: pct * 100 + "%" }} /></div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary" aria-hidden="true"><div className="g-fill h-full rounded-full" style=${{ width: pct * 100 + "%" }} /></div>
           ${g.todayCounts && g.todayTarget > 0 && html`<p id="goalToday" className="mt-3 flex items-baseline justify-between gap-2 rounded-xl bg-background px-3 py-2.5 text-sm">
             <span>오늘 <b className="tabular-nums">${hmShort(g.soFar)}</b><span className="text-muted-foreground"> / ${hmShort(g.todayTarget)}</span></span>
             ${g.todayLeft > 0
@@ -3656,7 +3720,7 @@ ${mail.body}` : ""}`;
           ${scope.map((s) => html`<div key=${s.scenario} className="rounded-xl border px-3.5 py-3">
             <div className="flex items-center justify-between gap-2">
               <h4 className=${cn("font-bold", s.out && "text-muted-foreground line-through")}>${s.scenario}</h4>
-              <${Badge} variant=${s.out ? "secondary" : s.added ? "brand" : "outline"} icon=${s.added && !s.out ? "plus" : false}>${s.out ? "수집 안 함" : s.added ? "추가됨" : "수집 중"}<//>
+              <${Badge} variant=${s.out ? "secondary" : s.added ? "brand" : "outline"} icon=${s.added && !s.out ? "plus" : false}>${s.ended ? `${short(s.ended)} 수집 종료` : s.out ? "수집 안 함" : s.added ? "추가됨" : "수집 중"}<//>
             </div>
             <ul className="mt-1.5 grid gap-1 text-sm">${s.changes.map((c) => html`<li key=${c.id} className=${cn("flex gap-2", (c.status === "보류" || c.status === "거절") && "text-muted-foreground line-through")}>
               <span className="w-5 shrink-0 font-bold text-[hsl(var(--scope))]">${circled(c.n)}</span>
@@ -3849,7 +3913,7 @@ ${mail.body}` : ""}`;
                 initial=${saved?.notes || ""} onSave=${(v) => { notesRef.current = v; return write({ notes: v }); }}
                 placeholder="예: 밸브 누락은 공급사 사정" />
               <div className="flex flex-wrap gap-2">
-                ${sampleOk && html`<${Button} id=${id + "Draft"} disabled=${busy} onClick=${() => { const el = document.getElementById(id + "Notes"); if (el) notesRef.current = el.value; draftWithClaude(); }}>
+                ${sampleOk && html`<${Button} id=${id + "Draft"} className="ai-btn" disabled=${busy} onClick=${() => { const el = document.getElementById(id + "Notes"); if (el) notesRef.current = el.value; draftWithClaude(); }}>
                   <${Icon} n=${busy ? "loader" : "sparkles"} size=${17} className=${busy ? "spin" : ""} />${busy ? "초안 쓰는 중…" : draft ? "Claude로 다시 쓰기" : "Claude로 초안 만들기"}<//>`}
                 ${!draft && html`<${Button} id=${id + "Plain"} variant="secondary" disabled=${busy || !base} onClick=${fromRecords}><${Icon} n="file" size=${17} />기록 그대로 시작<//>`}
               </div>
@@ -4477,7 +4541,7 @@ ${mail.body}` : ""}`;
     return html`<div id="dayStrip" role="img" aria-label=${"하루 막대: " + label} className="grid gap-1.5 border-t px-4 pb-3 pt-3.5">
       <div className="relative grid gap-1.5">
         <div className=${lane}>
-          ${S != null && E != null && html`<span className="tl-bar absolute inset-y-0 rounded-full bg-foreground/80" style=${{ left: x(S), width: wd(S, E) }} />`}
+          ${S != null && E != null && html`<span className="tl-bar absolute inset-y-0 rounded-full bg-primary/85" style=${{ left: x(S), width: wd(S, E) }} />`}
           ${(w.breaks || []).map((b, i) => { const a = toMin(b.s), e = b.e ? toMin(b.e) : isToday ? nowM : null; return a != null && e != null && html`<span key=${i} className=${cn("absolute inset-y-0 bg-background/85", b.plan && "opacity-70")} style=${{ left: x(a), width: wd(a, e) }} />`; })}
           ${blk.map(([a, b], i) => html`<span key=${i} className="tl-bar absolute inset-y-0 bg-warning" style=${{ left: x(a), width: wd(a, b) }} />`)}
         </div>
@@ -4491,7 +4555,7 @@ ${mail.body}` : ""}`;
       </div>
       <div className="relative h-4 text-[0.6875rem] tabular-nums text-muted-foreground">${ticks.map((m) => html`<span key=${m} className="absolute -translate-x-1/2" style=${{ left: x(m) }}>${(m / 60) % 24}시</span>`)}</div>
       <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded-full bg-foreground/80" />근무</span>
+        <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded-full bg-primary/85" />근무</span>
         <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded-full border bg-background" />휴게</span>
         ${blk.length > 0 && html`<span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded-full bg-warning" />멈춘 이슈</span>`}
         ${slow.length > 0 && html`<span className="inline-flex items-center gap-1"><span className="stripes h-2 w-3 rounded-full bg-warning/40" />늦춘 이슈</span>`}
@@ -5373,7 +5437,7 @@ ${mail.body}` : ""}`;
       <a href="#main" className="skip" onClick=${(e) => { e.preventDefault(); const m = document.getElementById("main"); m?.focus(); m?.scrollIntoView(); }}>본문 바로가기</a>
       <div id="shell" className="mx-auto flex min-h-[70vh] max-w-xl flex-col gap-4 pt-2" onTouchStart=${swStart} onTouchMove=${swMove} onTouchEnd=${swEnd} onTouchCancel=${() => { sw.current = null; settle(); }}>
         <header className="grid grid-cols-1 gap-3">
-          <div className="flex items-center justify-between gap-2">
+          <div id="appbar" className="appbar glass sticky z-30 -mx-4 -mt-2 flex items-center justify-between gap-2 px-4 py-2 transition-shadow" style=${{ top: "env(safe-area-inset-top, 0px)" }}>
             <button id="tripName" type="button" aria-haspopup="dialog" onClick=${() => setSheet({ type: "trips", key: Date.now() })}
               className="hit -ml-0.5 inline-flex h-9 min-w-0 max-w-[60%] items-center gap-1 rounded-full bg-card pl-3.5 pr-2.5 text-sm font-semibold hover:bg-accent">
               <span className="truncate">${trip.name}</span><${Icon} n="chevron" size=${15} sw=${2.6} className="rotate-90" /><span className="sr-only">(출장 바꾸기)</span>
@@ -5383,14 +5447,14 @@ ${mail.body}` : ""}`;
               <${Button} id="helpBtn" variant="ghost" size="icon" className="rounded-full" aria-label="도움말과 화면 설정 (글자 크기·고대비)" aria-haspopup="dialog" onClick=${() => setSheet({ type: "help", key: Date.now() })}><${Icon} n="help" size=${21} /><//>
               <${Button} id="settingsBtn" variant="ghost" size="icon" className="rounded-full" aria-label="출장 설정" aria-haspopup="dialog" onClick=${() => setSheet({ type: "settings", key: Date.now() })}><${Icon} n="settings" size=${21} /><//>
               <button id="addBtn" type="button" aria-label="기록하기: 영수증·이슈·출퇴근" aria-haspopup="dialog" onClick=${() => setSheet({ type: "quick", key: Date.now() })}
-                className="hit ml-1 grid h-10 w-10 place-items-center rounded-full bg-primary text-primary-foreground active:scale-95">
+                className="fab hit ml-1 grid h-10 w-10 place-items-center rounded-full text-white active:scale-95">
                 <${Icon} n="plus" size=${21} sw=${2.6} />
                 ${queue.some((q) => q.kind === "busy") && html`<span className="absolute inset-0 animate-ping rounded-full bg-brand/40" />`}
               </button>
             </div>
           </div>
           <div className="flex flex-wrap items-baseline gap-x-2.5">
-            <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-tight">${TITLES[tab]}</h1>
+            <h1 className="g-text text-[1.875rem] font-semibold leading-tight tracking-tight">${TITLES[tab]}</h1>
             <p id="tripSub" className="text-sm text-muted-foreground">${tab === "analysis" ? `출장 전체 · ${dayN ? `${dayN}일차` : ""}` : [dayLabel(day), dayN ? `${dayN}일차` : ""].filter(Boolean).join(" · ")}</p>
           </div>
           ${tab !== "report" && tab !== "analysis" && html`<div className="flex items-center gap-1">
@@ -5402,7 +5466,7 @@ ${mail.body}` : ""}`;
                   const ni = (iDays.get(d) || []).length, p = parts(d), on = d === day;
                   return html`<button key=${d} type="button" data-date=${d} aria-pressed=${on} onClick=${() => setSel(d)}
                     aria-label=${`${dayLabel(d)}${d === t ? " 오늘" : ""}${cls === "over" ? ", 한도 초과" : ""}${ni ? `, 이슈 ${ni}건` : ""}`}
-                    className=${cn("dchip hit inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm tabular-nums transition-colors", on ? "bg-primary font-bold text-primary-foreground" : "bg-card font-semibold hover:bg-accent")}>
+                    className=${cn("dchip hit inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm tabular-nums transition-colors", on ? CHOSEN : "bg-card font-semibold hover:bg-accent")}>
                     ${d === t ? "오늘" : `${p.m}/${p.dd} ${p.wd}`}
                     ${cls === "over" && html`<span aria-hidden="true" className=${cn("h-1.5 w-1.5 rounded-full", on ? "bg-primary-foreground" : "bg-destructive")} />`}
                     ${ni > 0 && html`<span aria-hidden="true" className=${cn("flag", on ? "text-primary-foreground" : "text-warning")}><${Icon} n="flag" size=${12} sw=${2.6} /></span>`}
@@ -5468,15 +5532,15 @@ ${mail.body}` : ""}`;
       </div>
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">${toast ? toast.text : ""}</div>
 
-      <div id="bottomBar" className="nav fixed inset-x-0 bottom-0 z-40 bg-background shadow-[0_-1px_0_hsl(var(--border)),0_-6px_20px_rgb(0_0_0/0.07)]">
+      <div id="bottomBar" className="nav glass fixed inset-x-0 bottom-0 z-40">
       <${WorkDock} w=${tw} prevDay=${shiftDay !== t} onAct=${clock} onPlan=${() => setSheet({ type: "plan", key: Date.now(), date: shiftDay })} onOpen=${() => { setSel(shiftDay); setSheet({ type: "work", key: Date.now() }); }} />
       <nav id="tabs" aria-label="주요 메뉴">
-        <div className="relative mx-auto grid h-14 max-w-xl grid-cols-4 items-center px-1">
-          <span id="tabMark" aria-hidden="true" className="pointer-events-none absolute top-0 h-[3px] w-[25%] rounded-full bg-foreground transition-transform duration-200" style=${{ transform: `translateX(${TABS.indexOf(tab) * 100}%)` }} />
+        <div className="relative mx-auto grid h-[4.5rem] max-w-xl grid-cols-4 items-center px-1">
           ${[["day", "오늘", "home"], ["act", "기록", "list"], ["analysis", "분석", "chart"], ["report", "보고", "file"]].map(([k, label, icon]) => html`
             <button key=${k} type="button" data-tab=${k} aria-current=${tab === k ? "page" : undefined} onClick=${() => { if (tab === k) window.scrollTo({ top: 0, behavior: "smooth" }); else slideIn.current = Math.sign(TABS.indexOf(k) - TABS.indexOf(tab)); setTab(k); }}
-              className=${cn("flex h-full flex-col items-center justify-center gap-1 rounded-lg text-xs transition-colors", tab === k ? "font-bold text-foreground" : "font-medium text-muted-foreground")}>
-              <${Icon} n=${icon} size=${22} sw=${tab === k ? 2.5 : 1.8} />${label}</button>`)}
+              className=${cn("group flex h-full flex-col items-center justify-center gap-1 text-xs transition-colors", tab === k ? "font-bold text-foreground" : "font-medium text-muted-foreground")}>
+              <span className=${cn("tab-pill grid h-8 w-16 place-items-center rounded-full transition-colors duration-200", tab === k ? "bg-tonal text-tonal-foreground" : "group-hover:bg-accent")}>
+                <${Icon} n=${icon} size=${24} sw=${tab === k ? 2.4 : 2} fill=${tab === k} /></span>${label}</button>`)}
         </div>
       </nav>
       </div>
@@ -5528,6 +5592,21 @@ ${mail.body}` : ""}`;
   }
 
   // ━━━━━━━━━━ src/app/main.js ━━━━━━━━━━
+  // Touch ripple (M3 state layer): a soft circle grows from where a button was pressed. Skipped under 움직임 줄이기.
+  document.addEventListener("pointerdown", (e) => {
+    const b = e.target instanceof Element && e.target.closest("button:not(:disabled), [role=button], label.hit");
+    if (!b || document.documentElement.dataset.motion === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (getComputedStyle(b).position === "static") b.style.position = "relative";
+    const r = b.getBoundingClientRect(), d = Math.hypot(r.width, r.height) * 2;
+    const host = document.createElement("span"), dot = document.createElement("span");
+    host.className = "rp-host"; dot.className = "rp";
+    Object.assign(dot.style, { width: d + "px", height: d + "px", left: e.clientX - r.left - d / 2 + "px", top: e.clientY - r.top - d / 2 + "px" });
+    host.appendChild(dot); b.appendChild(host);
+    setTimeout(() => host.remove(), 550);
+  }, { passive: true });
+  // The glass app bar gets its edge and shadow once the page scrolls under it.
+  addEventListener("scroll", () => document.getElementById("appbar")?.classList.toggle("scrolled", scrollY > 4), { passive: true });
+
   ReactDOM.createRoot(document.getElementById("root")).render(html`<${App} />`);
 })();
 </script>

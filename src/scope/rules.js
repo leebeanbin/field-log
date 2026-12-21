@@ -2,7 +2,8 @@
   // video taken out — usually asked by the client. They are not issues: nothing stops, nothing gets "resolved", and
   // they do not count as issue time. They are kept as a log (changes/<id>) and read in 분석 as the current scope per
   // scenario, with markers on the cumulative chart.
-  const CHANGE_KINDS = ["추가", "제외", "단축", "연장", "변경"];
+  // 종료 = the whole scenario's collection ended from that date (like 제외, but the scenario was done, not dropped).
+  const CHANGE_KINDS = ["추가", "제외", "종료", "단축", "연장", "변경"];
   const CHANGE_STATES = ["요청", "수용", "보류", "거절"];
   const CHANGE_FROM = ["고객", "내부"];
   function normChange(id, x) {
@@ -26,12 +27,13 @@
     const by = new Map();
     changeOrder(list).forEach((c, i) => {
       const k = c.scenario || "전체";
-      if (!by.has(k)) by.set(k, { scenario: k, changes: [], out: false, added: false });
+      if (!by.has(k)) by.set(k, { scenario: k, changes: [], out: false, added: false, ended: "" });
       const s = by.get(k), n = i + 1;
       s.changes.push({ ...c, n });
       if (c.status === "요청" || c.status === "수용") {
-        if (!c.item && c.change === "제외") s.out = true;
-        if (!c.item && c.change === "추가") { s.out = false; s.added = true; }
+        if (!c.item && c.change === "제외") { s.out = true; s.ended = ""; }
+        if (!c.item && c.change === "종료") { s.out = true; s.ended = c.date; }
+        if (!c.item && c.change === "추가") { s.out = false; s.added = true; s.ended = ""; }
       }
     });
     return [...by.values()];

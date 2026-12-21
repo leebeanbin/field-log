@@ -2,29 +2,36 @@
   // App-wide issue actions (one-tap 해결) so every list that shows an issue can offer them.
   const IssueCtx = React.createContext(null);
 
+  // One issue as a row: time · status icon (open = amber flag, resolved = green check) · title with meta · photo.
+  // Status is the icon and the colored word in the meta line, not a separate badge; notes and follow-ups are small
+  // chips; an open issue keeps a "해결" pill on the right (outside the row button, so it is its own control).
   function IssueRow({ x, onOpen, withDate, time }) {
     const act = React.useContext(IssueCtx);
     const s = issueSpan(x);
     const last = x.updates[x.updates.length - 1];
     const plain = typeof x.text === "string" ? x.text : x.plain;
     const canResolve = s.open && act;
+    const nNotes = act?.notes ? act.notes(x.id).length : 0;
+    const tiny = !s.open && x.blocking !== false && s.mins != null && s.mins <= 1;
+    const chip = "inline-flex max-w-full items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground";
     return html`<div className="relative">
-      <button type="button" onClick=${() => onOpen(x)} className=${cn(ROW, "irow ti !items-start", canResolve && "pb-14")}>
-        <${RowBody} wrap
-          lead=${html`${time && html`<span className="w-11 shrink-0 pt-2.5 text-xs font-semibold tabular-nums text-muted-foreground">${x.time || "—"}</span>`}
-            <${Mark} small icon="flag" tone=${s.open ? "bg-warning/15 text-warning" : "bg-success/15 text-success"} />`}
-          title=${html`${x.star && html`<${Star} />`}${x.text || "(사진만)"}`}
-          meta=${`${x.kind} · ${s.open ? issueRange(x, withDate).replace(" 진행 중", "") : issueRange(x, withDate)}`}
-          extra=${html`<span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <${Badge} variant=${s.open ? "warning" : "success"}>${s.open ? "진행 중" : "해결"}<//>
-              ${!s.open && x.blocking !== false && s.mins != null && s.mins <= 1 && html`<${Badge} variant="warning">${s.mins}분 · 시각 확인<//>`}
-              ${act?.notes && act.notes(x.id).length > 0 && html`<span className="inote inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold"><${Icon} n="pen" size=${12} sw=${2.4} />특이사항 ${act.notes(x.id).length}</span>`}
-              ${last && html`<span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">→ ${last.time} ${last.text}${x.updates.length > 1 ? ` (후속 ${x.updates.length}건)` : ""}</span>`}
-            </span>`}
-          value=${x.fileId ? html`<img src=${blobUrl(x.fileId)} alt="현장 사진" loading="lazy" className="h-11 w-11 rounded-lg border object-cover" />` : null} />
+      <button type="button" onClick=${() => onOpen(x)} className=${cn(ROW, "irow ti !items-start !py-3", canResolve && "pr-24")}>
+        ${time && html`<span className="w-11 shrink-0 pt-2 text-xs font-semibold tabular-nums text-muted-foreground">${x.time || "—"}</span>`}
+        <span aria-hidden="true" className=${cn("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full", s.open ? "bg-warning/15 text-warning" : "bg-success/10 text-success")}>
+          <${Icon} n=${s.open ? "flag" : "done"} size=${18} sw=${2.2} fill=${true} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">${x.star && html`<${Star} />`}${x.text || "(사진만)"}</span>
+          <span className="mt-0.5 block text-xs text-muted-foreground">${x.kind} · ${s.open ? issueRange(x, withDate).replace(" 진행 중", "") : issueRange(x, withDate)}${s.open ? html` · <span className="font-semibold text-warning">진행 중</span>` : html`<span className="sr-only"> · 해결</span>`}${x.blocking === false ? " · 속도만 늦춤" : ""}</span>
+          ${(nNotes > 0 || last || tiny || x.fileId) && html`<span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            ${tiny && html`<span className=${cn(chip, "bg-warning/15 text-warning")}>${s.mins}분 · 시각 확인</span>`}
+            ${nNotes > 0 && html`<span className=${cn(chip, "inote")}><${Icon} n="note" size=${13} />특이사항 ${nNotes}</span>`}
+            ${last && html`<span className=${cn(chip, "min-w-0")}><${Icon} n="undo" size=${13} className="-scale-x-100" /><span className="truncate">${last.time} ${last.text}</span>${x.updates.length > 1 ? html`<span className="shrink-0 text-muted-foreground"> · 후속 ${x.updates.length}</span>` : ""}</span>`}
+            ${x.fileId && html`<img src=${blobUrl(x.fileId)} alt="현장 사진" loading="lazy" className="h-7 w-7 rounded-md object-cover" />`}
+          </span>`}
+        </span>
       </button>
-      ${canResolve && html`<div className=${cn("absolute bottom-3", time ? "left-[calc(1rem_+_2.75rem_+_0.75rem_+_2.25rem_+_0.75rem)]" : "left-[calc(1rem_+_2.25rem_+_0.75rem)]")}>
-        <${Button} variant="secondary" size="sm" className="resolve rounded-full" aria-label=${`‘${plain || "사진 이슈"}’ 지금 해결로 표시`} onClick=${() => act.resolve(x)}><${Icon} n="check" size=${16} sw=${2.6} />해결<//>
+      ${canResolve && html`<div className="absolute right-3 top-3">
+        <${Button} variant="outline" size="sm" className="resolve" aria-label=${`‘${plain || "사진 이슈"}’ 지금 해결로 표시`} onClick=${() => act.resolve(x)}><${Icon} n="check" size=${16} sw=${2.4} />해결<//>
       </div>`}
     </div>`;
   }

@@ -455,14 +455,14 @@
       for (const [a, b] of brk) { work(cur, Math.max(cur, a)); segs.push(["break", Math.max(s, a), Math.min(E, b)]); cur = Math.max(cur, b); }
       work(cur, E);
     }
-    const tone = { work: "bg-foreground", over: "stripes bg-warning", break: "bg-transparent" };
+    const tone = { work: "bg-primary", over: "stripes bg-warning", break: "bg-transparent" };
     return html`
       <div aria-hidden="true">
         <div className="relative h-9">
           ${ticks.map((t) => html`<span key=${t} className="absolute inset-y-0 border-l border-dashed border-border" style=${{ left: x(t) + "%" }} />`)}
           <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" />
           ${segs.map(([k, a, b], i) => html`<span key=${i} className=${cn("absolute top-1/2 h-4 -translate-y-1/2", tone[k], k === "break" && "border-y-2 border-dashed border-muted-foreground/60")} style=${{ left: x(a) + "%", width: Math.max(0.8, x(b) - x(a)) + "%" }} />`)}
-          ${segs.length > 0 && html`<span className="absolute top-1/2 h-4 w-1 -translate-y-1/2 rounded-l-sm bg-foreground" style=${{ left: `calc(${x(s)}% - 2px)` }} />`}
+          ${segs.length > 0 && html`<span className="absolute top-1/2 h-4 w-1 -translate-y-1/2 rounded-l-sm bg-primary" style=${{ left: `calc(${x(s)}% - 2px)` }} />`}
           ${live && html`<span className="absolute -inset-y-0.5 w-0.5 rounded bg-destructive" style=${{ left: x(fix(nowM)) + "%" }} />`}
         </div>
         <div className="relative mt-1 h-4 text-[0.6875rem] font-semibold tabular-nums text-muted-foreground">
@@ -504,19 +504,23 @@
   }
 
   // 특이사항 as a timeline row: what was out of the ordinary that day, and which receipts it explains.
+  // A 특이사항 as a row in the same grammar as an issue: time · note icon · (kind) title · linked issues and receipts.
   function NoteRow({ n, receipts, issueMap, onOpen, withDate }) {
     const rel = n.refs.map((id) => receipts.find((r) => r.id === id)).filter(Boolean);
     const iss = (n.issues || []).map((id) => issueMap?.get(id)).filter(Boolean);
     const plain = typeof n.text === "string" ? n.text : n.plain; // search passes highlighted text plus the plain words
+    const chip = "inline-flex max-w-full items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground";
     return html`<button type="button" onClick=${onOpen} aria-label=${`특이사항${n.kind && n.kind !== "메모" ? " · " + n.kind : ""}: ${plain}${iss.length ? `. 관련 이슈: ${iss.map((x) => x.text || x.kind).join(", ")}` : ""}. 눌러서 고치기`}
-      className=${cn(ROW, "nrow ti relative !items-start before:absolute before:inset-y-2 before:left-1.5 before:w-1 before:rounded-full before:bg-warning")}>
-      <span className="w-11 shrink-0 pt-0.5 text-xs font-semibold tabular-nums text-muted-foreground">${withDate ? html`<span className="block">${short(n.date)}</span>` : ""}${n.t || "—"}</span>
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-warning/15 text-warning"><${Icon} n="pen" size=${17} /></span>
+      className=${cn(ROW, "nrow ti !items-start !py-3")}>
+      <span className="w-11 shrink-0 pt-2 text-xs font-semibold tabular-nums text-muted-foreground">${withDate ? html`<span className="block">${short(n.date)}</span>` : ""}${n.t || "—"}</span>
+      <span aria-hidden="true" className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-tonal text-tonal-foreground"><${Icon} n="note" size=${18} fill=${true} /></span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-warning">특이사항${n.kind && n.kind !== "메모" ? ` · ${n.kind}` : ""}</span>
+        <span className="block text-xs font-semibold text-muted-foreground">특이사항${n.kind && n.kind !== "메모" ? ` · ${n.kind}` : ""}</span>
         <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">${n.star && html`<${Star} />`}${n.text}</span>
-        ${iss.length > 0 && html`<span className="mt-1 flex flex-wrap gap-1">${iss.map((x) => html`<span key=${x.id} className="inline-flex max-w-full items-center gap-1 rounded-md bg-secondary px-1.5 py-0.5 text-xs font-medium"><${Icon} n="flag" size=${12} sw=${2.4} className=${issueSpan(x).open ? "text-warning" : "text-success"} /><span className="truncate">${x.text || x.kind}</span></span>`)}</span>`}
-        ${rel.length > 0 && html`<span className="block text-sm text-muted-foreground">관련: ${rel.map((r) => `${r.time ? r.time + " " : ""}${r.vendor} ${money(r.cents)}`).join(", ")}</span>`}
+        ${(iss.length > 0 || rel.length > 0) && html`<span className="mt-1.5 flex flex-wrap gap-1.5">
+          ${iss.map((x) => html`<span key=${x.id} className=${chip}><${Icon} n="flag" size=${13} fill=${true} className=${issueSpan(x).open ? "text-warning" : "text-success"} /><span className="truncate">${x.text || x.kind}</span></span>`)}
+          ${rel.map((r) => html`<span key=${r.id} className=${chip}><${Icon} n="receipt" size=${13} /><span className="truncate">${r.time ? r.time + " " : ""}${r.vendor} ${money(r.cents)}</span></span>`)}
+        </span>`}
       </span>
     </button>`;
   }

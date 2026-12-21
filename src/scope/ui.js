@@ -81,7 +81,7 @@
           ${scope.map((s) => html`<div key=${s.scenario} className="rounded-xl border px-3.5 py-3">
             <div className="flex items-center justify-between gap-2">
               <h4 className=${cn("font-bold", s.out && "text-muted-foreground line-through")}>${s.scenario}</h4>
-              <${Badge} variant=${s.out ? "secondary" : s.added ? "brand" : "outline"} icon=${s.added && !s.out ? "plus" : false}>${s.out ? "수집 안 함" : s.added ? "추가됨" : "수집 중"}<//>
+              <${Badge} variant=${s.out ? "secondary" : s.added ? "brand" : "outline"} icon=${s.added && !s.out ? "plus" : false}>${s.ended ? `${short(s.ended)} 수집 종료` : s.out ? "수집 안 함" : s.added ? "추가됨" : "수집 중"}<//>
             </div>
             <ul className="mt-1.5 grid gap-1 text-sm">${s.changes.map((c) => html`<li key=${c.id} className=${cn("flex gap-2", (c.status === "보류" || c.status === "거절") && "text-muted-foreground line-through")}>
               <span className="w-5 shrink-0 font-bold text-[hsl(var(--scope))]">${circled(c.n)}</span>

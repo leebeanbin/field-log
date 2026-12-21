@@ -65,7 +65,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   await pad(30); await pad(30); check(await cur() === "report", "→ 분석 → 보고");
   await pad(30); check(await cur() === "day", "보고 다음은 오늘(끝없이)");
   await pad(-30); check(await cur() === "report", "오늘 앞은 보고");
-  check(await p.evaluate(() => getComputedStyle(document.querySelector("#tabMark")).transform.includes("matrix")), "탭 표시 막대가 현재 탭으로 이동");
+  check(await p.locator('[data-tab="report"][aria-current="page"] .tab-pill.bg-tonal').count() === 1, "지금 탭의 아이콘 뒤에 알약 표시");
   check(await p.locator("#tabs [data-tab]").count() === 4, "하단 탭 4개: 오늘·기록·분석·보고");
   // 탭을 눌러도 같은 방향으로 미끄러져 들어옴
   await p.click('[data-tab="analysis"]'); await sleep(20);

@@ -18,7 +18,7 @@
     return html`<div id="dayStrip" role="img" aria-label=${"하루 막대: " + label} className="grid gap-1.5 border-t px-4 pb-3 pt-3.5">
       <div className="relative grid gap-1.5">
         <div className=${lane}>
-          ${S != null && E != null && html`<span className="tl-bar absolute inset-y-0 rounded-full bg-foreground/80" style=${{ left: x(S), width: wd(S, E) }} />`}
+          ${S != null && E != null && html`<span className="tl-bar absolute inset-y-0 rounded-full bg-primary/85" style=${{ left: x(S), width: wd(S, E) }} />`}
           ${(w.breaks || []).map((b, i) => { const a = toMin(b.s), e = b.e ? toMin(b.e) : isToday ? nowM : null; return a != null && e != null && html`<span key=${i} className=${cn("absolute inset-y-0 bg-background/85", b.plan && "opacity-70")} style=${{ left: x(a), width: wd(a, e) }} />`; })}
           ${blk.map(([a, b], i) => html`<span key=${i} className="tl-bar absolute inset-y-0 bg-warning" style=${{ left: x(a), width: wd(a, b) }} />`)}
         </div>
@@ -32,7 +32,7 @@
       </div>
       <div className="relative h-4 text-[0.6875rem] tabular-nums text-muted-foreground">${ticks.map((m) => html`<span key=${m} className="absolute -translate-x-1/2" style=${{ left: x(m) }}>${(m / 60) % 24}시</span>`)}</div>
       <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded-full bg-foreground/80" />근무</span>
+        <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded-full bg-primary/85" />근무</span>
         <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded-full border bg-background" />휴게</span>
         ${blk.length > 0 && html`<span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded-full bg-warning" />멈춘 이슈</span>`}
         ${slow.length > 0 && html`<span className="inline-flex items-center gap-1"><span className="stripes h-2 w-3 rounded-full bg-warning/40" />늦춘 이슈</span>`}
@@ -914,7 +914,7 @@
       <a href="#main" className="skip" onClick=${(e) => { e.preventDefault(); const m = document.getElementById("main"); m?.focus(); m?.scrollIntoView(); }}>본문 바로가기</a>
       <div id="shell" className="mx-auto flex min-h-[70vh] max-w-xl flex-col gap-4 pt-2" onTouchStart=${swStart} onTouchMove=${swMove} onTouchEnd=${swEnd} onTouchCancel=${() => { sw.current = null; settle(); }}>
         <header className="grid grid-cols-1 gap-3">
-          <div className="flex items-center justify-between gap-2">
+          <div id="appbar" className="appbar glass sticky z-30 -mx-4 -mt-2 flex items-center justify-between gap-2 px-4 py-2 transition-shadow" style=${{ top: "env(safe-area-inset-top, 0px)" }}>
             <button id="tripName" type="button" aria-haspopup="dialog" onClick=${() => setSheet({ type: "trips", key: Date.now() })}
               className="hit -ml-0.5 inline-flex h-9 min-w-0 max-w-[60%] items-center gap-1 rounded-full bg-card pl-3.5 pr-2.5 text-sm font-semibold hover:bg-accent">
               <span className="truncate">${trip.name}</span><${Icon} n="chevron" size=${15} sw=${2.6} className="rotate-90" /><span className="sr-only">(출장 바꾸기)</span>
@@ -924,14 +924,14 @@
               <${Button} id="helpBtn" variant="ghost" size="icon" className="rounded-full" aria-label="도움말과 화면 설정 (글자 크기·고대비)" aria-haspopup="dialog" onClick=${() => setSheet({ type: "help", key: Date.now() })}><${Icon} n="help" size=${21} /><//>
               <${Button} id="settingsBtn" variant="ghost" size="icon" className="rounded-full" aria-label="출장 설정" aria-haspopup="dialog" onClick=${() => setSheet({ type: "settings", key: Date.now() })}><${Icon} n="settings" size=${21} /><//>
               <button id="addBtn" type="button" aria-label="기록하기: 영수증·이슈·출퇴근" aria-haspopup="dialog" onClick=${() => setSheet({ type: "quick", key: Date.now() })}
-                className="hit ml-1 grid h-10 w-10 place-items-center rounded-full bg-primary text-primary-foreground active:scale-95">
+                className="fab hit ml-1 grid h-10 w-10 place-items-center rounded-full text-white active:scale-95">
                 <${Icon} n="plus" size=${21} sw=${2.6} />
                 ${queue.some((q) => q.kind === "busy") && html`<span className="absolute inset-0 animate-ping rounded-full bg-brand/40" />`}
               </button>
             </div>
           </div>
           <div className="flex flex-wrap items-baseline gap-x-2.5">
-            <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-tight">${TITLES[tab]}</h1>
+            <h1 className="g-text text-[1.875rem] font-semibold leading-tight tracking-tight">${TITLES[tab]}</h1>
             <p id="tripSub" className="text-sm text-muted-foreground">${tab === "analysis" ? `출장 전체 · ${dayN ? `${dayN}일차` : ""}` : [dayLabel(day), dayN ? `${dayN}일차` : ""].filter(Boolean).join(" · ")}</p>
           </div>
           ${tab !== "report" && tab !== "analysis" && html`<div className="flex items-center gap-1">
@@ -943,7 +943,7 @@
                   const ni = (iDays.get(d) || []).length, p = parts(d), on = d === day;
                   return html`<button key=${d} type="button" data-date=${d} aria-pressed=${on} onClick=${() => setSel(d)}
                     aria-label=${`${dayLabel(d)}${d === t ? " 오늘" : ""}${cls === "over" ? ", 한도 초과" : ""}${ni ? `, 이슈 ${ni}건` : ""}`}
-                    className=${cn("dchip hit inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm tabular-nums transition-colors", on ? "bg-primary font-bold text-primary-foreground" : "bg-card font-semibold hover:bg-accent")}>
+                    className=${cn("dchip hit inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm tabular-nums transition-colors", on ? CHOSEN : "bg-card font-semibold hover:bg-accent")}>
                     ${d === t ? "오늘" : `${p.m}/${p.dd} ${p.wd}`}
                     ${cls === "over" && html`<span aria-hidden="true" className=${cn("h-1.5 w-1.5 rounded-full", on ? "bg-primary-foreground" : "bg-destructive")} />`}
                     ${ni > 0 && html`<span aria-hidden="true" className=${cn("flag", on ? "text-primary-foreground" : "text-warning")}><${Icon} n="flag" size=${12} sw=${2.6} /></span>`}
@@ -1009,15 +1009,15 @@
       </div>
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">${toast ? toast.text : ""}</div>
 
-      <div id="bottomBar" className="nav fixed inset-x-0 bottom-0 z-40 bg-background shadow-[0_-1px_0_hsl(var(--border)),0_-6px_20px_rgb(0_0_0/0.07)]">
+      <div id="bottomBar" className="nav glass fixed inset-x-0 bottom-0 z-40">
       <${WorkDock} w=${tw} prevDay=${shiftDay !== t} onAct=${clock} onPlan=${() => setSheet({ type: "plan", key: Date.now(), date: shiftDay })} onOpen=${() => { setSel(shiftDay); setSheet({ type: "work", key: Date.now() }); }} />
       <nav id="tabs" aria-label="주요 메뉴">
-        <div className="relative mx-auto grid h-14 max-w-xl grid-cols-4 items-center px-1">
-          <span id="tabMark" aria-hidden="true" className="pointer-events-none absolute top-0 h-[3px] w-[25%] rounded-full bg-foreground transition-transform duration-200" style=${{ transform: `translateX(${TABS.indexOf(tab) * 100}%)` }} />
+        <div className="relative mx-auto grid h-[4.5rem] max-w-xl grid-cols-4 items-center px-1">
           ${[["day", "오늘", "home"], ["act", "기록", "list"], ["analysis", "분석", "chart"], ["report", "보고", "file"]].map(([k, label, icon]) => html`
             <button key=${k} type="button" data-tab=${k} aria-current=${tab === k ? "page" : undefined} onClick=${() => { if (tab === k) window.scrollTo({ top: 0, behavior: "smooth" }); else slideIn.current = Math.sign(TABS.indexOf(k) - TABS.indexOf(tab)); setTab(k); }}
-              className=${cn("flex h-full flex-col items-center justify-center gap-1 rounded-lg text-xs transition-colors", tab === k ? "font-bold text-foreground" : "font-medium text-muted-foreground")}>
-              <${Icon} n=${icon} size=${22} sw=${tab === k ? 2.5 : 1.8} />${label}</button>`)}
+              className=${cn("group flex h-full flex-col items-center justify-center gap-1 text-xs transition-colors", tab === k ? "font-bold text-foreground" : "font-medium text-muted-foreground")}>
+              <span className=${cn("tab-pill grid h-8 w-16 place-items-center rounded-full transition-colors duration-200", tab === k ? "bg-tonal text-tonal-foreground" : "group-hover:bg-accent")}>
+                <${Icon} n=${icon} size=${24} sw=${tab === k ? 2.4 : 2} fill=${tab === k} /></span>${label}</button>`)}
         </div>
       </nav>
       </div>

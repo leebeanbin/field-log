@@ -2,7 +2,9 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap">
+<!-- Material Symbols Rounded, only the icons this app uses (icon_names keeps the file small; block = no icon-name text flashing). -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&icon_names=account_balance_wallet,add,auto_awesome,bar_chart,check,check_circle,chevron_left,chevron_right,close,content_copy,description,download,edit,error,flag,help,home,hotel,image,ios_share,layers,local_taxi,mail,mic,more_horiz,pause,photo_camera,progress_activity,radio_button_unchecked,receipt_long,restaurant,schedule,search,settings,star,sticky_note_2,undo,view_timeline&display=block">
 <script>
   // KWCAG 2.2 · 기본 언어 표시: the publish skeleton has no lang, so set it before anything renders.
   document.documentElement.lang = "ko";
@@ -31,55 +33,64 @@
           card: { DEFAULT: c("card"), foreground: c("card-foreground") },
           destructive: c("destructive"), success: c("success"), warning: c("warning"),
           brand: c("brand"), food: c("food"), ride: c("ride"), scope: c("scope"), star: c("star"),
+          tonal: { DEFAULT: c("tonal"), foreground: c("tonal-foreground") },
         },
         fontSize: {
           xs: ["0.8125rem", "1.15rem"], sm: ["0.9375rem", "1.4rem"], base: ["1.0625rem", "1.6rem"],
           lg: ["1.1875rem", "1.6rem"], xl: ["1.3125rem", "1.7rem"], "2xl": ["1.5rem", "1.9rem"], "3xl": ["1.875rem", "2.2rem"],
         },
         borderRadius: { lg: "var(--radius)", md: "calc(var(--radius) - 2px)", sm: "calc(var(--radius) - 4px)", xl: "calc(var(--radius) + 2px)", "2xl": "calc(var(--radius) + 6px)" },
-        fontFamily: { sans: ["Inter", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "system-ui", "sans-serif"] },
+        fontFamily: { sans: ["Figtree", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "system-ui", "sans-serif"] },
       },
     },
   };
 </script>
 <style>
-/* Visual language: Uber's public Base design system — black/white with the mono gray ramp (F6 · EE · E2 · 75 · 54),
-   one accent blue, black primary buttons, pill chips, gray tiles, bold tight headings, sheets for detail.
-   Layout: the 오늘 screen fits one phone screen (status panel, shortcuts, swipeable stat cards, recent activity);
-   detail opens in sheets instead of a long scroll. (Earlier notes:) phone-first single column, a site-ledger for a field crew. Header → day ledger tabs → cards; bottom bar in thumb reach.
-   Type: Inter for Latin and figures (tabular), IBM Plex Sans KR for Korean.
-   Color: cool paper neutrals with one ink-blue; every text pair ≥ 4.5:1, controls and borders ≥ 3:1 (KWCAG 2.2 · WCAG 2.2 AA). */
+/* Visual language: Material 3, the way Google's AI apps wear it — white (or #131314) page, cool blue-gray surface
+   containers (#F0F4F9 · #E9EEF6) instead of borders, Google-blue primary (#0B57D0 / #A8C7FA), light-blue tonal
+   selection (#D3E3FD), pill buttons and chips, round icon buttons, Material Symbols Rounded icons that fill when
+   active, a navigation bar with a pill indicator, 20px cards, and one soft blue→violet→rose gradient kept for AI.
+   Layout: phone-first single column; the 오늘 screen is the table of contents of the other tabs, detail in sheets.
+   Type: Figtree (Latin, figures tabular) with Noto Sans KR; titles semibold, not heavy.
+   Color: every text pair ≥ 4.5:1, controls and borders ≥ 3:1 (KWCAG 2.2 · WCAG 2.2 AA). */
 :root {
-  --page: 0 0% 100.0%;
-  --background: 0 0% 100.0%;
-  --foreground: 0 0% 0.0%;
-  --card: 0 0% 96.5%;
-  --card-foreground: 0 0% 0.0%;
-  --primary: 0 0% 0.0%;
-  --primary-foreground: 0 0% 100.0%;
-  --secondary: 0 0% 93.3%;
-  --secondary-foreground: 0 0% 0.0%;
-  --muted: 0 0% 96.5%;
-  --muted-foreground: 0 0% 32.9%;
-  --accent: 0 0% 88.6%;
-  --accent-foreground: 0 0% 0.0%;
-  --border: 0 0% 88.6%;
-  --input: 0 0% 45.9%;
-  --ring: 219 88% 54.9%;
-  --destructive: 7 100% 33.5%;
-  --success: 151 95% 22.5%;
-  --warning: 44 100% 23.9%;
-  --brand: 219 72% 41.8%;
-  --scope: 266 60% 48%;
-  --star: 38 92% 44%;
-  --food: 219 72% 41.8%;
-  --ride: 219 72% 41.8%;
-  --radius: 0.5rem;
+  --page: 0 0% 100%;
+  --background: 0 0% 100%;
+  --foreground: 0 0% 12.2%;
+  --card: 214 47% 96.1%;
+  --card-foreground: 0 0% 12.2%;
+  --primary: 217 90% 43%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 216 41% 94.1%;
+  --secondary-foreground: 0 0% 12.2%;
+  --muted: 214 47% 96.1%;
+  --muted-foreground: 210 4% 35.5%;
+  --accent: 213 27% 89%;
+  --accent-foreground: 0 0% 12.2%;
+  --border: 210 14% 87%;
+  --input: 150 1% 46%;
+  --ring: 217 90% 43%;
+  --destructive: 4 71% 41%;
+  --success: 138 69% 25%;
+  --warning: 27 100% 30%;
+  --brand: 217 90% 43%;
+  --scope: 266 55% 47%;
+  --star: 30 100% 42%;
+  --food: 217 90% 43%;
+  --ride: 217 90% 43%;
+  --tonal: 217 91% 91%;
+  --tonal-foreground: 219 89% 15%;
+  --glow-a: 217 92% 62%;
+  --glow-b: 268 62% 66%;
+  --glow-c: 352 72% 66%;
+  --glass: 214 47% 97%;
+  --glass-edge: 0 0% 100%;
+  --radius: 0.875rem;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --page: 0 0% 0.0%; --background: 0 0% 0.0%; --foreground: 0 0% 100.0%; --card: 0 0% 11.0%; --card-foreground: 0 0% 100.0%; --primary: 0 0% 100.0%; --primary-foreground: 0 0% 0.0%; --secondary: 0 0% 18.0%; --secondary-foreground: 0 0% 100.0%; --muted: 0 0% 11.0%; --muted-foreground: 0 0% 79.6%; --accent: 0 0% 22.0%; --accent-foreground: 0 0% 100.0%; --border: 0 0% 20.0%; --input: 0 0% 54.9%; --ring: 219 89% 65.9%; --destructive: 7 78% 75.1%; --success: 151 94% 39.0%; --warning: 40 100% 63.1%; --brand: 219 89% 65.9%; --scope: 266 85% 76%; --star: 45 96% 58%; --food: 219 89% 65.9%; --ride: 219 89% 65.9%; color-scheme: dark; }
+  :root:not([data-theme="light"]) { --page: 240 3% 7.5%; --background: 240 3% 7.5%; --foreground: 0 0% 89%; --card: 210 3% 12%; --card-foreground: 0 0% 89%; --primary: 217 89% 82%; --primary-foreground: 218 90% 23%; --secondary: 210 4% 16.5%; --secondary-foreground: 0 0% 89%; --muted: 210 3% 12%; --muted-foreground: 150 3% 77%; --accent: 210 3% 21%; --accent-foreground: 0 0% 89%; --border: 160 2% 27%; --input: 150 2% 56%; --ring: 217 89% 82%; --destructive: 3 72% 83%; --success: 140 55% 63%; --warning: 42 100% 74%; --brand: 217 89% 82%; --scope: 266 85% 80%; --star: 46 97% 69%; --food: 217 89% 82%; --ride: 217 89% 82%; --tonal: 205 100% 23%; --tonal-foreground: 202 100% 88%; --glow-a: 217 92% 60%; --glow-b: 268 60% 62%; --glow-c: 352 65% 60%; --glass: 210 4% 13%; --glass-edge: 0 0% 100%; color-scheme: dark; }
 }
-:root[data-theme="dark"] { --page: 0 0% 0.0%; --background: 0 0% 0.0%; --foreground: 0 0% 100.0%; --card: 0 0% 11.0%; --card-foreground: 0 0% 100.0%; --primary: 0 0% 100.0%; --primary-foreground: 0 0% 0.0%; --secondary: 0 0% 18.0%; --secondary-foreground: 0 0% 100.0%; --muted: 0 0% 11.0%; --muted-foreground: 0 0% 79.6%; --accent: 0 0% 22.0%; --accent-foreground: 0 0% 100.0%; --border: 0 0% 20.0%; --input: 0 0% 54.9%; --ring: 219 89% 65.9%; --destructive: 7 78% 75.1%; --success: 151 94% 39.0%; --warning: 40 100% 63.1%; --brand: 219 89% 65.9%; --scope: 266 85% 76%; --star: 45 96% 58%; --food: 219 89% 65.9%; --ride: 219 89% 65.9%; color-scheme: dark; }
+:root[data-theme="dark"] { --page: 240 3% 7.5%; --background: 240 3% 7.5%; --foreground: 0 0% 89%; --card: 210 3% 12%; --card-foreground: 0 0% 89%; --primary: 217 89% 82%; --primary-foreground: 218 90% 23%; --secondary: 210 4% 16.5%; --secondary-foreground: 0 0% 89%; --muted: 210 3% 12%; --muted-foreground: 150 3% 77%; --accent: 210 3% 21%; --accent-foreground: 0 0% 89%; --border: 160 2% 27%; --input: 150 2% 56%; --ring: 217 89% 82%; --destructive: 3 72% 83%; --success: 140 55% 63%; --warning: 42 100% 74%; --brand: 217 89% 82%; --scope: 266 85% 80%; --star: 46 97% 69%; --food: 217 89% 82%; --ride: 217 89% 82%; --tonal: 205 100% 23%; --tonal-foreground: 202 100% 88%; --glow-a: 217 92% 60%; --glow-b: 268 60% 62%; --glow-c: 352 65% 60%; --glass: 210 4% 13%; --glass-edge: 0 0% 100%; color-scheme: dark; }
 /* 고대비: secondary text as strong as body text, every border as visible as a control. */
 :root[data-contrast="high"] { --muted-foreground: 0 0% 15%; --border: 0 0% 46%; --input: 0 0% 20%; --card: 0 0% 100%; --muted: 0 0% 100%; }
 @media (prefers-color-scheme: dark) {
@@ -94,8 +105,10 @@ html[data-fs="xl"] { font-size: 125%; }
 
 * { border-color: hsl(var(--border)); }
 html, body { background: hsl(var(--page)); color: hsl(var(--foreground)); }
+/* The page glows faintly from the top corners (blue → violet, a touch of rose), like Google's AI home screens. */
+body { background-image: radial-gradient(40rem 22rem at 0% -4rem, hsl(var(--glow-a) / .22), transparent 70%), radial-gradient(34rem 20rem at 100% -2rem, hsl(var(--glow-b) / .2), transparent 70%), radial-gradient(26rem 14rem at 55% 4rem, hsl(var(--glow-c) / .1), transparent 70%); background-repeat: no-repeat; }
 body {
-  font-family: Inter, "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; font-size: 1rem; line-height: 1.55; font-feature-settings: "tnum" 0, "cv11" 1;
+  font-family: Figtree, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; font-size: 1rem; line-height: 1.55; font-feature-settings: "tnum" 0, "cv11" 1;
   word-break: keep-all; overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
@@ -125,6 +138,32 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
   background: hsl(var(--foreground)); color: hsl(var(--background)); padding: .75rem 1rem; border-radius: 8px; font-weight: 600; }
 
 html, body { overscroll-behavior-x: none; } /* the app's own left/right swipe, not the browser's back/forward */
+/* Icons: Material Symbols Rounded. The name is drawn from data-i by ::before, so it is never part of the text (search,
+   copy, accessible names). FILL/wght come from the inline font-variation-settings. */
+.msr { font-family: "Material Symbols Rounded"; font-weight: normal; font-style: normal; line-height: 1; letter-spacing: normal; text-transform: none;
+  display: inline-block; white-space: nowrap; direction: ltr; -webkit-font-smoothing: antialiased; font-feature-settings: "liga"; overflow: hidden; user-select: none; }
+.msr::before { content: attr(data-i); }
+/* Glass: translucent surface with a blur of what is behind and a hairline light edge. */
+.glass { background: hsl(var(--glass) / .72); -webkit-backdrop-filter: saturate(1.8) blur(20px); backdrop-filter: saturate(1.8) blur(20px); box-shadow: inset 0 1px 0 hsl(var(--glass-edge) / .35); }
+.appbar.scrolled { box-shadow: inset 0 -1px 0 hsl(var(--border) / .7), 0 6px 24px -12px rgb(0 0 0 / .18); }
+/* The AI gradient: text, bars, and a gradient ring on AI buttons. */
+.g-text { background: linear-gradient(100deg, hsl(var(--glow-a)) 0%, hsl(var(--glow-b)) 55%, hsl(var(--glow-c)) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.g-fill { background: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--glow-b)) 85%, hsl(var(--glow-c))); }
+.ai-btn { position: relative; background: linear-gradient(hsl(var(--background)), hsl(var(--background))) padding-box, linear-gradient(115deg, hsl(var(--glow-a)), hsl(var(--glow-b)), hsl(var(--glow-c))) border-box !important; border: 1.5px solid transparent; color: hsl(var(--foreground)) !important; box-shadow: 0 4px 18px -6px hsl(var(--glow-b) / .45); }
+.ai-btn:hover { box-shadow: 0 6px 24px -6px hsl(var(--glow-b) / .6); }
+.fab { background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--glow-b))); box-shadow: 0 6px 18px -6px hsl(var(--glow-b) / .7); }
+/* Working… : a light sweep across the text (Google's loading shimmer). */
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.shimmer { background: linear-gradient(90deg, currentColor 35%, hsl(var(--glow-a)) 50%, currentColor 65%) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: shimmer 1.8s linear infinite; }
+/* Touch ripple (M3 state layer), added by app/main.js on press. */
+.rp-host { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.rp { position: absolute; border-radius: 9999px; background: currentColor; opacity: .16; transform: scale(0); animation: rp .5s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes rp { to { transform: scale(1); opacity: 0; } }
+/* Cards rise in when a page opens. */
+#pager > * > * { animation: rise .35s cubic-bezier(.2,.8,.2,1) both; }
+#pager > * > *:nth-child(2) { animation-delay: .04s; } #pager > * > *:nth-child(3) { animation-delay: .08s; } #pager > * > *:nth-child(n+4) { animation-delay: .12s; }
+.scrim { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); animation: fade-in .2s ease both; }
+.ai-grad { background: linear-gradient(115deg, #4C8DF6 10%, #9B72CB 55%, #D96570 95%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .pager { touch-action: pan-y pinch-zoom; }
 #main { overflow-x: clip; } /* a tab sliding in must not widen the page (phones would zoom out and everything shifts) */ /* no will-change: a transform would trap fixed sheets inside */
 .no-bar { scrollbar-width: none; } .no-bar::-webkit-scrollbar { display: none; }
@@ -154,7 +193,7 @@ html, body { overscroll-behavior-x: none; } /* the app's own left/right swipe, n
 .fold-body { animation: rise .22s ease both; }
 button:not(:disabled):active, label:active { transition: transform .08s; }
 #tabs button, #recView button { transition: color .2s, background-color .2s, font-weight .2s; }
-#tabMark { transition: transform .32s cubic-bezier(.2,.8,.2,1); }
+.tab-pill { transition: background-color .25s, color .25s; }
 .spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pulse-ring { 50% { box-shadow: 0 0 0 5px hsl(var(--destructive) / .25); } }
 .mic-on { animation: pulse-ring 1.4s ease infinite; }

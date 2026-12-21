@@ -36,7 +36,16 @@
     flag: ["M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"],
   };
 
-  const Icon = ({ n, size = 16, className, sw = 2 }) => html`<svg width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth=${sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className=${cn("shrink-0", className)}>${ICONS[n].map((d, i) => html`<path key=${i} d=${d} />`)}</svg>`;
+  // Material Symbols Rounded names for the app's icon names (ICONS above stay as the list of names the app uses).
+  const MSR = { settings: "settings", camera: "photo_camera", alert: "error", plus: "add", x: "close", mic: "mic", check: "check", chevron: "chevron_right",
+    clock: "schedule", copy: "content_copy", sparkles: "auto_awesome", loader: "progress_activity", mail: "mail", receipt: "receipt_long", image: "image",
+    undo: "undo", file: "description", home: "home", wallet: "account_balance_wallet", share: "ios_share", download: "download", pen: "edit", left: "chevron_left",
+    help: "help", food: "restaurant", car: "local_taxi", bed: "hotel", dots: "more_horiz", pause: "pause", search: "search", chart: "bar_chart",
+    list: "view_timeline", layers: "layers", flag: "flag", star: "star", done: "check_circle", note: "sticky_note_2", open: "radio_button_unchecked" };
+  // sw (the old stroke width) picks the weight; "fill-current" in className or fill fills the shape (active / on).
+  const Icon = ({ n, size = 16, className, sw = 2, fill }) => { const f = fill || /\bfill-current\b/.test(className || ""), w = sw >= 2.6 ? 600 : sw >= 2.2 ? 500 : 400;
+    return html`<span aria-hidden="true" data-i=${MSR[n] || n} className=${cn("msr shrink-0", n === "sparkles" && "ai-grad", className)}
+      style=${{ fontSize: size + "px", width: size + "px", height: size + "px", fontVariationSettings: `'FILL' ${f ? 1 : 0}, 'wght' ${w}, 'opsz' ${Math.max(20, Math.min(48, size))}` }} />`; };
 
   // Surface   page → Card (16px radius, hairline border, no shadow). A card = header row + blocks split by hairlines.
   // Action    primary = filled ink-blue, at most one per card · secondary = tinted · ghost = text · danger = tinted red.
@@ -44,25 +53,25 @@
   // Choice    segments, chips, date tabs: the chosen one is always filled ink-blue with white bold text.
   // List      ListRow — leading mark, title + one meta line, trailing figure, chevron when it opens something.
   // Label     Eyebrow — small bold muted text above a group.  Status — Badge pill with an icon, never color alone.
-  const BTN_BASE = "hit inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 select-none";
+  const BTN_BASE = "hit inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 select-none";
 
   const BTN_V = {
-    default: "bg-primary text-primary-foreground hover:bg-primary/90",
+    default: "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 hover:shadow",
     secondary: "bg-secondary text-secondary-foreground hover:bg-accent",
-    outline: "bg-secondary text-secondary-foreground hover:bg-accent",
-    ghost: "text-foreground hover:bg-accent",
+    outline: "border border-input bg-transparent text-primary hover:bg-tonal/40",
+    ghost: "text-primary hover:bg-tonal/40",
     destructive: "bg-destructive text-primary-foreground hover:bg-destructive/90",
     "destructive-outline": "bg-destructive/10 text-destructive hover:bg-destructive/15",
     warning: "bg-warning/10 text-warning hover:bg-warning/15",
     link: "text-brand underline underline-offset-4",
   };
 
-  const BTN_S = { default: "h-10 px-4", sm: "h-9 px-3", xs: "h-8 px-2.5 text-xs", lg: "h-11 px-5", icon: "h-10 w-10", "icon-sm": "h-9 w-9", none: "min-h-9" };
+  const BTN_S = { default: "h-10 px-5", sm: "h-9 px-4", xs: "h-8 px-3 text-xs", lg: "h-12 px-6", icon: "h-10 w-10", "icon-sm": "h-9 w-9", none: "min-h-9" };
 
   const Button = forwardRef(({ variant = "default", size = "default", className, children, ...p }, ref) =>
-    html`<button ref=${ref} type="button" ...${p} className=${cn(BTN_BASE, BTN_V[variant], BTN_S[size], className)}>${children}</button>`);
+    html`<button ref=${ref} type="button" ...${p} className=${cn(BTN_BASE, variant === "ghost" && String(size).startsWith("icon") ? "text-foreground hover:bg-accent" : BTN_V[variant], BTN_S[size], className)}>${children}</button>`); // icon-only ghost buttons stay neutral (M3 standard icon button)
 
-  const Card = ({ className, children, ...p }) => html`<section ...${p} className=${cn("overflow-hidden rounded-2xl bg-card text-card-foreground", className)}>${children}</section>`;
+  const Card = ({ className, children, ...p }) => html`<section ...${p} className=${cn("overflow-hidden rounded-[1.25rem] bg-card text-card-foreground", className)}>${children}</section>`;
 
   const CardHeader = ({ title, desc, action, id }) => html`
     <div className="flex items-start justify-between gap-3 px-4 pb-3 pt-4">
@@ -111,7 +120,7 @@
       ${children}
     </div>`;
 
-  const CHOSEN = "bg-primary font-bold text-primary-foreground";
+  const CHOSEN = "bg-tonal font-semibold text-tonal-foreground"; // M3: a selected chip or segment is light-blue tonal
 
   const Segmented = ({ value, options, onChange, size = "default", label, id, className }) => html`
     <div id=${id} role="group" aria-label=${label} className=${cn("inline-flex items-center gap-1 rounded-xl bg-secondary p-1", className)}>
@@ -131,7 +140,10 @@
   // Monochrome like the rest of Base: the icon tells the category, color is kept for status.
   const CAT_MARK = { 식비: ["food", "bg-background text-foreground"], 교통: ["car", "bg-background text-foreground"], 숙박: ["bed", "bg-background text-foreground"], 기타: ["dots", "bg-background text-foreground"] };
 
-  const Mark = ({ icon, tone, small }) => html`<span aria-hidden="true" className=${cn("grid shrink-0 place-items-center", small ? "h-9 w-9" : "h-10 w-10", String(tone || "").split(" ").filter((c) => !c.startsWith("bg-")).join(" ") || "text-foreground")}><${Icon} n=${icon} size=${small ? 17 : 19} sw=${icon === "dots" ? 3.2 : 2} className=${icon === "loader" ? "spin" : ""} /></span>`;
+  // Leading icon of a row: a soft round chip (M3 list avatar). A tone with its own bg- keeps it (status colors);
+  // otherwise the chip is the page color on a card, with the icon in ink.
+  const Mark = ({ icon, tone, small }) => { const t = String(tone || ""), bg = t.split(" ").filter((c) => c.startsWith("bg-")).join(" "), fg = t.split(" ").filter((c) => !c.startsWith("bg-")).join(" ");
+    return html`<span aria-hidden="true" className=${cn("grid shrink-0 place-items-center rounded-full", small ? "h-9 w-9" : "h-10 w-10", bg && !/bg-background/.test(bg) ? bg : "bg-background/90 shadow-[inset_0_0_0_1px_hsl(var(--border)/.6)]", fg || "text-foreground")}><${Icon} n=${icon} size=${small ? 18 : 20} sw=${icon === "dots" ? 2.6 : 2} className=${icon === "loader" ? "spin" : ""} /></span>`; };
 
   const CatMark = ({ cat, small }) => html`<${Mark} icon=${(CAT_MARK[cat] || CAT_MARK.기타)[0]} tone=${(CAT_MARK[cat] || CAT_MARK.기타)[1]} small=${small} />`;
 
@@ -273,7 +285,7 @@
     const tMove = (e) => { const d = drag.current; if (!d) return; d.dy = Math.max(0, e.touches[0].clientY - d.y); boxRef.current.style.transform = `translateY(${d.dy}px)`; };
     const tEnd = () => { const d = drag.current; drag.current = null; if (!d) return; if (d.dy > 90) closeRef.current(); else boxRef.current.style.transform = ""; };
     return html`
-      <div className="scrim fixed inset-0 flex items-end justify-center bg-black/55 sm:items-center sm:p-4" style=${{ zIndex: z }} onMouseDown=${(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="scrim fixed inset-0 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" style=${{ zIndex: z }} onMouseDown=${(e) => { if (e.target === e.currentTarget) onClose(); }}>
         <div ref=${boxRef} role="dialog" aria-modal="true" aria-labelledby=${id + "-t"} aria-describedby=${desc ? id + "-d" : undefined} id=${id} tabIndex="-1"
           className="sheet relative flex max-h-[92dvh] w-full max-w-lg flex-col gap-6 overflow-y-auto overscroll-contain rounded-t-[1.25rem] bg-background px-5 pb-0 pt-5 shadow-2xl transition-transform duration-75 sm:rounded-[1.25rem]">
           <div className="-mx-5 -mt-5 -mb-3 flex cursor-grab touch-none justify-center pb-1 pt-2.5 sm:hidden" onTouchStart=${tStart} onTouchMove=${tMove} onTouchEnd=${tEnd}>

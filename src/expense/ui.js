@@ -191,10 +191,10 @@
   function QueueItem({ q }) {
     const tone = { busy: "bg-secondary text-secondary-foreground", ok: "bg-success/15 text-success", dup: "bg-warning/15 text-warning", err: "bg-destructive/15 text-destructive" }[q.kind];
     return html`
-      <div className=${cn("q grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-2xl border bg-card p-3.5", "q-" + q.kind)}>
+      <div className=${cn("q glass grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-2xl p-3.5", "q-" + q.kind)}>
         <${Mark} small icon=${q.kind === "busy" ? "loader" : q.kind === "ok" ? "check" : "alert"} tone=${tone} />
         <div className="min-w-0 self-center">
-          <p className="qh text-sm font-semibold [overflow-wrap:anywhere]">${q.head}</p>
+          <p className=${cn("qh text-sm font-semibold [overflow-wrap:anywhere]", q.kind === "busy" && "shimmer")}>${q.head}</p>
           <p className="qs text-xs text-muted-foreground [overflow-wrap:anywhere]">${q.sub}</p>
         </div>
         ${q.actions?.length > 0 && html`<div className="col-span-2 flex justify-end gap-1.5">

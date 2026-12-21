@@ -47,3 +47,9 @@ test("특이사항: 빈 줄은 버리고, 관련 영수증 → 특이사항 내�
   eq(n, [{ t: "08:30", text: "동료 지각으로 한 번 더 호출", kind: "메모", refs: ["r2"], issues: [] }]);
   assert.equal(c.noteOf(n).get("r2"), "동료 지각으로 한 번 더 호출");
 });
+
+test("수집 종료: 그 날짜부터 시나리오 전체가 범위 밖, 종료일을 기억", () => {
+  const s = c.scopeNow([mk("a", { date: "2026-12-19", scenario: "박스", item: "레코딩 길이", change: "단축", status: "요청" }), mk("b", { date: "2026-12-20", scenario: "박스", item: "", change: "종료", status: "수용" })]);
+  assert.equal(s[0].out, true); assert.equal(s[0].ended, "2026-12-20");
+  assert.equal(c.changeTitle(s[0].changes[1]), "박스 시나리오 종료");
+});
