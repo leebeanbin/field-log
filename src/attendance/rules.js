@@ -35,7 +35,7 @@
   const NOTE_KINDS = ["메모", "원인", "조치", "영향"];
   const ids = (v) => (Array.isArray(v) ? [...new Set(v.map(String).filter(Boolean))].slice(0, 10) : []);
   const normNotes = (a) => (Array.isArray(a) ? a.filter((n) => n && String(n.text || "").trim()).map((n) => ({ t: /^\d{2}:\d{2}$/.test(String(n.t || "")) ? n.t : "", text: String(n.text).trim().slice(0, 300),
-    kind: NOTE_KINDS.includes(n.kind) ? n.kind : "메모", refs: ids(n.refs), issues: ids(n.issues) })).slice(0, 30) : []);
+    kind: NOTE_KINDS.includes(n.kind) ? n.kind : "메모", refs: ids(n.refs), issues: ids(n.issues), ...(n.star === true ? { star: true } : {}) })).slice(0, 30) : []);
   // receipt id → the 특이사항 that explains it
   const noteOf = (notes) => new Map(notes.flatMap((n) => n.refs.map((id) => [id, n.text])));
   // Every note of the trip once, with where it lives (date, i) and both directions of its links, so an issue finds its

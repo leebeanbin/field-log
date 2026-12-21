@@ -514,7 +514,7 @@
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-warning/15 text-warning"><${Icon} n="pen" size=${17} /></span>
       <span className="min-w-0 flex-1">
         <span className="block text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-warning">특이사항${n.kind && n.kind !== "메모" ? ` · ${n.kind}` : ""}</span>
-        <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">${n.text}</span>
+        <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">${n.star && html`<${Star} />`}${n.text}</span>
         ${iss.length > 0 && html`<span className="mt-1 flex flex-wrap gap-1">${iss.map((x) => html`<span key=${x.id} className="inline-flex max-w-full items-center gap-1 rounded-md bg-secondary px-1.5 py-0.5 text-xs font-medium"><${Icon} n="flag" size=${12} sw=${2.4} className=${issueSpan(x).open ? "text-warning" : "text-success"} /><span className="truncate">${x.text || x.kind}</span></span>`)}</span>`}
         ${rel.length > 0 && html`<span className="block text-sm text-muted-foreground">관련: ${rel.map((r) => `${r.time ? r.time + " " : ""}${r.vendor} ${money(r.cents)}`).join(", ")}</span>`}
       </span>
@@ -526,6 +526,7 @@
   function NoteSheet({ date, i, refs, issueIds, notes, receipts, issues = [], onSave, onClose }) {
     const cur = i >= 0 ? notes[i] : null;
     const [kind, setKind] = useState(cur?.kind || (issueIds?.length ? "조치" : "메모"));
+    const [star, setStar] = useState(!!cur?.star);
     const [iss, setIss] = useState(() => new Set(cur?.issues || issueIds || []));
     const toggleIss = (id) => { const s2 = new Set(iss); s2.has(id) ? s2.delete(id) : s2.add(id); setIss(s2); };
     const [text, setText] = useState(cur?.text || "");
@@ -535,7 +536,7 @@
     const toggle = (id) => { const s = new Set(sel); s.has(id) ? s.delete(id) : s.add(id); setSel(s); };
     const save = () => {
       if (!text.trim()) { setMsg(["무슨 일이 있었는지 한 줄 적어 주세요.", "err"]); document.getElementById("ntText")?.focus(); return; }
-      const n = { t, text: text.trim(), kind, refs: [...sel], issues: [...iss] };
+      const n = { t, text: text.trim(), kind, refs: [...sel], issues: [...iss], ...(star ? { star: true } : {}) };
       onSave(i >= 0 ? notes.map((x, j) => (j === i ? n : x)) : [...notes, n], i >= 0 ? "특이사항을 고쳤습니다" : "특이사항을 남겼습니다");
       onClose();
     };
@@ -549,6 +550,7 @@
         <${SheetSection} id="ntWhatT" title="무슨 일인가요">
           <${Textarea} id="ntText" autoFocus rows="2" maxLength="300" value=${text} aria-labelledby="ntWhatT" placeholder="예: 동료 지각으로 출근 Uber를 한 번 더 부름" onChange=${(e) => setText(e.target.value)} />
         <//>
+        <${StarToggle} id="ntStar" on=${star} onChange=${setStar} />
         <${SheetSection} id="ntKindT" title="종류" hint=${iss.size ? "(이슈에 대해)" : "(선택)"}>
           <${Chips} id="ntKind" label="특이사항 종류" value=${kind} options=${NOTE_KINDS} onChange=${(v) => v && setKind(v)} />
         <//>

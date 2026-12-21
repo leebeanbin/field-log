@@ -48,8 +48,25 @@
     // Folded = header only (counts); unfolded = the whole day in time order.
     const [open, setOpen] = useOpen("timeline2", true);
     // 수집 범위 변경 without a time lead the day (they are about the whole day's work); the rest go in time order.
-    const all = [...receipts.map((r) => ({ k: "r", t: r.time, x: r })), ...issues.map((i) => ({ k: "i", t: i.time, x: i })), ...changes.map((c) => ({ k: "c", t: c.time || "00:00", x: c })), ...notes.map((n, i) => ({ k: "n", t: n.t, x: { ...n, i } }))]
+    const every = [...receipts.map((r) => ({ k: "r", t: r.time, x: r })), ...issues.map((i) => ({ k: "i", t: i.time, x: i })), ...changes.map((c) => ({ k: "c", t: c.time || "00:00", x: c })), ...notes.map((n, i) => ({ k: "n", t: n.t, x: { ...n, i } }))]
       .sort((a, b) => (a.t || "99").localeCompare(b.t || "99"));
+    // 보기 필터: 종류 · 이슈 상태 · 이슈 분류 (상태·분류를 고르면 이슈만 남습니다).
+    const flt = useFilter("timeline");
+    const TYPE = { r: "영수증", i: "이슈", n: "특이사항", c: "범위 변경" };
+    const stOf = (e) => (e.k === "i" ? (issueSpan(e.x).open ? "진행 중" : "해결") : "");
+    const markOf = (e) => (e.x.star ? "중요" : "");
+    const fits = (e, skip) => (skip === "type" || flt.pass("type", TYPE[e.k])) && (skip === "st" || flt.pass("st", stOf(e))) && (skip === "kind" || flt.pass("kind", e.k === "i" ? e.x.kind : "")) && (skip === "mark" || flt.pass("mark", markOf(e)));
+    const withCarried = [...every, ...carried.map((x) => ({ k: "i", t: "", x, carried: true }))];
+    // counts on each chip: what that chip would add given the other groups' choices
+    const cnt = (g, pred) => withCarried.filter((e) => fits(e, g) && pred(e)).length;
+    const fgroups = [
+      { key: "mark", label: "표시", options: [{ k: "중요", n: cnt("mark", (e) => !!e.x.star), all: withCarried.filter((e) => e.x.star).length }] },
+      { key: "type", label: "종류", options: ["영수증", "이슈", "특이사항", "범위 변경"].map((k) => ({ k, n: cnt("type", (e) => TYPE[e.k] === k), all: withCarried.filter((e) => TYPE[e.k] === k).length })) },
+      { key: "st", label: "이슈 상태", options: ["진행 중", "해결"].map((k) => ({ k, n: cnt("st", (e) => stOf(e) === k), all: withCarried.filter((e) => stOf(e) === k).length })) },
+      { key: "kind", label: "이슈 분류", options: [...new Set(withCarried.filter((e) => e.k === "i").map((e) => e.x.kind))].map((k) => ({ k, n: cnt("kind", (e) => e.k === "i" && e.x.kind === k) })) },
+    ];
+    const all = every.filter((e) => fits(e));
+    const carriedShown = carried.filter((x) => fits({ k: "i", x }));
     const desc = [changes.length && `범위 변경 ${changes.length}`, notes.length && `특이사항 ${notes.length}`, receipts.length && `영수증 ${receipts.length}`, issues.length && `이슈 ${issues.length}`, carried.length && `이어지는 이슈 ${carried.length}`].filter(Boolean).join(" · ");
     const hourOf = (e) => (e.k === "c" && !e.x.time ? "day" : e.t ? e.t.slice(0, 2) : "none");
     const groups = []; for (const e of all) { const h = hourOf(e), g = groups[groups.length - 1]; if (g && g.h === h) g.items.push(e); else groups.push({ h, items: [e] }); }
@@ -62,12 +79,13 @@
     return html`
       <${Fold} id="tlCard" title="타임라인" desc=${desc || "영수증과 이슈가 시간순으로 쌓입니다"} open=${open} onToggle=${setOpen}>
         <${DayStrip} w=${w} receipts=${receipts} issues=${issues} notes=${notes} changes=${changes} isToday=${isToday} />
-        ${carried.length > 0 && html`<div className="border-t bg-warning/5">
+        ${withCarried.length > 1 && html`<div className="px-4"><${FilterBar} id="tlFilter" label="타임라인 보기 필터" groups=${fgroups} flt=${flt} shown=${all.length + carriedShown.length} total=${withCarried.length} /></div>`}
+        ${carriedShown.length > 0 && html`<div className="border-t bg-warning/5">
           <${Eyebrow} className="px-4 pt-3">전날부터 이어지는 이슈<//>
-          <ul>${carried.map((x) => html`<li key=${"c" + x.id}><${IssueRow} x=${x} withDate onOpen=${onIssue} /></li>`)}</ul>
+          <ul>${carriedShown.map((x) => html`<li key=${"c" + x.id}><${IssueRow} x=${x} withDate onOpen=${onIssue} /></li>`)}</ul>
         </div>`}
         ${!all.length
-          ? (!carried.length && html`<${Empty}>기록 없음<//>`)
+          ? (!carriedShown.length && (flt.on && withCarried.length ? html`<p id="tlNone" className="mx-4 mb-4 flex items-center justify-between gap-2 rounded-xl bg-background px-4 py-3 text-sm text-muted-foreground">고른 조건에 맞는 기록이 없습니다<button type="button" className="min-h-11 font-semibold text-foreground underline underline-offset-4" onClick=${flt.clear}>필터 지우기</button></p>` : html`<${Empty}>기록 없음<//>`))
           : html`<div id="timeline" className="border-t">${groups.map((g, gi) => html`<section key=${g.h + gi} aria-label=${`${head(g.h)} · ${g.items.length}건`} className="tl-group">
               <h3 className="flex items-center gap-2 bg-background/60 px-4 py-1.5 text-xs font-semibold text-muted-foreground"><span>${head(g.h)}</span><span className="h-px flex-1 bg-border" /><span className="tabular-nums">${g.items.length}</span></h3>
               <ul className="divide-y">${g.items.map(row)}</ul>
@@ -113,8 +131,9 @@
             <li><b>활동</b> 탭에 하루 타임라인, 업무 일지, 일자별 수집 그래프가 있습니다. 맨 위 검색으로 이슈·영수증·업무 일지를 찾습니다(초성 검색 가능).</li>
             <li>영수증은 Claude가 읽어 날짜·업체·금액·분류를 채웁니다. 틀리면 그 줄을 눌러 고칩니다.</li>
             <li>날짜는 위쪽 날짜 칸이나 ‹ › 버튼으로 바꿉니다. 제목·날짜 줄을 옆으로 밀어도 됩니다.</li>
-            <li>화면 본문을 옆으로 밀면(트랙패드는 두 손가락으로) 오늘 → 기록(타임라인·경비) → 분석 → 보고 순서로 넘깁니다.</li>
-            <li>검색은 ⌘K(윈도는 Ctrl+K)나 / 키로 바로 엽니다. 맥에서 ⌘Space는 Spotlight가 먼저 받습니다.</li>
+            <li>화면 본문을 옆으로 밀면(트랙패드는 두 손가락으로) 오늘 → 기록(타임라인·경비) → 분석 → 보고 순서로 넘기고, 보고 다음은 다시 오늘입니다.</li>
+            <li>검색은 ⌘K(윈도는 Ctrl+K)나 / 키로 바로 엽니다. ⌘Space는 맥 설정 › 키보드 › 키보드 단축키 › Spotlight에서 'Spotlight 검색 보기'를 끄면 이 앱에서 쓸 수 있습니다.</li>
+            <li>타임라인과 영수증 목록 위의 칩으로 원하는 것만 봅니다. 같은 줄 칩은 '또는', 다른 줄(구분선 너머)끼리는 '그리고'이고, 고른 것은 이 기기에 기억됩니다.</li>
             <li>삭제한 기록은 알림의 <b>되돌리기</b>로 살릴 수 있습니다. 알림은 손가락이나 초점이 머무는 동안 사라지지 않습니다.</li>
             <li>출장 이름을 누르면 다른 출장으로 바꾸거나 새 출장을 시작합니다. ⚙에서 통화·한도·근무 기준을 정합니다.</li>
           </ul>
@@ -235,34 +254,36 @@
     const [q, setQ] = useState(init.q || "");
     const [scope, setScope] = useState(init.scope || "전체");
     const [st, setSt] = useState("전체");
+    const [starOnly, setStarOnly] = useState(false); // 중요 표시한 이슈·특이사항만
     const [more, setMore] = useState({});
     const [open, setOpen] = useState(null); // a record opened on top of the results
     const m = makeMatcher(q);
     const terms = m?.terms || [];
     const idx = useMemo(() => {
-      const byDate = (a, b) => (b.date + (b.time || b.t || "")).localeCompare(a.date + (a.time || a.t || ""));
+      // 중요 표시가 먼저, 그다음 최근 순
+      const byDate = (a, b) => (b.star === true) - (a.star === true) || (b.date + (b.time || b.t || "")).localeCompare(a.date + (a.time || a.t || ""));
       const iss = [...issues].map(([id, x]) => ({ id, ...x })).sort(byDate).map((x) => { const s = issueSpan(x); return { x, open: s.open,
-        hay: prepHay([x.text, x.kind, ...x.updates.map((u) => u.text), ...(notesIdx.byIssue.get(x.id) || []).map((n) => `${n.kind} ${n.text}`), dateWords(x.date), x.endDate && dateWords(x.endDate), x.time, x.endTime, s.open ? "진행중 미해결" : "해결 완료", "이슈"].join(" ")) }; });
+        hay: prepHay([x.text, x.kind, ...x.updates.map((u) => u.text), ...(notesIdx.byIssue.get(x.id) || []).map((n) => `${n.kind} ${n.text}`), dateWords(x.date), x.endDate && dateWords(x.endDate), x.time, x.endTime, s.open ? "진행중 미해결" : "해결 완료", "이슈", x.star && "중요 별표"].join(" ")) }; });
       const rec = [...receipts].map(([id, r]) => ({ id, ...r })).sort(byDate).map((r) => ({ x: r,
         hay: prepHay([r.vendor, r.category, r.note, r.payer, money(r.cents), amountStr(r.cents), dateWords(r.date), r.time, isFree(r) ? "한도" : "실비", "영수증", ...(notesIdx.byReceipt.get(r.id) || []).map((n) => n.text)].join(" ")) }));
       const logs = [...days].flatMap(([d, v]) => [["오늘 한 일", v.log], ["내일 할 일", v.plan]].flatMap(([k, txt]) => lines(txt).map((line, i) => ({ id: d + k + i, d, k, line }))))
         .sort((a, b) => b.d.localeCompare(a.d)).map((x) => ({ x, hay: prepHay([x.line, x.k, dateWords(x.d), "업무일지"].join(" ")) }));
-      const notes = notesIdx.all.slice().reverse().map((n) => ({ x: n,
-        hay: prepHay([n.text, n.kind, "특이사항", dateWords(n.date), n.t, ...n.issues.map((id) => { const i = issueMap.get(id); return i ? `${i.text} ${i.kind} 이슈` : ""; }),
+      const notes = notesIdx.all.slice().reverse().sort((a, b) => (b.star === true) - (a.star === true)).map((n) => ({ x: n,
+        hay: prepHay([n.text, n.kind, "특이사항", n.star && "중요 별표", dateWords(n.date), n.t, ...n.issues.map((id) => { const i = issueMap.get(id); return i ? `${i.text} ${i.kind} 이슈` : ""; }),
           ...n.refs.map((id) => { const r = receipts.get(id); return r ? `${r.vendor} ${money(r.cents)} 영수증` : ""; })].join(" ")) }));
       return { iss, rec, logs, notes };
     }, [issues, receipts, days, notesIdx, issueMap]);
-    const iss = idx.iss.filter((e) => (st === "전체" || (st === "진행 중") === e.open) && (!m || m(e.hay))).map((e) => e.x);
-    const rec = !m ? [] : idx.rec.filter((e) => m(e.hay)).map((e) => e.x);
-    const logs = !m ? [] : idx.logs.filter((e) => m(e.hay)).map((e) => e.x);
-    const notes = idx.notes.filter((e) => !m || m(e.hay)).map((e) => e.x);
+    const iss = idx.iss.filter((e) => (st === "전체" || (st === "진행 중") === e.open) && (!starOnly || e.x.star) && (!m || m(e.hay))).map((e) => e.x);
+    const rec = !m || starOnly ? [] : idx.rec.filter((e) => m(e.hay)).map((e) => e.x);
+    const logs = !m || starOnly ? [] : idx.logs.filter((e) => m(e.hay)).map((e) => e.x);
+    const notes = idx.notes.filter((e) => (!starOnly || e.x.star) && (!m || m(e.hay))).map((e) => e.x);
     const show = (k) => scope === "전체" || scope === k;
     const groups = [
       ["이슈", iss, (x) => html`<li key=${x.id}><${IssueRow} x=${{ ...x, plain: x.text, text: html`<${Hi} text=${x.text || "(사진만)"} terms=${terms} />` }} withDate onOpen=${() => setOpen({ type: "issue", x })} /></li>`],
       ["영수증", rec, (r) => html`<li key=${r.id}><${ListRow} onClick=${() => setOpen({ type: "receipt", r })}
         lead=${html`<${CatMark} cat=${r.category} small />`} title=${html`<${Hi} text=${r.vendor} terms=${terms} />`}
         meta=${html`${short(r.date)} ${r.time} · ${r.category}${r.note ? html` · <${Hi} text=${r.note} terms=${terms} />` : ""}${r.payer ? " · " + r.payer : ""}`} value=${money(r.cents)} /></li>`],
-      ["특이사항", m || scope === "특이사항" ? notes : [], (n) => html`<li key=${n.key}><${NoteRow} n=${{ ...n, plain: n.text, text: html`<${Hi} text=${n.text} terms=${terms} />` }} withDate receipts=${[...(n.refs || [])].map((id) => receipts.get(id) && { id, ...receipts.get(id) }).filter(Boolean)}
+      ["특이사항", m || scope === "특이사항" || starOnly ? notes : [], (n) => html`<li key=${n.key}><${NoteRow} n=${{ ...n, plain: n.text, text: html`<${Hi} text=${n.text} terms=${terms} />` }} withDate receipts=${[...(n.refs || [])].map((id) => receipts.get(id) && { id, ...receipts.get(id) }).filter(Boolean)}
         issueMap=${issueMap} onOpen=${() => { onClose(); onNote(n); }} /></li>`],
       ["업무 일지", logs, (x) => html`<li key=${x.id}><${ListRow} onClick=${() => { onDay(x.d); onClose(); }} wrap
         lead=${html`<${Mark} small icon="pen" tone="bg-secondary text-secondary-foreground" />`} title=${html`<${Hi} text=${x.line} terms=${terms} />`} meta=${`${short(x.d)} · ${x.k}`} /></li>`],
@@ -280,8 +301,11 @@
               className="absolute right-0.5 top-0.5 grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:bg-accent"><${Icon} n="x" size=${17} /></button>`}
           </div>
           <${Chips} id="searchScope" label="찾을 곳" value=${scope} options=${["전체", "이슈", "특이사항", "영수증", "업무 일지"]} onChange=${(v) => { if (v) { setScope(v); setMore({}); } }} />
+          <button id="searchStar" type="button" aria-pressed=${starOnly} onClick=${() => { setStarOnly(!starOnly); setMore({}); }}
+            className=${cn("hit inline-flex h-9 items-center gap-1.5 justify-self-start rounded-full px-3.5 text-sm font-semibold transition-colors", starOnly ? "bg-warning/15 text-warning" : "bg-secondary text-secondary-foreground hover:bg-accent")}>
+            <${Icon} n="star" size=${15} sw=${2.2} className=${starOnly ? "fill-current" : ""} />중요 표시만</button>
           ${show("이슈") && html`<div className="flex items-center gap-3"><span className="shrink-0 text-sm font-semibold text-muted-foreground">이슈 상태</span><${Chips} id="searchSt" label="이슈 상태" value=${st} options=${["전체", "진행 중", "해결"]} onChange=${(v) => setSt(v || "전체")} /></div>`}
-          <p id="searchCount" role="status" className="text-sm font-semibold">${m ? (counts || "결과 없음") : `최근 이슈 ${iss.length}건 · 검색어를 넣으면 영수증과 업무 일지도 찾습니다`}</p>
+          <p id="searchCount" role="status" className="text-sm font-semibold">${m || starOnly ? (counts || "결과 없음") : `최근 이슈 ${iss.length}건 · 검색어를 넣으면 영수증과 업무 일지도 찾습니다`}</p>
         </div>
         <div className="grid gap-4 pb-2">
           ${groups.map(([k, list, row]) => html`<section key=${k} aria-label=${k + " 결과"} className="grid gap-2">
@@ -298,7 +322,7 @@
   }
 
   // Bottom tabs. 기록 holds the day's records in two views — 타임라인 and 경비 — and a swipe walks the pages in this
-  // order: 오늘 → 기록·타임라인 → 기록·경비 → 분석 → 보고.
+  // order: 오늘 → 기록·타임라인 → 기록·경비 → 분석 → 보고 → 오늘 … (round and round).
   const TABS = ["day", "act", "analysis", "report"];
   const PAGES = [["day"], ["act", "timeline"], ["act", "money"], ["analysis"], ["report"]];
   function App() {
@@ -449,7 +473,7 @@
             const endDate = endTime && /^\d{4}-\d{2}-\d{2}$/.test(String(x.endDate || "")) ? String(x.endDate) : endTime ? date : "";
             const legacyDone = x.endTime === undefined;
             const blocking = x.blocking !== false; // 작업이 멈춘 이슈만 이슈 시간으로 셉니다 (기본: 멈춤) // made before issues had an end: the team closed these without a time
-            next.set(d.id, { date, time: /^\d{2}:\d{2}$/.test(time) ? time : "", endDate, endTime, legacyDone, blocking, kind: String(x.kind || "기타").slice(0, 20), text: String(x.text || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: String(x.createdAt || ""),
+            next.set(d.id, { date, time: /^\d{2}:\d{2}$/.test(time) ? time : "", endDate, endTime, legacyDone, blocking, star: x.star === true, kind: String(x.kind || "기타").slice(0, 20), text: String(x.text || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: String(x.createdAt || ""),
               updates: Array.isArray(x.updates) ? x.updates.filter((u) => u && u.text).map((u) => ({ date: String(u.date || date), time: String(u.time || ""), text: String(u.text) })) : [] });
           }
           setIssues(next);
@@ -806,14 +830,15 @@
     // scroll sideways keep the gesture for themselves.
     const pagerRef = useRef(null), sw = useRef(null), slideIn = useRef(0), pageRef = useRef(null);
     const pageAt = PAGES.findIndex(([k, v]) => k === tab && (!v || v === recView));
-    const hasNext = (dir) => { const i = pageAt + dir; return i >= 0 && i < PAGES.length; };
+    // The pages go round: past 보고 comes 오늘 again, and before 오늘 is 보고.
+    const hasNext = () => PAGES.length > 1;
     const follow = (dx) => {
       const el = pagerRef.current; if (!el) return;
       const d = hasNext(dx < 0 ? 1 : -1) ? dx : dx * 0.25;
       el.style.transition = "none"; el.style.transform = `translateX(${d}px)`; el.style.opacity = String(1 - Math.min(0.35, Math.abs(d) / 900));
     };
     const settle = () => { const el = pagerRef.current; if (!el) return; el.style.transition = "transform .22s ease, opacity .22s"; el.style.transform = ""; el.style.opacity = ""; };
-    const pageTo = (dir) => { if (!hasNext(dir)) { settle(); return false; } const [k, v] = PAGES[pageAt + dir]; slideIn.current = dir; setTab(k, v); window.scrollTo({ top: 0 }); buzz(); return true; };
+    const pageTo = (dir) => { if (!hasNext(dir)) { settle(); return false; } const [k, v] = PAGES[(pageAt + dir + PAGES.length) % PAGES.length]; slideIn.current = dir; setTab(k, v); window.scrollTo({ top: 0 }); buzz(); return true; };
     pageRef.current = { follow, settle, pageTo };
     useEffect(() => { // the new tab comes in from the side the gesture went to
       const el = pagerRef.current, dir = slideIn.current; slideIn.current = 0; if (!el || !dir) return;

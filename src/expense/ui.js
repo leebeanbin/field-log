@@ -26,19 +26,32 @@
       <//>`;
   }
 
-  function ReceiptList({ list, loaded, onOpen, onManual, fresh }) {
+  function ReceiptList({ list: every, loaded, onOpen, onManual, fresh }) {
     const [rideOpen, setRideOpen] = useOpen("rides", false);
+    // 보기 필터: 분류 · 결제자 · 표시(특이사항 · 첨부 · 메일). Picking any opens the folded 실비 group.
+    const flt = useFilter("receipts");
+    const marks = (r) => [r.flag && "특이사항", (r.fileId || r.origId) && "첨부", r.gmailId && "메일"].filter(Boolean);
+    const fits = (r, skip) => (skip === "cat" || flt.pass("cat", r.category)) && (skip === "payer" || flt.pass("payer", r.payer || "미지정")) && (skip === "mark" || flt.pass("mark", marks(r)));
+    const cnt = (g, pred) => every.filter((r) => fits(r, g) && pred(r)).length;
+    const fgroups = [
+      { key: "cat", label: "분류", options: CATS.map((k) => ({ k, n: cnt("cat", (r) => r.category === k), all: every.filter((r) => r.category === k).length })) },
+      { key: "payer", label: "결제자", options: [...new Set(every.map((r) => r.payer || "미지정"))].sort().map((k) => ({ k, n: cnt("payer", (r) => (r.payer || "미지정") === k) })) },
+      { key: "mark", label: "표시", options: ["특이사항", "첨부", "메일"].map((k) => ({ k, n: cnt("mark", (r) => marks(r).includes(k)), all: every.filter((r) => marks(r).includes(k)).length })) },
+    ];
+    const list = every.filter((r) => fits(r));
     const groups = [[`한도 포함 · ${limitLabel()}`, list.filter(isFree)], [`실비 · ${costLabel()}`, list.filter((r) => !isFree(r))]].filter(([, rows]) => rows.length);
     const total = (rows) => money(rows.reduce((a, r) => a + r.cents, 0));
     return html`
       <${Card} aria-labelledby="listTitle">
-        <${CardHeader} id="listTitle" title="영수증" desc=${list.length ? `${list.length}건` : "없음"}
+        <${CardHeader} id="listTitle" title="영수증" desc=${every.length ? (flt.on ? `${list.length} / ${every.length}건` : `${every.length}건`) : "없음"}
           action=${html`<${Button} id="manualBtn" variant="secondary" onClick=${onManual}><${Icon} n="plus" size=${17} />직접 입력<//>`} />
+        ${every.length > 1 && html`<div className="px-4"><${FilterBar} id="rcFilter" label="영수증 보기 필터" groups=${fgroups} flt=${flt} shown=${list.length} total=${every.length} /></div>`}
         ${!list.length
-          ? html`<${Empty}>${loaded ? "＋로 찍거나 올리면 Claude가 읽어 저장합니다." : "불러오는 중…"}<//>`
+          ? (every.length ? html`<p id="rcNone" className="mx-4 mb-4 flex items-center justify-between gap-2 rounded-xl bg-background px-4 py-3 text-sm text-muted-foreground">고른 조건에 맞는 영수증이 없습니다<button type="button" className="min-h-11 font-semibold text-foreground underline underline-offset-4" onClick=${flt.clear}>필터 지우기</button></p>`
+            : html`<${Empty}>${loaded ? "＋로 찍거나 올리면 Claude가 읽어 저장합니다." : "불러오는 중…"}<//>`)
           : groups.map(([title, rows]) => {
             const ride = title.startsWith("실비");
-            const shut = ride && !rideOpen && !rows.some((r) => fresh.has(r.id));
+            const shut = ride && !rideOpen && !flt.on && !rows.some((r) => fresh.has(r.id));
             const head = html`<span className="inline-flex items-center gap-1.5">${ride && html`<${Icon} n="chevron" size=${15} sw=${2.4} className=${cn("transition-transform", shut ? "" : "rotate-90")} />`}${title} · ${rows.length}건${rows.some((r) => r.flag) ? html`<span className="font-bold text-warning"> · 특이사항 ${rows.filter((r) => r.flag).length}</span>` : ""}</span><span className="tabular-nums">${total(rows)}</span>`;
             return html`
             <div key=${title} className="border-t">

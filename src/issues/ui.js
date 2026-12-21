@@ -13,7 +13,7 @@
         <${RowBody} wrap
           lead=${html`${time && html`<span className="w-11 shrink-0 pt-2.5 text-xs font-semibold tabular-nums text-muted-foreground">${x.time || "—"}</span>`}
             <${Mark} small icon="flag" tone=${s.open ? "bg-warning/15 text-warning" : "bg-success/15 text-success"} />`}
-          title=${x.text || "(사진만)"}
+          title=${html`${x.star && html`<${Star} />`}${x.text || "(사진만)"}`}
           meta=${`${x.kind} · ${s.open ? issueRange(x, withDate).replace(" 진행 중", "") : issueRange(x, withDate)}`}
           extra=${html`<span className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <${Badge} variant=${s.open ? "warning" : "success"}>${s.open ? "진행 중" : "해결"}<//>
@@ -33,6 +33,9 @@
     const act = React.useContext(IssueCtx); // its 특이사항 (notes index) and how to add one
     const x = init.x || {};
     const editing = !!x.id;
+    const [star, setStar] = useState(!!x.star);
+    // 중요 표시 on a saved issue is kept at once (no need to press 저장); on a new one it goes with it.
+    const flipStar = async (v) => { setStar(v); if (editing) try { await ctx.col("issues").doc(x.id).update({ star: v }); } catch { setStar(!v); } };
     const [text, setText] = useState(x.text || "");
     const [kind, setKind] = useState(x.kind || "");
     const [date, setDate] = useState(x.date || init.date);
@@ -75,7 +78,7 @@
         const now = new Date().toISOString();
         const ups = follow.trim() ? [...updates, { date: todayStr(), time: nowHM(), text: follow.trim() }] : updates;
         const keepLegacy = done && x.legacyDone && !endTime; // still no end time: leave the fields out so it stays 해결
-        const data = { date, time: time || "", ...(keepLegacy ? {} : { endDate: done ? endDate : "", endTime: done ? endTime : "" }), blocking, kind: kind || "기타", text: text.trim(), updates: ups, updatedAt: now };
+        const data = { date, time: time || "", ...(keepLegacy ? {} : { endDate: done ? endDate : "", endTime: done ? endTime : "" }), blocking, star, kind: kind || "기타", text: text.trim(), updates: ups, updatedAt: now };
         if (file) {
           setMsg(["사진 올리는 중…", ""]);
           const blob = await imageToJpeg(file);
@@ -99,6 +102,7 @@
         footer=${html`<${SheetFoot} onCancel=${onClose}
           danger=${editing && html`<${Button} id="isDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
           primary=${html`<${Button} id="isSave" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${save}>${busy && html`<${Icon} n="loader" className="spin" />`}${editing ? "저장" : "남기기"}<//>`} />`}>
+        <${StarToggle} id="isStar" on=${star} onChange=${flipStar} />
         <${SheetSection} id="isWhatT" title="무슨 일인가요">
           <div className="relative">
             <label htmlFor="isText" className="sr-only">이슈 내용</label><${Textarea} id="isText" ...${inv("isText")} autoFocus rows="2" maxLength="200" value=${text} className=${ctx.hasDict ? "pr-14" : ""}

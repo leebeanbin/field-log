@@ -49,8 +49,10 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   await touch("#tab-act", 160); await sleep(400);
   check(await cur() === "day", "오른쪽으로 밀기 → 오늘 탭");
   await touch("#tab-day", 160); await sleep(400);
-  check(await cur() === "day", "첫 탭에서 더 오른쪽으로는 안 넘어감");
-  check(await p.evaluate(() => document.querySelector("#pager").style.transform === ""), "끝에서 놓으면 제자리로");
+  check(await cur() === "report", "오늘에서 더 오른쪽으로 밀면 보고(돌아감)");
+  await touch("#tab-report", -160); await sleep(400);
+  check(await cur() === "day", "보고에서 왼쪽으로 밀면 다시 오늘");
+  check(await p.evaluate(() => document.querySelector("#pager").style.transform === ""), "넘긴 뒤 제자리");
   await touch("#tab-day", 30); await sleep(300);
   check(await cur() === "day", "짧게 밀면 그대로");
 
@@ -60,8 +62,9 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   await pad(30); check(await cur() === "analysis", "다시 쓸기 → 분석");
   await pad(-30); check(await cur() === "money", "반대로 쓸기 → 기록·경비");
   await pad(4, 3); check(await cur() === "money", "살짝 쓸면 그대로");
-  for (let i = 0; i < 4; i++) await pad(30);
-  check(await cur() === "report", "끝(보고)에서 멈춤");
+  await pad(30); await pad(30); check(await cur() === "report", "→ 분석 → 보고");
+  await pad(30); check(await cur() === "day", "보고 다음은 오늘(끝없이)");
+  await pad(-30); check(await cur() === "report", "오늘 앞은 보고");
   check(await p.evaluate(() => getComputedStyle(document.querySelector("#tabMark")).transform.includes("matrix")), "탭 표시 막대가 현재 탭으로 이동");
   check(await p.locator("#tabs [data-tab]").count() === 4, "하단 탭 4개: 오늘·기록·분석·보고");
   // 탭을 눌러도 같은 방향으로 미끄러져 들어옴

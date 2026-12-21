@@ -35,3 +35,13 @@ test("prepHay + makeMatcher: 미리 만든 글과 그냥 글이 같은 결과(�
   assert.equal(m(c.prepHay(text)), true);
   assert.equal(c.makeMatcher("모터")(c.prepHay(text)), false);
 });
+
+test("중요 표시: 켠 것만 star:true로 남고, 끈 것은 필드 없음", () => {
+  const [a, b, d] = c.normNotes([{ text: "a", star: true }, { text: "b", star: "yes" }, { text: "d" }]);
+  assert.equal(a.star, true);
+  assert.equal("star" in b, false, "true가 아니면 표시 안 함");
+  assert.equal("star" in d, false);
+  const ix = c.notesIndex(new Map([["2026-12-21", { notes: [{ text: "x", star: true, issues: ["i1"] }] }]]));
+  assert.equal(ix.byIssue.get("i1")[0].star, true, "색인에도 표시가 따라감");
+});
+

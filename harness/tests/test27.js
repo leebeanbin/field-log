@@ -52,6 +52,28 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   await p.click('[data-tab="report"]'); await sleep(300);
   const rep = await p.evaluate(() => document.querySelector("#tab-report").innerText);
   check(/\[조치\] 벨트 교체 요청, 역방향 셋업 유지 \(관련: 이슈 컨베이어 고장\)/.test(rep), "일일 보고: [조치] … (관련: 이슈 컨베이어 고장)");
+  // 6. 중요 표시: 이슈는 창에서 바로 저장, 특이사항은 저장과 함께. 타임라인 '중요' 필터, 검색 '중요 표시만'(먼저 보임), 보고 ★
+  await p.click('[data-tab="act"]'); await p.click("#viewTimeline"); await sleep(300);
+  await p.locator('#tlCard .irow:has-text("전원 점검")').click(); await p.waitForSelector("#isStar");
+  await p.click("#isStar"); await sleep(400);
+  check((await p.evaluate(() => window.__store.get("issues/i2"))).star === true && await p.getAttribute("#isStar", "aria-pressed") === "true", "이슈 중요 표시: 저장 누르지 않아도 바로 저장");
+  await p.keyboard.press("Escape"); await sleep(300);
+  check(await p.locator('#tlCard .irow:has-text("전원 점검") .star').count() === 1, "이슈 줄 제목 앞에 별");
+  await p.locator("#timeline .nrow").first().click(); await p.waitForSelector("#ntStar");
+  await p.click("#ntStar"); await p.click("#ntSave"); await sleep(500);
+  check((await p.evaluate(() => window.__store.get("days/2026-12-21").notes[0])).star === true, "특이사항 중요 표시 저장");
+  await p.click('#tlFilter [data-f="mark:중요"]'); await sleep(200);
+  check(await p.locator("#tlCard .irow").count() === 1 && await p.locator("#timeline .nrow").count() === 1 && await p.locator("#timeline .ti:not(.irow):not(.nrow)").count() === 0, "타임라인 '중요' 필터: 표시한 이슈 1 + 특이사항 1만");
+  await p.click('#tlFilter [data-f="mark:중요"]'); await sleep(200);
+  await p.keyboard.press("Meta+k"); await p.waitForSelector("#searchStar");
+  await p.click("#searchStar"); await sleep(200);
+  check(/이슈 1/.test(await txt("#searchCount")) && /특이사항 1/.test(await txt("#searchCount")), "검색 '중요 표시만': 이슈 1 · 특이사항 1");
+  await p.click("#searchStar"); await p.fill("#searchQ", "점검"); await sleep(200);
+  check(/전원 점검/.test(await p.locator("#searchSheet .irow").first().textContent()), "중요 표시한 것이 결과 맨 위");
+  await p.keyboard.press("Escape"); await sleep(300);
+  await p.click('[data-tab="report"]'); await sleep(300);
+  check(/- ★ 10:00~10:20/.test(await p.evaluate(() => document.querySelector("#tab-report").innerText)), "일일 보고에 ★");
+
   // 6. 키 입력마다 다시 만들지 않음: 200건 기록에서도 한 글자 반응이 빠름
   await p.evaluate(() => { for (let i = 0; i < 200; i++) window.__db.seed("issues/b" + i, { date: "2026-12-19", time: "09:00", endTime: "09:10", kind: "기타", text: "부하 " + i, updates: [] }); });
   await sleep(500);

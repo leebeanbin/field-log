@@ -1,4 +1,5 @@
   const ICONS = {
+    star: ["M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"],
     settings: ["M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z", "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0"],
     camera: ["M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z", "M15 13a3 3 0 1 1-6 0 3 3 0 0 1 6 0"],
     alert: ["M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0", "M12 8v4", "M12 16h.01"],
@@ -157,6 +158,36 @@
   const Empty = ({ children }) => html`<p className="mx-4 mb-4 rounded-xl bg-background px-4 py-6 text-center text-sm text-muted-foreground">${children}</p>`;
 
   // Open/closed state per card, remembered on this device.
+  // 보기 필터: chips in groups — within a group any picked chip matches (or), across groups all must (and); nothing
+  // picked = everything. Each chip shows how many rows it has, a chip with none is hidden, and the choice is kept on
+  // this device (localStorage) per list. groups: [{ key, label, options: [{ k, n, all }] }] — n under the other groups'
+  // choices, all in the whole list; a chip no row has is hidden, one the other choices leave empty is shown faded.
+  function useFilter(id) {
+    const [f, setF] = useState(() => { try { const v = JSON.parse(localStorage.getItem("f:" + id) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } });
+    const put = (v) => { setF(v); try { localStorage.setItem("f:" + id, JSON.stringify(v)); } catch {} };
+    const toggle = (key, k) => { const cur = f[key] || []; put({ ...f, [key]: cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k] }); };
+    const on = Object.values(f).some((v) => v && v.length);
+    // pass(key, values): this row's values for that group (one or several); true when the group allows it
+    const pass = (key, vals) => { const want = f[key] || []; if (!want.length) return true; const have = Array.isArray(vals) ? vals : [vals]; return have.some((v) => want.includes(v)); };
+    return { f, toggle, clear: () => put({}), on, pass };
+  }
+  function FilterBar({ id, label, groups, flt, shown, total }) {
+    const vis = groups.map((g) => ({ ...g, options: g.options.filter((o) => (o.all ?? o.n) > 0 || (flt.f[g.key] || []).includes(o.k)) })).filter((g) => g.options.length > 0);
+    if (!vis.length) return null;
+    return html`<div id=${id} role="group" aria-label=${label} className="no-swipe no-bar -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-3">
+      <button type="button" aria-pressed=${!flt.on} onClick=${flt.clear} className=${cn("hit inline-flex h-8 shrink-0 items-center rounded-full px-3 text-xs transition-colors", !flt.on ? CHOSEN : "bg-secondary font-semibold text-secondary-foreground hover:bg-accent")}>전체${flt.on ? ` · ${shown}/${total}` : ""}</button>
+      ${vis.map((g, gi) => html`${gi > 0 && html`<span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-border" />`}${g.options.map((o) => { const on = (flt.f[g.key] || []).includes(o.k); return html`
+        <button key=${g.key + o.k} type="button" aria-pressed=${on} data-f=${g.key + ":" + o.k} onClick=${() => flt.toggle(g.key, o.k)} aria-label=${`${g.label ? g.label + " " : ""}${o.k} ${o.n}건`}
+          className=${cn("hit inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-xs transition-colors", on ? CHOSEN : "bg-secondary font-semibold text-secondary-foreground hover:bg-accent", !on && !o.n && "opacity-60")}>
+          ${on && html`<${Icon} n="check" size=${13} sw=${2.8} />`}${o.k}<span className=${cn("tabular-nums", on ? "opacity-80" : "text-muted-foreground")}>${o.n}</span></button>`; })}`)}
+    </div>`;
+  }
+
+  // 중요 표시: a filled star before an issue's or a note's title; StarToggle marks one from its sheet.
+  const Star = () => html`<${Icon} n="star" size=${14} sw=${2.2} className="star mr-1 inline -mt-0.5 fill-current text-warning" />`;
+  const StarToggle = ({ id, on, onChange }) => html`<button id=${id} type="button" aria-pressed=${!!on} onClick=${() => onChange(!on)}
+    className=${cn("hit inline-flex h-11 items-center gap-1.5 justify-self-start rounded-full px-4 text-sm font-semibold transition-colors", on ? "bg-warning/15 text-warning" : "bg-secondary text-secondary-foreground hover:bg-accent")}>
+    <${Icon} n="star" size=${17} sw=${2.2} className=${on ? "fill-current" : ""} />${on ? "중요 표시됨" : "중요 표시"}</button>`;
   function useOpen(id, def) {
     const [open, setOpen] = useState(() => { try { const v = localStorage.getItem("open:" + id); return v == null ? def : v === "1"; } catch { return def; } });
     const set = (v) => { setOpen(v); try { localStorage.setItem("open:" + id, v ? "1" : "0"); } catch {} };

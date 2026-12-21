@@ -39,7 +39,7 @@
     if ((w.notes || []).length) L.push("", "■ 특이사항", ...w.notes.map((n) => {
       const rel = [...(n.issues || []).map((id) => (issuesAll || di).find((x) => x.id === id)).filter(Boolean).map((x) => `이슈 ${x.text || x.kind}`),
         ...n.refs.map((id) => list.find((r) => r.id === id)).filter(Boolean).map((r) => `${r.time ? r.time + " " : ""}${r.vendor} ${money(r.cents)}`)];
-      return `- ${n.t ? n.t + " " : ""}${n.kind && n.kind !== "메모" ? `[${n.kind}] ` : ""}${n.text}${rel.length ? ` (관련: ${rel.join(", ")})` : ""}`;
+      return `- ${n.star ? "★ " : ""}${n.t ? n.t + " " : ""}${n.kind && n.kind !== "메모" ? `[${n.kind}] ` : ""}${n.text}${rel.length ? ` (관련: ${rel.join(", ")})` : ""}`;
     }));
     if (ch.length) L.push("", "■ 수집 범위 변경", ...changeOrder(ch).map((c) => `- ${changeTitle(c)} · ${c.from} ${c.status}${c.text ? ` · ${c.text}` : ""}`));
     if (plan.length) L.push("", "■ 내일 할 일", ...plan.map((x) => "- " + x));

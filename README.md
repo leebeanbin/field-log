@@ -53,7 +53,7 @@ src/                   앱 소스, 업무 영역별 (고칠 때는 여기)
 tools/build.js         src/ → app/expense-app.html (--check: CI에서 같은지 확인)
 tools/receipts/        내 Mac의 영수증 폴더 관리: sync · inbox --watch · verify · archive-code · status · upkeep · schedule(launchd) · daily (잠금·원자적 쓰기·이벤트 로그·캐시, 모두 크기·기한 상한)
 app/expense-app.html   빌드 결과, claude.ai에 게시하는 파일 한 장
-harness/               테스트(단위 테스트는 영역별 unit/expense·attendance·breakplan·scope·messaging·notes·issues·collection·storage): 계산 단위 테스트 59가지, 변이 테스트, 측정, mock 런타임(가짜 Gmail 포함)과 Playwright 브라우저 테스트 22종
+harness/               테스트(단위 테스트는 영역별 unit/expense·attendance·breakplan·scope·messaging·notes·issues·collection·storage): 계산 단위 테스트 60가지, 변이 테스트, 측정, mock 런타임(가짜 Gmail 포함)과 Playwright 브라우저 테스트 23종
 demo/seed.json         데모 아티팩트에 넣은 예시 데이터
 docs/                  위 문서, 화면 캡처, 버전별 첫 화면
 ```
@@ -74,8 +74,8 @@ v1·v2는 작업 대화 기록에 남아 있던 원본 파일로, v4는 게시 2
 cd harness && npm install && npm test
 ```
 
-- **단위 테스트(59가지):** 계산 함수를 게시하는 HTML에서 그대로 꺼내 검사합니다. 1초 안에 끝납니다(`npm run test:unit`).
-- **브라우저 테스트(22종):** 결과는 `PASS test7 · test8 · test9 · test10 · test11 · test12 · test13 · test14 · test15 · test16 · test17 · test18 · test19 · test20 · test21 · test22 · test23 · test24 · test25 · test26 · test27 · a11y`입니다.
+- **단위 테스트(60가지):** 계산 함수를 게시하는 HTML에서 그대로 꺼내 검사합니다. 1초 안에 끝납니다(`npm run test:unit`).
+- **브라우저 테스트(23종):** 결과는 `PASS test7 · test8 · test9 · test10 · test11 · test12 · test13 · test14 · test15 · test16 · test17 · test18 · test19 · test20 · test21 · test22 · test23 · test24 · test25 · test26 · test27 · test28 · a11y`입니다.
 - **변이 테스트:** 계산 규칙마다 실수를 하나씩 심은 54개를 단위 테스트가 모두 잡는지 봅니다(`npm run test:mutate`).
 - push할 때마다 GitHub Actions가 셋 다 돌립니다.
 - **교차검증:** `npm run verify`는 손계산 → 변이 → 교차검증 → 사용 흐름 순서로 돕니다. 교차검증에서는 1분 단위 독립 계산과 크롬·iPhone Safari·Mac Safari 화면, VoiceOver 트리를 서로 대조합니다([TESTING](docs/TESTING.md)).
