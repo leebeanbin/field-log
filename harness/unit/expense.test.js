@@ -1,0 +1,57 @@
+// 경비: 한도, 교통 용도, 중복 판정 — src/expense/rules.js
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { load, NOW, c, TRIP, D, day, iss, ms } = require("./setup");
+
+test("경비: 팀 한도와 상태", () => {
+  assert.equal(c.limitOf({ people: 3, perPerson: 80 }), 24000); // 3명 × $80 = $240, 100배 정수
+  assert.deepEqual([...c.status(10000, 24000)], ["ok", "여유"]);
+  assert.deepEqual([...c.status(19200, 24000)], ["warn", "주의"]); // 정확히 80%
+  assert.deepEqual([...c.status(24000, 24000)], ["warn", "주의"]); // 한도와 같으면 아직 초과 아님
+  assert.deepEqual([...c.status(24001, 24000)], ["over", "초과"]);
+  assert.deepEqual([...c.status(5000, 0)], ["ok", "한도 없음"]);
+  // 기본 한도 항목은 식비·기타, 교통은 실비
+  const s = c.sums([{ category: "식비", cents: 1250 }, { category: "교통", cents: 3000 }, { category: "기타", cents: 50 }]);
+  assert.deepEqual({ ...s }, { free: 1300, trans: 3000 });
+});
+
+// v37: Uber 용도. 모든 교통은 실비(정산, 한도 미차감)이고, 출퇴근 자동 기록에는 출퇴근(또는 용도 없음)만 쓴다.
+test("교통 용도: 식사 이동은 퇴근으로 잡지 않고, 정산에는 용도별로 나뉨", () => {
+  const ride = (time, cents, more = {}) => ({ date: D, time, category: "교통", vendor: "Uber", cents, ...more });
+  const list = [ride("08:35", 1475, { note: "출근" }), ride("12:10", 1200, { purpose: "식사 이동" }), ride("18:30", 1288, { purpose: "출퇴근" }),
+    ride("19:40", 1100, { purpose: "식사 이동" }), { date: D, time: "19:55", category: "식비", vendor: "Chili's", cents: 7930 }];
+  const w = c.workOf(list, {}, TRIP);
+  assert.equal(w.start, "08:35"); // 메모 "출근" → 출퇴근
+  assert.equal(w.end, "18:30"); // 19:40 식사 이동은 퇴근이 아님
+  assert.deepEqual({ ...c.sums(list) }, { free: 7930, trans: 1475 + 1200 + 1288 + 1100 }); // 교통은 모두 실비
+  assert.equal(JSON.stringify(c.ridesBy(list)), JSON.stringify([["출퇴근", 1475 + 1288], ["식사 이동", 1200 + 1100]]));
+  assert.equal(c.purposeOf({ category: "식비", purpose: "출퇴근" }), ""); // 교통이 아니면 용도 없음
+  assert.equal(JSON.stringify(c.ridesBy([ride("10:00", 500)])), JSON.stringify([["기타 교통", 500]]));
+});
+
+// v38: 같은 날 같은 요금의 Uber 두 번(08:20, 12:50 모두 $12.45)은 중복이 아니다. 시각이 같아야 중복, 시각이 없을 때만 업체로 본다.
+test("중복 판정: 같은 날 같은 금액이라도 시각이 다르면 다른 영수증", () => {
+  const have = new Map([["a", { date: "2026-12-20", time: "08:20", vendor: "Uber", cents: 1245 }]]);
+  assert.equal(c.findDuplicate(have, { date: "2026-12-20", time: "12:50", vendor: "Uber", cents: 1245 }), null);
+  assert.equal(c.findDuplicate(have, { date: "2026-12-20", time: "08:20", vendor: "Uber", cents: 1245 }).id, "a"); // 같은 영수증 다시
+  assert.equal(c.findDuplicate(have, { date: "2026-12-20", time: "", vendor: "uber", cents: 1245 }).id, "a"); // 시각을 못 읽으면 업체로
+  assert.equal(c.findDuplicate(have, { date: "2026-12-20", time: "", vendor: "Lyft", cents: 1245 }), null);
+});
+
+// v39: 휴게 중에 탄 Uber는 식사 이동, 아직 근무 중인 날(오늘)은 출퇴근으로 표시된 Uber만 퇴근으로 쓴다.
+test("교통 용도 추정: 휴게 시간의 Uber는 퇴근이 아님", () => {
+  const ride = (date, time, more = {}) => ({ date, time, category: "교통", vendor: "Uber", cents: 1500, ...more });
+  const breaks = [{ s: "12:00", e: "13:00" }, { s: "17:00", e: "18:00" }];
+  // 지난 날: 08:20 출근(용도 없음), 16:45·17:50 저녁(용도 없음, 휴게 17~18시 안), 22:50 퇴근(용도 없음) → 22:50
+  const past = c.workOf([ride(D, "08:20"), ride(D, "16:45"), ride(D, "17:50"), ride(D, "22:50")], { breaks }, TRIP);
+  assert.equal(past.start, "08:20");
+  assert.equal(past.end, "22:50");
+  assert.equal(c.ridePurpose(ride(D, "16:45"), breaks), "식사 이동"); // 17:00 − 30분 안
+  assert.equal(c.ridePurpose(ride(D, "18:10"), breaks), "식사 이동"); // 18:00 + 15분 안
+  assert.equal(c.ridePurpose(ride(D, "18:20"), breaks), "");
+  assert.equal(c.ridePurpose(ride(D, "17:30", { purpose: "업무 이동" }), breaks), "업무 이동"); // 정한 용도가 우선
+  // 오늘(12/18): 휴게 기록이 없어도 용도 없는 19:40 Uber로 퇴근 처리하지 않음, 출퇴근으로 표시된 것만
+  const T = "2026-12-18";
+  assert.equal(c.workOf([ride(T, "08:20"), ride(T, "19:40")], {}, TRIP).end, "");
+  assert.equal(c.workOf([ride(T, "08:20"), ride(T, "19:40", { purpose: "출퇴근" })], {}, TRIP).end, "19:40");
+});

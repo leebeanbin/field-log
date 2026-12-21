@@ -17,6 +17,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: 게시 파일이 src/와 같은지
+        run: node ../tools/build.js --check
       - run: npm run test:unit
       - name: 변이 테스트 (심은 계산 버그 30개를 테스트가 모두 잡는지)
         run: npm run test:mutate

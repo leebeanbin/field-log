@@ -1,0 +1,43 @@
+  const csvCell = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+
+  const safeName = (s) => String(s || "").replace(/[\\/:*?"<>|\s]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "영수증";
+
+  const EXT = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/heic": "heic" };
+
+  // Same naming as the original folders: 날짜/구분/날짜_시각_업체_금액USD.ext
+  const receiptPath = (r) => `${r.date}/${r.category}/${r.date}_${(r.time || "0000").replace(":", "")}_${safeName(r.vendor)}_${amountStr(r.cents)}${CFG.currency}.${EXT[r.fileType] || "bin"}`;
+
+  function receiptsCsv(rows) {
+    const L = [["날짜", "시각", "구분", "용도", "하루 한도", "업체", `금액(${CFG.currency})`, "결제자", "메모", "첨부"].join(",")];
+    for (const { list } of rows) for (const r of list)
+      L.push([r.date, r.time, r.category, purposeOf(r), isFree(r) ? "포함" : "실비", r.vendor, amountStr(r.cents), r.payer, r.note, r.fileId ? receiptPath(r) : ""].map(csvCell).join(","));
+    return "\uFEFF" + L.join("\r\n") + "\r\n";
+  }
+
+  // Minimal stored (uncompressed) ZIP writer: receipts are already-compressed JPG/PDF, so deflate would gain little.
+  const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+
+  const crc32 = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+
+  function makeZip(files) {
+    const enc = new TextEncoder(), parts = [], central = [], n0 = new Date();
+    const dt = ((n0.getHours() << 11) | (n0.getMinutes() << 5) | (n0.getSeconds() >> 1)) & 0xffff;
+    const dd = (((n0.getFullYear() - 1980) << 9) | ((n0.getMonth() + 1) << 5) | n0.getDate()) & 0xffff;
+    let off = 0;
+    for (const f of files) {
+      const name = enc.encode(f.name), crc = crc32(f.data), n = f.data.length;
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(10, dt, true); h.setUint16(12, dd, true);
+      h.setUint32(14, crc, true); h.setUint32(18, n, true); h.setUint32(22, n, true); h.setUint16(26, name.length, true);
+      parts.push(h, name, f.data);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(12, dt, true); c.setUint16(14, dd, true);
+      c.setUint32(16, crc, true); c.setUint32(20, n, true); c.setUint32(24, n, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+      central.push(c, name);
+      off += 30 + name.length + n;
+    }
+    const size = central.reduce((a, p) => a + p.byteLength, 0);
+    const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, off, true);
+    return new Blob([...parts, ...central, e], { type: "application/zip" });
+  }

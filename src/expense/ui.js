@@ -1,0 +1,263 @@
+  function MoneyCard({ date, list, trip }) {
+    const { free, trans } = sums(list);
+    const lim = limitOf(trip);
+    const [cls, txt] = status(free, lim);
+    const tone = cls === "over" ? "bg-destructive" : cls === "warn" ? "bg-warning" : "bg-success";
+    return html`
+      <${Card} aria-labelledby="moneyTitle">
+        <${CardHeader} id="moneyTitle" title="한도 경비" desc=${dayLabel(date) + " · " + limitLabel()}
+          action=${html`<${Badge} variant=${cls === "over" ? "destructive" : cls === "warn" ? "warning" : "success"}>${txt}<//>`} />
+        <${CardContent} className="grid gap-3">
+          <div>
+            <p className="text-sm text-muted-foreground">${!lim ? "사용한 금액" : free > lim ? "한도 초과" : "남은 금액"}</p>
+            <p id="dLeft" className=${cn("text-3xl font-semibold tabular-nums tracking-tight", lim && free > lim && "text-destructive")}>${money(lim ? Math.abs(lim - free) : free)}</p>
+          </div>
+          ${lim > 0 && html`<${Progress} label="팀 하루 한도 사용률" value=${pct(free, lim)} tone=${tone} striped=${cls === "over"} />`}
+          <div className="flex flex-wrap justify-between gap-2 text-sm text-muted-foreground">
+            <span>사용 <b className="font-medium tabular-nums text-foreground">${money(free)}</b>${lim ? html` / 팀 한도 <span className="tabular-nums">${money(lim)}</span>` : ""}</span>
+            <span>인당 <span className="tabular-nums">${money(Math.round(free / Math.max(1, trip.people)))}</span></span>
+          </div>
+          <${Separator} />
+          <div className="grid gap-1">
+            <div className="flex justify-between text-sm"><span className="text-muted-foreground">${costLabel()} 실비 <span className="text-xs">(정산 · 한도 미차감)</span></span><span id="dTrans" className="font-medium tabular-nums">${money(trans)}</span></div>
+            ${ridesBy(list).length > 0 && html`<p id="dRides" className="text-xs text-muted-foreground">${ridesBy(list).map(([k, c]) => `${k} ${money(c)}`).join(" · ")}</p>`}
+          </div>
+        <//>
+      <//>`;
+  }
+
+  function ReceiptList({ list, loaded, onOpen, onManual, fresh }) {
+    const [rideOpen, setRideOpen] = useOpen("rides", false);
+    const groups = [[`한도 포함 · ${limitLabel()}`, list.filter(isFree)], [`실비 · ${costLabel()}`, list.filter((r) => !isFree(r))]].filter(([, rows]) => rows.length);
+    const total = (rows) => money(rows.reduce((a, r) => a + r.cents, 0));
+    return html`
+      <${Card} aria-labelledby="listTitle">
+        <${CardHeader} id="listTitle" title="영수증" desc=${list.length ? `${list.length}건` : "없음"}
+          action=${html`<${Button} id="manualBtn" variant="secondary" onClick=${onManual}><${Icon} n="plus" size=${17} />직접 입력<//>`} />
+        ${!list.length
+          ? html`<${Empty}>${loaded ? "＋로 찍거나 올리면 Claude가 읽어 저장합니다." : "불러오는 중…"}<//>`
+          : groups.map(([title, rows]) => {
+            const ride = title.startsWith("실비");
+            const shut = ride && !rideOpen && !rows.some((r) => fresh.has(r.id));
+            const head = html`<span className="inline-flex items-center gap-1.5">${ride && html`<${Icon} n="chevron" size=${15} sw=${2.4} className=${cn("transition-transform", shut ? "" : "rotate-90")} />`}${title} · ${rows.length}건</span><span className="tabular-nums">${total(rows)}</span>`;
+            return html`
+            <div key=${title} className="border-t">
+              ${ride
+                ? html`<button type="button" id="rideToggle" aria-expanded=${!shut} onClick=${() => setRideOpen(shut)} className="flex min-h-11 w-full items-center justify-between bg-secondary/50 px-4 text-xs font-semibold text-muted-foreground hover:bg-accent">${head}</button>`
+                : html`<div className="flex min-h-11 items-center justify-between bg-secondary/50 px-4 text-xs font-semibold text-muted-foreground">${head}</div>`}
+              ${!shut && html`<${List}>${rows.map((r) => html`<li key=${r.id}><${ListRow} className=${cn("row", fresh.has(r.id) && "flash")} onClick=${() => onOpen(r)}
+                lead=${html`<${CatMark} cat=${r.category} />`} title=${r.vendor}
+                meta=${[purposeOf(r) || r.category, r.time, r.payer, r.note].filter(Boolean).join(" · ") + (r.fileId ? " · 첨부" : "")} value=${money(r.cents)} /></li>`)}<//>`}
+            </div>`; })}
+      <//>`;
+  }
+
+  function ReceiptSheet({ init, onClose, ctx }) {
+    const r = init.r || {};
+    const editing = !!r.id;
+    const [cat, setCat] = useState(CATS.includes(r.category) ? r.category : "식비");
+    const [purpose, setPurpose] = useState(purposeOf(r));
+    const [date, setDate] = useState(r.date || init.date);
+    const [time, setTime] = useState(editing ? r.time || "" : (r.date || init.date) === todayStr() ? nowHM() : "");
+    const [vendor, setVendor] = useState(r.vendor && r.vendor !== "업체 미확인" ? r.vendor : "");
+    const [amount, setAmount] = useState(r.cents != null ? amountStr(r.cents) : "");
+    const [note, setNote] = useState(r.note || "");
+    const [payer, setPayer] = useState(editing ? r.payer || "" : ctx.lastPayer());
+    const [file, setFile] = useState(null);
+    const attached = init.file || (r.fileId ? { fileId: r.fileId, fileType: r.fileType } : null);
+    const [msg, setMsg] = useState(["", ""]);
+    const [busy, setBusy] = useState(false);
+    const [bad, setBad] = useState([]);
+    const inv = (k) => bad.includes(k) ? { "aria-invalid": "true", "aria-describedby": "fMsg" } : {};
+    const save = async () => {
+      const amt = parseFloat(amount);
+      const miss = [!date && ["fDate", "날짜"], !vendor.trim() && ["fVendor", "업체"], !(amt >= 0) && ["fAmount", "금액"]].filter(Boolean);
+      setBad(miss.map((m) => m[0]));
+      if (miss.length) { setMsg([`${miss.map((m) => m[1]).join(", ")} 칸을 채워 주세요.${!(amt >= 0) && amount ? " 금액은 숫자로만 적습니다." : ""}`, "err"]); document.getElementById(miss[0][0])?.focus(); return; }
+      const db = ctx.db();
+      if (!db) { setMsg(["저장소에 연결되지 않았습니다. claude.ai에 로그인한 상태로 열어 주세요.", "err"]); return; }
+      setBusy(true);
+      try {
+        const now = new Date().toISOString();
+        const data = { date, time: time || "", category: cat, purpose: cat === "교통" ? purpose : "", vendor: vendor.trim(), cents: Math.round(amt * 100), note: note.trim(), payer, updatedAt: now };
+        if (payer) ctx.setLastPayer(payer);
+        if (file) {
+          setMsg(["파일 올리는 중…", ""]);
+          const up = await ctx.assets().upload(file, { type: file.type || undefined });
+          data.fileId = up.id; data.fileType = up.contentType;
+          const h = await fileHash(file); if (h) data.fileHash = h;
+        } else if (attached) { data.fileId = attached.fileId; data.fileType = attached.fileType || ""; }
+        let id = r.id;
+        if (editing) {
+          const prev = ctx.receipt(r.id) || {};
+          data.createdAt = prev.createdAt || now;
+          if (prev.source) data.source = prev.source;
+          await ctx.col("receipts").doc(r.id).set(data);
+        } else {
+          data.createdAt = now; data.source = "manual";
+          id = (await ctx.col("receipts").add(data)).id;
+        }
+        ctx.saved(id, date); onClose();
+        ctx.toast(editing ? "저장했습니다" : `${vendor.trim()} ${money(Math.round(amt * 100))} 추가했습니다`);
+      } catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || "알 수 없는 오류"), "err"]); }
+      finally { setBusy(false); }
+    };
+    // One tap deletes; the toast offers 되돌리기 for a few seconds instead of a confirm step.
+    const del = async () => {
+      const ref = ctx.col("receipts").doc(r.id), prev = ctx.receipt(r.id);
+      try { await ref.delete(); onClose(); ctx.toast(`${r.vendor} ${money(r.cents)} 삭제했습니다`, prev && (() => ref.set(prev))); }
+      catch (e) { setMsg(["삭제하지 못했습니다: " + (e?.message || ""), "err"]); }
+    };
+    const isImg = attached && /^image\//.test(attached.fileType || "");
+    return html`
+      <${Sheet} id="receiptSheet" onClose=${onClose} title=${editing ? "영수증 수정" : "영수증 직접 입력"}
+        desc=${CFG.limitCats.includes(cat) ? `${limitLabel()}는 팀 하루 한도에 들어갑니다.` : `${cat}는 실비라서 하루 한도에 넣지 않습니다.`}
+        footer=${html`<${SheetFoot} onCancel=${onClose}
+          danger=${editing && html`<${Button} id="fDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
+          primary=${html`<${Button} id="fSubmit" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${save}>${busy && html`<${Icon} n="loader" className="spin" />`}${editing ? "저장" : "추가"}<//>`} />`}>
+        <form className="grid gap-6" onSubmit=${(e) => { e.preventDefault(); save(); }}>
+          <${SheetSection} id="rsCat" title="분류"><${Chips} id="catSeg" label="분류" value=${cat} options=${CATS} onChange=${(v) => v && setCat(v)} /><//>
+          ${cat === "교통" && html`<${SheetSection} id="rsPurpose" title="용도" hint="(정산은 되고 한도에서는 빠짐)">
+            <${Chips} id="purposeSeg" label="용도" value=${purpose} options=${PURPOSES} onChange=${setPurpose} />
+            <p className="text-xs text-muted-foreground">출퇴근만 출퇴근 시각 자동 기록에 쓰입니다. 식사·업무 이동은 정산에만 들어갑니다.</p>
+          <//>`}
+          <${SheetSection} id="rsWhen" title="언제">
+            <div className="grid grid-cols-2 gap-3">
+              <${Field} label="날짜" req htmlFor="fDate"><${Input} id="fDate" ...${inv("fDate")} aria-required="true" type="date" value=${date} onChange=${(e) => setDate(e.target.value)} /><//>
+              <${Field} label="시각" htmlFor="fTime"><${TimeField} id="fTime" label="영수증 시각" value=${time} onChange=${setTime} /><//>
+            </div>
+          <//>
+          <${SheetSection} id="rsWhat" title="가게와 금액">
+            <${Field} label="업체" req htmlFor="fVendor"><${Input} id="fVendor" ...${inv("fVendor")} aria-required="true" list="vendorList" autoFocus=${!editing || r.vendor === "업체 미확인"} maxLength="60" autoComplete="off" placeholder="예: Chili's" value=${vendor} onChange=${(e) => setVendor(e.target.value)} />
+              <datalist id="vendorList">${ctx.vendors.map((v) => html`<option key=${v} value=${v} />`)}</datalist><//>
+            <${Field} label=${`금액 (${CFG.currency}, 팁·세금 포함)`} req htmlFor="fAmount"><${Input} id="fAmount" ...${inv("fAmount")} aria-required="true" autoFocus=${editing && r.vendor !== "업체 미확인"} type="number" min="0" step=${CFG.dec ? "0.01" : "1"} inputMode="decimal" placeholder="0.00" value=${amount} onChange=${(e) => setAmount(e.target.value)} /><//>
+          <//>
+          ${ctx.members.length > 0 && html`<${SheetSection} id="rsPayer" title="결제한 사람"><${Chips} id="payerSeg" label="결제한 사람" value=${payer} options=${ctx.members} onChange=${setPayer} /><//>`}
+          <${SheetSection} id="rsMore" title="메모와 영수증" hint="(선택)">
+            <${Field} label="메모" htmlFor="fNote"><${Input} id="fNote" maxLength="80" autoComplete="off" placeholder="예: 3명 저녁" value=${note} onChange=${(e) => setNote(e.target.value)} /><//>
+            ${isImg && html`<a href=${blobUrl(attached.fileId)} target="_blank" rel="noopener"><img src=${blobUrl(attached.fileId)} alt="영수증 사진" className="mx-auto max-h-56 rounded-xl border bg-white" /></a>`}
+            ${attached
+              ? html`<div id="fileLine" className="flex min-h-11 items-center justify-between gap-3 text-sm">
+                  <span className="inline-flex items-center gap-2 font-semibold"><${Icon} n=${isImg ? "image" : "file"} size=${18} />${attached.fileType === "application/pdf" ? "영수증 PDF 첨부됨" : "영수증 사진 첨부됨"}</span>
+                  <a href=${blobUrl(attached.fileId)} target="_blank" rel="noopener" className="font-semibold text-brand underline underline-offset-4">보기</a></div>`
+              : ctx.hasAssets && html`<div className="flex flex-wrap items-center gap-2">
+                  <${FileButton} id="fCam" accept="image/*" capture="environment" label="영수증 사진 찍기" onFiles=${(fs) => setFile(fs[0])}><${Icon} n="camera" size=${17} />사진 찍기<//>
+                  <${FileButton} id="fFile" accept="image/*,application/pdf" label="영수증 파일 고르기" onFiles=${(fs) => setFile(fs[0])}><${Icon} n="file" size=${17} />파일 고르기<//>
+                  <span id="fFileName" className="min-w-0 flex-1 truncate text-sm text-muted-foreground">${file ? file.name : ""}</span>
+                </div>`}
+          <//>
+          <${Msg} id="fMsg" m=${msg} />
+          <button type="submit" hidden />
+        </form>
+      <//>`;
+  }
+
+  // A visible place to drop receipt files on a desktop (the whole window accepts drops too); also a file picker.
+  const DropZone = ({ id, onFiles }) => html`
+    <label id=${id} className="desk-only cursor-pointer place-items-center gap-1 rounded-2xl border-2 border-dashed border-input bg-background px-4 py-5 text-center text-sm text-muted-foreground transition-colors hover:border-brand hover:text-foreground focus-within:outline focus-within:outline-[3px] focus-within:outline-[hsl(var(--ring))]">
+      <${Icon} n="download" size=${22} />
+      <span className="font-semibold text-foreground">영수증 PDF·사진을 여기로 끌어 놓기</span>
+      <span className="text-xs">여러 개 한 번에 · 이미 올린 파일은 건너뜀 · 눌러서 고르기</span>
+      <input type="file" multiple accept="image/*,application/pdf" className="sr-only" onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) onFiles(fs); }} />
+    </label>`;
+
+  function QueueItem({ q }) {
+    const tone = { busy: "bg-secondary text-secondary-foreground", ok: "bg-success/15 text-success", dup: "bg-warning/15 text-warning", err: "bg-destructive/15 text-destructive" }[q.kind];
+    return html`
+      <div className=${cn("q grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-2xl border bg-card p-3.5", "q-" + q.kind)}>
+        <${Mark} small icon=${q.kind === "busy" ? "loader" : q.kind === "ok" ? "check" : "alert"} tone=${tone} />
+        <div className="min-w-0 self-center">
+          <p className="qh text-sm font-semibold [overflow-wrap:anywhere]">${q.head}</p>
+          <p className="qs text-xs text-muted-foreground [overflow-wrap:anywhere]">${q.sub}</p>
+        </div>
+        ${q.actions?.length > 0 && html`<div className="col-span-2 flex justify-end gap-1.5">
+          ${q.actions.map((a) => html`<${Button} key=${a.label} variant=${a.variant || "default"} onClick=${a.onClick}>${a.label}<//>`)}
+        </div>`}
+      </div>`;
+  }
+
+  // 메일에서 가져오기: search the viewer's Gmail for receipt mails → pick → Claude reads each mail's text →
+  // review every row (date, time, amount, duplicates) → only then add them to the ledger. Nothing is saved before 넣기.
+  function GmailSheet({ mcp, sample, dates, receipts, onSave, onClose }) {
+    const imported = useMemo(() => new Set([...receipts.values()].map((r) => r.gmailId).filter(Boolean)), [receipts]);
+    const [from, setFrom] = useState("uber");
+    const [rows, setRows] = useState(null); // found mails
+    const [pick, setPick] = useState(new Set());
+    const [read, setRead] = useState(null); // [{id, subject, r?, err?, dup?, on}]
+    const [busy, setBusy] = useState("");
+    const [msg, setMsg] = useState(null);
+    async function search() {
+      setBusy("search"); setMsg(null); setRead(null);
+      try {
+        const res = await mcp.callTool(GMAIL, "search_threads", { query: mailQuery(from.trim(), dates), pageSize: 50, view: "THREAD_VIEW_MINIMAL" });
+        const found = mailRows(res.payload);
+        setRows(found);
+        setPick(new Set(found.filter((m) => !imported.has(m.id)).map((m) => m.id)));
+        setMsg(found.length ? [`메일 ${found.length}통을 찾았습니다${imported.size ? " · 이미 넣은 메일은 선택하지 않았습니다" : ""}`, "info"] : ["찾은 메일이 없습니다. 보낸 사람이나 Gmail 계정을 확인해 주세요.", "info"]);
+      } catch (e) { setRows(null); setMsg([mailErr(e), "err"]); }
+      setBusy("");
+    }
+    useEffect(() => { search(); }, []);
+    async function readPicked() {
+      const list = rows.filter((m) => pick.has(m.id));
+      setBusy("read"); setMsg(null);
+      const out = [];
+      for (const m of list) {
+        setMsg([`메일 읽는 중… ${out.length + 1}/${list.length}`, "info"]);
+        try {
+          const res = await mcp.callTool(GMAIL, "get_message", { messageId: m.id, messageFormat: "PLAIN_TEXT" });
+          const p = res.payload || {};
+          const body = String(p.plaintextBody || p.snippet || "").slice(0, 8000);
+          if (!body) throw new Error("본문이 비어 있습니다.");
+          const r = normalize(await sample.json(buildPrompt(0, { subject: String(p.subject || m.subject), date: String(p.date || m.date), body }), { modelTier: "default" }));
+          const dup = findDuplicate(receipts, r);
+          out.push({ id: m.id, subject: m.subject, r, dup: !!dup, on: !dup });
+        } catch (e) { out.push({ id: m.id, subject: m.subject, err: e && e.code ? mailErr(e) : errText(e), on: false }); }
+        setRead([...out]);
+      }
+      setBusy("");
+      const ok = out.filter((x) => x.r).length;
+      setMsg([`${ok}건을 읽었습니다. 확인한 뒤 장부에 넣어 주세요.`, ok ? "ok" : "err"]);
+    }
+    const chosen = read ? read.filter((x) => x.on && x.r) : [];
+    async function save() {
+      setBusy("save");
+      try { await onSave(chosen.map((x) => ({ ...x.r, gmailId: x.id }))); onClose(); }
+      catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || ""), "err"]); setBusy(""); }
+    }
+    const toggle = (set, id, on) => { const n = new Set(set); on ? n.add(id) : n.delete(id); return n; };
+    const primary = read
+      ? html`<${Button} id="mailSave" size="lg" disabled=${!chosen.length || !!busy} onClick=${save}>${busy === "save" ? "넣는 중…" : `${chosen.length}건 장부에 넣기`}<//>`
+      : html`<${Button} id="mailRead" size="lg" disabled=${!rows || !pick.size || !!busy} onClick=${readPicked}>${busy === "read" ? "읽는 중…" : `${pick.size}통 읽기`}<//>`;
+    return html`
+      <${Sheet} id="mailSheet" onClose=${onClose} title="메일에서 가져오기" desc="내 Gmail에서 영수증 메일을 찾아 Claude가 읽습니다. 확인한 것만 장부에 들어갑니다."
+        footer=${html`<${SheetFoot} onCancel=${onClose} primary=${primary} />`}>
+        <${SheetSection} id="mailFromT" title="찾을 메일" hint="보낸 사람이나 제목에 이 단어가 있는 메일. 다른 메일함에서 전달받은 영수증도 찾습니다.">
+          <div className="flex gap-2">
+            <${Input} id="mailFrom" aria-labelledby="mailFromT" value=${from} onInput=${(e) => setFrom(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") search(); }} autoComplete="off" spellCheck=${false} />
+            <${Button} id="mailSearch" variant="secondary" size="lg" disabled=${!!busy} onClick=${search}>${busy === "search" ? "찾는 중…" : "다시 찾기"}<//>
+          </div>
+          <p className="text-xs text-muted-foreground">${mailQuery(from.trim(), dates)}</p>
+        <//>
+        <${Msg} id="mailMsg" m=${msg} />
+        ${!read && rows && rows.length > 0 && html`<${SheetSection} id="mailListT" title=${`찾은 메일 ${rows.length}통`}>
+          <${Group}><ul id="mailList" className="divide-y">${rows.map((m) => html`<li key=${m.id}>
+            <label className=${cn(ROW, "cursor-pointer items-start")}>
+              <input id=${"mp-" + m.id} type="checkbox" checked=${pick.has(m.id)} disabled=${!!busy} onChange=${(e) => setPick(toggle(pick, m.id, e.target.checked))} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">${m.subject}</span>
+                <span className="block text-sm text-muted-foreground">${mailWhen(m.date)}${imported.has(m.id) ? " · 이미 넣음" : ""}</span></span>
+            </label></li>`)}</ul><//>
+        <//>`}
+        ${read && html`<${SheetSection} id="mailReadT" title="장부에 넣을 영수증" hint="금액과 시각을 확인하세요. 넣은 뒤에도 각 영수증을 눌러 고칠 수 있습니다.">
+          <${Group}><ul id="mailRead" className="divide-y">${read.map((x) => html`<li key=${x.id}>
+            <label className=${cn(ROW, "items-start", x.r ? "cursor-pointer" : "cursor-default")}>
+              <input id=${"mr-" + x.id} type="checkbox" checked=${x.on} disabled=${!x.r || !!busy} onChange=${(e) => setRead(read.map((y) => (y.id === x.id ? { ...y, on: e.target.checked } : y)))} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+              <span className="min-w-0 flex-1">${x.r
+                ? html`<span className="flex items-baseline justify-between gap-2"><span className="truncate font-semibold">${x.r.vendor}</span><span className="shrink-0 font-semibold tabular-nums">${money(x.r.cents)}</span></span>
+                    <span className="block text-sm text-muted-foreground">${short(x.r.date)}${x.r.time ? " " + x.r.time : ""} · ${x.r.category}${x.r.note ? " · " + x.r.note : ""}</span>
+                    ${x.dup && html`<span className="block text-sm font-semibold text-warning-foreground">이미 있는 영수증 같아서 선택하지 않았습니다</span>`}`
+                : html`<span className="block truncate font-semibold">${x.subject}</span><span className="block text-sm font-semibold text-destructive">읽지 못함 · ${x.err}</span>`}</span>
+            </label></li>`)}</ul><//>
+        <//>`}
+      <//>`;
+  }

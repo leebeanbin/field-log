@@ -1,0 +1,154 @@
+  // An issue as a list row: what happened, kind, from–to (or 진행 중), latest follow-up.
+  // App-wide issue actions (one-tap 해결) so every list that shows an issue can offer them.
+  const IssueCtx = React.createContext(null);
+
+  function IssueRow({ x, onOpen, withDate, time }) {
+    const act = React.useContext(IssueCtx);
+    const s = issueSpan(x);
+    const last = x.updates[x.updates.length - 1];
+    const plain = typeof x.text === "string" ? x.text : x.plain;
+    const canResolve = s.open && act;
+    return html`<div className="relative">
+      <button type="button" onClick=${() => onOpen(x)} className=${cn(ROW, "irow ti !items-start", canResolve && "pb-14")}>
+        <${RowBody} wrap
+          lead=${html`${time && html`<span className="w-11 shrink-0 pt-2.5 text-xs font-semibold tabular-nums text-muted-foreground">${x.time || "—"}</span>`}
+            <${Mark} small icon="flag" tone=${s.open ? "bg-warning/15 text-warning" : "bg-success/15 text-success"} />`}
+          title=${x.text || "(사진만)"}
+          meta=${`${x.kind} · ${s.open ? issueRange(x, withDate).replace(" 진행 중", "") : issueRange(x, withDate)}`}
+          extra=${html`<span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <${Badge} variant=${s.open ? "warning" : "success"}>${s.open ? "진행 중" : "해결"}<//>
+              ${!s.open && x.blocking !== false && s.mins != null && s.mins <= 1 && html`<${Badge} variant="warning">${s.mins}분 · 시각 확인<//>`}
+              ${last && html`<span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">→ ${last.time} ${last.text}${x.updates.length > 1 ? ` (후속 ${x.updates.length}건)` : ""}</span>`}
+            </span>`}
+          value=${x.fileId ? html`<img src=${blobUrl(x.fileId)} alt="현장 사진" loading="lazy" className="h-11 w-11 rounded-lg border object-cover" />` : null} />
+      </button>
+      ${canResolve && html`<div className=${cn("absolute bottom-3", time ? "left-[calc(1rem_+_2.75rem_+_0.75rem_+_2.25rem_+_0.75rem)]" : "left-[calc(1rem_+_2.25rem_+_0.75rem)]")}>
+        <${Button} variant="secondary" size="sm" className="resolve rounded-full" aria-label=${`‘${plain || "사진 이슈"}’ 지금 해결로 표시`} onClick=${() => act.resolve(x)}><${Icon} n="check" size=${16} sw=${2.6} />해결<//>
+      </div>`}
+    </div>`;
+  }
+
+  function IssueSheet({ init, onClose, ctx }) {
+    const x = init.x || {};
+    const editing = !!x.id;
+    const [text, setText] = useState(x.text || "");
+    const [kind, setKind] = useState(x.kind || "");
+    const [date, setDate] = useState(x.date || init.date);
+    const [time, setTime] = useState(editing ? x.time || "" : init.date === todayStr() ? nowHM() : "");
+    // Resolved issues carry an end (date + time); open ones have none.
+    const [done, setDone] = useState(!!x.endTime || !!x.legacyDone);
+    const [blocking, setBlocking] = useState(x.blocking !== false);
+    const [endDate, setEndDate] = useState(x.endTime ? x.endDate || x.date : "");
+    const [endTime, setEndTime] = useState(x.endTime || "");
+    const markDone = (v) => {
+      setDone(v);
+      if (v && !endTime && !x.legacyDone) { const t = todayStr(); setEndDate(t >= date ? t : date); setEndTime(t > date ? nowHM() : time && nowHM() < time ? time : nowHM()); }
+    };
+    const span = done ? issueSpan({ date, time, endDate, endTime }) : null;
+    const startMs = time ? Date.parse(`${date}T${time}`) : NaN;
+    const elapsed = startMs <= Date.now() ? Math.round((Date.now() - startMs) / 60000) : null;
+    const [file, setFile] = useState(null);
+    const [keep, setKeep] = useState(x.fileId ? { fileId: x.fileId, fileType: x.fileType } : null);
+    const [preview, setPreview] = useState(x.fileId ? blobUrl(x.fileId) : "");
+    const [msg, setMsg] = useState(["", ""]);
+    const [busy, setBusy] = useState(false);
+    const [updates, setUpdates] = useState(x.updates || []);
+    const [follow, setFollow] = useState("");
+    const [bad, setBad] = useState([]);
+    const inv = (k) => bad.includes(k) ? { "aria-invalid": "true", "aria-describedby": "isMsg" } : {};
+    const textRef = useRef(text); textRef.current = text;
+    useEffect(() => () => { if (preview.startsWith("blob:")) URL.revokeObjectURL(preview); }, [preview]);
+    useEffect(() => () => ctx.stopMic("issue"), []);
+    const pick = (fs) => { setFile(fs[0]); setPreview(URL.createObjectURL(fs[0])); };
+    const save = async () => {
+      if (!text.trim() && !file && !keep) { setBad(["isText"]); setMsg(["내용을 한 줄 적거나 사진을 붙여 주세요.", "err"]); document.getElementById("isText")?.focus(); return; }
+      if (!date) { setBad(["isDate"]); setMsg(["날짜를 넣어 주세요.", "err"]); document.getElementById("isDate")?.focus(); return; }
+      if (done && (!endDate || !endTime) && !x.legacyDone) { setBad([!endDate ? "isEndDate" : "isEndTime"]); setMsg(["끝난 날짜와 시각을 넣어 주세요. 아직 안 끝났으면 ‘진행 중’을 고르세요.", "err"]); document.getElementById(!endDate ? "isEndDate" : "isEndTime")?.focus(); return; }
+      if (done && time && `${endDate}T${endTime}` < `${date}T${time}`) { setBad(["isEndTime"]); setMsg(["끝난 시각이 시작보다 빠릅니다. 날짜나 시각을 확인해 주세요.", "err"]); document.getElementById("isEndTime")?.focus(); return; }
+      setBad([]);
+      const db = ctx.db();
+      if (!db) { setMsg(["저장소에 연결되지 않았습니다.", "err"]); return; }
+      setBusy(true);
+      try {
+        const now = new Date().toISOString();
+        const ups = follow.trim() ? [...updates, { date: todayStr(), time: nowHM(), text: follow.trim() }] : updates;
+        const keepLegacy = done && x.legacyDone && !endTime; // still no end time: leave the fields out so it stays 해결
+        const data = { date, time: time || "", ...(keepLegacy ? {} : { endDate: done ? endDate : "", endTime: done ? endTime : "" }), blocking, kind: kind || "기타", text: text.trim(), updates: ups, updatedAt: now };
+        if (file) {
+          setMsg(["사진 올리는 중…", ""]);
+          const blob = await imageToJpeg(file);
+          const up = await ctx.assets().upload(blob, { type: blob.type || "image/jpeg" });
+          data.fileId = up.id; data.fileType = up.contentType;
+        } else if (keep) { data.fileId = keep.fileId; data.fileType = keep.fileType || ""; }
+        if (editing) { data.createdAt = ctx.issue(x.id)?.createdAt || now; await ctx.col("issues").doc(x.id).set(data); }
+        else { data.createdAt = now; await ctx.col("issues").add(data); }
+        ctx.issueSaved(date); onClose();
+        ctx.toast(done && !x.endTime && !x.legacyDone ? `해결로 기록했습니다${span?.mins != null ? ` · ${hm(span.mins)} 걸림` : ""}` : editing ? (follow.trim() ? "진행 기록을 더했습니다" : "저장했습니다") : "이슈를 남겼습니다");
+      } catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || "알 수 없는 오류"), "err"]); }
+      finally { setBusy(false); }
+    };
+    const del = async () => {
+      const ref = ctx.col("issues").doc(x.id), prev = ctx.issue(x.id);
+      try { await ref.delete(); onClose(); ctx.toast("이슈를 삭제했습니다", prev && (() => ref.set(prev))); }
+      catch (e) { setMsg(["삭제하지 못했습니다: " + (e?.message || ""), "err"]); }
+    };
+    return html`
+      <${Sheet} id="issueSheet" onClose=${onClose} title=${editing ? "이슈 수정" : "이슈 남기기"} desc=${editing ? `${short(x.date)} ${x.time || ""} 시작` : "시작 시각은 지금으로 찍힙니다."}
+        footer=${html`<${SheetFoot} onCancel=${onClose}
+          danger=${editing && html`<${Button} id="isDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
+          primary=${html`<${Button} id="isSave" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${save}>${busy && html`<${Icon} n="loader" className="spin" />`}${editing ? "저장" : "남기기"}<//>`} />`}>
+        <${SheetSection} id="isWhatT" title="무슨 일인가요">
+          <div className="relative">
+            <label htmlFor="isText" className="sr-only">이슈 내용</label><${Textarea} id="isText" ...${inv("isText")} autoFocus rows="2" maxLength="200" value=${text} className=${ctx.hasDict ? "pr-14" : ""}
+              placeholder="한 줄이면 충분합니다. 예: B동 밸브 2개 누락, 내일 수령" onChange=${(e) => setText(e.target.value)} />
+            ${ctx.hasDict && html`<${MicButton} id="isMic" on=${ctx.micOn === "issue"} onClick=${() => ctx.mic("issue", textRef.current, (t) => setText(t))} />`}
+          </div>
+        <//>
+        <${SheetSection} id="isKindsL" title="종류" hint="(안 고르면 기타)">
+          <${Chips} id="isKinds" label="이슈 종류" value=${kind} options=${[...CFG.issueKinds, ...(kind && !CFG.issueKinds.includes(kind) ? [kind] : [])]} onChange=${setKind} color=${(k) => kindColor(k)} />
+        <//>
+        <${SheetSection} id="isWhenT" title="언제부터 언제까지">
+          <div className="grid grid-cols-2 gap-3">
+            <${Field} label="시작 날짜" htmlFor="isDate"><${Input} id="isDate" ...${inv("isDate")} type="date" value=${date} onChange=${(e) => setDate(e.target.value)} /><//>
+            <${Field} label="시작 시각" htmlFor="isTime"><${TimeField} id="isTime" label="이슈 시작 시각" value=${time} onChange=${setTime} /><//>
+          </div>
+          <div id="isStatus" className="flex flex-wrap items-center gap-2">
+            <${Badge} variant=${done ? "success" : "warning"}>${done ? "해결" : "진행 중"}<//>
+            <span id=${done ? "isSpan" : undefined} className="min-w-0 flex-1 text-sm">${done
+              ? (time && endTime ? issueRange({ date, time, endDate, endTime }, endDate !== date) : x.legacyDone && !endTime ? "끝 시각 미기록" : "끝난 시각을 넣어 주세요")
+              : elapsed != null ? `${time}부터 ${hm(elapsed)}째` : "시작 시각부터 계속"}</span>
+            ${done
+              ? html`<${Button} id="isReopen" variant="ghost" size="sm" className="-mr-2" onClick=${() => { setDone(false); setEndDate(""); setEndTime(""); }}><${Icon} n="undo" size=${16} />진행 중으로<//>`
+              : html`<${Button} id="isResolve" variant="secondary" size="sm" onClick=${() => markDone(true)}><${Icon} n="check" size=${16} sw=${2.6} />${editing ? "해결로 표시" : "이미 해결됨"}<//>`}
+          </div>
+          ${done && html`<div className="grid grid-cols-2 gap-3">
+            <${Field} label="끝난 날짜" htmlFor="isEndDate"><${Input} id="isEndDate" ...${inv("isEndDate")} type="date" min=${date} value=${endDate} onChange=${(e) => setEndDate(e.target.value)} /><//>
+            <${Field} label="끝난 시각" htmlFor="isEndTime"><${TimeField} id="isEndTime" invalid=${bad.includes("isEndTime")} describedBy="isMsg" label="이슈 끝난 시각" value=${endTime} onChange=${setEndTime} /><//>
+          </div>`}
+        <//>
+        <${SheetSection} id="isEffT" title="효율 계산">
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-input p-3.5">
+            <input id="isBlocking" type="checkbox" aria-labelledby="isBlockingL" aria-describedby="isBlockingD" checked=${blocking} onChange=${(e) => setBlocking(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+            <span className="text-sm"><span id="isBlockingL" className="block font-semibold">이 이슈로 작업이 멈췄음</span><span id="isBlockingD" className="text-muted-foreground">켜 두면 이 기간이 이슈 시간으로 잡혀 순수 업무와 효율에서 빠집니다(시작한 날과 끝난 날만). 기다리기만 하는 이슈면 끄세요.</span></span>
+          </label>
+        <//>
+        ${editing && html`<${SheetSection} id="isUpdT" title="진행 기록" hint="(어떻게 됐는지 이어 적기)">
+          ${updates.length > 0 && html`<ol id="isUpdates" className="divide-y border-y">
+            ${updates.map((u, i) => html`<li key=${i} className="flex min-h-11 items-center gap-3 text-sm">
+              <span className="w-11 shrink-0 font-semibold tabular-nums text-muted-foreground">${u.date !== x.date ? short(u.date) : u.time}</span>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">${u.text}</span>
+              <button type="button" aria-label=${"진행 기록 지우기: " + u.text} className="hit grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-destructive" onClick=${() => setUpdates(updates.filter((_, j) => j !== i))}><${Icon} n="x" size=${15} /></button>
+            </li>`)}
+          </ol>`}
+          <label htmlFor="isFollow" className="sr-only">진행 기록 추가</label><${Input} id="isFollow" value=${follow} maxLength="160" onChange=${(e) => setFollow(e.target.value)} placeholder="예: 14시 조립 완료, 오후부터 사용" />
+        <//>`}
+        ${(ctx.hasAssets || preview) && html`<${SheetSection} id="isPhotoT" title="사진" hint="(선택)">
+          <div className="flex items-center gap-3">
+            ${preview && html`<img id="isImg" src=${preview} alt="첨부한 사진" className="h-20 w-20 rounded-xl border object-cover" />`}
+            ${ctx.hasAssets && html`<${FileButton} id="isFile" accept="image/*" label="현장 사진 첨부" onFiles=${pick}><${Icon} n="camera" size=${17} /><span id="isPhotoLabel">${preview ? "사진 바꾸기" : "사진 첨부"}</span><//>`}
+            ${preview && html`<${Button} id="isPhotoDel" variant="ghost" onClick=${() => { setFile(null); setKeep(null); setPreview(""); }}>사진 빼기<//>`}
+          </div>
+        <//>`}
+        <${Msg} id="isMsg" m=${msg} />
+      <//>`;
+  }

@@ -1,0 +1,287 @@
+  const SOURCE = { record: ["기록 그대로", "secondary", "file"], claude: ["Claude 초안", "brand", "sparkles"], edited: ["직접 고침", "success", "pen"] };
+
+  function ReportEditor({ id, kind, title, desc, base, saved, ctx, sampleOk, sample, gaps, onFill, copyId, shareId, shareTitle }) {
+    const [busy, setBusy] = useState(false);
+    const [stream, setStream] = useState("");
+    const [msg, setMsg] = useState(["", ""]);
+    const [copied, setCopied] = useState(false);
+    const [fallback, setFallback] = useState("");
+    const notesRef = useRef(saved?.notes || "");
+    const draft = saved?.text || "";
+    const src = saved?.text ? SOURCE[saved.source] || SOURCE.edited : null;
+    const stale = saved?.text && saved.base && saved.base !== base;
+    const doc = () => ctx.col("reports").doc(id);
+    const write = (patch) => { if (!ctx.db()) { setMsg(["저장소에 연결되지 않았습니다.", "err"]); return Promise.resolve(false); }
+      return doc().set({ text: "", notes: "", source: "record", base: "", ...(saved || {}), notes: notesRef.current, ...patch, updatedAt: new Date().toISOString() }).then(() => true, (e) => { setMsg(["저장하지 못했습니다: " + (e?.message || ""), "err"]); return false; }); };
+    const fromRecords = () => { write({ text: base, source: "record", base }); setMsg(["기록 그대로 초안을 만들었습니다. 아래에서 고치세요.", "ok"]); };
+    const draftWithClaude = async () => {
+      if (!base) { setMsg(["아직 보고할 기록이 없습니다.", "err"]); return; }
+      setBusy(true); setStream(""); setMsg(["", ""]);
+      const notes = notesRef.current.trim();
+      try {
+        const res = await sample(`${REPORT_PROMPT[kind]}\n${REPORT_RULES}\n${notes ? `\n[작성자 첨언 · 반드시 반영]\n${notes}\n` : ""}\n[기록]\n${base}`,
+          { onText: ({ text }) => setStream(text), cache: false });
+        await write({ text: res.text.trim(), source: "claude", base, claudeText: res.text.trim() });
+        setMsg(["Claude가 초안을 만들었습니다. 숫자와 사실이 맞는지 확인하고 고쳐 주세요.", "ok"]);
+      } catch (e) { setMsg(["초안을 만들지 못했습니다: " + errText(e), "err"]); }
+      finally { setBusy(false); setStream(""); }
+    };
+    const out = draft || base;
+    const copy = (t) => {
+      const fail = () => { setFallback(t); setMsg(["자동 복사가 막혀 있습니다. 아래 글을 길게 눌러 복사하세요.", ""]); };
+      try { navigator.clipboard.writeText(t).then(() => { setFallback(""); setCopied(true); setTimeout(() => setCopied(false), 2000); }, fail); } catch { fail(); }
+    };
+    return html`
+      <${Card} aria-labelledby=${id + "T"} id=${id + "Card"}>
+        <${CardHeader} id=${id + "T"} title=${title} desc=${desc} action=${src && html`<${Badge} variant=${src[1]} icon=${src[2]}>${src[0]}<//>`} />
+        <div className="grid gap-4 px-4 pb-4">
+          ${gaps?.length > 0 && html`<div className="flex flex-wrap items-center gap-2 rounded-xl bg-warning/10 px-3.5 py-2.5 text-sm font-medium text-warning">
+            <${Icon} n="alert" size=${16} />비어 있음: ${gaps.join(", ")}
+            <${Button} variant="link" size="none" className="text-sm !text-warning" onClick=${onFill}>채우기<//></div>`}
+
+          <ol className="grid gap-4">
+            <li className="grid gap-2">
+              <${AutoText} key=${id + "n"} id=${id + "Notes"} label="첨언 (선택)" rows=${2}
+                initial=${saved?.notes || ""} onSave=${(v) => { notesRef.current = v; return write({ notes: v }); }}
+                placeholder="예: 밸브 누락은 공급사 사정" />
+              <div className="flex flex-wrap gap-2">
+                ${sampleOk && html`<${Button} id=${id + "Draft"} disabled=${busy} onClick=${() => { const el = document.getElementById(id + "Notes"); if (el) notesRef.current = el.value; draftWithClaude(); }}>
+                  <${Icon} n=${busy ? "loader" : "sparkles"} size=${17} className=${busy ? "spin" : ""} />${busy ? "초안 쓰는 중…" : draft ? "Claude로 다시 쓰기" : "Claude로 초안 만들기"}<//>`}
+                ${!draft && html`<${Button} id=${id + "Plain"} variant="secondary" disabled=${busy || !base} onClick=${fromRecords}><${Icon} n="file" size=${17} />기록 그대로 시작<//>`}
+              </div>
+            </li>
+            <li className="grid gap-2">
+              <h3 className="text-base font-bold">보고서</h3>
+              ${stale && html`<p className="flex flex-wrap items-center gap-2 rounded-xl bg-brand/10 px-3.5 py-2.5 text-sm font-medium text-brand"><${Icon} n="alert" size=${16} />초안을 만든 뒤 기록이 바뀌었습니다.
+                ${sampleOk ? html`<${Button} variant="link" size="none" className="text-sm" onClick=${draftWithClaude}>다시 쓰기<//>` : html`<${Button} variant="link" size="none" className="text-sm" onClick=${fromRecords}>기록으로 다시 만들기<//>`}</p>`}
+              ${busy ? html`<pre aria-live="polite" tabIndex="0" className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-xl bg-secondary/60 p-3.5 font-sans text-sm leading-relaxed">${stream || "기록을 읽는 중…"}</pre>`
+                : draft ? html`<${AutoText} key=${id + "t"} id=${id + "Text"} label="보고서" hint="고친 내용은 자동 저장됩니다" rows=${12} initial=${draft}
+                    onSave=${(v) => write({ text: v, source: saved?.claudeText === v ? "claude" : saved?.source === "record" && v === base ? "record" : "edited" })} />`
+                : html`<div className="grid gap-1.5"><p className="sr-only">미리보기</p>
+                    <pre id=${id + "Preview"} tabIndex="0" aria-label="보고서 미리보기" className="max-h-[50vh] overflow-auto whitespace-pre-wrap rounded-xl bg-secondary/60 p-3.5 font-sans text-sm leading-relaxed">${base || "(아직 기록이 없습니다)"}</pre></div>`}
+            </li>
+            <li className="grid gap-2">
+              <h3 className="sr-only">보내기</h3>
+              <div className="flex flex-wrap gap-2">
+                <${Button} id=${copyId} disabled=${!out} onClick=${() => copy(out)}><${Icon} n=${copied ? "check" : "copy"} size=${17} />${copied ? "복사했습니다" : draft ? "보고서 복사" : "기록 그대로 복사"}<//>
+                ${canShare() && html`<${Button} id=${shareId} variant="secondary" disabled=${!out} onClick=${async () => { if ((await shareText(shareTitle, out)) === "fail") copy(out); }}><${Icon} n="share" size=${17} />공유<//>`}
+                ${draft && html`<${Button} variant="ghost" onClick=${() => { const prev = saved; doc().delete().then(() => ctx.toast("초안을 지웠습니다", () => doc().set(prev))); }}><${Icon} n="undo" size=${17} />초안 지우기<//>`}
+              </div>
+            </li>
+          </ol>
+          <${Msg} m=${msg} />
+          ${fallback && html`<${Textarea} id=${id + "Fallback"} rows="8" readOnly value=${fallback} aria-label="보고서 텍스트" onFocus=${(e) => e.target.select()} />`}
+        </div>
+      <//>`;
+  }
+
+  function DailyReport({ date, text, w, onEdit, sampleOk, sample, ctx, saved }) {
+    const gaps = [!lines(w.log).length && "오늘 한 일", w.type === "근무" && w.worked == null && "근무 시간"].filter(Boolean);
+    return html`<${ReportEditor} key=${date} id=${"d-" + date} kind="daily" title=${dayLabel(date)} desc=${null}
+      base=${text} saved=${saved} ctx=${ctx} sampleOk=${sampleOk} sample=${sample} gaps=${gaps} onFill=${onEdit}
+      copyId="dailyCopy" shareId="dailyShare" shareTitle="일일 보고" />`;
+  }
+
+  // What the tool did by itself for this trip, with the assumptions spelled out.
+  const MIN_PER_RECEIPT = 3, MIN_PER_DAILY = 15;
+
+  function AutoCard({ st }) {
+    const logDays = st.rows.filter((r) => lines(r.w.log).length).length;
+    const saved = st.autoReceipts * MIN_PER_RECEIPT + logDays * MIN_PER_DAILY;
+    const Row = ({ label, value, sub }) => html`<div className="flex items-baseline justify-between gap-3 text-sm"><span className="text-muted-foreground">${label}</span><span className="text-right"><b className="font-sans font-medium tabular-nums">${value}</b>${sub && html`<span className="block text-xs text-muted-foreground">${sub}</span>`}</span></div>`;
+    return html`
+      <${Card} aria-labelledby="autoTitle" id="autoCard">
+        <${CardHeader} id="autoTitle" title="자동화" desc="이 출장에서 도구가 대신 처리한 일" action=${saved > 0 && html`<${Badge} variant="brand">약 ${hm(saved)} 절약<//>`} />
+        <${CardContent} className="grid gap-2.5">
+          <${Row} label="영수증 자동 인식" value=${`${st.autoReceipts} / ${st.nReceipts}건`} sub=${st.nReceipts ? `${Math.round((st.autoReceipts / st.nReceipts) * 100)}% · 날짜·업체·금액·분류` : ""} />
+          <${Row} label="출퇴근 자동 기록" value=${`${st.autoDays}일`} sub="교통 영수증 시각 기준" />
+          <${Row} label="일일 보고 자동 작성" value=${`${logDays}일`} sub=${`업무 일지 ${st.logLines}줄 · 이슈 ${st.issueCount}건 반영`} />
+          <p className="text-xs text-muted-foreground">절약 시간은 추정치입니다 (영수증 1건 수기 입력 ${MIN_PER_RECEIPT}분, 일일 보고 1건 ${MIN_PER_DAILY}분 기준).</p>
+        <//>
+      <//>`;
+  }
+
+  // Which days a report covers: the whole trip (range null) or a chosen from–to, by preset or by date.
+  function RangePicker({ dates, today, range, onChange }) {
+    const first = dates[0] || today, last = today > (dates[dates.length - 1] || "") ? today : dates[dates.length - 1];
+    const clamp = (d) => (d < first ? first : d > last ? last : d);
+    const P = { "전체": null, "오늘": [today, today], "어제": [addDays(today, -1), addDays(today, -1)], "최근 3일": [addDays(today, -2), today], "최근 7일": [addDays(today, -6), today] };
+    const pick = (k) => { const v = P[k]; onChange(v ? { from: clamp(v[0]), to: clamp(v[1]) } : null); };
+    const cur = range || { from: first, to: last };
+    const on = Object.keys(P).find((k) => (P[k] ? range && clamp(P[k][0]) === range.from && clamp(P[k][1]) === range.to : !range)) || "";
+    const set = (k) => (e) => { const v = e.target.value; if (!v) return; let r = { ...cur, [k]: clamp(v) }; if (r.from > r.to) r = k === "from" ? { from: r.from, to: r.from } : { from: r.to, to: r.to }; onChange(r.from === first && r.to === last ? null : r); };
+    return html`
+      <${Card} aria-labelledby="rRangeT" id="rRange">
+        <${CardHeader} id="rRangeT" title="보고 기간" desc=${range ? `${short(range.from)}${range.to !== range.from ? ` ~ ${short(range.to)}` : ""} · ${Math.round((Date.parse(range.to) - Date.parse(range.from)) / 864e5) + 1}일` : `출장 전체 · ${short(first)} ~ ${short(last)}`} />
+        <div className="grid gap-3 px-4 pb-4">
+          <${Chips} id="rPreset" label="기간 빠르게 고르기" value=${on} options=${Object.keys(P)} onChange=${(k) => pick(k || "전체")} />
+          <div className="grid grid-cols-2 gap-2">
+            <${Field} label="시작" htmlFor="rFrom"><${Input} id="rFrom" type="date" min=${first} max=${last} value=${cur.from} onChange=${set("from")} /><//>
+            <${Field} label="끝" htmlFor="rTo"><${Input} id="rTo" type="date" min=${first} max=${last} value=${cur.to} onChange=${set("to")} /><//>
+          </div>
+        </div>
+      <//>`;
+  }
+
+  function ReportView({ st, trip, sel, onDay, onIssue, onSearch, sampleOk, sample, downloads, ctx, savedTrip, range, setRange, dates, today }) {
+    const [ex, setEx] = useState({ busy: "", msg: ["", ""] });
+    const [msg, setMsg] = useState(["", ""]);
+    const [copied, setCopied] = useState(false);
+    const [fallback, setFallback] = useState("");
+    const [tblOpen, setTblOpen] = useOpen("rtable", false);
+    const [issOpen, setIssOpen] = useOpen("rissues", false);
+    const lim = limitOf(trip);
+    const allIss = st.rows.flatMap((r) => r.di);
+    const openIss = allIss.filter((x) => issueSpan(x).open).length;
+    const byKind = [...new Set(allIss.map((x) => x.kind))].map((k) => [k, allIss.filter((x) => x.kind === k).length]);
+    const [fc] = status(st.free, st.limTotal);
+    const copy = (text, what) => {
+      const fail = () => { setFallback(text); setMsg(["자동 복사가 막혀 있습니다. 아래 글을 길게 눌러 복사하세요.", ""]); };
+      try {
+        navigator.clipboard.writeText(text).then(() => { setFallback(""); setCopied(what); setMsg(["", ""]); setTimeout(() => setCopied(false), 2000); }, fail);
+      } catch { fail(); }
+    };
+    const all = st.rows.flatMap((r) => r.list);
+    const nRec = all.length, nFiles = all.filter((r) => r.fileId).length;
+    const base = safeName(trip.name || "출장") + (st.rows.length ? `_${st.rows[0].d}~${st.rows[st.rows.length - 1].d.slice(5)}` : "");
+    const dlErr = (e) => e?.code === "declined" ? ["저장을 취소했습니다.", ""] : e?.code === "host_unavailable" ? ["이 앱에서는 파일을 저장할 수 없습니다. 브라우저에서 열어 주세요.", "err"] : ["저장하지 못했습니다: " + (e?.message || e?.code || ""), "err"];
+    const save = async (kind, filename, data) => {
+      setEx({ busy: kind, msg: ["", ""] });
+      try { await downloads.save({ filename, data }); setEx({ busy: "", msg: [`${filename} 저장했습니다.`, "ok"] }); buzz(); }
+      catch (e) { setEx({ busy: "", msg: dlErr(e) }); }
+    };
+    const saveCsv = () => {
+      const csv = receiptsCsv(st.rows);
+      if (downloads) return save("csv", base + "_경비내역.csv", csv);
+      copy(csv.replace(/^\uFEFF/, "").replace(/,/g, "\t"), "csv"); setEx({ busy: "", msg: ["표를 복사했습니다. 엑셀이나 시트에 붙여 넣으세요.", "ok"] });
+    };
+    const saveTxt = () => save("txt", base + "_보고서.txt", reportText(st, trip, range));
+    const saveZip = async () => {
+      setEx({ busy: "zip", msg: ["영수증 파일 모으는 중…", ""] });
+      const files = [], seen = new Set();
+      let miss = 0, i = 0;
+      for (const r of all.filter((x) => x.fileId)) {
+        setEx({ busy: "zip", msg: [`영수증 파일 모으는 중… ${++i}/${nFiles}`, ""] });
+        try {
+          const res = await fetch(blobUrl(r.fileId));
+          if (!res.ok) throw 0;
+          let name = receiptPath(r), k = 2;
+          while (seen.has(name)) name = receiptPath(r).replace(/(\.\w+)$/, `_${k++}$1`);
+          seen.add(name);
+          files.push({ name, data: new Uint8Array(await res.arrayBuffer()) });
+        } catch { miss++; }
+      }
+      const enc = new TextEncoder();
+      files.push({ name: "경비내역.csv", data: enc.encode(receiptsCsv(st.rows)) }, { name: "보고서.txt", data: enc.encode(reportText(st, trip, range)) });
+      await save("zip", base + "_영수증.zip", makeZip(files));
+      if (miss) setEx((x) => ({ ...x, msg: [x.msg[0] + ` (${miss}개 파일은 받지 못했습니다)`, "err"] }));
+    };
+    // One section at a time instead of one long page.
+    const SECS = ["요약", "수집", "이슈", "보고서", "내보내기"];
+    const [sec, setSecState] = useState(() => { try { const v = localStorage.getItem("rSec"); return SECS.includes(v) ? v : "요약"; } catch { return "요약"; } });
+    const setSec = (v) => { setSecState(v); try { localStorage.setItem("rSec", v); } catch {} };
+    return html`
+      <div className="grid grid-cols-1 gap-3">
+        <${RangePicker} dates=${dates} today=${today} range=${range} onChange=${setRange} />
+        <${Chips} id="rSec" label="보고 구역" value=${sec} options=${SECS} onChange=${(v) => v && setSec(v)} />
+        ${sec === "요약" && html`
+        <${Card} aria-labelledby="rTitle">
+          <${CardHeader} id="rTitle" title=${range ? "선택한 기간" : "출장 전체"} desc=${st.rows.length ? `${short(st.rows[0].d)} ~ ${short(st.rows[st.rows.length - 1].d)} · 기록 ${st.rows.length}일 · ${trip.people}명` : range ? "이 기간에는 기록이 없습니다" : "아직 기록이 없습니다"} />
+          <${CardContent} className="grid gap-4">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-3">
+              <${Stat} id="rHours" label="총 근무" value=${st.workDays ? `${hm(st.hours)}` : "—"} />
+              <${Stat} id="rOver" label="초과근무" value=${st.over ? "+" + hm(st.over) : "없음"} tone=${st.over && "text-warning"} />
+              <${Stat} id="rTrans" label=${costLabel() + " 실비"} value=${money(st.trans)} sub=${ridesBy(st.rows.flatMap((r) => r.list)).map(([k, c]) => `${k} ${money(c)}`).join(" · ")} />
+              <${Stat} id="rIssues" label="이슈" value=${st.issueCount ? `${st.issueCount}건` : "없음"} sub=${st.issueCount ? `진행 중 ${openIss} · 해결 ${st.issueCount - openIss}` : ""} tone=${openIss > 0 && "text-warning"} />
+            </div>
+            <div className="grid gap-2 rounded-xl bg-secondary/60 p-3.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="text-xs text-muted-foreground">${limitLabel()}${st.limTotal ? " / 누적 한도" : ""}</span>
+                <span className=${cn("text-xs", st.overDays ? "text-destructive" : "text-muted-foreground")}>${!st.limTotal ? "하루 한도 없음" : st.overDays ? `하루 한도 초과 ${st.overDays}일` : `${Math.round(pct(st.free, st.limTotal))}% 사용 · 초과한 날 없음`}</span>
+              </div>
+              <p id="rFree" className=${cn("text-lg font-semibold tabular-nums tracking-tight", st.limTotal && st.free > st.limTotal && "text-destructive")}>${money(st.free)}${st.limTotal > 0 && html` <span className="text-sm font-normal text-muted-foreground">/ ${money(st.limTotal)}</span>`}</p>
+              ${st.limTotal > 0 && html`<${Progress} label="누적 한도 사용률" striped=${fc === "over"} value=${pct(st.free, st.limTotal)} tone=${fc === "over" ? "bg-destructive" : fc === "warn" ? "bg-warning" : "bg-success"} className="h-1.5" />`}
+            </div>
+            <div className="flex justify-between text-sm"><span className="text-muted-foreground">전체 지출 (한도 경비 + 실비)</span><span id="rAll" className="text-right font-semibold tabular-nums">${money(st.free + st.trans)}${homeOf(trip, st.free + st.trans) && html`<span className="block text-xs font-normal text-muted-foreground">≈ ${homeOf(trip, st.free + st.trans)}</span>`}</span></div>
+            ${st.payers.length > 0 && html`<div id="rPayers" className="grid gap-1.5 border-t pt-3">
+              <span className="text-xs text-muted-foreground">결제한 사람별 (정산용)</span>
+              ${st.payers.map(([k, c]) => html`<div key=${k} className="flex justify-between text-sm"><span className=${k ? "" : "text-muted-foreground"}>${k || "미지정"}</span><span className="font-medium tabular-nums">${money(c)}</span></div>`)}
+            </div>`}
+          <//>
+        <//>
+
+        <${Fold} id="rtCard" title="날짜별" desc=${tblOpen ? "줄을 누르면 그날로 이동합니다" : `${st.rows.length}일${st.over ? ` · 초과근무 ${st.rows.filter((r) => r.w.over).length}일` : ""}${st.overDays ? ` · 한도 초과 ${st.overDays}일` : ""}`} open=${tblOpen} onToggle=${setTblOpen}>
+          <div className="no-swipe overflow-x-auto px-4 pb-3">
+            <table className="w-full min-w-[20rem] text-sm"><caption className="sr-only">날짜별 근무 시간, 초과근무, 한도 경비, 실비. 날짜를 누르면 그날 화면으로 이동합니다.</caption>
+              <thead><tr className="border-b text-xs text-muted-foreground">
+                <th scope="col" className="py-2 pr-2 text-left font-medium">날짜</th><th scope="col" className="px-2 py-2 text-right font-medium">근무</th><th scope="col" className="px-2 py-2 text-right font-medium">초과</th>
+                <th scope="col" className="px-2 py-2 text-right font-medium">한도 경비</th><th scope="col" className="py-2 pl-2 text-right font-medium">실비</th></tr></thead>
+              <tbody id="rBody">
+                ${st.rows.map(({ d, w, s, di }) => html`
+                  <tr key=${d} onClick=${() => onDay(d)} className="cursor-pointer border-b align-top transition-colors last:border-0 hover:bg-muted/50">
+                    <th scope="row" className="py-2.5 pr-2 text-left font-normal">
+                      <div className="flex flex-wrap items-center gap-1.5 font-medium"><button type="button" className="min-h-8 rounded text-left font-medium underline decoration-border underline-offset-4" onClick=${(e) => { e.stopPropagation(); onDay(d); }}>${short(d)}</button>${w.type !== "근무" && html`<${Badge} className="py-0 text-xs">${w.type}<//>`}${di.length > 0 && html`<${Badge} variant="warning" className="py-0 text-xs">이슈 ${di.length}<//>`}</div>
+                      ${w.log && html`<div className="mt-0.5 max-w-[13rem] truncate text-xs text-muted-foreground">${lines(w.log).join(" · ")}</div>`}
+                    </th>
+                    <td className="px-2 py-2.5 text-right tabular-nums">${w.worked != null ? hmShort(w.worked) : "—"}</td>
+                    <td className=${cn("px-2 py-2.5 text-right tabular-nums", w.over && "font-medium text-warning")}>${w.over ? "+" + hmShort(w.over) : "—"}</td>
+                    <td className=${cn("px-2 py-2.5 text-right tabular-nums", lim && s.free > lim && "font-medium text-destructive")}>${money(s.free)}</td>
+                    <td className="py-2.5 pl-2 text-right tabular-nums">${money(s.trans)}</td>
+                  </tr>`)}
+              </tbody>
+            </table>
+          </div>
+        <//>
+
+        `}
+        ${sec === "수집" && html`
+        <${CollectCard} rows=${st.cRows} sel=${sel} onDay=${onDay} />
+        <${AutoCard} st=${st} />
+
+        `}
+        ${sec === "이슈" && html`
+        <${Fold} id="riCard" title=${`이슈 목록${allIss.length ? ` ${allIss.length}건` : ""}`} desc=${allIss.length ? `진행 중 ${openIss} · 해결 ${allIss.length - openIss}${byKind.length ? " · " + byKind.map(([k, n]) => `${k} ${n}`).join(" · ") : ""}` : "남긴 이슈가 없습니다"} open=${issOpen} onToggle=${setIssOpen}
+          action=${html`<${Button} id="issueSearch" variant="secondary" onClick=${onSearch}><${Icon} n="search" size=${17} />검색<//>`}>
+          ${allIss.length > 0 && html`<${List} id="riList">${allIss.map((x) => html`<li key=${x.id}><${IssueRow} x=${x} withDate onOpen=${onIssue} /></li>`)}<//>`}
+        <//>
+
+        `}
+        ${sec === "보고서" && html`
+        <${ReportEditor} key=${range ? `p-${range.from}~${range.to}` : "trip"} id=${range ? `p-${range.from}~${range.to}` : "trip"} kind=${range ? "period" : "trip"} title=${range ? "기간 보고서" : "출장 보고서"} desc=${null}
+          base=${reportText(st, trip, range)} saved=${savedTrip} ctx=${ctx} sampleOk=${sampleOk} sample=${sample}
+          copyId="copyBtn" shareId="shareBtn" shareTitle=${trip.name || "출장 보고"} />
+
+        `}
+        ${sec === "내보내기" && html`
+        <${Card} aria-labelledby="exTitle" id="exportCard">
+          <${CardHeader} id="exTitle" title="내보내기" desc=${downloads ? "정산 제출용 파일로 받습니다" : "이 화면에서는 파일 저장을 쓸 수 없어 표를 복사합니다"} />
+          <${List}>
+            ${downloads && html`<li><${ListRow} id="zipBtn" disabled=${!!ex.busy || !nFiles} onClick=${saveZip} chevron=${false}
+              lead=${html`<${Mark} icon=${ex.busy === "zip" ? "loader" : "download"} tone="bg-brand/15 text-brand" />`}
+              title="영수증 원본 묶음 (.zip)" meta=${`${nFiles}개 · 날짜/구분 폴더로 정리`} /></li>`}
+            <li><${ListRow} id="csvBtn" disabled=${!!ex.busy || !nRec} onClick=${saveCsv} chevron=${false}
+              lead=${html`<${Mark} icon=${downloads ? "download" : "copy"} tone="bg-success/15 text-success" />`}
+              title=${`경비 내역 표 (${downloads ? ".csv" : "복사"})`} meta=${`${nRec}건 · 엑셀에서 열림`} /></li>
+            ${downloads && html`<li><${ListRow} id="txtBtn" disabled=${!!ex.busy || !st.rows.length} onClick=${saveTxt} chevron=${false}
+              lead=${html`<${Mark} icon="file" tone="bg-secondary text-secondary-foreground" />`}
+              title="보고서 (.txt)" meta="날짜별 근무·경비·이슈 요약" /></li>`}
+          <//>
+          ${ex.msg[0] && html`<div className="border-t px-4 py-3"><${Msg} m=${ex.msg} /></div>`}
+        <//>
+        `}
+      </div>`;
+  }
+
+  // 중간 보고: one button → a sheet with the snapshot, copy/share, and an optional Claude draft with notes.
+  function InterimSheet({ build, date, sampleOk, sample, ctx, saved, onClose }) {
+    const [scope, setScope] = useState("open");
+    const [at] = useState(nowHM);
+    return html`
+      <${Sheet} id="interimSheet" onClose=${onClose} title="중간 보고" desc=${`${short(date)} ${at} 기준 · 효율·목표·이슈를 상사에게 보냅니다`}>
+        <${SheetSection} id="imScopeT" title="지난 이슈">
+          <${Chips} id="imScope" label="지난 이슈" value=${scope === "all" ? "모두" : "진행 중만"} options=${["진행 중만", "모두"]} onChange=${(v) => v && setScope(v === "모두" ? "all" : "open")} />
+        <//>
+        <div className="-mx-5"><${ReportEditor} key=${date} id=${"i-" + date} kind="interim" title="보고 글" desc=${null}
+          base=${build(at, scope)} saved=${saved} ctx=${ctx} sampleOk=${sampleOk} sample=${sample} copyId="imCopy" shareId="imShare" shareTitle="중간 보고" /></div>
+      <//>`;
+  }

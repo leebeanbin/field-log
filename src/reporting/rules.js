@@ -1,0 +1,137 @@
+  function tripStats(rDays, iDays, days, trip, dates) {
+    const lim = limitOf(trip);
+    const rows = [];
+    let hours = 0, over = 0, free = 0, trans = 0, issueDays = 0, issueCount = 0, workDays = 0, overDays = 0;
+    const byPayer = new Map();
+    let autoReceipts = 0, nReceipts = 0, autoDays = 0, logLines = 0;
+    for (const d of dates) {
+      const list = rDays.get(d) || [], di = iDays.get(d) || [];
+      const w = workOf(list, days.get(d), trip);
+      const s = sums(list);
+      if (!list.length && !days.has(d) && !di.length && w.worked == null) continue;
+      rows.push({ d, w, s, di, list });
+      for (const r of list) { byPayer.set(r.payer || "", (byPayer.get(r.payer || "") || 0) + r.cents); nReceipts++; if (r.source === "auto") autoReceipts++; }
+      if (w.startAuto || w.endAuto) autoDays++;
+      logLines += lines(w.log).length;
+      if (w.worked != null) { hours += w.worked; workDays++; }
+      over += w.over || 0; free += s.free; trans += s.trans;
+      if (di.length) { issueDays++; issueCount += di.length; }
+      if (lim && s.free > lim) overDays++;
+    }
+    const payers = [...byPayer].filter(([k]) => k).length ? [...byPayer].sort((a, b) => (!a[0]) - (!b[0]) || b[1] - a[1]) : [];
+    return { rows, hours, over, free, trans, issueDays, issueCount, workDays, overDays, payers, limTotal: lim * rows.length, autoReceipts, nReceipts, autoDays, logLines };
+  }
+
+  // One day's report in a fixed shape: hours → work done → issues (with follow-ups) → tomorrow → spend.
+  function dailyText(date, w, list, di, trip, cs) {
+    const { free, trans } = sums(list);
+    const L = [`[일일 보고] ${dayLabel(date)} · ${trip.name || "출장"} · ${trip.people}명`];
+    if (w.type === "휴무") L.push("■ 근무: 휴무");
+    else if (w.worked != null) L.push(`■ 근무: ${w.type} ${w.start}–${w.end}${w.overnight ? "(다음날)" : ""} · ${hm(w.worked)} (휴게 ${hm(w.breakUsed)}${w.breakDefault ? " 기본" : w.breaks.length ? " · " + w.breaks.filter((b) => b.e).map((b) => `${b.s}–${b.e}`).join(", ") : ""}${w.over ? `, 연장 ${hm(w.over)}` : ""})`);
+    else L.push(`■ 근무: ${w.type}${w.start ? ` ${w.start}–${w.end || "진행 중"}` : ""}`);
+    const done = lines(w.log), plan = lines(w.plan);
+    L.push("", "■ 오늘 한 일", ...(done.length ? done.map((x) => "- " + x) : ["- (기록 없음)"]));
+    if (cs && cs.work != null) {
+      L.push("", `■ 수집: ${cs.collect != null ? hm(cs.collect) : "(입력 안 함)"} · 순수 업무 ${hm(cs.pure)} (근무 ${hm(cs.work)} − 이슈 ${hm(cs.issue)}) · 효율 ${pctStr(cs.eff)} · 시간당 ${perHr(cs.rate)}${cs.asOf ? ` (${cs.asOf} 기준)` : ""}`);
+      for (const c of cs.cps || []) L.push(`- ${c.t} 누적 ${hm(c.m)} · 효율 ${pctStr(c.eff)}${c.ieff != null ? ` · 직전 이후 ${pctStr(c.ieff)}` : ""}`);
+    }
+    L.push("", `■ 이슈 ${di.length ? di.length + "건" : "없음"}`, ...di.flatMap((x) => issueLines(x, false)));
+    if (plan.length) L.push("", "■ 내일 할 일", ...plan.map((x) => "- " + x));
+    L.push("", `■ 경비: ${limitLabel()} ${money(free)}${limitOf(trip) ? ` / 팀 한도 ${money(limitOf(trip))}` : ""} · ${costLabel()} 실비 ${money(trans)}${ridesBy(list).length ? ` (${ridesBy(list).map(([k, c]) => `${k} ${money(c)}`).join(", ")})` : ""}${homeOf(trip, free + trans) ? ` (≈ ${homeOf(trip, free + trans)})` : ""}`);
+    return L.join("\n");
+  }
+
+  // 중간 보고: what a lead wants mid-day — where the day stands now, efficiency at the latest check and its trend,
+  // today's issues (open first, with how long), and what is still open from earlier days. Short enough for a messenger.
+  function interimText({ date, at: when, w, cs, dayIssues, allIssues, trip, scope, goal: g }) {
+    const L = [`[중간 보고] ${short(date)} ${when} 기준 · ${trip.name || "출장"}`];
+    if (w.start) {
+      const parts = [`근무 ${hm(cs.work)} (${w.start} 출근${w.end ? `, ${w.end} 퇴근` : ""})`];
+      if (cs.work != null) parts.push(`순수 업무 ${hm(cs.pure)}`);
+      if (cs.issue) parts.push(`이슈로 멈춘 시간 ${hm(cs.issue)}`);
+      L.push(`■ 진행: ${parts.join(" · ")}`);
+    } else L.push("■ 진행: 출근 기록 없음");
+    const cps = cs.cps || [], last = cps[cps.length - 1], prev = cps[cps.length - 2];
+    if (last) {
+      const d = prev && last.eff != null && prev.eff != null ? Math.round((last.eff - prev.eff) * 100) : null;
+      L.push(`■ 수집: 누적 ${hm(last.m)} (${last.t} 확인) · 효율 ${pctStr(last.eff)}${d != null ? ` (직전 ${prev.t} 대비 ${d >= 0 ? "+" : "−"}${Math.abs(d)}%p)` : ""} · 시간당 ${perHr(last.rate)}${last.irate != null && prev ? ` (직전 이후 ${perHr(last.irate)})` : ""}`);
+      if (cps.length > 1) L.push(`  흐름: ${cps.map((c) => `${c.t} ${pctStr(c.eff)}`).join(" → ")}`);
+    } else if (cs.collect != null) L.push(`■ 수집: ${hm(cs.collect)} · 효율 ${pctStr(cs.eff)} · 시간당 ${perHr(cs.rate)}`);
+    else L.push("■ 수집: 아직 확인 기록 없음");
+    if (g) {
+      L.push(`■ 목표: ${short(g.deadline)}${g.endTime ? ` ${g.endTime}` : ""}까지 ${hm(g.goal)} 중 ${hm(g.total)} (${Math.round(Math.min(1, g.total / g.goal) * 100)}%) · 남은 ${hm(g.remain)} · ${g.n}일${g.offDays.length ? `(${g.offDays.map(short).join(", ")} 제외)` : ""} · 하루 평균 ${g.perDay != null ? hm(Math.round(g.perDay)) : "—"} 필요`);
+      if (g.todayCounts && g.todayTarget) L.push(`  오늘 ${hm(g.todayTarget)} 중 ${hm(g.soFar)}${g.todayLeft ? ` · 남은 ${hm(g.todayLeft)}${g.needEff != null && g.needEff <= 1.2 ? ` (남은 시간 필요 효율 ${pctStr(g.needEff)})` : g.needEff != null ? " (오늘 안에는 어려움, 남은 날로 이월)" : ""}` : " · 달성"}`);
+      if (g.projected != null) L.push(`  지금 속도면 마감일 ${hm(g.projected)} ${g.onTrack ? "· 달성 예상" : `· ${hm(g.goal - g.projected)} 부족`}`);
+    }
+    const today = [...dayIssues].sort((a, b) => issueSpan(b).open - issueSpan(a).open || (a.time || "").localeCompare(b.time || ""));
+    const openN = today.filter((x) => issueSpan(x).open).length;
+    L.push(`■ 오늘 이슈 ${today.length ? `${today.length}건 (진행 중 ${openN} · 해결 ${today.length - openN})` : "없음"}`);
+    for (const x of today) {
+      const last = x.updates[x.updates.length - 1];
+      L.push(`- [${x.kind}] ${x.text || "(사진)"} · ${issueRange(x, false)}${issueSpan(x).open ? "" : " 해결"}${last ? ` → ${last.text}` : ""}`);
+    }
+    const past = allIssues.filter((x) => x.date < date);
+    if (past.length) {
+      const pOpen = past.filter((x) => issueSpan(x).open);
+      L.push(`■ 지난 이슈 ${past.length}건 (아직 진행 중 ${pOpen.length})`);
+      const list = scope === "all" ? past : pOpen;
+      for (const x of list.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))) L.push(`- ${short(x.date)} [${x.kind}] ${x.text || "(사진)"} · ${issueRange(x, false)}${issueSpan(x).open ? "" : " 해결"}`);
+      if (scope !== "all" && past.length > pOpen.length) {
+        const done = past.filter((x) => !issueSpan(x).open);
+        const kinds = [...new Set(done.map((x) => x.kind))].map((k) => `${k} ${done.filter((x) => x.kind === k).length}`).join(" · ");
+        L.push(`  해결된 지난 이슈: ${kinds}`);
+      }
+    }
+    const plan = lines(w.plan);
+    if (plan.length) L.push(`■ 다음: ${plan.join(" / ")}`);
+    return L.join("\n");
+  }
+
+  // range = {from, to} for a chosen period; without it the whole trip.
+  function reportText(st, trip, range) {
+    if (!st.rows.length) return "";
+    const first = range ? range.from : st.rows[0].d, last = range ? range.to : st.rows[st.rows.length - 1].d;
+    const L = [];
+    L.push(`[${range ? "기간 보고" : (trip.name || "출장") + " 보고"}] ${short(first)}${last !== first ? ` ~ ${short(last)}` : ""} · 기록 ${st.rows.length}일 · ${trip.people}명${range && trip.name ? ` · ${trip.name}` : ""}`);
+    L.push(`- 총 근무 ${hm(st.hours)} (근무 기록 ${st.workDays}일), 초과근무 ${st.over ? hm(st.over) : "없음"} (기준 하루 ${trip.stdHours}시간, 휴게 ${trip.breakMin}분 제외)`);
+    if (limitOf(trip)) L.push(`- ${limitLabel()} ${money(st.free)} / 누적 한도 ${money(st.limTotal)} (팀 하루 ${money(limitOf(trip))}), 한도 초과 ${st.overDays ? st.overDays + "일" : "없음"}`);
+    else L.push(`- ${limitLabel()} ${money(st.free)} (하루 한도 없음)`);
+    const rb = ridesBy(st.rows.flatMap((r) => r.list));
+    L.push(`- ${costLabel()} 실비 ${money(st.trans)}${rb.length ? ` (${rb.map(([k, c]) => `${k} ${money(c)}`).join(", ")})` : ""} · 한도에서 빠지고 정산 · 전체 지출 ${money(st.free + st.trans)}${homeOf(trip, st.free + st.trans) ? ` (≈ ${homeOf(trip, st.free + st.trans)}, 1 ${trip.currency} = ${trip.homeRate}원)` : ""}`);
+    if (st.payers.length) L.push(`- 결제자별: ${st.payers.map(([k, c]) => `${k || "미지정"} ${money(c)}`).join(" · ")}`);
+    const openN = st.rows.flatMap((r) => r.di).filter((x) => issueSpan(x).open).length;
+    L.push(`- 이슈 ${st.issueCount ? `${st.issueCount}건 (해결 ${st.issueCount - openN} · 진행 중 ${openN})` : "없음"}`);
+    if (st.cRows?.length) {
+      const c = sumStats(st.cRows);
+      L.push(`- 수집 ${hm(c.collect)} (입력 ${c.days}일) · 순수 업무 ${hm(c.pure)} · 이슈로 멈춘 시간 ${hm(c.issue)} · 평균 효율 ${pctStr(c.eff)} · 시간당 ${perHr(c.rate)}`);
+    }
+    L.push("", "[날짜별]");
+    for (const { d, w, s } of st.rows) {
+      const work = w.type === "휴무" ? "휴무" : w.worked != null ? `${w.type} ${w.start}–${w.end} (${hm(w.worked)}${w.over ? ", 초과 " + hm(w.over) : ""})` : w.type;
+      const c = st.cRows?.find((r) => r.d === d);
+      L.push(`${short(d)} ${work} · ${limitLabel()} ${money(s.free)} · 실비 ${money(s.trans)}${c && c.collect != null ? ` · 수집 ${hm(c.collect)} (효율 ${pctStr(c.eff)})` : ""}`);
+      for (const x of lines(w.log)) L.push(`  - ${x}`);
+    }
+    const all = st.rows.flatMap((r) => r.di);
+    if (all.length) {
+      L.push("", `[이슈 ${all.length}건]`);
+      for (const x of all) L.push(...issueLines(x, true));
+    }
+    return L.join("\n");
+  }
+
+  // A report is a draft the writer owns: start from the records as they are, or have Claude draft it with the writer's
+  // notes (첨언), then edit freely. The draft and notes are saved per trip (reports/{id}) and survive reloads.
+  const REPORT_PROMPT = {
+    daily: `아래는 출장 현장의 하루 기록이다. 상사에게 보낼 일일 업무 보고 초안을 써라.
+형식: ■ 근무 / ■ 오늘 한 일 / ■ 이슈 / ■ 내일 할 일 / ■ 경비. 각 항목은 "- "로 시작하는 짧은 문장, 보고체("~함", "~완료", "~예정")로 통일.
+이슈는 [종류] 내용, 기간(시작~끝 · 걸린 시간 또는 진행 중)을 남기고, 다음 줄에 "→ 조치/진행". 비어 있는 섹션은 "(기록 없음)".`,
+    interim: `아래는 출장 현장의 지금 시각 기준 기록이다. 상사에게 메신저로 보낼 중간 보고를 6~9줄로 써라.
+첫 줄은 시각과 현재 효율(직전 확인 대비 변화 포함). 다음 수집 진행, 오늘 이슈(진행 중을 먼저, 기간 포함), 지난 이슈 중 아직 진행 중인 것, 다음 계획. 줄마다 "- "로 시작하는 보고체.`,
+    period: `아래는 출장 팀의 정해진 기간 동안의 근무·수집·경비·이슈 기록이다. 상사에게 보낼 기간 보고서 초안을 써라.
+맨 위에 3줄 요약(기간·근무·수집과 효율 / 그 기간 업무 진행 핵심 / 이슈 해결 현황). 그 다음 ■ 근무 ■ 수집 ■ 경비 ■ 이슈(종류별, 기간과 해결 여부) ■ 날짜별 주요 업무.`,
+    trip: `아래는 출장 팀의 근무·경비·이슈 기록이다. 상사에게 보낼 출장 보고서 초안을 써라.
+맨 위에 3줄 요약(기간·인원·총 근무·연장·경비 합계 / 업무 진행 핵심 / 이슈 해결 현황). 그 다음 ■ 근무 ■ 경비 ■ 이슈(종류별, 기간과 해결 여부) ■ 날짜별 주요 업무.`,
+  };
+
+  const REPORT_RULES = `기록에 없는 사실·원인·수치는 지어내지 말 것(작성자 첨언에 있는 내용은 써도 된다). 숫자는 기록 그대로. 머리말·맺음말 없이 본문만.`;

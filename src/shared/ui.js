@@ -1,0 +1,447 @@
+  const ICONS = {
+    settings: ["M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z", "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0"],
+    camera: ["M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z", "M15 13a3 3 0 1 1-6 0 3 3 0 0 1 6 0"],
+    alert: ["M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0", "M12 8v4", "M12 16h.01"],
+    plus: ["M5 12h14", "M12 5v14"],
+    x: ["M18 6 6 18", "m6 6 12 12"],
+    mic: ["M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z", "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3"],
+    check: ["M20 6 9 17l-5-5"],
+    chevron: ["m9 18 6-6-6-6"],
+    clock: ["M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0", "M12 6v6l4 2"],
+    copy: ["M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z", "M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"],
+    sparkles: ["M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.13a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.13 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.13a.5.5 0 0 1-.96 0z", "M20 3v4", "M22 5h-4"],
+    loader: ["M21 12a9 9 0 1 1-6.22-8.56"],
+    mail: ["M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"],
+    receipt: ["M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z", "M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8", "M12 17.5v-11"],
+    image: ["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M9 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4", "m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"],
+    undo: ["M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5"],
+    file: ["M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z", "M14 2v4a2 2 0 0 0 2 2h4"],
+    home: ["M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8", "M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"],
+    wallet: ["M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1", "M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"],
+    share: ["M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8", "m16 6-4-4-4 4", "M12 2v13"],
+    download: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "m7 10 5 5 5-5", "M12 15V3"],
+    pen: ["M12 20h9", "M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"],
+    left: ["m15 18-6-6 6-6"],
+    help: ["M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0", "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3", "M12 17h.01"],
+    food: ["M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2", "M7 2v20", "M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"],
+    car: ["M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2", "M9 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0", "M9 17h6", "M19 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0"],
+    bed: ["M2 4v16", "M2 8h18a2 2 0 0 1 2 2v10", "M2 17h20", "M6 8v9"],
+    dots: ["M12 12h.01", "M19 12h.01", "M5 12h.01"],
+    pause: ["M14 4h4v16h-4z", "M6 4h4v16H6z"],
+    search: ["m21 21-4.34-4.34", "M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0"],
+    chart: ["M3 3v16a2 2 0 0 0 2 2h16", "M18 17V9", "M13 17V5", "M8 17v-3"],
+    list: ["M8 6h13", "M8 12h13", "M8 18h13", "M3 6h.01", "M3 12h.01", "M3 18h.01"],
+    flag: ["M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"],
+  };
+
+  const Icon = ({ n, size = 16, className, sw = 2 }) => html`<svg width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth=${sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className=${cn("shrink-0", className)}>${ICONS[n].map((d, i) => html`<path key=${i} d=${d} />`)}</svg>`;
+
+  // Surface   page → Card (16px radius, hairline border, no shadow). A card = header row + blocks split by hairlines.
+  // Action    primary = filled ink-blue, at most one per card · secondary = tinted · ghost = text · danger = tinted red.
+  //           40px tall (36px small), 44px in sheet footers; never under 32px.
+  // Choice    segments, chips, date tabs: the chosen one is always filled ink-blue with white bold text.
+  // List      ListRow — leading mark, title + one meta line, trailing figure, chevron when it opens something.
+  // Label     Eyebrow — small bold muted text above a group.  Status — Badge pill with an icon, never color alone.
+  const BTN_BASE = "hit inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 select-none";
+
+  const BTN_V = {
+    default: "bg-primary text-primary-foreground hover:bg-primary/90",
+    secondary: "bg-secondary text-secondary-foreground hover:bg-accent",
+    outline: "bg-secondary text-secondary-foreground hover:bg-accent",
+    ghost: "text-foreground hover:bg-accent",
+    destructive: "bg-destructive text-primary-foreground hover:bg-destructive/90",
+    "destructive-outline": "bg-destructive/10 text-destructive hover:bg-destructive/15",
+    warning: "bg-warning/10 text-warning hover:bg-warning/15",
+    link: "text-brand underline underline-offset-4",
+  };
+
+  const BTN_S = { default: "h-10 px-4", sm: "h-9 px-3", xs: "h-8 px-2.5 text-xs", lg: "h-11 px-5", icon: "h-10 w-10", "icon-sm": "h-9 w-9", none: "min-h-9" };
+
+  const Button = forwardRef(({ variant = "default", size = "default", className, children, ...p }, ref) =>
+    html`<button ref=${ref} type="button" ...${p} className=${cn(BTN_BASE, BTN_V[variant], BTN_S[size], className)}>${children}</button>`);
+
+  const Card = ({ className, children, ...p }) => html`<section ...${p} className=${cn("overflow-hidden rounded-2xl bg-card text-card-foreground", className)}>${children}</section>`;
+
+  const CardHeader = ({ title, desc, action, id }) => html`
+    <div className="flex items-start justify-between gap-3 px-4 pb-3 pt-4">
+      <div className="min-w-0">
+        <h2 id=${id} className="text-base font-bold leading-snug tracking-tight">${title}</h2>
+        ${desc && html`<p className="mt-0.5 text-sm text-muted-foreground">${desc}</p>`}
+      </div>
+      ${action && html`<div className="-my-1 shrink-0">${action}</div>`}
+    </div>`;
+
+  const CardContent = ({ className, children }) => html`<div className=${cn("px-4 pb-4", className)}>${children}</div>`;
+
+  // Sheet anatomy (every modal): title + one-line description, then SheetSections (bold heading, content), then the button dock.
+  const SheetSection = ({ title, hint, id, children, className }) => html`<section aria-labelledby=${id} className=${cn("grid gap-3", className)}>
+    <h3 id=${id} className="text-base font-bold">${title}${hint && html` <span className="text-sm font-normal text-muted-foreground">${hint}</span>`}</h3>${children}</section>`;
+
+  const Eyebrow = ({ children, id, className }) => html`<p id=${id} className=${cn("text-xs font-semibold tracking-wide text-muted-foreground", className)}>${children}</p>`;
+
+  const BADGE_V = {
+    secondary: "bg-secondary text-secondary-foreground",
+    outline: "bg-secondary text-secondary-foreground",
+    success: "bg-success/10 text-success",
+    warning: "bg-warning/10 text-warning",
+    destructive: "bg-destructive/10 text-destructive",
+    brand: "bg-brand/10 text-brand",
+  };
+
+  const BADGE_ICON = { success: "check", warning: "alert", destructive: "alert", brand: "clock" };
+
+  const Badge = ({ variant = "secondary", dot, icon, className, children }) => html`
+    <span className=${cn("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap", BADGE_V[variant], className)}>
+      ${dot ? html`<span className="h-2 w-2 rounded-full" style=${{ background: dot }} />` : (icon !== false && (icon || BADGE_ICON[variant])) && html`<${Icon} n=${icon || BADGE_ICON[variant]} size=${13} sw=${2.4} />`}${children}
+    </span>`;
+
+  const FIELD = "flex w-full min-w-0 rounded-lg border border-input bg-background px-3.5 text-base transition-colors placeholder:text-muted-foreground disabled:opacity-50 aria-[invalid=true]:border-2 aria-[invalid=true]:border-destructive";
+
+  const Input = forwardRef(({ className, ...p }, ref) => html`<input ref=${ref} ...${p} className=${cn(FIELD, "h-11 py-1", className)} />`);
+
+  const Textarea = forwardRef(({ className, ...p }, ref) => html`<textarea ref=${ref} ...${p} className=${cn(FIELD, "min-h-[76px] py-2.5 leading-relaxed resize-none", className)} />`);
+
+  const Field = ({ label, htmlFor, className, children, req }) => html`<div className=${cn("grid min-w-0 gap-1.5", className)}><label htmlFor=${htmlFor} className="text-sm font-semibold">${label}${req && html` <span className="font-medium text-destructive">(필수)</span>`}</label>${children}</div>`;
+
+  const Progress = ({ value, tone = "bg-primary", striped, children, className, label = "진행률" }) => html`
+    <div className=${cn("relative h-2.5 w-full overflow-hidden rounded-full bg-secondary", className)} role="progressbar" aria-label=${label} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${Math.round(value)}>
+      <div className=${cn("h-full rounded-full transition-[width] duration-300", tone, striped && "stripes")} style=${{ width: value + "%" }} />
+      ${children}
+    </div>`;
+
+  const CHOSEN = "bg-primary font-bold text-primary-foreground";
+
+  const Segmented = ({ value, options, onChange, size = "default", label, id, className }) => html`
+    <div id=${id} role="group" aria-label=${label} className=${cn("inline-flex items-center gap-1 rounded-xl bg-secondary p-1", className)}>
+      ${options.map((o) => html`<button key=${o} type="button" aria-pressed=${value === o} data-v=${o} onClick=${() => onChange(o)}
+        className=${cn("hit inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-lg px-3 text-sm transition-colors",
+          size === "sm" ? "h-8" : "h-9", value === o ? CHOSEN : "font-medium text-secondary-foreground hover:bg-background")}>${o}</button>`)}
+    </div>`;
+
+  const Chips = ({ id, label, value, options, onChange, color, multi }) => html`
+    <div id=${id} role="group" aria-label=${label} className="flex flex-wrap gap-2">
+      ${options.map((k) => { const on = multi ? value.includes(k) : value === k; return html`<button key=${k} type="button" aria-pressed=${on} data-v=${k} onClick=${() => onChange(multi ? k : on ? "" : k)}
+        className=${cn("hit inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm transition-colors", on ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent")}>
+        ${on ? html`<${Icon} n="check" size=${15} sw=${2.6} />` : color && html`<span className="h-2.5 w-2.5 rounded-full" style=${{ background: color(k) }} />`}${k}</button>`; })}
+    </div>`;
+
+  // Category / kind mark: a tinted square with an icon, so a row's type reads by shape as well as color.
+  // Monochrome like the rest of Base: the icon tells the category, color is kept for status.
+  const CAT_MARK = { 식비: ["food", "bg-background text-foreground"], 교통: ["car", "bg-background text-foreground"], 숙박: ["bed", "bg-background text-foreground"], 기타: ["dots", "bg-background text-foreground"] };
+
+  const Mark = ({ icon, tone, small }) => html`<span aria-hidden="true" className=${cn("grid shrink-0 place-items-center", small ? "h-9 w-9" : "h-10 w-10", String(tone || "").split(" ").filter((c) => !c.startsWith("bg-")).join(" ") || "text-foreground")}><${Icon} n=${icon} size=${small ? 17 : 19} sw=${icon === "dots" ? 3.2 : 2} className=${icon === "loader" ? "spin" : ""} /></span>`;
+
+  const CatMark = ({ cat, small }) => html`<${Mark} icon=${(CAT_MARK[cat] || CAT_MARK.기타)[0]} tone=${(CAT_MARK[cat] || CAT_MARK.기타)[1]} small=${small} />`;
+
+  // One list row for everything that opens a record: receipts, issues, trips, exports.
+  const RowBody = ({ lead, title, meta, value, valueSub, chevron, wrap, extra }) => html`
+    ${lead}
+    <span className="min-w-0 flex-1">
+      <span className=${cn("block font-semibold", wrap ? "[overflow-wrap:anywhere]" : "truncate")}>${title}</span>
+      ${meta && html`<span className=${cn("block text-xs text-muted-foreground", wrap ? "[overflow-wrap:anywhere]" : "truncate")}>${meta}</span>`}
+      ${extra}
+    </span>
+    ${value != null && html`<span className="shrink-0 text-right"><span className="block text-sm font-semibold tabular-nums">${value}</span>${valueSub && html`<span className="block text-xs text-muted-foreground">${valueSub}</span>`}</span>`}
+    ${chevron && html`<${Icon} n="chevron" size=${16} className="text-muted-foreground" />`}`;
+
+  const ROW = "flex min-h-[3.5rem] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-accent/70 active:bg-accent disabled:opacity-50";
+
+  const ListRow = ({ className, onClick, id, disabled, label, ...b }) => html`
+    <button type="button" id=${id} disabled=${disabled} aria-label=${label} onClick=${onClick} className=${cn(ROW, className)}><${RowBody} ...${b} /></button>`;
+
+  const List = ({ id, children, className }) => html`<ul id=${id} className=${cn("divide-y border-t", className)}>${children}</ul>`;
+
+  const Group = ({ children }) => html`<div className="overflow-hidden rounded-2xl bg-card">${children}</div>`;
+
+  const Empty = ({ children }) => html`<p className="mx-4 mb-4 rounded-xl bg-background px-4 py-6 text-center text-sm text-muted-foreground">${children}</p>`;
+
+  // Open/closed state per card, remembered on this device.
+  function useOpen(id, def) {
+    const [open, setOpen] = useState(() => { try { const v = localStorage.getItem("open:" + id); return v == null ? def : v === "1"; } catch { return def; } });
+    const set = (v) => { setOpen(v); try { localStorage.setItem("open:" + id, v ? "1" : "0"); } catch {} };
+    return [open, set];
+  }
+
+  // A Card whose header toggles the detail part; `summary` stays visible either way.
+  const Fold = ({ id, title, desc, action, open, onToggle, summary, children }) => html`
+    <${Card} aria-labelledby=${id + "T"} id=${id}>
+      <div className="flex items-start gap-2 px-4 pb-3 pt-4">
+        <h2 className="min-w-0 flex-1 text-base font-bold leading-snug tracking-tight">
+          <button type="button" aria-expanded=${open} aria-controls=${id + "B"} onClick=${() => onToggle(!open)}
+            className="group -m-1.5 flex min-h-11 w-[calc(100%+0.75rem)] items-start gap-2 rounded-lg p-1.5 text-left">
+            <span className="min-w-0 flex-1">
+              <span id=${id + "T"} className="block">${title}</span>
+              ${desc && html`<span className="mt-0.5 block text-sm font-normal text-muted-foreground">${desc}</span>`}
+            </span>
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-secondary text-secondary-foreground transition-colors group-hover:bg-accent">
+              <${Icon} n="chevron" size=${16} sw=${2.4} className=${cn("transition-transform duration-200", open ? "-rotate-90" : "rotate-90")} />
+            </span>
+          </button>
+        </h2>
+        ${action && html`<div className="-my-0.5 shrink-0">${action}</div>`}
+      </div>
+      ${summary}
+      ${open && html`<div id=${id + "B"}>${children}</div>`}
+    <//>`;
+
+  const Separator = ({ className }) => html`<div role="separator" className=${cn("h-px w-full bg-border", className)} />`;
+
+  // Sheets can stack (a time picker over the receipt form): only the top one listens for keys and the rest go inert.
+  const SHEETS = [];
+
+  function Sheet({ onClose, title, desc, children, footer, id }) {
+    const closeRef = useRef(onClose); closeRef.current = onClose;
+    const boxRef = useRef(null), drag = useRef(null);
+    // Read during the first render, before an autoFocus field inside the dialog takes focus.
+    const opener = useRef(document.activeElement);
+    const [z] = useState(() => 50 + SHEETS.length * 2);
+    useEffect(() => {
+      const prev = opener.current;
+      const box = boxRef.current;
+      const under = SHEETS[SHEETS.length - 1];
+      SHEETS.push(box);
+      // Focus stays inside the open dialog: Tab from the last control wraps to the first, Shift+Tab the other way.
+      const key = (e) => {
+        if (SHEETS[SHEETS.length - 1] !== box) return;
+        if (e.key === "Escape") { e.stopPropagation(); closeRef.current(); return; }
+        if (e.key !== "Tab") return;
+        const f = [...box.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter((el) => el.getClientRects().length);
+        if (!f.length) return;
+        const first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && (document.activeElement === first || !box.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      };
+      // Fields with autoFocus take focus themselves; otherwise the dialog does, so a screen reader starts at its title.
+      setTimeout(() => { if (!box.contains(document.activeElement)) box.focus({ preventScroll: true }); }, 0);
+      // On phones the keyboard covers the lower half: bring the focused field back into view once it opens.
+      const focus = (e) => { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) setTimeout(() => e.target.scrollIntoView?.({ block: "center", behavior: "smooth" }), 300); };
+      document.addEventListener("keydown", key);
+      box.addEventListener("focusin", focus);
+      document.documentElement.style.overflow = "hidden";
+      // Everything under this dialog is inert: no focus, no screen-reader browsing, no taps.
+      const behind = under ? [under] : [...["shell", "bottomBar"].map((x) => document.getElementById(x)), document.querySelector("a.skip")].filter(Boolean);
+      behind.forEach((el) => (el.inert = true));
+      // Base: never stack overlays. A sheet opened from a sheet takes its place; the one below comes back on close.
+      const underScrim = under?.parentElement;
+      if (underScrim) underScrim.style.visibility = "hidden";
+      return () => {
+        document.removeEventListener("keydown", key);
+        SHEETS.splice(SHEETS.indexOf(box), 1);
+        behind.forEach((el) => (el.inert = false));
+        if (underScrim) underScrim.style.visibility = "";
+        if (!SHEETS.length) document.documentElement.style.overflow = "";
+        // Back to the control that opened the dialog (or the page body if that control is gone).
+        if (prev && document.contains(prev)) prev.focus({ preventScroll: true }); else document.getElementById("main")?.focus({ preventScroll: true });
+      };
+    }, []);
+    // Pull the grab handle (or title row) down to dismiss, like a native sheet. The ✕ button does the same for everyone else.
+    const tStart = (e) => { if (boxRef.current.scrollTop > 0) return; drag.current = { y: e.touches[0].clientY, dy: 0 }; };
+    const tMove = (e) => { const d = drag.current; if (!d) return; d.dy = Math.max(0, e.touches[0].clientY - d.y); boxRef.current.style.transform = `translateY(${d.dy}px)`; };
+    const tEnd = () => { const d = drag.current; drag.current = null; if (!d) return; if (d.dy > 90) closeRef.current(); else boxRef.current.style.transform = ""; };
+    return html`
+      <div className="scrim fixed inset-0 flex items-end justify-center bg-black/55 sm:items-center sm:p-4" style=${{ zIndex: z }} onMouseDown=${(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        <div ref=${boxRef} role="dialog" aria-modal="true" aria-labelledby=${id + "-t"} aria-describedby=${desc ? id + "-d" : undefined} id=${id} tabIndex="-1"
+          className="sheet relative flex max-h-[92dvh] w-full max-w-lg flex-col gap-6 overflow-y-auto overscroll-contain rounded-t-[1.25rem] bg-background px-5 pb-0 pt-5 shadow-2xl transition-transform duration-75 sm:rounded-[1.25rem]">
+          <div className="-mx-5 -mt-5 -mb-3 flex cursor-grab touch-none justify-center pb-1 pt-2.5 sm:hidden" onTouchStart=${tStart} onTouchMove=${tMove} onTouchEnd=${tEnd}>
+            <span className="h-1.5 w-10 rounded-full bg-border" />
+          </div>
+          <div className="flex items-start justify-between gap-3" onTouchStart=${tStart} onTouchMove=${tMove} onTouchEnd=${tEnd}>
+            <div className="min-w-0">
+              <h2 id=${id + "-t"} className="text-lg font-bold tracking-tight">${title}</h2>
+              ${desc && html`<p id=${id + "-d"} className="mt-0.5 text-sm text-muted-foreground">${desc}</p>`}
+            </div>
+            <${Button} variant="secondary" size="icon" className="-mr-1 shrink-0 rounded-full" aria-label="닫기" onClick=${onClose}><${Icon} n="x" size=${18} sw=${2.4} /><//>
+          </div>
+          ${children}
+          ${footer ? html`<div className="sheet-foot sticky bottom-0 z-10 -mx-5 mt-auto flex items-center gap-2 border-t bg-background px-5 pt-3">${footer}</div>` : html`<div className="sheet-foot" />`}
+        </div>
+      </div>`;
+  }
+
+  // Sheet footer: optional danger action on the left, then 취소 · primary on the right. Same order in every sheet.
+  // Base button dock on phones: buttons stacked, never side by side — destructive on top, primary, then 취소 closest to the thumb.
+  const SheetFoot = ({ danger, onCancel, primary }) => html`<div className="grid w-full gap-2 sm:flex sm:flex-row-reverse sm:justify-start [&>*]:w-full sm:[&>*]:w-auto">
+    ${primary}<${Button} variant="ghost" size="lg" onClick=${onCancel} className="sm:mr-auto">취소<//>${danger && html`<span className="order-first sm:order-last [&>button]:w-full">${danger}</span>`}</div>`;
+
+  const Msg = ({ m, id }) => (m && m[0] ? html`<p id=${id} role=${m[1] === "err" ? "alert" : "status"} className=${cn("flex items-start gap-1.5 text-sm", m[1] === "err" ? "font-semibold text-destructive" : m[1] === "ok" ? "font-medium text-success" : "text-muted-foreground")}>
+    ${m[1] === "err" && html`<${Icon} n="alert" size=${16} className="mt-0.5" />`}${m[1] === "ok" && html`<${Icon} n="check" size=${16} className="mt-0.5" />`}<span>${m[0]}</span></p>` : null);
+
+  const MicButton = ({ on, onClick, id }) => html`
+    <${Button} id=${id} variant=${on ? "destructive" : "secondary"} size="icon-sm" className=${cn("absolute right-1 top-1 rounded-full", on && "mic-on")} aria-label=${on ? "말로 입력 멈추기" : "말로 입력"} aria-pressed=${!!on} onClick=${onClick}>
+      <${Icon} n="mic" size=${17} />
+    <//>`;
+
+  // A file picker that looks like a Button: the real input covers it so the tap opens the picker on phones.
+  const FileButton = ({ id, accept, multiple, capture, onFiles, variant = "secondary", size = "sm", className, children, label }) => html`
+    <label className=${cn(BTN_BASE, BTN_V[variant], BTN_S[size], "relative cursor-pointer overflow-hidden focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-[hsl(var(--ring))]", className)}>
+      ${children}
+      <input id=${id} type="file" accept=${accept} multiple=${multiple} capture=${capture} aria-label=${label}
+        className="absolute inset-0 cursor-pointer text-[0px] opacity-0"
+        onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) onFiles(fs); }} />
+    </label>`;
+
+  // Our own picker, because the browser's time picker does not open inside claude.ai.
+  // Type the hour and minute, step them with ▲▼ (hold to repeat), nudge ±5/±15/±30 min, or tap a preset or 지금.
+  function useRepeat(fn) {
+    const fnRef = useRef(fn); fnRef.current = fn;
+    const t = useRef(null);
+    const stop = () => { clearTimeout(t.current); clearInterval(t.current); t.current = null; };
+    useEffect(() => stop, []);
+    return {
+      onPointerDown: (e) => { if (e.button) return; fnRef.current(); stop(); t.current = setTimeout(() => { t.current = setInterval(() => fnRef.current(), 70); }, 380); },
+      onPointerUp: stop, onPointerLeave: stop, onPointerCancel: stop,
+      onClick: (e) => { if (e.detail === 0) fnRef.current(); }, // keyboard Enter / Space
+      onContextMenu: (e) => e.preventDefault(),
+    };
+  }
+
+  const StepBtn = ({ dir, label, onStep }) => html`
+    <button type="button" aria-label=${label} ...${useRepeat(onStep)}
+      className="grid h-11 w-full touch-none place-items-center rounded-lg bg-secondary text-secondary-foreground transition-colors hover:bg-accent active:bg-accent">
+      <${Icon} n="chevron" size=${20} sw=${2.6} className=${dir > 0 ? "-rotate-90" : "rotate-90"} /></button>`;
+
+  function TimeUnit({ id, label, value, max, onType, onStep }) {
+    const [draft, setDraft] = useState(null);
+    return html`
+      <div className="grid w-[5.5rem] gap-1.5">
+        <${StepBtn} dir=${1} label=${label + " 올리기"} onStep=${() => { setDraft(null); onStep(1); }} />
+        <label htmlFor=${id} className="sr-only">${label}</label>
+        <input id=${id} inputMode="numeric" autoComplete="off" maxLength="2" value=${draft ?? value}
+          onFocus=${(e) => e.target.select()}
+          onChange=${(e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 2); setDraft(v); if (v.length === 2 || (v.length === 1 && Number(v) * 10 > max)) { onType(Math.min(max, Number(v))); } }}
+          onBlur=${() => { if (draft != null && draft !== "") onType(Math.min(max, Number(draft))); setDraft(null); }}
+          onKeyDown=${(e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); setDraft(null); onStep(e.key === "ArrowUp" ? 1 : -1); } }}
+          className="h-[4.5rem] w-full rounded-xl border-2 border-input bg-background text-center text-[2.5rem] font-semibold tabular-nums leading-none focus-visible:border-primary" />
+        <${StepBtn} dir=${-1} label=${label + " 내리기"} onStep=${() => { setDraft(null); onStep(-1); }} />
+      </div>`;
+  }
+
+  function TimeSheet({ title, desc, value, presets = [], allowClear, onSave, onClose }) {
+    const [t, setT] = useState(() => toMin(value) ?? toMin(nowHM()));
+    const wrap = (x) => ((x % 1440) + 1440) % 1440;
+    const hh = pad2(Math.floor(t / 60)), mm = pad2(t % 60), cur = hh + ":" + mm;
+    const nudge = (d) => setT((x) => wrap(x + d));
+    const chip = (label, onClick, on, aria) => html`<button key=${aria || label} type="button" aria-label=${aria} aria-pressed=${on == null ? undefined : on} onClick=${onClick}
+      className=${cn("hit inline-flex h-9 items-center justify-center rounded-full px-3.5 text-sm tabular-nums transition-colors", on ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent")}>${label}</button>`;
+    const n = nowHM();
+    return ReactDOM.createPortal(html`
+      <${Sheet} id="timeSheet" onClose=${onClose} title=${title} desc=${desc}
+        footer=${html`<${SheetFoot} onCancel=${onClose}
+          danger=${allowClear && value && html`<${Button} id="tClear" variant="destructive-outline" size="lg" onClick=${() => { onSave(null); onClose(); }}>지우기<//>`}
+          primary=${html`<${Button} id="tOk" size="lg" onClick=${() => { onSave(cur); onClose(); }}>저장<//>`} />`}>
+        <div className="flex items-center justify-center gap-3" role="group" aria-label=${title + " " + cur}>
+          <${TimeUnit} id="tHour" label="시" value=${hh} max=${23} onType=${(v) => setT((x) => v * 60 + (x % 60))} onStep=${(d) => nudge(d * 60)} />
+          <span aria-hidden="true" className="pb-1 text-[2.5rem] font-semibold leading-none text-muted-foreground">:</span>
+          <${TimeUnit} id="tMin" label="분" value=${mm} max=${59} onType=${(v) => setT((x) => Math.floor(x / 60) * 60 + v)} onStep=${(d) => nudge(d)} />
+        </div>
+        <p className="-mt-2 text-center text-xs text-muted-foreground">숫자를 눌러 직접 입력하거나 ▲▼를 누르세요. 누르고 있으면 빨리 바뀝니다.</p>
+        <div className="grid gap-2">
+          <h3 className="text-base font-bold">조금씩 옮기기</h3>
+          <div className="grid grid-cols-6 gap-1.5">
+            ${[-30, -15, -5, 5, 15, 30].map((d) => html`<button key=${d} type="button" aria-label=${`${Math.abs(d)}분 ${d < 0 ? "앞으로" : "뒤로"}`} onClick=${() => nudge(d)}
+              className="hit h-10 rounded-lg bg-secondary text-sm font-semibold tabular-nums text-secondary-foreground hover:bg-accent">${d > 0 ? "+" : "−"}${Math.abs(d)}</button>`)}
+          </div>
+        </div>
+        <div className="grid gap-2 pb-1">
+          <h3 className="text-base font-bold">빠른 선택</h3>
+          <div className="flex flex-wrap gap-2">
+            ${chip(html`<span className="mr-1.5 font-sans">지금</span>${n}`, () => setT(toMin(n)), cur === n, "지금 시각 " + n)}
+            ${presets.map((p) => chip(p, () => setT(toMin(p)), cur === p))}
+          </div>
+        </div>
+      <//>`, document.body);
+  }
+
+  // A form field that shows the chosen time and opens the picker.
+  function TimeField({ id, label, value, onChange, presets, invalid, describedBy }) {
+    const [open, setOpen] = useState(false);
+    return html`
+      <button id=${id} type="button" aria-haspopup="dialog" aria-label=${`${label} ${value || "선택 안 함"}. 눌러서 바꾸기`} onClick=${() => setOpen(true)}
+        aria-invalid=${invalid ? "true" : undefined} aria-describedby=${invalid ? describedBy : undefined}
+        className=${cn(FIELD, "h-11 items-center justify-between text-left tabular-nums hover:bg-accent/60")}>
+        <span className=${value ? "" : "font-sans text-muted-foreground"}>${value || "시각 선택"}</span><${Icon} n="clock" size=${18} className="text-muted-foreground" />
+      </button>
+      ${open && html`<${TimeSheet} title=${label} value=${value} presets=${presets} allowClear onSave=${(v) => onChange(v || "")} onClose=${() => setOpen(false)} />`}`;
+  }
+
+  const TimeTile = ({ id, label, time, auto, sub, onOpen }) => html`
+    <button id=${id} type="button" aria-haspopup="dialog" aria-label=${`${label} 시간 ${time || "없음"}, ${sub}. 눌러서 바꾸기`} onClick=${onOpen}
+      className="flex min-w-0 flex-col items-start rounded-xl border border-input bg-background px-3.5 py-3 text-left transition-colors hover:bg-accent/60 active:bg-accent">
+      <span className="flex w-full items-center justify-between text-xs font-semibold text-muted-foreground">${label}<${Icon} n="pen" size=${14} /></span>
+      <span className=${cn("mt-0.5 text-[1.75rem] font-semibold leading-tight tabular-nums", !time && "text-muted-foreground")}>${time || "--:--"}</span>
+      <span className=${cn("mt-0.5 max-w-full truncate text-xs", auto ? "font-semibold text-brand" : "text-muted-foreground")}>${sub}</span>
+    </button>`;
+
+  // A textarea that saves itself shortly after typing stops, and on blur / unmount.
+  function AutoText({ id, label, hint, initial, onSave, mic, micOn, placeholder, rows = 3 }) {
+    const [val, setVal] = useState(initial);
+    const [state, setState] = useState("");
+    const valRef = useRef(val);
+    const dirty = useRef(false), timer = useRef(null), ref = useRef(null);
+    const saveRef = useRef(onSave); saveRef.current = onSave;
+    const flush = () => {
+      clearTimeout(timer.current);
+      if (!dirty.current) return;
+      dirty.current = false;
+      Promise.resolve(saveRef.current(valRef.current.replace(/\n{3,}/g, "\n\n").trim())).then((ok) => setState(ok === false ? "" : "저장됨"));
+    };
+    useEffect(() => { if (!dirty.current && document.activeElement !== ref.current) { setVal(initial); valRef.current = initial; } }, [initial]);
+    useEffect(() => () => flush(), []);
+    const change = (v) => { setVal(v); valRef.current = v; dirty.current = true; setState("입력 중…"); clearTimeout(timer.current); timer.current = setTimeout(flush, 900); };
+    return html`
+      <div className="grid gap-1.5">
+        <div className="flex items-baseline justify-between gap-2">
+          <label htmlFor=${id} className="text-sm font-medium">${label} ${hint && html`<span className="font-normal text-muted-foreground">${hint}</span>`}</label>
+          <span id=${id + "Saved"} className="text-xs text-muted-foreground">${state}</span>
+        </div>
+        <div className="relative">
+          <${Textarea} id=${id} ref=${ref} rows=${rows} maxLength="1200" value=${val} placeholder=${placeholder} className=${mic ? "pr-14" : ""}
+            onChange=${(e) => change(e.target.value)} onBlur=${flush} />
+          ${mic && html`<${MicButton} id=${id + "Mic"} on=${micOn} onClick=${() => mic(valRef.current, (text, final) => {
+            setVal(text); valRef.current = text; if (final) { dirty.current = true; flush(); } })} />`}
+        </div>
+      </div>`;
+  }
+
+  const Stat = ({ label, value, tone, id, sub }) => html`<div className="min-w-0"><${Eyebrow}>${label}<//><p id=${id} className=${cn("mt-0.5 text-xl font-bold tabular-nums tracking-tight", HANGUL.test(value) && "font-sans", tone)}>${value}</p>${sub && html`<p className="text-xs text-muted-foreground">${sub}</p>`}</div>`;
+
+  let secN = 0;
+
+  const Section = ({ title, children }) => { const id = useMemo(() => "sec" + ++secN, []); return html`<div role="group" aria-labelledby=${id} className="col-span-2 grid min-w-0 grid-cols-2 gap-3"><h3 id=${id} className="col-span-2 text-base font-bold">${title}</h3>${children}</div>`; };
+
+  // Small bottom toast; an action (e.g. 되돌리기) keeps it up a little longer.
+  // KWCAG 응답시간 조절: the toast waits while a finger, pointer or keyboard focus is on it, and an undo toast stays 10 s.
+  // Screen readers hear the text through the page's permanent live region, not this box.
+  function Toast({ t, onDone }) {
+    const timer = useRef(null);
+    const run = () => { clearTimeout(timer.current); timer.current = setTimeout(onDone, t.action ? 10000 : 4000); };
+    const hold = () => clearTimeout(timer.current);
+    useEffect(() => { run(); return hold; }, [t.key]);
+    return html`
+      <div role="region" aria-label="알림" className="pointer-events-none fixed inset-x-0 z-[45] flex justify-center px-4" style=${{ bottom: "calc(8.75rem + env(safe-area-inset-bottom, 0px))" }}>
+        <div id="toast" onMouseEnter=${hold} onMouseLeave=${run} onTouchStart=${hold} onFocus=${hold} onBlur=${run}
+          className="toast pointer-events-auto flex max-w-md items-center gap-3 rounded-xl bg-foreground py-1.5 pl-4 pr-1.5 text-sm text-background shadow-lg">
+          <span className="min-w-0 flex-1 py-1.5 [overflow-wrap:anywhere]">${t.text}</span>
+          ${t.action ? html`<button id="toastUndo" type="button" className="min-h-11 rounded-md px-3 font-semibold underline underline-offset-4 hover:bg-background/10" onClick=${() => { t.action(); onDone(); }}>되돌리기</button>` : html`<button type="button" aria-label="알림 닫기" className="grid h-11 w-11 place-items-center rounded-md hover:bg-background/10" onClick=${onDone}><${Icon} n="x" size=${16} /></button>`}
+        </div>
+      </div>`;
+  }
+
+  // Attendance lives in a dock above the tab bar on every tab (the pattern HR apps use for live clock-in):
+  // the left side is the number that matters (time worked) with a small label, the right side the one action,
+  // with the clock time it will record. The 오늘 tab then shows the day as a bar on an hour axis and the week total.
+  function useSecondTick(on) {
+    const [, tick] = useState(0);
+    useEffect(() => {
+      if (!on) return;
+      const id = setInterval(() => { if (document.visibilityState === "visible") tick((x) => x + 1); }, 1000);
+      return () => clearInterval(id);
+    }, [on]);
+  }
+
+  // Marks the matched words inside a result line.
+  const Hi = ({ text, terms }) => {
+    if (!terms?.length || !text) return text;
+    const re = new RegExp("(" + terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "ig");
+    return String(text).split(re).map((part, i) => (i % 2 ? html`<mark key=${i} className="rounded-sm bg-warning/25 px-0.5 text-foreground">${part}</mark>` : part));
+  };

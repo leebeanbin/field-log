@@ -1,0 +1,110 @@
+  const TYPES = ["근무", "이동", "휴무"];
+
+  // Work hours: stored values win; otherwise first morning ride → start, last afternoon ride → end.
+  // A day's attendance. Times come from what was typed, else (근무 days, auto on) from the day's transport receipts.
+  // Breaks: recorded ones are subtracted; with none recorded, the trip's default break is subtracted from a finished day.
+  // state: 휴무 · before (no start) · working · break (an open break) · done (has an end)
+  function workOf(list, d, trip) {
+    d = d || {};
+    const type = d.type || "근무";
+    // Only commute rides set the clock: a ride marked 출퇴근, or one with no purpose outside any break. While the day is
+    // still today, only a ride marked 출퇴근 ends it, so a dinner ride never clocks you out mid-shift.
+    const rides = (list || []).filter((r) => r.category === "교통" && r.time && ["", "출퇴근"].includes(ridePurpose(r, d.breaks)));
+    const live = rides[0]?.date === todayStr();
+    const sugStart = rides.find((r) => toMin(r.time) < 12 * 60)?.time || "";
+    const sugEnd = [...rides].reverse().find((r) => toMin(r.time) >= 15 * 60 && (!live || purposeOf(r) === "출퇴근"))?.time || "";
+    const useAuto = type === "근무" && CFG.autoClock;
+    const hs = hasStr(d.start), he = hasStr(d.end);
+    const start = hs ? d.start : useAuto ? sugStart : "";
+    const end = he ? d.end : useAuto ? sugEnd : "";
+    const canReset = useAuto && ((hs && d.start !== sugStart) || (he && d.end !== sugEnd));
+    const s = toMin(start);
+    let e = toMin(end);
+    const overnight = s != null && e != null && e < s;
+    if (overnight) e += 24 * 60;
+    // Break minutes, with times after midnight (before the start) moved to the next day.
+    const after = (m) => (s != null && m < s ? m + 1440 : m);
+    const breaks = (d.breaks || []).slice().sort((a, b) => after(toMin(a.s)) - after(toMin(b.s)));
+    const onBreak = breaks.find((b) => !b.e) || null;
+    const breakRec = breaks.filter((b) => b.e).reduce((a, b) => a + Math.max(0, after(toMin(b.e)) - after(toMin(b.s))), 0);
+    const std = Math.round((Number(trip.stdHours) || 8) * 60);
+    let worked = null, over = null, breakUsed = null, breakDefault = false;
+    if (type !== "휴무" && s != null && e != null && e >= s) {
+      breakDefault = !breaks.length;
+      breakUsed = breakDefault ? Math.min(Number(trip.breakMin) || 0, e - s) : breakRec;
+      worked = Math.max(0, e - s - breakUsed);
+      over = type === "근무" ? Math.max(0, worked - std) : 0;
+    }
+    const state = type === "휴무" ? "휴무" : s == null ? "before" : e != null ? "done" : onBreak ? "break" : "working";
+    return { type, start, end, startAuto: !hs && !!start, endAuto: !he && !!end, canReset, overnight, worked, over, std,
+      breaks, onBreak, breakRec, breakUsed, breakDefault, state, log: d.log || "", plan: d.plan || "" };
+  }
+
+  // Toast text for an attendance change.
+  function clockMsg(p, w) {
+    if (p.end) return `퇴근 ${p.end} 기록했습니다`;
+    if (p.start) return `출근 ${p.start} 기록했습니다`;
+    if (p.end === null || p.start === null) return "기록을 지웠습니다";
+    if (p.breaks) {
+      const open = p.breaks.find((b) => !b.e);
+      if (open && !w.onBreak) return `휴게 시작 ${open.s}`;
+      if (!open && w.onBreak) return `휴게 끝 ${nowHM()} · 근무로 돌아갑니다`;
+      return "휴게 기록을 저장했습니다";
+    }
+    return "저장했습니다";
+  }
+
+  // Work that runs past midnight belongs to the day it started. A shift clocked in yesterday and not out is still the
+  // live shift for up to 18 hours; after that it is a missed clock-out (퇴근 누락) to fill in.
+  const SHIFT_MAX = 18 * 60;
+
+  function openShift(d, w, nowMs = Date.now()) {
+    if (!(w.state === "working" || w.state === "break") || !w.start) return false;
+    const mins = (nowMs - at(d, w.start)) / 60000;
+    return d === todayStr() || (d === addDays(todayStr(), -1) && mins >= 0 && mins < SHIFT_MAX);
+  }
+
+  // 근로기준법 54조: 4시간 근무에 30분, 8시간 근무에 1시간 이상 휴게. span = 출근~퇴근(휴게 포함) minutes.
+  // The smallest break b in {0, 30, 60} with (span − b) needing no more than b.
+  const legalBreak = (span) => (span < 240 ? 0 : span < 510 ? 30 : 60);
+
+  // Minutes worked between 22:00 and 06:00 (야간), breaks taken out. e may pass midnight (+1440).
+  function nightMin(s, e, breaks = []) {
+    if (s == null || e == null || !(e > s)) return 0;
+    const night = [[-120, 360], [1320, 1800], [2760, 3240]];
+    const fix = (m) => (m < s ? m + 1440 : m);
+    const brk = breaks.map((b) => [fix(toMin(b.s)), b.e ? fix(toMin(b.e)) : e]);
+    let sum = 0;
+    for (const [a, b] of night) {
+      const lo = Math.max(a, s), hi = Math.min(b, e);
+      if (hi <= lo) continue;
+      sum += hi - lo;
+      for (const [p, q] of brk) sum -= Math.max(0, Math.min(hi, q) - Math.max(lo, p));
+    }
+    return Math.max(0, sum);
+  }
+
+  // The latest thing recorded on a day after 출근 — the best guess for a missed 퇴근: a 수집 확인, an issue's start or
+  // end, a receipt, a break's end. Times before 출근 count as after midnight.
+  function lastActivity(d, w, issues, receipts, log) {
+    const s = toMin(w.start); if (s == null) return null;
+    const fix = (m) => (m < s ? m + 1440 : m);
+    const c = [];
+    for (const x of log || []) if (toMin(x.t) != null) c.push([fix(toMin(x.t)), "수집 확인"]);
+    for (const x of issues) {
+      if (x.date === d && toMin(x.time) != null) c.push([fix(toMin(x.time)), "이슈"]);
+      if ((x.endDate || x.date) === d && toMin(x.endTime) != null) c.push([fix(toMin(x.endTime)), "이슈 끝"]);
+    }
+    for (const r of receipts || []) if (toMin(r.time) != null) c.push([fix(toMin(r.time)), "영수증"]);
+    for (const b of w.breaks || []) if (toMin(b.e) != null) c.push([fix(toMin(b.e)), "휴게 끝"]);
+    const best = c.filter(([m]) => m > s && m < s + 1440).sort((a, b) => b[0] - a[0])[0];
+    return best ? { t: hhmmOf(best[0]), why: best[1] } : null;
+  }
+
+  // Minutes worked so far today (no default break while still working; recorded breaks, including an open one, count).
+  function liveWork(w, now = nowMin()) {
+    const s = toMin(w.start); if (s == null) return null;
+    const n = now < s ? now + 1440 : now;
+    const open = w.onBreak ? Math.max(0, n - (toMin(w.onBreak.s) < s ? toMin(w.onBreak.s) + 1440 : toMin(w.onBreak.s))) : 0;
+    return Math.max(0, n - s - w.breakRec - open);
+  }

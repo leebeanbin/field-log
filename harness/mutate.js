@@ -48,7 +48,7 @@ const M = [
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mut-"));
 const run = (f) => {
-  const r = spawnSync(process.execPath, ["--test", "--test-reporter=spec", path.join(__dirname, "unit", "calc.test.js")], { env: { ...process.env, CALC_APP: f }, encoding: "utf8" });
+  const r = spawnSync(process.execPath, ["--test", "--test-reporter=spec", ...fs.readdirSync(path.join(__dirname, "unit")).filter((f) => f.endsWith(".test.js")).map((f) => path.join(__dirname, "unit", f))], { env: { ...process.env, CALC_APP: f }, encoding: "utf8" });
   const tests = Number((r.stdout.match(/^ℹ tests (\d+)/m) || [])[1] || 0), fails = Number((r.stdout.match(/^ℹ fail (\d+)/m) || [])[1] || 0);
   return { tests, fails };
 };

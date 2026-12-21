@@ -1,0 +1,446 @@
+  const START_PRESETS = ["07:00", "07:30", "08:00", "08:30", "09:00", "09:30"];
+
+  const END_PRESETS = ["17:00", "17:30", "18:00", "18:30", "19:00", "20:00"];
+
+  const BREAK_PRESETS = ["11:30", "12:00", "12:30", "13:00", "13:30", "15:00"];
+
+  const hms = (m, sec = 0) => `${Math.floor(m / 60)}:${pad2(m % 60)}:${pad2(sec)}`;
+
+  const STATE = {
+    휴무: ["휴무", "secondary", "dots"], before: ["근무 전", "secondary", "clock"], working: ["근무 중", "brand", "clock"],
+    break: ["휴게 중", "warning", "pause"], done: ["퇴근", "success", "check"],
+  };
+
+  // The day as one horizontal bar: work in blue, breaks hatched, time past the standard hours in amber.
+  function DayBar({ w, nowM }) {
+    const s = toMin(w.start); if (s == null) return null;
+    const fix = (m) => (m < s ? m + 1440 : m);
+    const E = w.end ? fix(toMin(w.end)) : Math.max(s + 1, fix(nowM));
+    const brk = w.breaks.map((b) => [fix(toMin(b.s)), b.e ? fix(toMin(b.e)) : E]).filter(([a, b]) => b > a).map(([a, b]) => [Math.max(s, a), Math.min(E, b)]);
+    // Breaks are subtracted only when recorded; a finished day without any uses the default break, which has no place on the bar.
+    const segs = []; let cur = s, acc = 0;
+    const pushWork = (a, b) => {
+      if (b <= a) return;
+      const left = w.type === "근무" ? Math.max(0, w.std + (w.breakDefault && w.end ? w.breakUsed : 0) - acc) : Infinity;
+      if (b - a <= left) segs.push(["work", a, b]); else { if (left > 0) segs.push(["work", a, a + left]); segs.push(["over", a + left, b]); }
+      acc += b - a;
+    };
+    for (const [a, b] of brk) { pushWork(cur, a); segs.push(["break", a, b]); cur = Math.max(cur, b); }
+    pushWork(cur, E);
+    const span = E - s, at = (m) => ((m - s) / span) * 100;
+    const fmt = (m) => pad2(Math.floor((m % 1440) / 60)) + ":" + pad2(m % 60);
+    const tone = { work: "bg-brand", break: "stripes bg-muted-foreground/40", over: "stripes bg-warning" };
+    return html`
+      <div className="grid gap-1.5" aria-hidden="true">
+        <div className="relative h-3.5 overflow-hidden rounded-full bg-secondary">
+          ${segs.map(([k, a, b], i) => html`<span key=${i} className=${cn("absolute inset-y-0", tone[k])} style=${{ left: at(a) + "%", width: Math.max(0.6, at(b) - at(a)) + "%" }} />`)}
+        </div>
+        <div className="flex justify-between text-xs font-semibold tabular-nums text-muted-foreground"><span>${w.start}</span><span>${w.end || "지금 " + fmt(E)}</span></div>
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-brand" />근무</span>
+          ${brk.length > 0 && html`<span className="inline-flex items-center gap-1.5"><span className="stripes h-2.5 w-2.5 rounded-sm bg-muted-foreground/40" />휴게</span>`}
+          ${segs.some((x) => x[0] === "over") && html`<span className="inline-flex items-center gap-1.5"><span className="stripes h-2.5 w-2.5 rounded-sm bg-warning" />연장</span>`}
+        </div>
+      </div>`;
+  }
+
+  // Monday–Sunday of the selected day, against the weekly standard and the 52-hour cap.
+  function WeekStrip({ week, std, onDay }) {
+    const total = week.reduce((a, x) => a + (x.m || 0), 0);
+    const target = std * 5, cap = 52 * 60;
+    const top = Math.max(std * 1.5, ...week.map((x) => x.m || 0));
+    return html`
+      <div className="grid gap-3 border-t px-4 py-4" role="group" aria-labelledby="weekT">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h3 id="weekT" className="text-base font-bold">이번 주 <span id="weekTotal" className="font-sans tabular-nums">${hm(total)}</span>
+            <span className="font-normal text-muted-foreground"> / 기준 ${hm(target)}</span></h3>
+          <span className=${cn("text-xs font-semibold", total > cap ? "text-destructive" : total > cap - 8 * 60 ? "text-warning" : "text-muted-foreground")}>
+            ${total > cap ? `주 52시간 ${hm(total - cap)} 초과` : `52시간까지 ${hm(cap - total)}`}</span>
+        </div>
+        <ol className="grid grid-cols-7 gap-1.5">
+          ${week.map((x) => {
+            const h = x.m ? Math.max(6, (x.m / top) * 100) : 0, over = x.m && x.type === "근무" ? Math.max(0, x.m - std) : 0;
+            return html`<li key=${x.d}><button type="button" disabled=${!x.has} onClick=${() => onDay(x.d)} aria-pressed=${x.sel}
+              aria-label=${`${dayLabel(x.d)} ${x.m ? hm(x.m) : x.type !== "근무" ? x.type : "기록 없음"}${over ? `, 연장 ${hm(over)}` : ""}`}
+              className=${cn("flex w-full flex-col items-center gap-1 rounded-lg py-1.5 transition-colors disabled:opacity-100", x.has && "hover:bg-accent", x.sel && "bg-secondary")}>
+              <span className="relative flex h-16 w-3.5 items-end overflow-hidden rounded-full bg-secondary">
+                <span className="w-full bg-brand" style=${{ height: h + "%" }}>${over > 0 && html`<span className="stripes block w-full bg-warning" style=${{ height: (over / x.m) * 100 + "%" }} />`}</span>
+              </span>
+              <span className=${cn("text-xs", x.today ? "font-bold text-primary" : "font-medium text-muted-foreground")}>${x.today ? "오늘" : parts(x.d).wd}</span>
+              <span className="font-sans text-[0.6875rem] tabular-nums text-muted-foreground">${x.m ? hmShort(x.m) : x.type !== "근무" ? x.type : "–"}</span>
+            </button></li>`; })}
+        </ol>
+      </div>`;
+  }
+
+  // One break: start and (optional while it lasts) end.
+  function BreakSheet({ init, start, end, onSave, onDelete, onClose }) {
+    const [s, setS] = useState(init.s || nowHM());
+    const [e, setE] = useState(init.e || "");
+    const [msg, setMsg] = useState(["", ""]);
+    const save = () => {
+      if (!s) { setMsg(["휴게 시작 시각을 넣어 주세요.", "err"]); document.getElementById("bkS")?.focus(); return; }
+      // Same-day shifts only: a break has to sit between 출근 and 퇴근.
+      const S = toMin(start), E = toMin(end), overnight = S != null && E != null && E < S;
+      if (!overnight && S != null && toMin(s) < S) { setMsg([`휴게는 출근(${start}) 뒤여야 합니다.`, "err"]); document.getElementById("bkS")?.focus(); return; }
+      if (!overnight && E != null && toMin(e || s) > E) { setMsg([`휴게는 퇴근(${end}) 전에 끝나야 합니다.`, "err"]); document.getElementById(e ? "bkE" : "bkS")?.focus(); return; }
+      if (e && !overnight && toMin(e) < toMin(s)) { setMsg(["끝 시각이 시작보다 빠릅니다.", "err"]); document.getElementById("bkE")?.focus(); return; }
+      onSave({ s, e }); onClose();
+    };
+    return ReactDOM.createPortal(html`
+      <${Sheet} id="breakSheet" onClose=${onClose} title=${init.s ? "휴게 고치기" : "휴게 추가"} desc="아직 쉬는 중이면 끝 시각을 비워 두세요."
+        footer=${html`<${SheetFoot} onCancel=${onClose}
+          danger=${init.s && html`<${Button} id="bkDel" variant="destructive-outline" size="lg" onClick=${() => { onDelete(); onClose(); }}>삭제<//>`}
+          primary=${html`<${Button} id="bkSave" size="lg" className="min-w-[6rem]" onClick=${save}>저장<//>`} />`}>
+        <${SheetSection} id="bkT" title="휴게 시간">
+          <div className="grid grid-cols-2 gap-3">
+          <${Field} label="시작" htmlFor="bkS"><${TimeField} id="bkS" label="휴게 시작" value=${s} onChange=${setS} presets=${BREAK_PRESETS} /><//>
+          <${Field} label="끝" htmlFor="bkE"><${TimeField} id="bkE" label="휴게 끝" value=${e} onChange=${setE} presets=${BREAK_PRESETS} /><//>
+        </div>
+        ${s && e && html`<p className="text-sm font-medium text-muted-foreground">${hm(((toMin(e) - toMin(s)) + 1440) % 1440)} 쉼</p>`}
+        <//>
+        <${Msg} m=${msg} />
+      <//>`, document.body);
+  }
+
+  // Full attendance detail. In the 근무 기록 sheet (inSheet) the headline and clock buttons live on the home panel instead.
+  function WorkCard({ date, isToday, w, trip, week, onType, onPatch, onReset, onFocusLog, onDay, inSheet }) {
+    const [open, setOpen] = useOpen("work", false);
+    const [pick, setPick] = useState(null);   // "start" | "end" while the time picker is open
+    const [brk, setBrk] = useState(null);     // { i, s, e } while the break sheet is open (i = -1 for a new one)
+    const live = isToday && (w.state === "working" || w.state === "break");
+    const [, tick] = useState(0);
+    useEffect(() => {
+      if (!live) return;
+      const id = setInterval(() => { if (document.visibilityState === "visible") tick((x) => x + 1); }, 1000);
+      return () => clearInterval(id);
+    }, [live]);
+    const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes(), nowS = now.getSeconds();
+    const t = todayStr();
+    const sofar = live ? liveWork(w, nowM) : null;
+    const [stLabel, stTone, stIcon] = STATE[w.state];
+    const hhmm = nowHM();
+
+    const setBreaks = (list) => onPatch({ breaks: list.map((b) => ({ s: b.s, e: b.e || "" })) });
+    const act = {
+      start: () => onPatch({ start: hhmm }),
+      breakStart: () => setBreaks([...w.breaks, { s: hhmm, e: "" }]),
+      breakEnd: () => setBreaks(w.breaks.map((b) => (b === w.onBreak ? { ...b, e: hhmm } : b))),
+      end: () => onPatch({ end: hhmm, ...(w.onBreak ? { breaks: w.breaks.map((b) => (b === w.onBreak ? { s: b.s, e: hhmm } : { s: b.s, e: b.e })) } : {}) }),
+    };
+
+    const miss = [];
+    if (date <= t && w.type === "근무") {
+      if (!w.start && !isToday) miss.push(["출근 시간", () => setPick("start")]);
+      if (!w.end && !isToday) miss.push(["퇴근 시간", () => setPick("end")]);
+    }
+    if (date <= t && w.type !== "휴무" && !w.log) miss.push(["오늘 한 일", onFocusLog]);
+
+    // Headline: a running clock while working, the total once the day is closed.
+    let big, sub;
+    if (w.state === "휴무") { big = "휴무"; sub = "근무 시간과 초과근무에 넣지 않습니다."; }
+    else if (live) {
+      big = html`<span id="wTimer">${hms(sofar, w.state === "break" ? 0 : nowS)}</span>`;
+      const left = w.std - sofar;
+      sub = w.state === "break" ? `${w.onBreak.s}부터 휴게 ${hm(Math.max(0, (nowM - toMin(w.onBreak.s) + 1440) % 1440))}째 · 근무 시간은 멈춰 있습니다`
+        : w.type !== "근무" ? `${w.start} 출근 · ${w.type}일`
+        : left > 0 ? `${w.start} 출근 · 기준 ${hm(w.std)}까지 ${hm(left)} 남음` : `${w.start} 출근 · 연장 ${hm(-left)}째`;
+    } else if (w.worked != null) {
+      big = hm(w.worked);
+      sub = `${w.start}–${w.end}${w.overnight ? "(다음날)" : ""} · 휴게 ${hm(w.breakUsed)}${w.breakDefault && w.breakUsed ? " (기본)" : ""} 제외`;
+    } else if (isToday && w.state === "before") { big = hhmm; sub = "아직 출근 기록이 없습니다"; }
+    else { big = null; sub = w.start ? "퇴근 시간이 없습니다" : "출근·퇴근 기록이 없습니다"; }
+
+    const srcOf = (k) => (w[k + "Auto"] ? "교통 영수증 기준" : w[k] ? "직접 입력" : "");
+    const recRow = (id, icon, tone, title, meta, value, onClick, label) => html`<li><${ListRow} id=${id} onClick=${onClick} label=${label}
+      lead=${html`<${Mark} small icon=${icon} tone=${tone} />`} title=${title} meta=${meta} value=${value} /></li>`;
+
+    return html`
+      <${Card} id="workCard" aria-labelledby="workT" className=${inSheet ? "rounded-none bg-transparent" : ""}>
+        ${inSheet ? html`<h3 id="workT" className="sr-only">근무 기록</h3>
+          <div className="grid gap-3 px-5 pb-4">
+            <p className="text-sm"><span className="font-semibold">${STATE[w.state][0]}</span><span className="text-muted-foreground"> · ${big != null && typeof big === "string" ? big : sofar != null ? hm(sofar) : ""} ${sub ? "· " + sub : ""}</span></p>
+            ${w.state !== "휴무" && w.start && html`<${DayBar} w=${w} nowM=${nowM} />`}
+          </div>` : html`
+        <div className="flex items-start justify-between gap-3 px-4 pb-1 pt-4">
+          <div className="min-w-0">
+            <h2 id="workT" className="text-base font-bold leading-snug">${isToday ? "오늘 근무" : "근무"}</h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">${dayLabel(date)}${w.type !== "근무" ? " · " + w.type + "일" : ""}</p>
+          </div>
+          <${Badge} variant=${stTone} icon=${stIcon} className=${cn("mt-0.5", live && w.state === "working" && "[&>svg]:animate-pulse")}><span id="wState">${stLabel}</span><//>
+        </div>
+
+        <div className="grid gap-4 px-4 pb-4 pt-2">
+          <div>
+            ${big != null && html`<p id="wHours" className=${cn("text-[2.5rem] font-bold leading-tight tracking-tight tabular-nums", typeof big === "string" && HANGUL.test(big) && "font-sans", w.state === "break" && "text-muted-foreground")}>${big}</p>`}
+            <p id="wSub" className="text-sm text-muted-foreground">${sub}</p>
+            ${w.state === "done" && w.type === "근무" && html`<div className="mt-2">${w.over ? html`<${Badge} variant="warning">연장 ${hm(w.over)}<//>` : html`<${Badge} variant="success">기준 ${hm(w.std)} 안에서 마침<//>`}</div>`}
+          </div>
+
+          ${w.state !== "휴무" && w.start && html`<${DayBar} w=${w} nowM=${nowM} />`}
+
+          ${isToday && w.state === "before" && html`<${Button} id="startNow" size="lg" className="h-12 w-full text-base" onClick=${act.start}><${Icon} n="clock" size=${20} />출근하기<//>`}
+          ${isToday && w.state === "working" && html`<div className="grid grid-cols-[2fr_3fr] gap-2">
+            <${Button} id="breakNow" variant="secondary" size="lg" className="h-12" onClick=${act.breakStart}><${Icon} n="pause" size=${18} />휴게 시작<//>
+            <${Button} id="endNow" size="lg" className="h-12 text-base" onClick=${act.end}><${Icon} n="home" size=${20} />퇴근하기<//>
+          </div>`}
+          ${isToday && w.state === "break" && html`<div className="grid grid-cols-[3fr_2fr] gap-2">
+            <${Button} id="breakEndNow" size="lg" className="h-12 text-base" onClick=${act.breakEnd}><${Icon} n="clock" size=${20} />휴게 끝내기<//>
+            <${Button} id="endNow" variant="secondary" size="lg" className="h-12" onClick=${act.end}><${Icon} n="home" size=${18} />퇴근하기<//>
+          </div>`}
+        </div>
+
+`}
+        ${w.state !== "휴무" && html`
+          <div className="flex items-baseline justify-between gap-2 border-t px-4 pb-1 pt-4"><h3 id="recT" className="text-base font-bold">기록</h3><span className="text-xs text-muted-foreground">눌러서 고치기</span></div>
+          <ul id="records" aria-labelledby="recT" className="divide-y">
+            ${recRow("inStart", "clock", "bg-secondary text-foreground", "출근", srcOf("start") || "눌러서 입력", w.start || "--:--", () => setPick("start"), `출근 ${w.start || "없음"}, ${srcOf("start") || "기록 없음"}. 눌러서 바꾸기`)}
+            ${w.breaks.map((b, i) => recRow("brk" + i, "pause", "bg-secondary text-foreground", "휴게",
+              b.e ? `${b.s}–${b.e} · ${hm(((toMin(b.e) - toMin(b.s)) + 1440) % 1440)}` : `${b.s}부터 쉬는 중`, b.e ? hm(((toMin(b.e) - toMin(b.s)) + 1440) % 1440) : "진행 중",
+              () => setBrk({ i, s: b.s, e: b.e }), `휴게 ${b.s}부터 ${b.e || "진행 중"}. 눌러서 고치기`))}
+            ${recRow("inEnd", "home", "bg-secondary text-foreground", "퇴근", (srcOf("end") || (w.start ? "눌러서 입력" : "")) + (w.overnight ? " · 다음날" : ""), w.end || "--:--", () => setPick("end"), `퇴근 ${w.end || "없음"}. 눌러서 바꾸기`)}
+          </ul>
+          <div className="flex flex-wrap items-center gap-2 border-t px-4 py-2.5">
+            <${Button} id="addBreak" variant="ghost" className="-ml-2" onClick=${() => setBrk({ i: -1 })}><${Icon} n="plus" size=${17} />휴게 추가<//>
+            ${!w.breaks.length && Number(trip.breakMin) > 0 && html`<span className="text-xs text-muted-foreground">휴게를 안 적으면 기본 ${hm(Number(trip.breakMin))}을 뺍니다</span>`}
+          </div>`}
+
+        ${miss.length > 0 && html`
+          <div id="todo" className="flex flex-wrap items-center gap-2 border-t px-4 py-3">
+            <${Eyebrow} className="mr-1">남은 기록<//>
+            ${miss.map(([label, fn]) => html`<${Button} key=${label} variant="warning" size="xs" className="rounded-full" onClick=${fn}><${Icon} n="alert" size=${15} />${label}<//>`)}
+          </div>`}
+
+        ${week && html`<${WeekStrip} week=${week} std=${w.std} onDay=${onDay} />`}
+
+        <div className="border-t">
+          <button type="button" aria-expanded=${open} aria-controls="workMore" onClick=${() => setOpen(!open)}
+            className="flex min-h-12 w-full items-center justify-between px-4 text-sm font-semibold text-muted-foreground hover:bg-accent/60">
+            날짜 종류 · 기준 시간
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-secondary text-secondary-foreground"><${Icon} n="chevron" size=${16} sw=${2.4} className=${open ? "-rotate-90" : "rotate-90"} /></span>
+          </button>
+          ${open && html`<div id="workMore" className="grid gap-3 px-4 pb-4">
+            <${Segmented} id="typeSeg" className="flex" label="날짜 종류" value=${w.type} options=${TYPES} onChange=${onType} />
+            <p className="text-xs text-muted-foreground">기준 하루 ${hm(w.std)} · 기본 휴게 ${hm(Number(trip.breakMin) || 0)}. 이동일은 연장에서 빼고, 휴무일은 근무 시간에서 뺍니다. 기준은 ⚙ 출장 설정에서 바꿉니다.</p>
+            ${w.canReset && html`<${Button} id="resetTimes" variant="secondary" className="justify-self-start" onClick=${onReset}><${Icon} n="undo" size=${16} />교통 영수증 시각으로 되돌리기<//>`}
+          </div>`}
+        </div>
+      <//>
+      ${pick && html`<${TimeSheet} title=${pick === "start" ? "출근 시간" : "퇴근 시간"}
+        desc=${`${dayLabel(date)} · 직접 넣은 시간이 교통 영수증보다 우선합니다.`}
+        value=${w[pick]} presets=${pick === "start" ? START_PRESETS : END_PRESETS} allowClear=${!!w[pick] && !w[pick + "Auto"]}
+        onSave=${(v) => onPatch({ [pick]: v })} onClose=${() => setPick(null)} />`}
+      ${brk && html`<${BreakSheet} init=${brk} start=${w.start} end=${w.end} onClose=${() => setBrk(null)}
+        onSave=${(b) => setBreaks(brk.i < 0 ? [...w.breaks, b] : w.breaks.map((x, j) => (j === brk.i ? b : x)))}
+        onDelete=${() => setBreaks(w.breaks.filter((_, j) => j !== brk.i))} />`}`;
+  }
+
+  function WorkLog({ w, onSave, mic, micOn, onReport, open, setOpen }) {
+    // Dictated phrases go on their own line so each becomes one report bullet.
+    const lineMic = (key) => mic && ((base, apply) => mic(key, base, apply, "\n"));
+    const done = lines(w.log), plan = lines(w.plan);
+    // An empty log opens itself, and stays open while it is being filled in until the viewer folds it.
+    const [autoOpen, setAutoOpen] = useState(!done.length && !plan.length);
+    const isOpen = open || autoOpen;
+    const toggle = (v) => { setOpen(v); if (!v) setAutoOpen(false); };
+    return html`
+      <${Fold} id="logCard" title="업무 일지" desc=${isOpen ? "" : `오늘 한 일 ${done.length}개${plan.length ? ` · 내일 ${plan.length}개` : ""}`}
+        open=${isOpen} onToggle=${toggle}
+        summary=${!isOpen && html`<${CardContent}>
+          <ul id="logPreview" className="grid gap-1 text-sm">
+            ${done.slice(0, 4).map((x, i) => html`<li key=${i} className="flex gap-2"><span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-muted-foreground" /><span className="min-w-0 [overflow-wrap:anywhere]">${x}</span></li>`)}
+            ${done.length > 4 && html`<li className="pl-3 text-xs text-muted-foreground">외 ${done.length - 4}개</li>`}
+            ${plan.length > 0 && html`<li className="mt-1 text-xs text-muted-foreground">내일: ${plan.join(" · ")}</li>`}
+          </ul>
+        <//>`}>
+        <${CardContent} className="grid gap-4">
+          <${AutoText} id="logText" label="오늘 한 일" initial=${w.log} onSave=${(v) => onSave({ log: v })} mic=${lineMic("log")} micOn=${micOn === "log"}
+            placeholder=${"A동 배관 점검 완료\nB동 자재 수량 확인"} />
+          <${AutoText} id="planText" label="내일 할 일" hint="(선택)" rows=${2} initial=${w.plan} onSave=${(v) => onSave({ plan: v })} mic=${lineMic("plan")} micOn=${micOn === "plan"}
+            placeholder="B동 배관 연결" />
+          <${Button} id="toDaily" variant="secondary" className="justify-self-start" onClick=${onReport}><${Icon} n="file" size=${16} />일일 보고 보기<//>
+        <//>
+      <//>`;
+  }
+
+  const ampm = (t) => { const m = toMin(t); if (m == null) return ""; const h = Math.floor(m / 60); return `${h < 12 ? "오전" : "오후"} ${((h + 11) % 12) + 1}:${pad2(m % 60)}`; };
+
+  function WorkDock({ w, onAct, onOpen, prevDay }) {
+    const live = w.state === "working" || w.state === "break";
+    useSecondTick(live);
+    const now = new Date(), n = nowHM(), nowM = now.getHours() * 60 + now.getMinutes();
+    const worked = live ? liveWork(w, nowM) : w.worked;
+    const breakFor = w.onBreak ? Math.max(0, (nowM - toMin(w.onBreak.s) + 1440) % 1440) : 0;
+    let big, small;
+    if (w.state === "휴무") { big = "휴무"; small = "오늘은 쉬는 날"; }
+    else if (w.state === "before") { big = "출근 전"; small = `기준 ${hm(w.std)}`; }
+    else if (w.state === "break") { big = `휴게 ${hm(breakFor)}`; small = `${w.onBreak.s}부터 · 근무 ${hmShort(worked)}에서 멈춤`; }
+    else if (w.state === "working") { big = html`<span id="wTimer">${hm(worked)}</span>`; small = `근무 · ${prevDay ? "어제 " : ""}${w.start} 출근`; }
+    else { big = hm(worked); small = `근무 완료 · ${w.start}–${w.end}`; }
+    const two = (label, time) => html`<span className="flex flex-col items-center leading-tight"><span className="text-xs font-semibold opacity-80">${label}</span><span className="text-[0.9375rem] font-bold tabular-nums">${ampm(time)}</span></span>`;
+    const primary = cn(BTN_BASE, "h-12 rounded-xl bg-primary px-4 text-primary-foreground hover:bg-primary/90");
+    const secondary = cn(BTN_BASE, "h-12 rounded-xl bg-secondary px-3.5 text-secondary-foreground hover:bg-accent");
+    return html`
+      <section id="dock" aria-label="출퇴근 기록하기" className="border-b">
+        <div className="mx-auto flex max-w-xl items-center gap-2 py-2 pl-4 pr-3">
+          <button id="heroMore" type="button" aria-haspopup="dialog" onClick=${onOpen} className="flex min-w-0 flex-1 flex-col items-start rounded-lg py-1 text-left">
+            <span className="flex items-center gap-1.5">
+              <span id="wHours" className="truncate text-lg font-bold leading-tight tabular-nums">${big}</span>
+              ${w.state === "working" && html`<${Icon} n="clock" size=${16} sw=${2.4} className="text-[hsl(var(--success))]" />`}
+              ${w.state === "break" && html`<${Icon} n="pause" size=${16} sw=${2.4} className="text-warning" />`}
+            </span>
+            <span id="wSub" className="truncate text-xs text-muted-foreground">${small}</span>
+            <span id="wState" className="sr-only">${STATE[w.state][0]}</span>
+          </button>
+          ${w.state === "before" && html`<button id="startNow" type="button" onClick=${() => onAct("start")} className=${primary}>${two("지금 출근", n)}</button>`}
+          ${w.state === "working" && html`
+            <button id="breakNow" type="button" onClick=${() => onAct("breakStart")} className=${secondary}><${Icon} n="pause" size=${17} />휴게</button>
+            <button id="endNow" type="button" onClick=${() => onAct("end")} className=${primary}>${two("지금 퇴근", n)}</button>`}
+          ${w.state === "break" && html`
+            <button id="endNow" type="button" onClick=${() => onAct("end")} className=${secondary}>퇴근</button>
+            <button id="breakEndNow" type="button" onClick=${() => onAct("breakEnd")} className=${primary}>${two("휴게 끝", n)}</button>`}
+          ${w.state === "done" && html`<button type="button" onClick=${onOpen} className=${secondary}>기록 보기</button>`}
+        </div>
+      </section>`;
+  }
+
+  // 근무 확정 (flex: [지금 퇴근] → this sheet → [퇴근하기]). Shows what the day will be with this 퇴근 time — 근무, 휴게,
+  // 연장, 야간, this week against 52 h — offers to fill a break that is short of the legal minimum, and asks why when
+  // the time is entered late. Also used for a missed 퇴근 on a past day, with the day's last record as the suggestion.
+  function EndSheet({ date, isToday, doc, list, trip, weekOther, suggest, onSave, onClose }) {
+    const n = nowHM();
+    const [end, setEnd] = useState(suggest?.t || n);
+    const [fill, setFill] = useState(true);
+    const [note, setNote] = useState("");
+    const [busy, setBusy] = useState(false);
+    const base = workOf(list, doc, trip);
+    const s = toMin(base.start);
+    // An open break ends at 퇴근.
+    const closed = base.breaks.map((b) => ({ s: b.s, e: b.e || end }));
+    const w0 = workOf(list, { ...doc, end, breaks: closed }, trip);
+    const span = w0.start && end ? toMin(end) + (toMin(end) < s ? 1440 : 0) - s : 0;
+    const need = legalBreak(span), used = w0.breakUsed || 0, lack = Math.max(0, need - used);
+    // The missing minutes go right before 퇴근, as a break block that can be moved later.
+    const e1 = s + span, fillBlock = lack && fill ? { s: hhmmOf(e1 - lack), e: hhmmOf(e1) } : null;
+    const breaks = fillBlock ? [...closed, fillBlock] : closed;
+    const w1 = workOf(list, { ...doc, end, breaks }, trip);
+    const night = nightMin(s, e1, w1.breaks);
+    const week = (weekOther || 0) + (w1.worked || 0);
+    const late = !isToday || Math.abs((toMin(end) - toMin(n) + 2160) % 1440 - 720) > 10;
+    const bad = !w0.start ? "출근 기록이 없습니다." : "";
+    const warn = !bad && span <= 0 ? "출근과 같은 시각입니다. 맞는지 확인해 주세요." : "";
+    async function save() {
+      if (bad) return;
+      setBusy(true);
+      const what = `퇴근 ${end}${fillBlock ? ` · 휴게 ${lack}분 추가` : ""}`;
+      const edits = [...(doc?.edits || []), { at: new Date().toISOString(), what, ...(note.trim() ? { reason: note.trim().slice(0, 200) } : {}), late }];
+      const ok = await onSave({ end, breaks, ...(late || fillBlock ? { edits } : {}) });
+      if (ok !== false) onClose(); else setBusy(false);
+    }
+    const row = (k, v, sub, tone) => html`<div className="flex items-baseline justify-between gap-3 py-2.5"><span className="text-sm text-muted-foreground">${k}</span>
+      <span className="text-right"><span className=${cn("font-semibold tabular-nums", tone)}>${v}</span>${sub && html`<span className="block text-xs text-muted-foreground">${sub}</span>`}</span></div>`;
+    return html`
+      <${Sheet} id="endSheet" onClose=${onClose} title="근무 확정" desc=${isToday ? "퇴근하기 전에 오늘 근무를 확인하세요" : `${short(date)} 퇴근을 넣습니다`}
+        footer=${html`<${SheetFoot} onCancel=${onClose} primary=${html`<${Button} id="endConfirm" size="lg" disabled=${!!bad || busy} onClick=${save}>${busy ? "저장 중…" : "퇴근하기"}<//>`} />`}>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-xl border border-input bg-background px-3.5 py-3"><p className="text-xs font-semibold text-muted-foreground">출근</p><p className="mt-0.5 text-[1.75rem] font-semibold leading-tight tabular-nums">${base.start || "--:--"}</p><p className="text-xs text-muted-foreground">${short(date)}</p></div>
+          <div className="grid content-start gap-1"><span id="endTimeL" className="text-xs font-semibold text-muted-foreground">퇴근</span>
+            <${TimeField} id="endTime" label="퇴근" value=${end} presets=${[suggest?.t, n].filter(Boolean)} onChange=${(v) => setEnd(v || n)} />
+            <span className="text-xs text-muted-foreground">${toMin(end) < s ? "다음 날 " + end + " (자정 넘김)" : suggest?.t === end ? `마지막 기록(${suggest.why}) 시각` : end === n ? "지금" : ""}</span></div>
+        </div>
+        <${Msg} id="endMsg" m=${bad ? [bad, "err"] : warn ? [warn, "info"] : null} />
+        ${!bad && html`<section aria-labelledby="endSumT" className="grid gap-1">
+          <h3 id="endSumT" className="text-base font-bold">오늘 근무</h3>
+          <div className="divide-y rounded-xl bg-card px-4">
+            ${row("근무", hm(w1.worked), `${base.start}–${end} · 휴게 ${hm(w1.breakUsed || 0)}${w1.breakDefault ? " (기본)" : ""}`)}
+            ${row("연장", w1.over ? hm(w1.over) : "없음", `기준 ${hm(w1.std)}`, w1.over ? "text-warning" : "")}
+            ${row("야간 (22:00~06:00)", night ? hm(night) : "없음", "", night ? "text-warning" : "")}
+            ${row("이번 주", hm(week), week > 52 * 60 ? "주 52시간을 넘습니다" : `52시간까지 ${hm(Math.max(0, 52 * 60 - week))}`, week > 52 * 60 ? "text-destructive" : "")}
+          </div>
+        </section>`}
+        ${!bad && lack > 0 && html`<label className="flex items-start gap-3 rounded-xl bg-warning/15 px-3.5 py-3 text-sm">
+          <input id="endFill" type="checkbox" checked=${fill} onChange=${(e) => setFill(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+          <span><b className="font-semibold">휴게가 ${lack}분 부족합니다.</b> ${hm(span)} 일하면 휴게 ${need}분 이상이 필요합니다(근로기준법 54조). 켜 두면 퇴근 직전 ${lack}분(${fillBlock ? fillBlock.s + "–" + fillBlock.e : hhmmOf(e1 - lack) + "–" + end})을 휴게로 넣습니다. 나중에 시각을 고칠 수 있습니다.</span>
+        </label>`}
+        ${late && !bad && html`<${Field} label="늦게 넣는 이유 (선택)" htmlFor="endNote">
+          <${Textarea} id="endNote" rows="2" value=${note} placeholder="예: 퇴근 버튼을 깜빡함" onInput=${(e) => setNote(e.target.value)} />
+        <//>`}
+      <//>`;
+  }
+
+  // A past day clocked in but never out (flex: 퇴근 누락). Shown on 오늘 until it is filled in.
+  function MissedCard({ date, w, suggest, onFill }) {
+    return html`<section id="missed" aria-labelledby="missedT" className="grid gap-2 rounded-2xl bg-warning/15 p-4">
+      <h2 id="missedT" className="flex items-center gap-2 text-base font-bold"><${Icon} n="alert" size=${18} />${short(date)} 퇴근 기록이 없습니다</h2>
+      <p className="text-sm">${w.start} 출근만 있습니다. 퇴근을 넣어야 그날 근무 시간과 효율이 맞습니다.${suggest ? ` 마지막 기록은 ${suggest.t}(${suggest.why})입니다.` : ""}</p>
+      <${Button} id="missedFill" className="justify-self-start" onClick=${onFill}>퇴근 넣기<//>
+    </section>`;
+  }
+
+  // The selected day on an hour axis: a thick bar for work, gaps for breaks, amber past the standard day, a line at "now".
+  function DayAxis({ w, isToday }) {
+    const s = toMin(w.start);
+    const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
+    const live = isToday && (w.state === "working" || w.state === "break");
+    const fix = (m) => (s != null && m < s ? m + 1440 : m);
+    const E = w.end ? fix(toMin(w.end)) : live ? fix(nowM) : null;
+    const lo = Math.min(6 * 60, s != null ? Math.floor((s - 60) / 60) * 60 : 6 * 60);
+    const hi = Math.max(22 * 60, E != null ? Math.ceil((E + 60) / 60) * 60 : 22 * 60);
+    const x = (m) => ((m - lo) / (hi - lo)) * 100;
+    const ticks = []; for (let h = Math.ceil(lo / 360) * 6; h * 60 <= hi; h += 6) ticks.push(h * 60);
+    const segs = [];
+    if (s != null && E != null && E > s) {
+      const brk = w.breaks.map((b) => [fix(toMin(b.s)), b.e ? fix(toMin(b.e)) : E]).filter(([a, b]) => b > a).sort((p, q) => p[0] - q[0]);
+      let cur = s, acc = 0;
+      const allow = w.type === "근무" ? w.std + (w.breakDefault && w.end ? w.breakUsed : 0) : Infinity;
+      const work = (a, b) => { if (b <= a) return; const left = Math.max(0, allow - acc); if (b - a <= left) segs.push(["work", a, b]); else { if (left) segs.push(["work", a, a + left]); segs.push(["over", a + left, b]); } acc += b - a; };
+      for (const [a, b] of brk) { work(cur, Math.max(cur, a)); segs.push(["break", Math.max(s, a), Math.min(E, b)]); cur = Math.max(cur, b); }
+      work(cur, E);
+    }
+    const tone = { work: "bg-foreground", over: "stripes bg-warning", break: "bg-transparent" };
+    return html`
+      <div aria-hidden="true">
+        <div className="relative h-9">
+          ${ticks.map((t) => html`<span key=${t} className="absolute inset-y-0 border-l border-dashed border-border" style=${{ left: x(t) + "%" }} />`)}
+          <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" />
+          ${segs.map(([k, a, b], i) => html`<span key=${i} className=${cn("absolute top-1/2 h-4 -translate-y-1/2", tone[k], k === "break" && "border-y-2 border-dashed border-muted-foreground/60")} style=${{ left: x(a) + "%", width: Math.max(0.8, x(b) - x(a)) + "%" }} />`)}
+          ${segs.length > 0 && html`<span className="absolute top-1/2 h-4 w-1 -translate-y-1/2 rounded-l-sm bg-foreground" style=${{ left: `calc(${x(s)}% - 2px)` }} />`}
+          ${live && html`<span className="absolute -inset-y-0.5 w-0.5 rounded bg-destructive" style=${{ left: x(fix(nowM)) + "%" }} />`}
+        </div>
+        <div className="relative mt-1 h-4 text-[0.6875rem] font-semibold tabular-nums text-muted-foreground">
+          ${ticks.map((t) => html`<span key=${t} className="absolute -translate-x-1/2" style=${{ left: x(t) + "%" }}>${(t / 60) % 24}시</span>`)}
+        </div>
+      </div>`;
+  }
+
+  // 오늘 tab: the day's work on the hour axis plus the week against the standard and the 52-hour cap.
+  function WorkSummary({ w, isToday, date, weekTotal, onOpen }) {
+    const live = isToday && (w.state === "working" || w.state === "break");
+    useSecondTick(false);
+    const worked = live ? liveWork(w) : w.worked;
+    const cap = 52 * 60, target = w.std * 5;
+    const facts = [
+      w.start && `출근 ${w.start}`,
+      w.end && `퇴근 ${w.end}`,
+      worked != null && w.breakUsed != null && `휴게 ${hm(w.breakUsed)}${w.breakDefault ? "(기본)" : ""}`,
+      worked != null && w.type === "근무" && worked > w.std && `연장 ${hm(worked - w.std)}`,
+    ].filter(Boolean);
+    return html`
+      <${Card} id="workSum" aria-labelledby="workSumT">
+        <div className="flex items-start justify-between gap-3 px-4 pt-4">
+          <div className="min-w-0">
+            <h2 id="workSumT" className="text-sm font-semibold text-muted-foreground">${isToday ? "오늘 근무" : `${short(date)} 근무`}</h2>
+            ${live ? html`<p className="sr-only">${hm(worked)} 근무 중</p>` : html`<p className="mt-0.5 text-2xl font-bold tabular-nums">${worked != null ? hm(worked) : w.type === "휴무" ? "휴무" : "기록 없음"}
+              <span className="text-base font-semibold text-muted-foreground"> / ${hm(w.std)}</span></p>`}
+          </div>
+          <${Button} id="workSumMore" variant="ghost" size="sm" className="-mr-2 shrink-0" onClick=${onOpen}>근무 기록<//>
+        </div>
+        <div className="px-4 pt-2"><${DayAxis} w=${w} isToday=${isToday} /></div>
+        <div className="mx-4 mb-4 mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+          ${facts.length > 0 && html`<span className="text-muted-foreground">${facts.join(" · ")}</span>`}
+          <span className="ml-auto font-semibold">이번 주 <span id="kWeekV" className="tabular-nums">${hmShort(weekTotal)}</span><span className="font-normal text-muted-foreground"> / 52h</span></span>
+          ${weekTotal > target && html`<span className="text-xs font-semibold text-warning">초과 ${hm(weekTotal - target)}</span>`}
+          ${weekTotal > cap && html`<span className="text-xs font-semibold text-destructive">52시간 넘음</span>`}
+        </div>
+      <//>`;
+  }

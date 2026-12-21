@@ -1,0 +1,156 @@
+<title>출장 경비 장부</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<script>
+  // KWCAG 2.2 · 기본 언어 표시: the publish skeleton has no lang, so set it before anything renders.
+  document.documentElement.lang = "ko";
+  // Viewer display preferences (글자 크기 · 고대비 · 움직임 줄이기), applied before first paint so nothing jumps.
+  try {
+    const p = JSON.parse(localStorage.getItem("a11y") || "{}");
+    if (p.fs) document.documentElement.dataset.fs = p.fs;
+    if (p.contrast) document.documentElement.dataset.contrast = "high";
+    if (p.motion) document.documentElement.dataset.motion = "reduce";
+  } catch {}
+</script>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+  // Every color is an HSL triplet token, so light / dark / high-contrast swap at the token level.
+  // Font sizes are rem, so the 글자 크기 setting (and the browser's own text size) scales the whole page.
+  const c = (v) => `hsl(var(--${v}) / <alpha-value>)`;
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          border: c("border"), input: c("input"), ring: c("ring"), background: c("background"), foreground: c("foreground"), page: c("page"),
+          primary: { DEFAULT: c("primary"), foreground: c("primary-foreground") },
+          secondary: { DEFAULT: c("secondary"), foreground: c("secondary-foreground") },
+          muted: { DEFAULT: c("muted"), foreground: c("muted-foreground") },
+          accent: { DEFAULT: c("accent"), foreground: c("accent-foreground") },
+          card: { DEFAULT: c("card"), foreground: c("card-foreground") },
+          destructive: c("destructive"), success: c("success"), warning: c("warning"),
+          brand: c("brand"), food: c("food"), ride: c("ride"),
+        },
+        fontSize: {
+          xs: ["0.8125rem", "1.15rem"], sm: ["0.9375rem", "1.4rem"], base: ["1.0625rem", "1.6rem"],
+          lg: ["1.1875rem", "1.6rem"], xl: ["1.3125rem", "1.7rem"], "2xl": ["1.5rem", "1.9rem"], "3xl": ["1.875rem", "2.2rem"],
+        },
+        borderRadius: { lg: "var(--radius)", md: "calc(var(--radius) - 2px)", sm: "calc(var(--radius) - 4px)", xl: "calc(var(--radius) + 2px)", "2xl": "calc(var(--radius) + 6px)" },
+        fontFamily: { sans: ["Inter", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "system-ui", "sans-serif"] },
+      },
+    },
+  };
+</script>
+<style>
+/* Visual language: Uber's public Base design system — black/white with the mono gray ramp (F6 · EE · E2 · 75 · 54),
+   one accent blue, black primary buttons, pill chips, gray tiles, bold tight headings, sheets for detail.
+   Layout: the 오늘 screen fits one phone screen (status panel, shortcuts, swipeable stat cards, recent activity);
+   detail opens in sheets instead of a long scroll. (Earlier notes:) phone-first single column, a site-ledger for a field crew. Header → day ledger tabs → cards; bottom bar in thumb reach.
+   Type: Inter for Latin and figures (tabular), IBM Plex Sans KR for Korean.
+   Color: cool paper neutrals with one ink-blue; every text pair ≥ 4.5:1, controls and borders ≥ 3:1 (KWCAG 2.2 · WCAG 2.2 AA). */
+:root {
+  --page: 0 0% 100.0%;
+  --background: 0 0% 100.0%;
+  --foreground: 0 0% 0.0%;
+  --card: 0 0% 96.5%;
+  --card-foreground: 0 0% 0.0%;
+  --primary: 0 0% 0.0%;
+  --primary-foreground: 0 0% 100.0%;
+  --secondary: 0 0% 93.3%;
+  --secondary-foreground: 0 0% 0.0%;
+  --muted: 0 0% 96.5%;
+  --muted-foreground: 0 0% 32.9%;
+  --accent: 0 0% 88.6%;
+  --accent-foreground: 0 0% 0.0%;
+  --border: 0 0% 88.6%;
+  --input: 0 0% 45.9%;
+  --ring: 219 88% 54.9%;
+  --destructive: 7 100% 33.5%;
+  --success: 151 95% 22.5%;
+  --warning: 44 100% 23.9%;
+  --brand: 219 72% 41.8%;
+  --food: 219 72% 41.8%;
+  --ride: 219 72% 41.8%;
+  --radius: 0.5rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --page: 0 0% 0.0%; --background: 0 0% 0.0%; --foreground: 0 0% 100.0%; --card: 0 0% 11.0%; --card-foreground: 0 0% 100.0%; --primary: 0 0% 100.0%; --primary-foreground: 0 0% 0.0%; --secondary: 0 0% 18.0%; --secondary-foreground: 0 0% 100.0%; --muted: 0 0% 11.0%; --muted-foreground: 0 0% 79.6%; --accent: 0 0% 22.0%; --accent-foreground: 0 0% 100.0%; --border: 0 0% 20.0%; --input: 0 0% 54.9%; --ring: 219 89% 65.9%; --destructive: 7 78% 75.1%; --success: 151 94% 39.0%; --warning: 40 100% 63.1%; --brand: 219 89% 65.9%; --food: 219 89% 65.9%; --ride: 219 89% 65.9%; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --page: 0 0% 0.0%; --background: 0 0% 0.0%; --foreground: 0 0% 100.0%; --card: 0 0% 11.0%; --card-foreground: 0 0% 100.0%; --primary: 0 0% 100.0%; --primary-foreground: 0 0% 0.0%; --secondary: 0 0% 18.0%; --secondary-foreground: 0 0% 100.0%; --muted: 0 0% 11.0%; --muted-foreground: 0 0% 79.6%; --accent: 0 0% 22.0%; --accent-foreground: 0 0% 100.0%; --border: 0 0% 20.0%; --input: 0 0% 54.9%; --ring: 219 89% 65.9%; --destructive: 7 78% 75.1%; --success: 151 94% 39.0%; --warning: 40 100% 63.1%; --brand: 219 89% 65.9%; --food: 219 89% 65.9%; --ride: 219 89% 65.9%; color-scheme: dark; }
+/* 고대비: secondary text as strong as body text, every border as visible as a control. */
+:root[data-contrast="high"] { --muted-foreground: 0 0% 15%; --border: 0 0% 46%; --input: 0 0% 20%; --card: 0 0% 100%; --muted: 0 0% 100%; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-contrast="high"] { --muted-foreground: 0 0% 92%; --border: 0 0% 60%; --input: 0 0% 80%; --card: 0 0% 0%; --muted: 0 0% 0%; }
+}
+:root[data-theme="dark"][data-contrast="high"] { --muted-foreground: 0 0% 92%; --border: 0 0% 60%; --input: 0 0% 80%; --card: 0 0% 0%; --muted: 0 0% 0%; }
+
+/* 글자 크기: rem-based, so everything scales together. */
+html { font-size: 100%; }
+html[data-fs="lg"] { font-size: 112.5%; }
+html[data-fs="xl"] { font-size: 125%; }
+
+* { border-color: hsl(var(--border)); }
+html, body { background: hsl(var(--page)); color: hsl(var(--foreground)); }
+body {
+  font-family: Inter, "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; font-size: 1rem; line-height: 1.55; font-feature-settings: "tnum" 0, "cv11" 1;
+  word-break: keep-all; overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 calc(9.5rem + env(safe-area-inset-bottom, 0px));
+}
+h1, h2, h3 { text-wrap: balance; }
+.tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* 초점 이동과 표시: one strong, always-visible keyboard focus ring for every control. */
+:focus { outline: none; }
+:focus-visible { outline: 3px solid hsl(var(--ring)) !important; outline-offset: 2px !important; border-radius: 6px; }
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offset: 0 !important; }
+/* iPhone (HIG) touch targets: controls drawn at 36–40pt get an invisible hit area that reaches 44×44pt. */
+.hit { position: relative; }
+.hit::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+/* iOS Safari gives date fields a wide built-in minimum width, so two side by side ran past their card. */
+input[type="date"] { -webkit-appearance: none; appearance: none; min-width: 0; }
+input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
+/* Drag-and-drop zones only where a mouse can drag files in (desktop); phones pick files instead. */
+.desk-only { display: none; }
+@media (hover: hover) and (pointer: fine) { .desk-only { display: grid; } }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+/* 반복 영역 건너뛰기 */
+.skip:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.skip:focus { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); z-index: 100;
+  background: hsl(var(--foreground)); color: hsl(var(--background)); padding: .75rem 1rem; border-radius: 8px; font-weight: 600; }
+
+.no-bar { scrollbar-width: none; } .no-bar::-webkit-scrollbar { display: none; }
+.stripes { background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,.3) 0 6px, transparent 6px 12px); }
+/* Ledger rule under the header: a dashed tear line like the top of a receipt roll. */
+.tear { height: 0; border-top: 2px dashed hsl(var(--border)); }
+@keyframes sheet-up { from { transform: translateY(24px); opacity: .4; } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes flash { 0%, 40% { background: hsl(var(--brand) / .14); } 100% { background: transparent; } }
+.sheet { animation: sheet-up .22s cubic-bezier(.2,.8,.2,1); }
+.sheet-foot { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+.nav { padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+@keyframes toast-in { from { transform: translateY(12px); opacity: 0; } }
+.toast { animation: toast-in .18s ease; }
+.scrim { animation: fade-in .15s ease; }
+.flash { animation: flash 2.4s ease; }
+.spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse-ring { 50% { box-shadow: 0 0 0 5px hsl(var(--destructive) / .25); } }
+.mic-on { animation: pulse-ring 1.4s ease infinite; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+#root:empty::before { content: "불러오는 중…"; display: block; padding: 40px 0; text-align: center; color: hsl(var(--muted-foreground)); }
+</style>
+
+<div id="root"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/htm@3.1.1/dist/htm.umd.js"></script>
+<script>
+(() => {
+/*@@APP@@*/
+})();
+</script>

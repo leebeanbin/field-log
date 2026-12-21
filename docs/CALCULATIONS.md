@@ -1,7 +1,7 @@
 # 계산 규칙
 
 앱이 보여 주는 숫자는 모두 아래 규칙으로 계산합니다. 예시는 테스트에서 실제로 나온 값을 손으로 다시 계산해 맞춘 것입니다.
-코드 위치는 `app/expense-app.html` 안의 함수 이름으로 적었습니다. 아래 예시는 [`harness/unit/calc.test.js`](../harness/unit/calc.test.js)에서 앱 코드로 직접 검사합니다.
+코드 위치는 함수 이름으로 적었습니다. 함수는 `src/<영역>/rules.js`에 있습니다(경비 `expense`, 출퇴근 `attendance`, 이슈 `issues`, 수집 `collection`, 보고 `reporting`). 아래 예시는 [`harness/unit/`](../harness/unit/)의 영역별 테스트가 빌드된 앱 코드로 직접 검사합니다.
 
 ## 1. 경비 (`sums`, `status`, `limitOf`)
 

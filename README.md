@@ -45,8 +45,13 @@ claude.ai 아티팩트(HTML 한 장)로 만들었습니다. 실제 출장에서 
 ## 저장소 구성
 
 ```
-app/expense-app.html   앱 전체 (claude.ai에 게시하는 파일)
-harness/               테스트: 계산 단위 테스트 33가지, 변이 테스트, 측정, mock 런타임(가짜 Gmail 포함)과 Playwright 브라우저 테스트 12종
+src/                   앱 소스, 업무 영역별 (고칠 때는 여기)
+  shared/              날짜·시간·돈 표시, 공통 화면 조각
+  trip/ expense/ attendance/ issues/ collection/ reporting/   영역마다 rules.js(계산) + ui.js(화면)
+  app/                 화면 조립, 시작
+tools/build.js         src/ → app/expense-app.html (--check: CI에서 같은지 확인)
+app/expense-app.html   빌드 결과, claude.ai에 게시하는 파일 한 장
+harness/               테스트(단위 테스트는 영역별 unit/expense·attendance·issues·collection): 계산 단위 테스트 33가지, 변이 테스트, 측정, mock 런타임(가짜 Gmail 포함)과 Playwright 브라우저 테스트 12종
 demo/seed.json         데모 아티팩트에 넣은 예시 데이터
 docs/                  위 문서, 화면 캡처, 버전별 첫 화면
 ```
