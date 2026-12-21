@@ -360,3 +360,12 @@ test("교통 용도: 식사 이동은 퇴근으로 잡지 않고, 정산에는 �
   assert.equal(c.purposeOf({ category: "식비", purpose: "출퇴근" }), ""); // 교통이 아니면 용도 없음
   assert.equal(JSON.stringify(c.ridesBy([ride("10:00", 500)])), JSON.stringify([["기타 교통", 500]]));
 });
+
+// v38: 같은 날 같은 요금의 Uber 두 번(08:20, 12:50 모두 $12.45)은 중복이 아니다. 시각이 같아야 중복, 시각이 없을 때만 업체로 본다.
+test("중복 판정: 같은 날 같은 금액이라도 시각이 다르면 다른 영수증", () => {
+  const have = new Map([["a", { date: "2026-12-20", time: "08:20", vendor: "Uber", cents: 1245 }]]);
+  assert.equal(c.findDuplicate(have, { date: "2026-12-20", time: "12:50", vendor: "Uber", cents: 1245 }), null);
+  assert.equal(c.findDuplicate(have, { date: "2026-12-20", time: "08:20", vendor: "Uber", cents: 1245 }).id, "a"); // 같은 영수증 다시
+  assert.equal(c.findDuplicate(have, { date: "2026-12-20", time: "", vendor: "uber", cents: 1245 }).id, "a"); // 시각을 못 읽으면 업체로
+  assert.equal(c.findDuplicate(have, { date: "2026-12-20", time: "", vendor: "Lyft", cents: 1245 }), null);
+});

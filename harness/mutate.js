@@ -40,6 +40,7 @@ const M = [
   ["목표", "마감일 끝 시각 무시", "if (d !== trip.goalDate || endT == null) return std;", "return std;"],
   ["교통", "식사 이동도 퇴근으로 잡음", "(purposeOf(r) === \"\" || purposeOf(r) === \"출퇴근\")", "true"],
   ["교통", "메모 출근/퇴근을 출퇴근으로 안 봄", ": /출근|퇴근/.test(r.note || \"\") ? \"출퇴근\" : \"\");", ": \"\");"],
+  ["경비", "시각이 달라도 같은 업체면 중복", "(x.time && r.time ? x.time === r.time : x.vendor.toLowerCase() === r.vendor.toLowerCase())", "(x.time === r.time || x.vendor.toLowerCase() === r.vendor.toLowerCase())"],
   ["표시", "시간당 분 환산 빠짐", "`${Math.round(r * 60)}분`", "`${Math.round(r)}분`"],
 ];
 
