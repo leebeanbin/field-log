@@ -369,3 +369,21 @@ test("중복 판정: 같은 날 같은 금액이라도 시각이 다르면 다�
   assert.equal(c.findDuplicate(have, { date: "2026-12-20", time: "", vendor: "uber", cents: 1245 }).id, "a"); // 시각을 못 읽으면 업체로
   assert.equal(c.findDuplicate(have, { date: "2026-12-20", time: "", vendor: "Lyft", cents: 1245 }), null);
 });
+
+// v39: 휴게 중에 탄 Uber는 식사 이동, 아직 근무 중인 날(오늘)은 출퇴근으로 표시된 Uber만 퇴근으로 쓴다.
+test("교통 용도 추정: 휴게 시간의 Uber는 퇴근이 아님", () => {
+  const ride = (date, time, more = {}) => ({ date, time, category: "교통", vendor: "Uber", cents: 1500, ...more });
+  const breaks = [{ s: "12:00", e: "13:00" }, { s: "17:00", e: "18:00" }];
+  // 지난 날: 08:20 출근(용도 없음), 16:45·17:50 저녁(용도 없음, 휴게 17~18시 안), 22:50 퇴근(용도 없음) → 22:50
+  const past = c.workOf([ride(D, "08:20"), ride(D, "16:45"), ride(D, "17:50"), ride(D, "22:50")], { breaks }, TRIP);
+  assert.equal(past.start, "08:20");
+  assert.equal(past.end, "22:50");
+  assert.equal(c.ridePurpose(ride(D, "16:45"), breaks), "식사 이동"); // 17:00 − 30분 안
+  assert.equal(c.ridePurpose(ride(D, "18:10"), breaks), "식사 이동"); // 18:00 + 15분 안
+  assert.equal(c.ridePurpose(ride(D, "18:20"), breaks), "");
+  assert.equal(c.ridePurpose(ride(D, "17:30", { purpose: "업무 이동" }), breaks), "업무 이동"); // 정한 용도가 우선
+  // 오늘(12/18): 휴게 기록이 없어도 용도 없는 19:40 Uber로 퇴근 처리하지 않음, 출퇴근으로 표시된 것만
+  const T = "2026-12-18";
+  assert.equal(c.workOf([ride(T, "08:20"), ride(T, "19:40")], {}, TRIP).end, "");
+  assert.equal(c.workOf([ride(T, "08:20"), ride(T, "19:40", { purpose: "출퇴근" })], {}, TRIP).end, "19:40");
+});

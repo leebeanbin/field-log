@@ -12,12 +12,15 @@ const dayNo = (d) => { const [y, m, dd] = d.split("-").map(Number); return Date.
 const abs = (d, t) => dayNo(d) + MIN(t);
 const addDay = (d, n) => new Date((dayNo(d) + n * 1440) * 60000).toISOString().slice(0, 10);
 
-function clockFromRides(receipts, d) {
-  // Only 출퇴근 rides (or rides with no purpose; a note with 출근/퇴근 counts as 출퇴근) set the clock.
-  const commute = (r) => { const p = ["출퇴근", "식사 이동", "업무 이동"].includes(r.purpose) ? r.purpose : /출근|퇴근/.test(r.note || "") ? "출퇴근" : ""; return p === "" || p === "출퇴근"; };
+function clockFromRides(receipts, d, breaks = [], today = "") {
+  // Only commute rides set the clock: marked 출퇴근 (or a 출근/퇴근 note), or no purpose and not during a break
+  // (30 min before to 15 min after). On today's date only a ride marked 출퇴근 can end the day.
+  const set = (r) => (["출퇴근", "식사 이동", "업무 이동"].includes(r.purpose) ? r.purpose : /출근|퇴근/.test(r.note || "") ? "출퇴근" : "");
+  const duringBreak = (t) => breaks.some((b) => MIN(b.s) != null && MIN(t) >= MIN(b.s) - 30 && MIN(t) <= (MIN(b.e) ?? MIN(b.s) + 60) + 15);
+  const commute = (r) => set(r) === "출퇴근" || (set(r) === "" && !duringBreak(r.time));
   const rides = receipts.filter((r) => r.date === d && r.category === "교통" && MIN(r.time) != null && commute(r)).sort((a, b) => MIN(a.time) - MIN(b.time));
   const start = rides.find((r) => MIN(r.time) < 720)?.time || "";
-  const end = [...rides].reverse().find((r) => MIN(r.time) >= 900)?.time || "";
+  const end = [...rides].reverse().find((r) => MIN(r.time) >= 900 && (d !== today || set(r) === "출퇴근"))?.time || "";
   return { start, end };
 }
 
@@ -25,7 +28,7 @@ function clockFromRides(receipts, d) {
 function oracleDay(d, doc, { trip, issues, receipts, now, today }) {
   doc = doc || {};
   const type = doc.type || "근무";
-  const auto = type === "근무" && trip.autoClock !== false ? clockFromRides(receipts, d) : { start: "", end: "" };
+  const auto = type === "근무" && trip.autoClock !== false ? clockFromRides(receipts, d, doc.breaks || [], today) : { start: "", end: "" };
   const start = typeof doc.start === "string" && doc.start ? doc.start : auto.start;
   const end = typeof doc.end === "string" && doc.end ? doc.end : auto.end;
   const log = (doc.collectLog || []).filter((c) => MIN(c.t) != null && Number.isFinite(c.m));

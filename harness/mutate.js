@@ -38,9 +38,11 @@ const M = [
   ["목표", "남은 휴게를 남은 근무에서 안 뺌", "const workLeft = Math.max(0, span - breakLeft)", "const workLeft = Math.max(0, span)"],
   ["목표", "지금 속도를 평소 속도로", "const cur = todayRate ?? rate;", "const cur = rate;"],
   ["목표", "마감일 끝 시각 무시", "if (d !== trip.goalDate || endT == null) return std;", "return std;"],
-  ["교통", "식사 이동도 퇴근으로 잡음", "(purposeOf(r) === \"\" || purposeOf(r) === \"출퇴근\")", "true"],
+  ["교통", "식사 이동도 퇴근으로 잡음", "[\"\", \"출퇴근\"].includes(ridePurpose(r, d.breaks))", "true"],
   ["교통", "메모 출근/퇴근을 출퇴근으로 안 봄", ": /출근|퇴근/.test(r.note || \"\") ? \"출퇴근\" : \"\");", ": \"\");"],
   ["경비", "시각이 달라도 같은 업체면 중복", "(x.time && r.time ? x.time === r.time : x.vendor.toLowerCase() === r.vendor.toLowerCase())", "(x.time === r.time || x.vendor.toLowerCase() === r.vendor.toLowerCase())"],
+  ["교통", "휴게 중 Uber를 식사 이동으로 안 봄", "(r.category === \"교통\" && inBreak(r.time, breaks) ? \"식사 이동\" : \"\")", "\"\""],
+  ["교통", "근무 중인 날 용도 없는 Uber로 퇴근", "(!live || purposeOf(r) === \"출퇴근\")", "true"],
   ["표시", "시간당 분 환산 빠짐", "`${Math.round(r * 60)}분`", "`${Math.round(r)}분`"],
 ];
 
