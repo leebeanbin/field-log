@@ -50,15 +50,22 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   check(/님이 영수증을 넣었습니다 · Uber \$/.test(toast), "B에 'A가 영수증을 넣었습니다' 알림(room 메시지)");
   check((await B.locator("#teamLive").count()) === 0, "다 끝나면 B의 '처리 중' 표시가 사라짐");
 
-  // 2. 캐시: 1번 영수증을 지우고 같은 파일을 다시 → Claude 호출 없이 저장해 둔 결과로 다시 저장
+  // 2. 캐시: 읽었지만 저장하지 않은 파일(비슷한 영수증이 있어 '건너뛰기')을 다시 놓으면 Claude 호출 없이 저장해 둔 결과로
+  //    (저장된 영수증의 캐시는 바로 지워져 쌓이지 않음)
+  check((await A.evaluate(() => [...window.__store.keys()].filter((k) => k.startsWith("cache/")).length)) === 0, "저장된 영수증의 분석 결과 캐시는 바로 지워짐");
+  check((await A.evaluate(() => [...window.__store.keys()].filter((k) => k.startsWith("intake/")).length)) === 0, "끝난 파일의 처리 표시는 바로 지워짐");
+  await A.evaluate(() => { window.__same = window.__sampleImage; window.__sampleImage = async () => ({ is_receipt: true, date: "2026-12-20", time: "10:01", vendor: "Uber", category: "교통", amount: 11, currency: "USD", note: "" }); });
+  await A.evaluate(() => window.__drop([30]));
+  await A.waitForFunction(() => /이미 있는 영수증 같습니다/.test(document.getElementById("queue")?.innerText || ""), null, { timeout: 8000 });
+  await A.locator("#queue button", { hasText: "건너뛰기" }).first().click(); await sleep(300);
+  check((await A.evaluate(() => [...window.__store.keys()].filter((k) => k.startsWith("cache/")).length)) === 1, "저장하지 않은 파일의 분석 결과는 남음");
   const calls0 = await A.evaluate(() => window.__sampleCalls || 0);
-  const first = (await receipts(A)).find((r) => r.time === "10:01") || (await receipts(A))[0];
-  await A.evaluate((k) => { window.__store.delete(k); window.__db.seed("config/x", {}); }, first.k);
+  await A.evaluate(() => window.__drop([30]));
+  await A.waitForFunction(() => /저장해 둔 분석 결과|이미 있는 영수증 같습니다/.test(document.getElementById("queue")?.innerText || ""), null, { timeout: 8000 });
   await sleep(300);
-  await A.evaluate(() => window.__drop([1]));
-  await idle(A, 5); await sleep(300);
   check((await A.evaluate(() => window.__sampleCalls || 0)) === calls0, "같은 파일은 캐시에서: Claude 호출 0");
-  check(/저장됨/.test(await A.innerText("#queue")), "캐시 결과로 다시 저장됨");
+  await A.locator("#queue button", { hasText: "건너뛰기" }).first().click(); await sleep(200);
+  await A.evaluate(() => { window.__sampleImage = window.__same; });
 
   // 3. 일시 오류(사용량 한도)는 다시 시도해서 저장
   const callsR = await A.evaluate(() => { window.__failOnce = true; return window.__sampleCalls || 0; });

@@ -115,3 +115,31 @@ test("쓰기는 원자적: 이름 바꾸기 전까지 원래 파일이 그대로
   assert.equal(fs.readFileSync(f, "utf8"), "new");
   assert.deepEqual(fs.readdirSync(w), ["a.json"]);
 });
+
+const { upkeep, sizes } = require("../lib/folder");
+test("정리(upkeep): 글자 캐시는 폴더에 있는 파일 것만, 기록은 커지면 압축 보관(최근 6개), _검토 30일 넘은 것은 휴지통으로", async () => {
+  const w = tmp(), root = path.join(w, "영수증"), trash = path.join(w, "Trash");
+  await sync({ root, from: exportZip(w, [R1]), events: quiet(root) });
+  const text = path.join(root, ".cache", "text"); fs.mkdirSync(text, { recursive: true });
+  fs.writeFileSync(path.join(text, sha256(Buffer.from("ride one")) + ".txt"), "keep");
+  fs.writeFileSync(path.join(text, "f".repeat(64) + ".txt"), "gone file");
+  fs.writeFileSync(path.join(root, ".events.jsonl"), "x".repeat(300 * 1024)); // 256KB 넘음
+  const arch = path.join(root, ".events"); fs.mkdirSync(arch);
+  for (let i = 0; i < 7; i++) fs.writeFileSync(path.join(arch, `2026120${i}T000000.jsonl.gz`), "old");
+  const aside = path.join(root, "_검토"); fs.mkdirSync(aside);
+  fs.writeFileSync(path.join(aside, "20261101T000000_장부에없음_a.pdf"), "old aside");
+  fs.writeFileSync(path.join(aside, "20261219T000000_장부에없음_b.pdf"), "new aside");
+  const u = await upkeep({ root, trash, now: Date.parse("2026-12-20T00:00:00Z"), events: quiet(root) });
+  assert.equal(u.textRemoved, 1);
+  assert.deepEqual(fs.readdirSync(text), [sha256(Buffer.from("ride one")) + ".txt"]);
+  assert.equal(u.logRotated, true);
+  assert.ok(fs.statSync(path.join(root, ".events.jsonl")).size < 1024);           // 다시 작게 시작 (이번 정리 기록 한 줄)
+  assert.equal(fs.readdirSync(arch).length, 6); assert.equal(u.archivesRemoved, 2); // 7개 + 새 1개 → 최근 6개만
+  assert.deepEqual(fs.readdirSync(aside), ["20261219T000000_장부에없음_b.pdf"]);
+  assert.deepEqual(fs.readdirSync(path.join(trash, "영수증-검토")), ["20261101T000000_장부에없음_a.pdf"]); // 지우지 않고 휴지통으로
+  assert.equal(u.sizes.receipts.files, 1);
+  assert.equal(fs.readFileSync(path.join(root, R1.path), "utf8"), "ride one"); // 영수증은 그대로
+  // 두 번째 정리는 할 일이 없음
+  const again = await upkeep({ root, trash, now: Date.parse("2026-12-20T00:00:00Z"), events: quiet(root) });
+  assert.equal(again.textRemoved + again.archivesRemoved + again.asideToTrash, 0); assert.equal(again.logRotated, false);
+});

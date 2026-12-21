@@ -5,7 +5,8 @@
   // Concurrency: `workers` files at a time from one queue. The same file (same SHA-256) is worked on once on this device
   //   (in-flight map) and once across the team (a short lease on intake/<hash>; whoever gets it first does it).
   //   Passing errors (rate limits, network) are retried with growing waits; anything else fails at once.
-  // Caching: what Claude read from a file is kept at cache/<hash>, so the same bytes are never read twice, on any device.
+  // Caching: what Claude read from a file is kept at cache/<hash>, so the same bytes are never read twice, on any device,
+  //   until the receipt is saved (then the ledger holds it). Leftovers are bounded by storage upkeep (src/storage).
   function createBus() {
     const subs = new Map();
     return {
@@ -38,11 +39,13 @@
       if (hash && inflight.has(hash)) return say("duplicate", { inflight: true });
       if (hash) inflight.set(hash, job.id);
       const db = env.db();
-      let uploading = Promise.resolve(null);
+      let uploading = Promise.resolve(null), held = false, saved = false;
       try {
         if (db && hash) {
-          const lease = await db.doc(`intake/${hash}`).acquire({ holder: env.me(), ttlMs: 120000 }).catch(() => null);
+          // `at` stamps the mark so storage upkeep can tell a leftover (from a closed page) from a live one.
+          const lease = await db.doc(`intake/${hash}`).acquire({ holder: env.me(), ttlMs: 120000, data: { at: new Date().toISOString() } }).catch(() => null);
           if (lease && !lease.acquired) return say("busy", { until: lease.expiresAt });
+          held = !!lease?.acquired;
           env.room()?.emit("intake.claim", { file: job.file.name.slice(0, 80), who: env.who() || "" }).catch(() => {});
         }
         say("claimed");
@@ -66,12 +69,17 @@
         const dup = findDuplicate(env.receipts(), r);
         if (dup) return say("review", { receipt: r, upload, dup });
         const id = await env.save(r, upload);
+        saved = true;
         say("saved", { id, receipt: r });
         env.room()?.emit("intake.saved", { what: `${r.vendor} ${money(r.cents)}`.slice(0, 80), who: env.who() || "" }).catch(() => {});
       } catch (error) {
         say("failed", { error, upload: await uploading });
       } finally {
         if (hash && inflight.get(hash) === job.id) inflight.delete(hash);
+        // Nothing is left to pile up: the claim mark goes when the file is done, and a saved receipt no longer needs its
+        // cached reading (the ledger has it; the same file is now an exact duplicate). Unsaved ones keep it (14 days).
+        if (db && hash && held) db.doc(`intake/${hash}`).delete().catch(() => {});
+        if (db && hash && saved) db.doc(`cache/${hash}`).delete().catch(() => {});
       }
     }
     function pump() {

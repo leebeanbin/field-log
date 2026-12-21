@@ -12,7 +12,9 @@ const { createEvents } = require("./events");
 const { loadExport } = require("./ledger");
 const { pdfText, parseReceipt } = require("./text");
 
-const SPECIAL = new Set([".lock", ".cache", "_검토", "_올릴것"]);
+const SPECIAL = new Set([".lock", ".cache", ".events", "_검토", "_올릴것"]);
+// What the folder keeps of its own bookkeeping, and for how long. Receipts themselves are never removed.
+const LIMITS = { logMaxBytes: 256 * 1024, logArchives: 6, asideMaxAgeMs: 30 * 864e5 };
 const manifestPath = (root) => path.join(root, ".manifest.json");
 function loadManifest(root) {
   try { const m = JSON.parse(fs.readFileSync(manifestPath(root), "utf8")); return { files: m.files || {}, hashCache: m.hashCache || {} }; }
@@ -131,10 +133,50 @@ async function inbox({ root, from, trash, all = false, events = createEvents(roo
   return counts;
 }
 
+const zlib = require("zlib");
+const du = (p) => { if (!fs.existsSync(p)) return { files: 0, bytes: 0 }; const st = fs.statSync(p); if (!st.isDirectory()) return { files: 1, bytes: st.size };
+  return fs.readdirSync(p).reduce((a, n) => { const s = du(path.join(p, n)); return { files: a.files + s.files, bytes: a.bytes + s.bytes }; }, { files: 0, bytes: 0 }); };
+// Sizes of each part of the folder: receipts, waiting, set aside, text cache, event log (+ archives).
+function sizes(root) {
+  const receipts = listFiles(root).reduce((a, rel) => ({ files: a.files + 1, bytes: a.bytes + fs.statSync(path.join(root, rel)).size }), { files: 0, bytes: 0 });
+  return { receipts, waiting: du(path.join(root, "_올릴것")), aside: du(path.join(root, "_검토")), textCache: du(path.join(root, ".cache", "text")),
+    log: du(path.join(root, ".events.jsonl")), logArchives: du(path.join(root, ".events")) };
+}
+// Keep the folder's bookkeeping bounded: the text cache only for files still here, the event log rotated into gzip
+// archives (newest `logArchives` kept), and _검토 entries older than 30 days moved to the trash. Runs after every command.
+async function upkeep({ root, trash, now = Date.now(), limits = LIMITS, events = createEvents(root) }) {
+  await events.flush();
+  const done = { textRemoved: 0, logRotated: false, archivesRemoved: 0, asideToTrash: 0 };
+  const man = loadManifest(root), keep = new Set(Object.values(man.files).map((f) => f.sha256));
+  const waiting = path.join(root, "_올릴것");
+  if (fs.existsSync(waiting)) for (const n of fs.readdirSync(waiting)) if (!n.startsWith(".")) keep.add((await hashCached(path.join(waiting, n), man.hashCache)).sha256);
+  const textDir = path.join(root, ".cache", "text");
+  if (fs.existsSync(textDir)) for (const n of fs.readdirSync(textDir)) if (!keep.has(n.replace(/\.txt$/, ""))) { fs.rmSync(path.join(textDir, n)); done.textRemoved++; }
+  const log = path.join(root, ".events.jsonl");
+  if (fs.existsSync(log) && fs.statSync(log).size > limits.logMaxBytes) {
+    const dir = path.join(root, ".events"); fs.mkdirSync(dir, { recursive: true });
+    await writeAtomic(path.join(dir, `${stamp()}.jsonl.gz`), zlib.gzipSync(fs.readFileSync(log)));
+    fs.writeFileSync(log, ""); done.logRotated = true;
+    const arch = fs.readdirSync(dir).filter((n) => n.endsWith(".jsonl.gz")).sort();
+    for (const n of arch.slice(0, Math.max(0, arch.length - limits.logArchives))) { fs.rmSync(path.join(dir, n)); done.archivesRemoved++; }
+  }
+  const aside = path.join(root, "_검토");
+  if (trash && fs.existsSync(aside)) for (const n of fs.readdirSync(aside)) {
+    const m = /^(\d{8})T(\d{6})_/.exec(n);
+    const at = m ? Date.parse(`${m[1].slice(0, 4)}-${m[1].slice(4, 6)}-${m[1].slice(6)}T${m[2].slice(0, 2)}:${m[2].slice(2, 4)}:${m[2].slice(4)}Z`) : fs.statSync(path.join(aside, n)).ctimeMs;
+    if (now - at > limits.asideMaxAgeMs) { await moveSafe(path.join(aside, n), path.join(trash, "영수증-검토", n)); done.asideToTrash++; }
+  }
+  for (const k of Object.keys(man.hashCache)) if (!fs.existsSync(k)) delete man.hashCache[k];
+  await saveManifest(root, man);
+  if (done.textRemoved || done.logRotated || done.asideToTrash) events.emitEvent("upkeep", done);
+  await events.flush();
+  return { ...done, sizes: sizes(root) };
+}
+
 function status({ root }) {
   const man = loadManifest(root), by = {};
   for (const f of Object.values(man.files)) { const k = `${f.date} ${f.category}${f.purpose ? "·" + f.purpose : ""}`; by[k] = by[k] || { n: 0, cents: 0 }; by[k].n++; by[k].cents += f.cents; }
   const count = (d) => (fs.existsSync(path.join(root, d)) ? fs.readdirSync(path.join(root, d)).filter((n) => !n.startsWith(".")).length : 0);
-  return { files: Object.keys(man.files).length, total: Object.values(man.files).reduce((a, f) => a + f.cents, 0), by, waiting: count("_올릴것"), aside: count("_검토"), recent: createEvents(root, { log: false }).read().slice(-8) };
+  return { files: Object.keys(man.files).length, total: Object.values(man.files).reduce((a, f) => a + f.cents, 0), by, waiting: count("_올릴것"), aside: count("_검토"), recent: createEvents(root, { log: false }).read().slice(-8), sizes: sizes(root), limits: LIMITS };
 }
-module.exports = { sync, verify, inbox, status, loadManifest, listFiles };
+module.exports = { sync, verify, inbox, upkeep, status, sizes, loadManifest, listFiles, LIMITS };

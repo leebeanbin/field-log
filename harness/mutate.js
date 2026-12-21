@@ -46,6 +46,9 @@ const M = [
   ["받기", "재시도 간격이 늘지 않음", "await sleep(base * 2 ** i);", "await sleep(base);"],
   ["받기", "일시 오류가 아니어도 재시도", "if (i + 1 >= tries || !RETRY_CODES.has(e?.code)) throw e;", "if (i + 1 >= tries) throw e;"],
   ["내보내기", "파일 이름에 용도가 빠짐", "${purposeOf(r) ? \"_\" + purposeOf(r).replace(/\\s/g, \"\") : \"\"}", ""],
+  ["저장 공간", "장부가 가리키는 파일도 지움", "!refs.has(a.id) && age(a.createdAt) > rules.orphanGraceMs", "age(a.createdAt) > rules.orphanGraceMs"],
+  ["저장 공간", "방금 올린 파일도 지움", "!refs.has(a.id) && age(a.createdAt) > rules.orphanGraceMs", "!refs.has(a.id)"],
+  ["저장 공간", "캐시 개수 상한 없음", "i >= rules.cacheMax || age(c.at) > rules.cacheMaxAgeMs", "age(c.at) > rules.cacheMaxAgeMs"],
   ["표시", "시간당 분 환산 빠짐", "`${Math.round(r * 60)}분`", "`${Math.round(r)}분`"],
 ];
 

@@ -5,12 +5,13 @@
 //   node tools/receipts/cli.js sync --from <내보낸.zip | 폴더>   장부와 폴더 맞추기 (추가·이름 바꿈·바뀐 파일 교체·장부에 없는 파일은 _검토로)
 //   node tools/receipts/cli.js inbox [--watch] [--all]          Downloads의 영수증 정리 (이미 있음 → 휴지통, 새것 → _올릴것)
 //   node tools/receipts/cli.js verify [--deep]                  파일 ↔ 기록 ↔ 영수증 내용 대조
-//   node tools/receipts/cli.js status                           요약과 최근 기록
+//   node tools/receipts/cli.js status                           요약, 크기, 최근 기록
+//   node tools/receipts/cli.js upkeep                           정리만 (다른 명령 끝에도 저절로): 글자 캐시·기록 압축 보관·_검토 30일 → 휴지통
 // 공통: --root <폴더> (기본 ~/Downloads/uber/영수증), --from (inbox 기본 ~/Downloads), --trash (기본 ~/.Trash/영수증-inbox)
 const os = require("os");
 const fs = require("fs");
 const path = require("path");
-const { sync, verify, inbox, status } = require("./lib/folder");
+const { sync, verify, inbox, upkeep, status } = require("./lib/folder");
 const { createEvents } = require("./lib/events");
 
 const argv = process.argv.slice(2), cmd = argv[0];
@@ -25,17 +26,21 @@ const SAY = {
 };
 const live = (events) => { events.on("*", (e) => { if (SAY[e.type]) console.log(SAY[e.type](e)); }); return events; };
 const money = (c) => "$" + (c / 100).toFixed(2);
+const kb = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + "MB" : Math.round(b / 1024) + "KB");
+const trashDir = path.resolve(opt("trash", path.join(home, ".Trash", "영수증-inbox")));
+const tidy = async () => { const u = await upkeep({ root, trash: path.join(home, ".Trash") }); if (u.textRemoved || u.logRotated || u.asideToTrash) console.log(`정리: 글자 캐시 ${u.textRemoved}개 지움${u.logRotated ? " · 기록 압축 보관" : ""}${u.asideToTrash ? ` · _검토 ${u.asideToTrash}개 휴지통으로` : ""}`); };
 
 (async () => {
   if (cmd === "sync") {
     const from = opt("from"); if (!from || from === true) throw new Error("--from <앱에서 내보낸 영수증 묶음 .zip 또는 폴더>가 필요합니다.");
     const c = await sync({ root, from: path.resolve(from), events: live(createEvents(root)) });
+    await tidy();
     console.log(`\n정리 끝 · 추가 ${c.added} · 이름 바꿈 ${c.renamed} · 교체 ${c.replaced} · 그대로 ${c.unchanged} · _검토 ${c.aside}${c.missing ? ` · 없음 ${c.missing}` : ""}`);
   } else if (cmd === "inbox") {
-    const from = path.resolve(opt("from", path.join(home, "Downloads"))), trash = path.resolve(opt("trash", path.join(home, ".Trash", "영수증-inbox")));
+    const from = path.resolve(opt("from", path.join(home, "Downloads"))), trash = trashDir;
     const all = opt("all", false) === true;
     const once = async (files) => { const c = await inbox({ root, from, trash, all, files, events: live(createEvents(root)) }); if (c.duplicate + c.new) console.log(`이미 있음 ${c.duplicate} · 새 영수증 ${c.new}${c.new ? ` → ${path.join(root, "_올릴것")} (앱에 끌어 놓으세요)` : ""}`); };
-    await once();
+    await once(); await tidy();
     if (opt("watch", false) === true) {
       // Watch Downloads: a file is taken once its size stops changing (downloads arrive in pieces); one batch at a time.
       console.log(`지켜보는 중: ${from} (그만하려면 Ctrl+C)`);
@@ -53,15 +58,21 @@ const money = (c) => "$" + (c / 100).toFixed(2);
     }
   } else if (cmd === "verify") {
     const problems = await verify({ root, deep: opt("deep", false) === true, events: live(createEvents(root)) });
+    await tidy();
     console.log(problems.length ? `\n문제 ${problems.length}건` : "모든 파일이 기록·영수증 내용과 맞습니다");
     process.exitCode = problems.length ? 1 : 0;
   } else if (cmd === "status") {
     const s = status({ root });
     console.log(`${root}\n영수증 ${s.files}건 · ${money(s.total)} · 올릴 것 ${s.waiting} · 검토 ${s.aside}`);
     for (const [k, v] of Object.entries(s.by).sort()) console.log(`  ${k.padEnd(22)} ${String(v.n).padStart(2)}건 ${money(v.cents).padStart(9)}`);
+    const z = s.sizes;
+    console.log(`크기: 영수증 ${z.receipts.files}개 ${kb(z.receipts.bytes)} · 올릴 것 ${kb(z.waiting.bytes)} · 검토 ${z.aside.files}개 ${kb(z.aside.bytes)} · 글자 캐시 ${z.textCache.files}개 ${kb(z.textCache.bytes)} · 기록 ${kb(z.log.bytes)} (+보관 ${z.logArchives.files}개 ${kb(z.logArchives.bytes)}, 최대 ${s.limits.logArchives}개)`);
     if (s.recent.length) { console.log("최근:"); for (const e of s.recent) console.log(`  ${e.at.slice(0, 16)} ${e.type} ${e.rel || e.file || ""}`); }
+  } else if (cmd === "upkeep") {
+    const u = await upkeep({ root, trash: path.join(home, ".Trash") });
+    console.log(`글자 캐시 ${u.textRemoved}개 지움 · 기록 ${u.logRotated ? "압축 보관함" : "그대로"}${u.archivesRemoved ? ` (오래된 보관 ${u.archivesRemoved}개 지움)` : ""} · _검토 ${u.asideToTrash}개 휴지통으로`);
   } else {
-    console.log(fs.readFileSync(__filename, "utf8").split("\n").slice(1, 9).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
+    console.log(fs.readFileSync(__filename, "utf8").split("\n").slice(1, 10).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
     process.exitCode = cmd ? 1 : 0;
   }
 })().catch((e) => { console.error(e.code === "LOCKED" ? e.message : e.stack || e.message); process.exitCode = 1; });

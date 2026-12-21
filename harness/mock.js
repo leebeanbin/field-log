@@ -14,12 +14,13 @@
     onSnapshot(next) { const fn = () => next(snap(p)); listeners.add(fn); fn(); return () => listeners.delete(fn); },
     // Cooperative lease, like the runtime's: set-if-not-busy, renewable by the same holder, expires on its own.
     // Leases are shared between pages of one browser through localStorage so two "viewers" can contend.
-    async acquire({ holder, ttlMs = 30000 }) {
+    async acquire({ holder, ttlMs = 30000, data }) {
       const k = "__lease:" + p, now = Date.now();
       let cur = null; try { cur = JSON.parse(localStorage.getItem(k) || "null"); } catch {}
       if (cur && cur.exp > now && cur.holder !== holder) return { acquired: false, expiresAt: new Date(cur.exp).toISOString() };
       const exp = now + Math.min(600000, Math.max(1000, ttlMs));
       localStorage.setItem(k, JSON.stringify({ holder, exp }));
+      if (data) { store.set(p, { ...(store.get(p) || {}), ...JSON.parse(JSON.stringify(data)) }); notify(); }
       (window.__leases = window.__leases || []).push(p);
       return { acquired: true, version: 1, expiresAt: new Date(exp).toISOString(), holder };
     },
@@ -27,6 +28,7 @@
   const colRef = (c) => ({
     path: c,
     doc: (id) => docRef(c + "/" + (id || "auto" + ++idn)),
+    get: async () => { const docs = [...store.keys()].filter((k) => k.startsWith(c + "/") && k.split("/").length === c.split("/").length + 1).map(snap); return { docs, size: docs.length, empty: !docs.length, metadata: { fromCache: false } }; },
     add: async (d) => { const id = "auto" + ++idn; store.set(c + "/" + id, JSON.parse(JSON.stringify(d))); notify(); return docRef(c + "/" + id); },
     onSnapshot(next) {
       const fn = () => {
@@ -38,9 +40,13 @@
   });
   const db = { doc: docRef, collection: colRef };
 
+  // Uploaded files are remembered (window.__assets) so list()/usage/delete behave like the runtime's; a test can seed
+  // old ones with window.__assets.set(id, { id, sizeBytes, createdAt, contentType }).
+  const files = new Map(); window.__assets = files;
   const assets = {
-    upload: async (blob) => ({ id: Math.random().toString(16).slice(2).padEnd(32, "0"), url: "#", sizeBytes: blob.size, contentType: blob.type || "application/octet-stream" }),
-    list: async () => ({ assets: [], usage: {} }), delete: async () => ({ deleted: true }),
+    upload: async (blob, o = {}) => { const a = { id: Math.random().toString(16).slice(2).padEnd(32, "0"), url: "#", sizeBytes: blob.size, contentType: o.type || blob.type || "application/octet-stream", createdAt: new Date().toISOString() }; files.set(a.id, a); return a; },
+    list: async () => { const all = [...files.values()]; return { assets: all, usage: { files: all.length, bytes: all.reduce((s, a) => s + a.sizeBytes, 0), maxFiles: 1000, maxBytes: 100 * 1048576 } }; },
+    delete: async (id) => ({ deleted: files.delete(id) }),
   };
 
   const b64 = (blob) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.readAsDataURL(blob); });

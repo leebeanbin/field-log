@@ -81,6 +81,9 @@
             <${Field} className="col-span-2" label="이슈 종류 (쉼표로 구분)" htmlFor="setKinds"><${Input} id="setKinds" maxLength="240" autoComplete="off" value=${f.kinds} onChange=${set("kinds")} /><//>
           <//>
           <div className="col-span-2"><${Msg} id="setMsg" m=${msg} /></div>
+          <${Section} title="저장 공간">
+            <${StorageCard} ctx=${ctx} />
+          <//>
         </div>
       <//>`;
   }
