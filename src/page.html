@@ -16,37 +16,8 @@
     if (p.motion) document.documentElement.dataset.motion = "reduce";
   } catch {}
 </script>
-<script src="https://cdn.tailwindcss.com/3.4.17"></script>
-<script>
-  // Every color is an HSL triplet token, so light / dark / high-contrast swap at the token level.
-  // Font sizes are rem, so the 글자 크기 setting (and the browser's own text size) scales the whole page.
-  const c = (v) => `hsl(var(--${v}) / <alpha-value>)`;
-  tailwind.config = {
-    theme: {
-      extend: {
-        colors: {
-          border: c("border"), input: c("input"), ring: c("ring"), background: c("background"), foreground: c("foreground"), page: c("page"),
-          primary: { DEFAULT: c("primary"), foreground: c("primary-foreground") },
-          secondary: { DEFAULT: c("secondary"), foreground: c("secondary-foreground") },
-          muted: { DEFAULT: c("muted"), foreground: c("muted-foreground") },
-          accent: { DEFAULT: c("accent"), foreground: c("accent-foreground") },
-          card: { DEFAULT: c("card"), foreground: c("card-foreground") },
-          destructive: { DEFAULT: c("destructive"), container: c("destructive-container"), on: c("destructive-on") },
-          success: { DEFAULT: c("success"), container: c("success-container"), on: c("success-on") },
-          warning: { DEFAULT: c("warning"), container: c("warning-container"), on: c("warning-on") },
-          brand: c("brand"), food: c("food"), ride: c("ride"), scope: c("scope"), star: c("star"),
-          tonal: { DEFAULT: c("tonal"), foreground: c("tonal-foreground") },
-        },
-        fontSize: {
-          xs: ["0.8125rem", "1.15rem"], sm: ["0.9375rem", "1.4rem"], base: ["1.0625rem", "1.6rem"],
-          lg: ["1.1875rem", "1.6rem"], xl: ["1.3125rem", "1.7rem"], "2xl": ["1.5rem", "1.9rem"], "3xl": ["1.875rem", "2.2rem"],
-        },
-        borderRadius: { lg: "var(--radius)", md: "calc(var(--radius) - 2px)", sm: "calc(var(--radius) - 4px)", xl: "calc(var(--radius) + 2px)", "2xl": "calc(var(--radius) + 6px)" },
-        fontFamily: { sans: ["Figtree", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "system-ui", "sans-serif"] },
-      },
-    },
-  };
-</script>
+<!-- Tailwind CSS, built from src/ by tools/build.js (tools/tailwind.config.js): no runtime script, nothing to fetch. -->
+<style id="tw">/*@@TAILWIND@@*/</style>
 <style>
 /* Visual language: Material 3, the way Google's AI apps wear it — white (or #131314) page, cool blue-gray surface
    containers (#F0F4F9 · #E9EEF6) instead of borders, Google-blue primary (#0B57D0 / #A8C7FA), light-blue tonal
@@ -215,7 +186,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
-<!-- 보안: integrity = the exact bytes reviewed; a changed file on the CDN is refused. (cdn.tailwindcss.com sends no CORS header, so it cannot be pinned this way.) -->
+<!-- 보안: integrity = the exact bytes reviewed; a changed file on the CDN is refused. -->
 <script src="https://unpkg.com/htm@3.1.1/dist/htm.umd.js" integrity="sha384-toVdrLSMaw7Y55MowcKqkmFL/Ek6Sky62NOk0b5sDDZBu2wcoPyyQUt9unDVjXhL" crossorigin="anonymous"></script>
 <script>
 (() => {

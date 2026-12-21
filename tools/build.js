@@ -22,12 +22,25 @@ for (const d of fs.readdirSync(path.join(ROOT, "src"), { withFileTypes: true }))
 const stray = onDisk.filter((f) => !listed.has(f));
 if (stray.length) { console.error("src files not in the build order: " + stray.join(", ")); process.exit(1); }
 const body = ORDER.map((f) => `  // ━━━━━━━━━━ src/${f} ━━━━━━━━━━\n${src(f)}`).join("\n\n");
-const page = src("page.html").replace("/*@@APP@@*/", () => body) + "\n";
-const out = path.join(ROOT, "app", "expense-app.html");
-if (process.argv.includes("--check")) {
-  const same = fs.readFileSync(out, "utf8") === page;
-  console.log(same ? "app/expense-app.html is up to date with src/" : "app/expense-app.html differs from src/ — run: node tools/build.js");
-  process.exit(same ? 0 : 1);
+// Tailwind: scan exactly what goes into the page (page.html + every src file) and inline the CSS it needs, minified.
+// Same version the play CDN served (3.4.17), from harness/node_modules (npm ci there first).
+const need = (m) => require(path.join(ROOT, "harness", "node_modules", m));
+async function tailwindCss(html) {
+  const tailwind = need("tailwindcss"), postcss = need("postcss");
+  const config = { ...require("./tailwind.config.js"), content: [{ raw: html, extension: "html" }] };
+  const r = await postcss([tailwind(config)]).process("@tailwind base;\n@tailwind components;\n@tailwind utilities;", { from: undefined });
+  return r.css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s*\n\s*/g, "").replace(/\s*([{};,>])\s*/g, "$1").replace(/;}/g, "}");
 }
-fs.writeFileSync(out, page);
-console.log(`built app/expense-app.html · ${ORDER.length} files · ${page.split("\n").length} lines`);
+(async () => {
+  const shell = src("page.html").replace("/*@@APP@@*/", () => body);
+  const css = await tailwindCss(shell);
+  const page = shell.replace("/*@@TAILWIND@@*/", () => css) + "\n";
+  const out = path.join(ROOT, "app", "expense-app.html");
+  if (process.argv.includes("--check")) {
+    const same = fs.readFileSync(out, "utf8") === page;
+    console.log(same ? "app/expense-app.html is up to date with src/" : "app/expense-app.html differs from src/ — run: node tools/build.js");
+    process.exit(same ? 0 : 1);
+  }
+  fs.writeFileSync(out, page);
+  console.log(`built app/expense-app.html · ${ORDER.length} files · ${page.split("\n").length} lines · tailwind ${(css.length / 1024).toFixed(0)} KB`);
+})().catch((e) => { console.error(e); process.exit(1); });

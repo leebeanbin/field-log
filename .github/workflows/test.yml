@@ -17,6 +17,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: harness/package-lock.json
+      - run: npm ci   # tailwindcss·postcss: build.js가 CSS를 만듭니다
       - name: 게시 파일이 src/와 같은지
         run: node ../tools/build.js --check
       - run: npm run test:unit
