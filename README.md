@@ -1,6 +1,6 @@
 # 출장 경비 장부
 
-[![test](https://github.com/leebeanbin/trip-ledger/actions/workflows/test.yml/badge.svg)](https://github.com/leebeanbin/trip-ledger/actions/workflows/test.yml) [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![test](https://github.com/leebeanbin/field-log/actions/workflows/test.yml/badge.svg)](https://github.com/leebeanbin/field-log/actions/workflows/test.yml) [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 해외 출장 현장 팀(3명)을 위한 휴대폰 웹앱입니다. 손으로 하던 다섯 가지 일을 자동화했습니다.
 - **영수증 정리:** 사진이나 PDF를 올리거나 끌어 놓거나(여러 개 한 번에, 이미 올린 파일은 자동으로 건너뜀) **Gmail의 영수증 메일을 가져오면**(MCP 커넥터) Claude가 날짜·시각·업체·금액·분류를 읽어 장부에 넣고, 팀 하루 한도와 비교합니다. 출퇴근·식사 이동에 탄 Uber는 용도별로 정산하고 한도에서는 뺍니다.
@@ -12,7 +12,7 @@
 
 claude.ai 아티팩트(HTML 한 장)로 만들었습니다. 실제 출장에서 쓰면서 **46개 버전**을 거쳤습니다.
 
-**GitHub:** https://github.com/leebeanbin/trip-ledger
+**GitHub:** https://github.com/leebeanbin/field-log
 
 | 오늘 | 숫자와 알림 | 수집 목표 | 수집과 효율 | 근무 확정 | 기간 보고 |
 |---|---|---|---|---|---|

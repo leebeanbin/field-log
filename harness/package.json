@@ -1,5 +1,5 @@
 {
-  "name": "trip-ledger-harness",
+  "name": "field-log-harness",
   "private": true,
   "description": "Tests for the trip ledger artifact: unit tests of the calculation functions taken straight from the app, and browser tests against a mock of the claude.ai runtime (db, assets, sample, downloads).",
   "scripts": {
