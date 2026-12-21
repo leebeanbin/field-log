@@ -20,6 +20,8 @@ jobs:
       - name: 게시 파일이 src/와 같은지
         run: node ../tools/build.js --check
       - run: npm run test:unit
+      - name: 영수증 폴더 도구 (sync · inbox · verify · 잠금 · 원자적 쓰기 · 동시성)
+        run: npm run test:tools
       - name: 변이 테스트 (심은 계산 버그 30개를 테스트가 모두 잡는지)
         run: npm run test:mutate
 

@@ -11,7 +11,7 @@ const ROOT = path.join(__dirname, "..");
 const ORDER = [
   "shared/core.js", "shared/ui.js",
   "issues/rules.js", "expense/rules.js", "attendance/rules.js", "collection/rules.js", "reporting/rules.js", "reporting/export.js",
-  "expense/read.js", "trip/rules.js",
+  "expense/read.js", "expense/intake.js", "trip/rules.js",
   "issues/ui.js", "expense/ui.js", "attendance/ui.js", "collection/ui.js", "reporting/ui.js", "trip/ui.js",
   "app/ui.js", "app/main.js",
 ];

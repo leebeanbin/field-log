@@ -1277,13 +1277,17 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 
   const EXT = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/heic": "heic" };
 
-  // Same naming as the original folders: 날짜/구분/날짜_시각_업체_금액USD.ext
-  const receiptPath = (r) => `${r.date}/${r.category}/${r.date}_${(r.time || "0000").replace(":", "")}_${safeName(r.vendor)}_${amountStr(r.cents)}${CFG.currency}.${EXT[r.fileType] || "bin"}`;
+  // A delivery order reads "UberEats-가게" so the shop name survives the 40-character cut.
+  const vendorName = (v) => { const m = /^(.*?)\s*\((Uber Eats|DoorDash)\)$/.exec(v || ""); return safeName(m ? `${m[2].replace(" ", "")}-${m[1]}` : v); };
+  // Same naming as the receipt folders (tools/receipts): 날짜/구분/날짜_시각_업체[_용도]_금액USD.ext — the ZIP export and
+  // the folder on disk name every file the same way.
+  const receiptPath = (r) => `${r.date}/${r.category}/${r.date}_${(r.time || "0000").replace(":", "")}_${vendorName(r.vendor)}${purposeOf(r) ? "_" + purposeOf(r).replace(/\s/g, "") : ""}_${amountStr(r.cents)}${CFG.currency}.${EXT[r.fileType] || "bin"}`;
 
   function receiptsCsv(rows) {
-    const L = [["날짜", "시각", "구분", "용도", "하루 한도", "업체", `금액(${CFG.currency})`, "결제자", "메모", "첨부"].join(",")];
+    // id and 파일 지문 let tools/receipts match each row to its file on disk.
+    const L = [["날짜", "시각", "구분", "용도", "하루 한도", "업체", `금액(${CFG.currency})`, "결제자", "메모", "첨부", "id", "파일 지문"].join(",")];
     for (const { list } of rows) for (const r of list)
-      L.push([r.date, r.time, r.category, purposeOf(r), isFree(r) ? "포함" : "실비", r.vendor, amountStr(r.cents), r.payer, r.note, r.fileId ? receiptPath(r) : ""].map(csvCell).join(","));
+      L.push([r.date, r.time, r.category, purposeOf(r), isFree(r) ? "포함" : "실비", r.vendor, amountStr(r.cents), r.payer, r.note, r.fileId ? receiptPath(r) : "", r.id || "", r.fileHash || ""].map(csvCell).join(","));
     return "\uFEFF" + L.join("\r\n") + "\r\n";
   }
 
@@ -1462,6 +1466,103 @@ ${mail.body}` : ""}`;
       case "tool_error": return "Gmail이 요청을 처리하지 못했습니다: " + (e.message || "");
       default: return (e && (e.message || e.code)) || "알 수 없는 오류";
     }
+  }
+
+  // ━━━━━━━━━━ src/expense/intake.js ━━━━━━━━━━
+  // 영수증 받기(intake): a dropped or picked file passes through fixed stages, and each stage is a message.
+  //   received → (duplicate | busy) → claimed → read (from the cache or by Claude) → saved | review | failed
+  // Messaging: the screen never drives the work; it only listens to the bus (this device), and the room tells the team
+  //   (everyone with the app open right now) who is working on what and what was just saved.
+  // Concurrency: `workers` files at a time from one queue. The same file (same SHA-256) is worked on once on this device
+  //   (in-flight map) and once across the team (a short lease on intake/<hash>; whoever gets it first does it).
+  //   Passing errors (rate limits, network) are retried with growing waits; anything else fails at once.
+  // Caching: what Claude read from a file is kept at cache/<hash>, so the same bytes are never read twice, on any device.
+  function createBus() {
+    const subs = new Map();
+    return {
+      on(type, fn) { const s = subs.get(type) || new Set(); s.add(fn); subs.set(type, s); return () => s.delete(fn); },
+      emit(type, msg = {}) { for (const k of [type, "*"]) for (const fn of [...(subs.get(k) || [])]) { try { fn({ type, ...msg }); } catch (e) { console.error(e); } } },
+    };
+  }
+  const RETRY_CODES = new Set(["rate_limited", "unavailable", "server_unavailable", "network", "timeout"]);
+  // Run fn, retrying passing errors up to `tries` times with waits of base, 2·base, 4·base ms.
+  async function withRetry(fn, { tries = 3, base = 1000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), onRetry } = {}) {
+    for (let i = 0; ; i++) {
+      try { return await fn(i); }
+      catch (e) { if (i + 1 >= tries || !RETRY_CODES.has(e?.code)) throw e; onRetry?.(i + 1, e); await sleep(base * 2 ** i); }
+    }
+  }
+  // env: { bus, workers, ready() → Promise (page connected), db(), assets(), sample(), img(), receipts() (Map), room(),
+  //   me() (lease holder), who() (name shown to the team), save(r, upload) → id, sleep? }. Returns { submit(files) → batch id | null, state() }.
+  function createIntake(env) {
+    const queue = [], inflight = new Map();
+    let running = 0, jobs = 0, batches = 0;
+    const tell = () => env.room()?.presence({ intake: running + queue.length || null, who: env.who() || null }).catch(() => {});
+    async function run(job) {
+      const say = (type, extra = {}) => env.bus.emit(type, { job: job.id, batch: job.batch, name: job.file.name, ...extra });
+      say("received");
+      // Files dropped while the page is still connecting (storage, Claude) wait for it instead of failing.
+      await env.ready?.();
+      const hash = await fileHash(job.file);
+      const have = hash && [...env.receipts().values()].find((x) => x.fileHash === hash);
+      if (have) return say("duplicate", { receipt: have });
+      if (hash && inflight.has(hash)) return say("duplicate", { inflight: true });
+      if (hash) inflight.set(hash, job.id);
+      const db = env.db();
+      let uploading = Promise.resolve(null);
+      try {
+        if (db && hash) {
+          const lease = await db.doc(`intake/${hash}`).acquire({ holder: env.me(), ttlMs: 120000 }).catch(() => null);
+          if (lease && !lease.acquired) return say("busy", { until: lease.expiresAt });
+          env.room()?.emit("intake.claim", { file: job.file.name.slice(0, 80), who: env.who() || "" }).catch(() => {});
+        }
+        say("claimed");
+        const isPdf = job.file.type === "application/pdf" || /\.pdf$/i.test(job.file.name);
+        uploading = env.assets() ? env.assets().upload(job.file, { type: job.file.type || (isPdf ? "application/pdf" : undefined) }).catch(() => null) : Promise.resolve(null);
+        let r = null, cached = false;
+        if (db && hash) {
+          const c = await db.doc(`cache/${hash}`).get().catch(() => null);
+          if (c?.exists && c.data()?.r) { r = c.data().r; cached = true; }
+        }
+        if (!r) {
+          if (!env.sample() || !env.img()) throw Object.assign(new Error("이 화면에서는 자동 분석을 쓸 수 없습니다."), { code: "no_reader" });
+          const images = isPdf ? await pdfToImages(job.file, Math.min(2, env.img().maxCount || 1)) : [await imageToJpeg(job.file)];
+          r = normalize(await withRetry(() => env.sample().json(buildPrompt(images.length), { images, modelTier: "default" }),
+            { sleep: env.sleep, onRetry: (n, e) => say("retry", { attempt: n, code: e.code }) }));
+          if (db && hash) db.doc(`cache/${hash}`).set({ r, at: new Date().toISOString() }).catch(() => {});
+        }
+        r = { ...r, ...(hash ? { fileHash: hash } : {}) };
+        say("read", { cached, receipt: r });
+        const upload = await uploading;
+        const dup = findDuplicate(env.receipts(), r);
+        if (dup) return say("review", { receipt: r, upload, dup });
+        const id = await env.save(r, upload);
+        say("saved", { id, receipt: r });
+        env.room()?.emit("intake.saved", { what: `${r.vendor} ${money(r.cents)}`.slice(0, 80), who: env.who() || "" }).catch(() => {});
+      } catch (error) {
+        say("failed", { error, upload: await uploading });
+      } finally {
+        if (hash && inflight.get(hash) === job.id) inflight.delete(hash);
+      }
+    }
+    function pump() {
+      while (running < (env.workers || 3) && queue.length) {
+        const job = queue.shift();
+        running++; tell();
+        run(job).catch((e) => console.error(e)).finally(() => { running--; env.bus.emit("done", { job: job.id, batch: job.batch }); tell(); pump(); });
+      }
+      if (!running && !queue.length) env.bus.emit("idle");
+    }
+    return {
+      submit(files) {
+        const batch = files.length > 1 ? ++batches : null;
+        if (batch) env.bus.emit("batch", { batch, total: files.length });
+        for (const file of files) queue.push({ id: ++jobs, batch, file });
+        pump();
+        return batch;
+      },
+      state: () => ({ running, waiting: queue.length, inflight: inflight.size }),
+    };
   }
 
   // ━━━━━━━━━━ src/trip/rules.js ━━━━━━━━━━
@@ -3420,6 +3521,7 @@ ${mail.body}` : ""}`;
     applyCfg(trip);
     const [loaded, setLoaded] = useState(false);
     const [banner, setBanner] = useState("");
+    const [team, setTeam] = useState([]);
     const [caps, setCaps] = useState({ assets: false, sample: false, dict: false, downloads: false, mail: false });
     const [toast, setToast] = useState(null);
     const [online, setOnline] = useState(() => navigator.onLine !== false);
@@ -3458,7 +3560,7 @@ ${mail.body}` : ""}`;
       (async () => {
         const db = await window.claude?.use?.("db");
         R.db = db;
-        if (!db) { setLoaded(true); setBanner("저장소를 쓸 수 없습니다. claude.ai에 로그인한 상태로 열어 주세요."); return; }
+        if (!db) { setLoaded(true); setBanner("저장소를 쓸 수 없습니다. claude.ai에 로그인한 상태로 열어 주세요."); R.setReady?.(); return; }
         setDbReady(true);
         db.doc("config/trip").onSnapshot((snap) => setTrips((m) => new Map(m).set("main", normTrip(snap.exists ? snap.data() : {}))));
         db.collection("trips").onSnapshot((qs) => setTrips((m) => {
@@ -3469,6 +3571,14 @@ ${mail.body}` : ""}`;
 
         // Gmail import needs the connector bridge and Claude; it can take a while to answer, so it does not hold up the rest.
         Promise.resolve(window.claude?.use?.("mcp")).then((m) => { R.mcp = m || null; setCaps((c) => ({ ...c, mail: !!m })); }).catch(() => {});
+        // The team, live: who is working on receipts right now (presence) and what someone else just saved (a moment).
+        // What arrives is another viewer's data: shown as text only, never trusted for anything else.
+        Promise.resolve(window.claude?.use?.("room")).then((room) => {
+          R.room = room || null;
+          if (!room) return;
+          room.on("intake.saved", (m) => { if (!m.isMe) say(`${String(m.data?.who || "팀원").slice(0, 20)}님이 영수증을 넣었습니다 · ${String(m.data?.what || "").slice(0, 60)}`); });
+          room.onPeers(({ peers }) => setTeam(peers.filter((p) => !p.isMe && Number(p.presence?.intake) > 0).map((p) => ({ peer: p.peer, who: String(p.presence.who || "팀원").slice(0, 20), n: Math.min(999, Number(p.presence.intake)) }))));
+        }).catch(() => {});
         R.assets = await window.claude?.use?.("assets");
         R.sample = await window.claude?.use?.("sample");
         const lim = R.sample ? await R.sample.limits().catch(() => null) : null;
@@ -3482,6 +3592,7 @@ ${mail.body}` : ""}`;
         }
         R.downloads = await window.claude?.use?.("downloads");
         setCaps((c) => ({ ...c, assets: !!R.assets, sample: !!R.sample, dict: !!R.dict, downloads: !!R.downloads }));
+        R.setReady?.();
       })();
     }, []);
 
@@ -3659,26 +3770,34 @@ ${mail.body}` : ""}`;
       setQueue((q) => [{ id: b.id, pin: true, kind: "busy", head: `영수증 ${total}개 받음`, sub: "같은 파일은 분석 전에 건너뜁니다" }, ...q]);
       return b;
     }
-    async function processFile(file, b) {
-      const qid = qAdd(file.name);
-      let upload = null, uploading = Promise.resolve(null);
-      try {
-        if (!R.db) throw new Error("저장소에 연결되지 않았습니다.");
-        const hash = await fileHash(file);
-        const same = hash && [...R.receipts.values()].find((x) => x.fileHash === hash);
-        if (same) {
-          if (b) { qDel(qid); b.bump("dup"); return; }
-          qSet(qid, { kind: "dup", head: "이미 올린 파일입니다", sub: `${same.vendor} ${money(same.cents)} · ${describe(same)}`, actions: [{ label: "닫기", variant: "ghost", onClick: () => qDel(qid) }] });
-          return;
-        }
-        const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
-        uploading = R.assets ? R.assets.upload(file, { type: file.type || (isPdf ? "application/pdf" : undefined) }).catch(() => null) : Promise.resolve(null);
-        if (!R.sample || !R.img) throw new Error("이 화면에서는 자동 분석을 쓸 수 없습니다.");
-        const images = isPdf ? await pdfToImages(file, Math.min(2, R.img.maxCount || 1)) : [await imageToJpeg(file)];
-        const r = { ...normalize(await R.sample.json(buildPrompt(images.length), { images, modelTier: "default" })), ...(hash ? { fileHash: hash } : {}) };
-        upload = await uploading;
-        const dup = findDuplicate(R.receipts, r);
-        if (dup) {
+    // Receipt intake (src/expense/intake.js): made once per page; the queue rows below only follow its messages.
+    R.saveAuto = saveAuto;
+    if (!R.intake) {
+      R.bus = createBus(); R.batches = new Map(); R.jobQ = new Map();
+      R.holder = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      R.ready = new Promise((res) => { R.setReady = res; });
+      R.intake = createIntake({ bus: R.bus, workers: 3, ready: () => R.ready, db: () => R.db, assets: () => R.assets, sample: () => R.sample, img: () => R.img,
+        receipts: () => R.receipts, room: () => R.room, me: () => R.holder, who: () => R.lastPayer || "", save: (r, u) => R.saveAuto(r, u) });
+      R.bus.on("*", (m) => R.onIntake?.(m));
+    }
+    R.onIntake = (m) => {
+      const b = m.batch ? R.batches.get(m.batch) : null, qid = R.jobQ.get(m.job);
+      const close = { label: "닫기", variant: "ghost", onClick: () => qDel(qid) };
+      switch (m.type) {
+        case "batch": R.batches.set(m.batch, batchOf(m.total)); break;
+        case "received": R.jobQ.set(m.job, qAdd(m.name)); break;
+        case "duplicate":
+          if (b) { qDel(qid); b.bump("dup"); break; }
+          qSet(qid, { kind: "dup", head: m.inflight ? "같은 파일을 이미 처리하고 있습니다" : "이미 올린 파일입니다", sub: m.receipt ? `${m.receipt.vendor} ${money(m.receipt.cents)} · ${describe(m.receipt)}` : m.name, actions: [close] });
+          break;
+        case "busy":
+          if (b) { qDel(qid); b.bump("dup"); break; }
+          qSet(qid, { kind: "dup", head: "다른 기기에서 처리하고 있습니다", sub: `${m.name} · 끝나면 목록에 들어옵니다`, actions: [close] });
+          break;
+        case "retry": qSet(qid, { head: `분석 중… 다시 시도 ${m.attempt}` }); break;
+        case "read": if (m.cached) qSet(qid, { sub: `${m.name} · 저장해 둔 분석 결과를 씁니다` }); break;
+        case "review": {
+          const { receipt: r, upload, dup } = m;
           // Skipping removes the file just uploaded, so no orphan is left in storage.
           const done = () => { b?.skips.delete(qid); b?.bump(); };
           const skip = () => { if (upload) R.assets?.delete(upload.id).catch(() => {}); qDel(qid); done(); };
@@ -3687,19 +3806,19 @@ ${mail.body}` : ""}`;
             { label: "건너뛰기", variant: "ghost", onClick: skip },
             { label: "그래도 추가", onClick: async () => { try { showSaved(qid, r, await saveAuto(r, upload)); if (b) { b.dup--; b.saved++; } done(); } catch (e) { qSet(qid, { kind: "err", head: "저장하지 못했습니다", sub: e?.message || "", actions: [] }); } } },
           ] });
-          return;
+          break;
         }
-        showSaved(qid, r, await saveAuto(r, upload));
-        b?.bump("saved");
-      } catch (e) {
-        b?.bump("err");
-        upload = upload || await uploading;
-        qSet(qid, { kind: "err", head: "자동으로 읽지 못했습니다", sub: errText(e) + " · " + file.name, actions: [
-          { label: "닫기", variant: "ghost", onClick: () => qDel(qid) },
-          { label: "직접 입력", onClick: () => openReceipt(null, upload ? { fileId: upload.id, fileType: upload.contentType } : null) },
-        ] });
+        case "saved": showSaved(qid, m.receipt, m.id); b?.bump("saved"); break;
+        case "failed": {
+          b?.bump("err");
+          const upload = m.upload;
+          qSet(qid, { kind: "err", head: "자동으로 읽지 못했습니다", sub: errText(m.error) + " · " + m.name, actions: [
+            close, { label: "직접 입력", onClick: () => openReceipt(null, upload ? { fileId: upload.id, fileType: upload.contentType } : null) },
+          ] });
+          break;
+        }
       }
-    }
+    };
     // Rows confirmed in the mail sheet: one batch, then a toast that can take them all back out.
     async function saveMail(list) {
       if (!R.db) throw new Error("저장소에 연결되지 않았습니다.");
@@ -3709,7 +3828,7 @@ ${mail.body}` : ""}`;
       if (list[0]) setSel(list[0].date);
       say(`메일 영수증 ${ids.length}건을 넣었습니다`, async () => { for (const id of ids) await R.col("receipts").doc(id).delete().catch(() => {}); });
     }
-    const enqueue = (files) => { const b = files.length > 1 ? batchOf(files.length) : null; for (const f of files) R.chain = R.chain.then(() => processFile(f, b)); };
+    const enqueue = (files) => R.intake.submit([...files]);
     R.enqueue = enqueue;
 
     useEffect(() => {
@@ -3842,6 +3961,7 @@ ${mail.body}` : ""}`;
         <main id="main" tabIndex="-1" className="grid grid-cols-1 gap-5 outline-none">
         ${!online && html`<div id="offline" role="status" className="flex items-center gap-2.5 rounded-2xl bg-card px-4 py-3 text-sm font-medium"><${Icon} n="alert" size=${16} />오프라인입니다. 연결되면 다시 저장해 주세요.</div>`}
         ${banner && html`<div id="banner" role="status" className="flex items-start gap-2.5 rounded-2xl bg-warning/10 px-4 py-3 text-sm font-medium text-warning"><${Icon} n="alert" size=${16} className="mt-0.5" />${banner}</div>`}
+        ${team.length > 0 && html`<p id="teamLive" role="status" className="flex items-center gap-2 rounded-xl bg-secondary px-3.5 py-2.5 text-sm"><${Icon} n="loader" size=${16} className="spin" />다른 기기에서 처리 중: ${team.map((t) => `${t.who} ${t.n}장`).join(" · ")}</p>`}
         <div id="queue" aria-live="polite" className=${queue.length ? "grid gap-2" : ""}>${[...queue.filter((q) => q.pin), ...queue.filter((q) => !q.pin)].map((q) => html`<${QueueItem} key=${q.id} q=${q} />`)}</div>
 
         ${tab === "day" && html`

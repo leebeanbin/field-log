@@ -8,7 +8,7 @@ const vm = require("vm");
 const SRC = fs.readFileSync(process.env.CALC_APP || path.join(__dirname, "..", "app", "expense-app.html"), "utf8");
 const NAMES = ["CFG", "pad2", "toMin", "hasStr", "isFree", "status", "sums", "limitOf", "workOf", "at", "issueSpan",
   "mergeIv", "breakIv", "issueMinutesIn", "issueMinutes", "pureAt", "checkpoints", "dayStats", "pctStr", "SHIFT_MAX", "openShift", "legalBreak", "nightMin", "lastActivity", "liveWork", "sumStats", "todayStr", "nowMin",
-  "addDays", "hhmmOf", "goalPlan", "perHr", "PURPOSES", "purposeOf", "ridesBy", "findDuplicate", "inBreak", "ridePurpose"];
+  "addDays", "hhmmOf", "goalPlan", "perHr", "PURPOSES", "purposeOf", "ridesBy", "findDuplicate", "inBreak", "ridePurpose", "createBus", "withRetry", "RETRY_CODES", "receiptPath", "vendorName", "safeName", "EXT", "amountStr"];
 
 // Index just past the bracket that closes the one at `i` (skips strings and comments).
 function close(s, i) {
@@ -24,10 +24,13 @@ function close(s, i) {
   throw new Error("unbalanced " + open);
 }
 function extract(name) {
-  const fn = SRC.indexOf(`  function ${name}(`);
+  const af = SRC.indexOf(`  async function ${name}(`), fn = af >= 0 ? af : SRC.indexOf(`  function ${name}(`);
   if (fn >= 0) { const p = close(SRC, SRC.indexOf("(", fn)); return SRC.slice(fn, close(SRC, SRC.indexOf("{", p))); }
   const c = SRC.indexOf(`  const ${name} = `);
   if (c < 0) throw new Error(`${name} not found in the app`);
+  // A one-line const (most are) is that whole line: regexes with quotes or brackets inside can't mislead the scan below.
+  const eol = SRC.indexOf("\n", c), line = SRC.slice(c, eol);
+  if (line.trimEnd().endsWith(";")) return line;
   // A const runs to the first ";" outside brackets and strings.
   let i = c + 9 + name.length;
   while (SRC[i] !== ";") { if ("({[".includes(SRC[i])) i = close(SRC, i); else if ("\"'`".includes(SRC[i])) i = close2(i); else i++; }

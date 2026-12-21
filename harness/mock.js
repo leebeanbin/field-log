@@ -12,6 +12,17 @@
     update: async (d) => { store.set(p, { ...(store.get(p) || {}), ...d }); notify(); },
     delete: async () => { store.delete(p); notify(); },
     onSnapshot(next) { const fn = () => next(snap(p)); listeners.add(fn); fn(); return () => listeners.delete(fn); },
+    // Cooperative lease, like the runtime's: set-if-not-busy, renewable by the same holder, expires on its own.
+    // Leases are shared between pages of one browser through localStorage so two "viewers" can contend.
+    async acquire({ holder, ttlMs = 30000 }) {
+      const k = "__lease:" + p, now = Date.now();
+      let cur = null; try { cur = JSON.parse(localStorage.getItem(k) || "null"); } catch {}
+      if (cur && cur.exp > now && cur.holder !== holder) return { acquired: false, expiresAt: new Date(cur.exp).toISOString() };
+      const exp = now + Math.min(600000, Math.max(1000, ttlMs));
+      localStorage.setItem(k, JSON.stringify({ holder, exp }));
+      (window.__leases = window.__leases || []).push(p);
+      return { acquired: true, version: 1, expiresAt: new Date(exp).toISOString(), holder };
+    },
   });
   const colRef = (c) => ({
     path: c,
@@ -43,6 +54,8 @@
   sample.json = async (prompt, opts = {}) => {
     // A test can answer text-only prompts itself (no Claude CLI needed): window.__sampleFake(prompt) → object.
     if (window.__sampleFake && !opts.images) { window.__sampleCalls = (window.__sampleCalls || 0) + 1; return window.__sampleFake(prompt); }
+    // …and image prompts: window.__sampleImage(prompt, opts) → object (receipt reading without the CLI).
+    if (window.__sampleImage && opts.images) { window.__sampleCalls = (window.__sampleCalls || 0) + 1; return window.__sampleImage(prompt, opts); }
     const imgs = await Promise.all([].concat(opts.images || []).map(b64));
     window.__sampleCalls = (window.__sampleCalls || 0) + 1;
     window.__lastImages = imgs.map((s) => s.length);
@@ -82,6 +95,32 @@
       throw { code: "not_in_manifest", message: tool, server };
     },
   };
-  window.claude = { use: async (name) => ({ db, assets, sample, downloads, mcp })[name] ?? null };
+  // Everyone viewing right now: pages of one browser talk over a BroadcastChannel. emit/on are moments (echoed to the
+  // sender too), presence is each page's own object, onPeers reports the others. window.__noRoom = true → null.
+  const room = (() => {
+    const peer = Math.random().toString(36).slice(2, 10), bc = new BroadcastChannel("mock-room");
+    const ons = new Map(), peerFns = new Set(), peers = new Map();
+    let mine = {};
+    const me = (sameTab) => ({ peer, by: null, isMe: true, sameTab, kind: "viewer", guest: false });
+    const tellPeers = (joined = [], left = [], updated = []) => { const all = [...peers.values()]; peerFns.forEach((f) => f({ peers: all, joined, left, updated })); };
+    bc.onmessage = ({ data: m }) => {
+      if (m.t === "emit") for (const f of ons.get(m.topic) || []) f({ topic: m.topic, data: m.data, peer: m.peer, by: null, isMe: false, sameTab: false, kind: "viewer", guest: false });
+      if (m.t === "presence" || m.t === "hello") {
+        const was = peers.has(m.peer), p = { peer: m.peer, by: null, isMe: false, sameTab: false, kind: "viewer", guest: false, presence: m.presence, updatedAt: Date.now() };
+        peers.set(m.peer, p); tellPeers(was ? [] : [p], [], was ? [p] : []);
+        if (m.t === "hello") bc.postMessage({ t: "presence", peer, presence: mine });
+      }
+    };
+    bc.postMessage({ t: "hello", peer, presence: mine });
+    return {
+      async emit(topic, data) { (window.__roomSent = window.__roomSent || []).push({ topic, data }); bc.postMessage({ t: "emit", topic, data, peer }); for (const f of ons.get(topic) || []) f({ topic, data, ...me(true) }); },
+      on(topic, fn) { const s = ons.get(topic) || new Set(); s.add(fn); ons.set(topic, s); return () => s.delete(fn); },
+      async presence(patch) { mine = { ...mine, ...patch }; for (const k in mine) if (mine[k] === null) delete mine[k]; bc.postMessage({ t: "presence", peer, presence: mine }); },
+      peers: () => [...peers.values()],
+      onPeers(fn) { peerFns.add(fn); return () => peerFns.delete(fn); },
+      connected: () => true,
+    };
+  })();
+  window.claude = { use: async (name) => (name === "room" && window.__noRoom ? null : ({ db, assets, sample, downloads, mcp, room })[name] ?? null) };
   window.__store = store;
 })();

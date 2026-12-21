@@ -4,13 +4,17 @@
 
   const EXT = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/heic": "heic" };
 
-  // Same naming as the original folders: 날짜/구분/날짜_시각_업체_금액USD.ext
-  const receiptPath = (r) => `${r.date}/${r.category}/${r.date}_${(r.time || "0000").replace(":", "")}_${safeName(r.vendor)}_${amountStr(r.cents)}${CFG.currency}.${EXT[r.fileType] || "bin"}`;
+  // A delivery order reads "UberEats-가게" so the shop name survives the 40-character cut.
+  const vendorName = (v) => { const m = /^(.*?)\s*\((Uber Eats|DoorDash)\)$/.exec(v || ""); return safeName(m ? `${m[2].replace(" ", "")}-${m[1]}` : v); };
+  // Same naming as the receipt folders (tools/receipts): 날짜/구분/날짜_시각_업체[_용도]_금액USD.ext — the ZIP export and
+  // the folder on disk name every file the same way.
+  const receiptPath = (r) => `${r.date}/${r.category}/${r.date}_${(r.time || "0000").replace(":", "")}_${vendorName(r.vendor)}${purposeOf(r) ? "_" + purposeOf(r).replace(/\s/g, "") : ""}_${amountStr(r.cents)}${CFG.currency}.${EXT[r.fileType] || "bin"}`;
 
   function receiptsCsv(rows) {
-    const L = [["날짜", "시각", "구분", "용도", "하루 한도", "업체", `금액(${CFG.currency})`, "결제자", "메모", "첨부"].join(",")];
+    // id and 파일 지문 let tools/receipts match each row to its file on disk.
+    const L = [["날짜", "시각", "구분", "용도", "하루 한도", "업체", `금액(${CFG.currency})`, "결제자", "메모", "첨부", "id", "파일 지문"].join(",")];
     for (const { list } of rows) for (const r of list)
-      L.push([r.date, r.time, r.category, purposeOf(r), isFree(r) ? "포함" : "실비", r.vendor, amountStr(r.cents), r.payer, r.note, r.fileId ? receiptPath(r) : ""].map(csvCell).join(","));
+      L.push([r.date, r.time, r.category, purposeOf(r), isFree(r) ? "포함" : "실비", r.vendor, amountStr(r.cents), r.payer, r.note, r.fileId ? receiptPath(r) : "", r.id || "", r.fileHash || ""].map(csvCell).join(","));
     return "\uFEFF" + L.join("\r\n") + "\r\n";
   }
 

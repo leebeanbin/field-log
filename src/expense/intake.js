@@ -1,0 +1,95 @@
+  // 영수증 받기(intake): a dropped or picked file passes through fixed stages, and each stage is a message.
+  //   received → (duplicate | busy) → claimed → read (from the cache or by Claude) → saved | review | failed
+  // Messaging: the screen never drives the work; it only listens to the bus (this device), and the room tells the team
+  //   (everyone with the app open right now) who is working on what and what was just saved.
+  // Concurrency: `workers` files at a time from one queue. The same file (same SHA-256) is worked on once on this device
+  //   (in-flight map) and once across the team (a short lease on intake/<hash>; whoever gets it first does it).
+  //   Passing errors (rate limits, network) are retried with growing waits; anything else fails at once.
+  // Caching: what Claude read from a file is kept at cache/<hash>, so the same bytes are never read twice, on any device.
+  function createBus() {
+    const subs = new Map();
+    return {
+      on(type, fn) { const s = subs.get(type) || new Set(); s.add(fn); subs.set(type, s); return () => s.delete(fn); },
+      emit(type, msg = {}) { for (const k of [type, "*"]) for (const fn of [...(subs.get(k) || [])]) { try { fn({ type, ...msg }); } catch (e) { console.error(e); } } },
+    };
+  }
+  const RETRY_CODES = new Set(["rate_limited", "unavailable", "server_unavailable", "network", "timeout"]);
+  // Run fn, retrying passing errors up to `tries` times with waits of base, 2·base, 4·base ms.
+  async function withRetry(fn, { tries = 3, base = 1000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), onRetry } = {}) {
+    for (let i = 0; ; i++) {
+      try { return await fn(i); }
+      catch (e) { if (i + 1 >= tries || !RETRY_CODES.has(e?.code)) throw e; onRetry?.(i + 1, e); await sleep(base * 2 ** i); }
+    }
+  }
+  // env: { bus, workers, ready() → Promise (page connected), db(), assets(), sample(), img(), receipts() (Map), room(),
+  //   me() (lease holder), who() (name shown to the team), save(r, upload) → id, sleep? }. Returns { submit(files) → batch id | null, state() }.
+  function createIntake(env) {
+    const queue = [], inflight = new Map();
+    let running = 0, jobs = 0, batches = 0;
+    const tell = () => env.room()?.presence({ intake: running + queue.length || null, who: env.who() || null }).catch(() => {});
+    async function run(job) {
+      const say = (type, extra = {}) => env.bus.emit(type, { job: job.id, batch: job.batch, name: job.file.name, ...extra });
+      say("received");
+      // Files dropped while the page is still connecting (storage, Claude) wait for it instead of failing.
+      await env.ready?.();
+      const hash = await fileHash(job.file);
+      const have = hash && [...env.receipts().values()].find((x) => x.fileHash === hash);
+      if (have) return say("duplicate", { receipt: have });
+      if (hash && inflight.has(hash)) return say("duplicate", { inflight: true });
+      if (hash) inflight.set(hash, job.id);
+      const db = env.db();
+      let uploading = Promise.resolve(null);
+      try {
+        if (db && hash) {
+          const lease = await db.doc(`intake/${hash}`).acquire({ holder: env.me(), ttlMs: 120000 }).catch(() => null);
+          if (lease && !lease.acquired) return say("busy", { until: lease.expiresAt });
+          env.room()?.emit("intake.claim", { file: job.file.name.slice(0, 80), who: env.who() || "" }).catch(() => {});
+        }
+        say("claimed");
+        const isPdf = job.file.type === "application/pdf" || /\.pdf$/i.test(job.file.name);
+        uploading = env.assets() ? env.assets().upload(job.file, { type: job.file.type || (isPdf ? "application/pdf" : undefined) }).catch(() => null) : Promise.resolve(null);
+        let r = null, cached = false;
+        if (db && hash) {
+          const c = await db.doc(`cache/${hash}`).get().catch(() => null);
+          if (c?.exists && c.data()?.r) { r = c.data().r; cached = true; }
+        }
+        if (!r) {
+          if (!env.sample() || !env.img()) throw Object.assign(new Error("이 화면에서는 자동 분석을 쓸 수 없습니다."), { code: "no_reader" });
+          const images = isPdf ? await pdfToImages(job.file, Math.min(2, env.img().maxCount || 1)) : [await imageToJpeg(job.file)];
+          r = normalize(await withRetry(() => env.sample().json(buildPrompt(images.length), { images, modelTier: "default" }),
+            { sleep: env.sleep, onRetry: (n, e) => say("retry", { attempt: n, code: e.code }) }));
+          if (db && hash) db.doc(`cache/${hash}`).set({ r, at: new Date().toISOString() }).catch(() => {});
+        }
+        r = { ...r, ...(hash ? { fileHash: hash } : {}) };
+        say("read", { cached, receipt: r });
+        const upload = await uploading;
+        const dup = findDuplicate(env.receipts(), r);
+        if (dup) return say("review", { receipt: r, upload, dup });
+        const id = await env.save(r, upload);
+        say("saved", { id, receipt: r });
+        env.room()?.emit("intake.saved", { what: `${r.vendor} ${money(r.cents)}`.slice(0, 80), who: env.who() || "" }).catch(() => {});
+      } catch (error) {
+        say("failed", { error, upload: await uploading });
+      } finally {
+        if (hash && inflight.get(hash) === job.id) inflight.delete(hash);
+      }
+    }
+    function pump() {
+      while (running < (env.workers || 3) && queue.length) {
+        const job = queue.shift();
+        running++; tell();
+        run(job).catch((e) => console.error(e)).finally(() => { running--; env.bus.emit("done", { job: job.id, batch: job.batch }); tell(); pump(); });
+      }
+      if (!running && !queue.length) env.bus.emit("idle");
+    }
+    return {
+      submit(files) {
+        const batch = files.length > 1 ? ++batches : null;
+        if (batch) env.bus.emit("batch", { batch, total: files.length });
+        for (const file of files) queue.push({ id: ++jobs, batch, file });
+        pump();
+        return batch;
+      },
+      state: () => ({ running, waiting: queue.length, inflight: inflight.size }),
+    };
+  }

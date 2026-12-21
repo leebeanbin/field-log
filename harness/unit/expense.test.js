@@ -55,3 +55,28 @@ test("교통 용도 추정: 휴게 시간의 Uber는 퇴근이 아님", () => {
   assert.equal(c.workOf([ride(T, "08:20"), ride(T, "19:40")], {}, TRIP).end, "");
   assert.equal(c.workOf([ride(T, "08:20"), ride(T, "19:40", { purpose: "출퇴근" })], {}, TRIP).end, "19:40");
 });
+
+// v40: 영수증 받기 인프라 — 메시지 버스, 일시 오류 재시도, 파일 이름(폴더·ZIP 공통)
+test("받기: 버스는 종류별·전체 구독, 재시도는 일시 오류만 1·2·4배 간격", async () => {
+  const bus = c.createBus(), got = [];
+  bus.on("saved", (m) => got.push("saved:" + m.job));
+  const off = bus.on("*", (m) => got.push("*:" + m.type));
+  bus.emit("saved", { job: 1 }); off(); bus.emit("failed", { job: 2 });
+  assert.equal(JSON.stringify(got), JSON.stringify(["saved:1", "*:saved"])); // 구독 해제 뒤로는 안 받음
+  const waits = [];
+  let n = 0;
+  const r = await c.withRetry(async () => { if (++n < 3) throw { code: "rate_limited" }; return "ok"; }, { base: 100, sleep: async (ms) => waits.push(ms) });
+  assert.equal(r, "ok"); assert.equal(JSON.stringify(waits), "[100,200]"); // 1·2배
+  n = 0;
+  await assert.rejects(c.withRetry(async () => { n++; throw { code: "invalid_json" }; }, { sleep: async () => {} })); // 일시 오류가 아니면 바로 실패
+  assert.equal(n, 1);
+  n = 0;
+  await assert.rejects(c.withRetry(async () => { n++; throw { code: "network" }; }, { tries: 3, sleep: async () => {} }));
+  assert.equal(n, 3); // 세 번까지만
+});
+
+test("파일 이름: 날짜/구분/날짜_시각_업체[_용도]_금액USD — 폴더와 ZIP이 같은 규칙", () => {
+  assert.equal(c.receiptPath({ date: "2026-12-20", time: "12:50", category: "교통", purpose: "식사 이동", vendor: "Uber", cents: 1245, fileType: "application/pdf" }), "2026-12-20/교통/2026-12-20_1250_Uber_식사이동_12.45USD.pdf");
+  assert.equal(c.receiptPath({ date: "2026-12-20", time: "11:45", category: "식비", vendor: "Taco Bell (Uber Eats)", cents: 4615, fileType: "application/pdf" }), "2026-12-20/식비/2026-12-20_1145_UberEats-Taco-Bell_46.15USD.pdf");
+  assert.equal(c.receiptPath({ date: "2026-12-16", time: "08:35", category: "교통", vendor: "Uber", cents: 1475, note: "출근", fileType: "application/pdf" }), "2026-12-16/교통/2026-12-16_0835_Uber_출퇴근_14.75USD.pdf"); // 메모로 출퇴근
+});

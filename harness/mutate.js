@@ -43,6 +43,9 @@ const M = [
   ["경비", "시각이 달라도 같은 업체면 중복", "(x.time && r.time ? x.time === r.time : x.vendor.toLowerCase() === r.vendor.toLowerCase())", "(x.time === r.time || x.vendor.toLowerCase() === r.vendor.toLowerCase())"],
   ["교통", "휴게 중 Uber를 식사 이동으로 안 봄", "(r.category === \"교통\" && inBreak(r.time, breaks) ? \"식사 이동\" : \"\")", "\"\""],
   ["교통", "근무 중인 날 용도 없는 Uber로 퇴근", "(!live || purposeOf(r) === \"출퇴근\")", "true"],
+  ["받기", "재시도 간격이 늘지 않음", "await sleep(base * 2 ** i);", "await sleep(base);"],
+  ["받기", "일시 오류가 아니어도 재시도", "if (i + 1 >= tries || !RETRY_CODES.has(e?.code)) throw e;", "if (i + 1 >= tries) throw e;"],
+  ["내보내기", "파일 이름에 용도가 빠짐", "${purposeOf(r) ? \"_\" + purposeOf(r).replace(/\\s/g, \"\") : \"\"}", ""],
   ["표시", "시간당 분 환산 빠짐", "`${Math.round(r * 60)}분`", "`${Math.round(r)}분`"],
 ];
 
