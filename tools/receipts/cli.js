@@ -6,12 +6,13 @@
 //   node tools/receipts/cli.js inbox [--watch] [--all]          Downloads의 영수증 정리 (이미 있음 → 휴지통, 새것 → _올릴것)
 //   node tools/receipts/cli.js verify [--deep]                  파일 ↔ 기록 ↔ 영수증 내용 대조
 //   node tools/receipts/cli.js status                           요약, 크기, 최근 기록
+//   node tools/receipts/cli.js archive-code --from <묶음.zip>   원본 보관 확인 코드 (앱 › 보고 › 내보내기 › 원본 보관에 입력)
 //   node tools/receipts/cli.js upkeep                           정리만 (다른 명령 끝에도 저절로): 글자 캐시·기록 압축 보관·_검토 30일 → 휴지통
 // 공통: --root <폴더> (기본 ~/Downloads/uber/영수증), --from (inbox 기본 ~/Downloads), --trash (기본 ~/.Trash/영수증-inbox)
 const os = require("os");
 const fs = require("fs");
 const path = require("path");
-const { sync, verify, inbox, upkeep, status } = require("./lib/folder");
+const { sync, verify, inbox, upkeep, archiveCode, status } = require("./lib/folder");
 const { createEvents } = require("./lib/events");
 
 const argv = process.argv.slice(2), cmd = argv[0];
@@ -35,7 +36,7 @@ const tidy = async () => { const u = await upkeep({ root, trash: path.join(home,
     const from = opt("from"); if (!from || from === true) throw new Error("--from <앱에서 내보낸 영수증 묶음 .zip 또는 폴더>가 필요합니다.");
     const c = await sync({ root, from: path.resolve(from), events: live(createEvents(root)) });
     await tidy();
-    console.log(`\n정리 끝 · 추가 ${c.added} · 이름 바꿈 ${c.renamed} · 교체 ${c.replaced} · 그대로 ${c.unchanged} · _검토 ${c.aside}${c.missing ? ` · 없음 ${c.missing}` : ""}`);
+    console.log(`\n정리 끝 · 추가 ${c.added} · 이름 바꿈 ${c.renamed} · 교체 ${c.replaced} · 그대로 ${c.unchanged}${c.kept ? ` · Mac 보관 ${c.kept}` : ""} · _검토 ${c.aside}${c.missing ? ` · 없음 ${c.missing}` : ""}`);
   } else if (cmd === "inbox") {
     const from = path.resolve(opt("from", path.join(home, "Downloads"))), trash = trashDir;
     const all = opt("all", false) === true;
@@ -68,11 +69,16 @@ const tidy = async () => { const u = await upkeep({ root, trash: path.join(home,
     const z = s.sizes;
     console.log(`크기: 영수증 ${z.receipts.files}개 ${kb(z.receipts.bytes)} · 올릴 것 ${kb(z.waiting.bytes)} · 검토 ${z.aside.files}개 ${kb(z.aside.bytes)} · 글자 캐시 ${z.textCache.files}개 ${kb(z.textCache.bytes)} · 기록 ${kb(z.log.bytes)} (+보관 ${z.logArchives.files}개 ${kb(z.logArchives.bytes)}, 최대 ${s.limits.logArchives}개)`);
     if (s.recent.length) { console.log("최근:"); for (const e of s.recent) console.log(`  ${e.at.slice(0, 16)} ${e.type} ${e.rel || e.file || ""}`); }
+  } else if (cmd === "archive-code") {
+    const from = opt("from"); if (!from || from === true) throw new Error("--from <앱에서 내보낸 영수증 묶음 .zip>이 필요합니다.");
+    const a = await archiveCode({ root, from: path.resolve(from) });
+    if (!a.ok) { for (const p of a.problems) console.log(`✗ ${p.kind}  ${p.rel}`); console.log(`\n원본 ${a.problems.length}개가 폴더에 없거나 다릅니다. 먼저 sync하세요. 코드는 만들지 않았습니다.`); process.exitCode = 1; }
+    else console.log(`원본 ${a.files}개가 모두 폴더에 같은 내용으로 있습니다.\n보관 확인 코드:  ${a.code}`);
   } else if (cmd === "upkeep") {
     const u = await upkeep({ root, trash: path.join(home, ".Trash") });
     console.log(`글자 캐시 ${u.textRemoved}개 지움 · 기록 ${u.logRotated ? "압축 보관함" : "그대로"}${u.archivesRemoved ? ` (오래된 보관 ${u.archivesRemoved}개 지움)` : ""} · _검토 ${u.asideToTrash}개 휴지통으로`);
   } else {
-    console.log(fs.readFileSync(__filename, "utf8").split("\n").slice(1, 10).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
+    console.log(fs.readFileSync(__filename, "utf8").split("\n").slice(1, 11).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
     process.exitCode = cmd ? 1 : 0;
   }
 })().catch((e) => { console.error(e.code === "LOCKED" ? e.message : e.stack || e.message); process.exitCode = 1; });

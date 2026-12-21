@@ -34,8 +34,16 @@
       // Files dropped while the page is still connecting (storage, Claude) wait for it instead of failing.
       await env.ready?.();
       const hash = await fileHash(job.file);
-      const have = hash && [...env.receipts().values()].find((x) => x.fileHash === hash);
-      if (have) return say("duplicate", { receipt: have });
+      const hit = hash && [...env.receipts().entries()].find(([, x]) => x.fileHash === hash);
+      if (hit) {
+        // The original of a receipt whose original was moved to the Mac: put it back and link it again.
+        const [rid, have] = hit;
+        if (have.origArchived && !have.origId && env.relink) {
+          try { await env.ready?.(); const up = await env.assets().upload(job.file, { type: job.file.type || undefined }); await env.relink(rid, up); return say("relinked", { receipt: have }); }
+          catch (error) { return say("failed", { error }); }
+        }
+        return say("duplicate", { receipt: have });
+      }
       if (hash && inflight.has(hash)) return say("duplicate", { inflight: true });
       if (hash) inflight.set(hash, job.id);
       const db = env.db();
@@ -67,8 +75,10 @@
         say("read", { cached, receipt: r });
         const upload = await uploading;
         const dup = findDuplicate(env.receipts(), r);
-        if (dup) return say("review", { receipt: r, upload, dup });
-        const id = await env.save(r, upload);
+        if (dup) return say("review", { receipt: r, upload, dup, file: job.file });
+        // A photo is kept as a scan (shown, read) + the original (원본) — src/expense/files.js.
+        const stored = upload ? await storeReceiptFile(env.assets(), job.file, { box: r.box, original: upload }).catch(() => ({ fileId: upload.id, fileType: upload.contentType })) : null;
+        const id = await env.save(r, stored);
         saved = true;
         say("saved", { id, receipt: r });
         env.room()?.emit("intake.saved", { what: `${r.vendor} ${money(r.cents)}`.slice(0, 80), who: env.who() || "" }).catch(() => {});

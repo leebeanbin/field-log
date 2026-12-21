@@ -8,7 +8,7 @@ const vm = require("vm");
 const SRC = fs.readFileSync(process.env.CALC_APP || path.join(__dirname, "..", "app", "expense-app.html"), "utf8");
 const NAMES = ["CFG", "pad2", "toMin", "hasStr", "isFree", "status", "sums", "limitOf", "workOf", "at", "issueSpan",
   "mergeIv", "breakIv", "issueMinutesIn", "issueMinutes", "pureAt", "checkpoints", "dayStats", "pctStr", "SHIFT_MAX", "openShift", "legalBreak", "nightMin", "lastActivity", "liveWork", "sumStats", "todayStr", "nowMin",
-  "addDays", "hhmmOf", "goalPlan", "perHr", "PURPOSES", "purposeOf", "ridesBy", "findDuplicate", "inBreak", "ridePurpose", "createBus", "withRetry", "RETRY_CODES", "receiptPath", "vendorName", "safeName", "EXT", "amountStr", "RETENTION", "planUpkeep", "bytesStr"];
+  "addDays", "hhmmOf", "goalPlan", "perHr", "PURPOSES", "purposeOf", "ridesBy", "findDuplicate", "inBreak", "ridePurpose", "createBus", "withRetry", "RETRY_CODES", "receiptPath", "vendorName", "safeName", "EXT", "amountStr", "RETENTION", "planUpkeep", "bytesStr", "SCAN", "isPhoto", "keepScan", "validBox", "originalOf", "archiveCode"];
 
 // Index just past the bracket that closes the one at `i` (skips strings and comments).
 function close(s, i) {
@@ -44,7 +44,7 @@ function load(now) {
     constructor(...a) { super(...(a.length ? a : [T])); }
     static now() { return T; }
   }
-  const ctx = vm.createContext({ Date: FixedDate, Math, Number, String, JSON, Map, Set, Array, Object, Intl, isNaN, Infinity, NaN });
+  const ctx = vm.createContext({ Date: FixedDate, Math, Number, String, JSON, Map, Set, Array, Object, Intl, isNaN, Infinity, NaN, crypto: globalThis.crypto, TextEncoder, Uint8Array });
   vm.runInContext(NAMES.map(extract).join("\n") + `\n;({ ${NAMES.join(", ")} })`, ctx);
   return vm.runInContext(`({ ${NAMES.join(", ")} })`, ctx);
 }

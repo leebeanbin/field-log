@@ -54,7 +54,7 @@
     const what = mail ? "one receipt email (its text is at the end)" : pages > 1 ? pages + " page images of one receipt" : "one receipt image";
     return `You are reading ${what} for a business-trip expense ledger. Today is ${todayStr()}.
 Extract the purchase and reply with ONLY one JSON object, no prose:
-{"is_receipt": true, "date": "YYYY-MM-DD", "time": "HH:MM", "vendor": "...", "category": "식비", "amount": 12.34, "currency": "${CFG.currency}", "note": "", "purpose": ""}
+{"is_receipt": true, "date": "YYYY-MM-DD", "time": "HH:MM", "vendor": "...", "category": "식비", "amount": 12.34, "currency": "${CFG.currency}", "note": "", "purpose": "", "box": null}
 
 Rules:
 - date/time: when the purchase happened, 24-hour. For Uber/Lyft ride receipts use the date and time printed at the very TOP of the receipt (next to the date), NOT the pickup/drop-off times and NOT the payment timestamp. For other receipts use the order or transaction time. If the year is missing use ${new Date().getFullYear()}. time "" if not shown.
@@ -62,6 +62,7 @@ Rules:
 - vendor: short merchant name exactly as printed. An Uber/Lyft ride → "Uber" / "Lyft". A delivery order → "<store> (Uber Eats)" or "<store> (DoorDash)". If no merchant name is printed anywhere, use "" (do not guess).
 - currency: ISO code of the amount as printed (the trip's currency is ${CFG.currency}).
 - category: "교통" for rides, taxis, transit, parking, fuel, flights, car rental; "식비" for restaurants, cafes, food delivery, groceries/snacks; "숙박" for hotels and lodging; otherwise "기타".
+- box: for a PHOTO of a paper receipt, where the paper is in the image: [left, top, right, bottom] as fractions 0–1 of the image width and height. null for a PDF, a screenshot, an email or when unsure.
 - purpose: rides only (category "교통"), else "". "출퇴근" for a trip between lodging and a work site; "식사 이동" when the pickup or drop-off is a restaurant, cafe or food place; "업무 이동" for other work trips; "" if you cannot tell (do not guess).
 - note: Korean, at most 20 characters, only for tip/discount facts (e.g. "팁 $14.10 포함", "프로모션 적용") or an airport trip ("공항 → 숙소"). Never include street addresses, car type or city names. Otherwise "".
 - For an email: the date and time come from the receipt in the body (for a ride, the trip date and time at the top of the receipt). The email's sent time is only a fallback.
@@ -89,7 +90,8 @@ ${mail.body}` : ""}`;
     const cur = String(x.currency || CFG.currency).toUpperCase();
     if (cur && cur !== CFG.currency) note = (note ? note + " · " : "") + `${cur} 금액 · 환산 필요`;
     const purpose = category === "교통" && PURPOSES.includes(x.purpose) ? x.purpose : "";
-    return { date, time, vendor, category, cents: Math.round(amount * 100), note, ...(purpose ? { purpose } : {}) };
+    const box = validBox(x.box);
+    return { date, time, vendor, category, cents: Math.round(amount * 100), note, ...(purpose ? { purpose } : {}), ...(box ? { box } : {}) };
   }
 
   function errText(e) {

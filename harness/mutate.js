@@ -49,6 +49,9 @@ const M = [
   ["저장 공간", "장부가 가리키는 파일도 지움", "!refs.has(a.id) && age(a.createdAt) > rules.orphanGraceMs", "age(a.createdAt) > rules.orphanGraceMs"],
   ["저장 공간", "방금 올린 파일도 지움", "!refs.has(a.id) && age(a.createdAt) > rules.orphanGraceMs", "!refs.has(a.id)"],
   ["저장 공간", "캐시 개수 상한 없음", "i >= rules.cacheMax || age(c.at) > rules.cacheMaxAgeMs", "age(c.at) > rules.cacheMaxAgeMs"],
+  ["파일", "스캔본이 커도 씀", "scanBytes > 0 && scanBytes < origBytes * SCAN.keepBelow", "scanBytes > 0"],
+  ["파일", "원본이 Mac에 있어도 스캔본을 원본으로 내보냄", "r.origId || (r.origArchived ? \"\" : r.fileId || \"\")", "r.origId || r.fileId || \"\""],
+  ["파일", "보관 코드가 순서에 따라 달라짐", ".map((r) => `${r.id}:${r.sha256}`).sort().join", ".map((r) => `${r.id}:${r.sha256}`).join"],
   ["표시", "시간당 분 환산 빠짐", "`${Math.round(r * 60)}분`", "`${Math.round(r)}분`"],
 ];
 

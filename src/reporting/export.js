@@ -8,7 +8,7 @@
   const vendorName = (v) => { const m = /^(.*?)\s*\((Uber Eats|DoorDash)\)$/.exec(v || ""); return safeName(m ? `${m[2].replace(" ", "")}-${m[1]}` : v); };
   // Same naming as the receipt folders (tools/receipts): 날짜/구분/날짜_시각_업체[_용도]_금액USD.ext — the ZIP export and
   // the folder on disk name every file the same way.
-  const receiptPath = (r) => `${r.date}/${r.category}/${r.date}_${(r.time || "0000").replace(":", "")}_${vendorName(r.vendor)}${purposeOf(r) ? "_" + purposeOf(r).replace(/\s/g, "") : ""}_${amountStr(r.cents)}${CFG.currency}.${EXT[r.fileType] || "bin"}`;
+  const receiptPath = (r) => `${r.date}/${r.category}/${r.date}_${(r.time || "0000").replace(":", "")}_${vendorName(r.vendor)}${purposeOf(r) ? "_" + purposeOf(r).replace(/\s/g, "") : ""}_${amountStr(r.cents)}${CFG.currency}.${EXT[r.origType || r.fileType] || "bin"}`; // named after the original
 
   function receiptsCsv(rows) {
     // id and 파일 지문 let tools/receipts match each row to its file on disk.

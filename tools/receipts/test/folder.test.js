@@ -27,7 +27,7 @@ test("sync: 내보낸 묶음대로 날짜/구분 폴더에 넣고, 다시 돌려
   const w = tmp(), root = path.join(w, "영수증");
   const zip = exportZip(w, [R1, R2]);
   const c1 = await sync({ root, from: zip, events: quiet(root) });
-  assert.deepEqual({ ...c1 }, { added: 2, renamed: 0, replaced: 0, unchanged: 0, missing: 0, aside: 0 });
+  assert.deepEqual({ ...c1 }, { added: 2, renamed: 0, replaced: 0, unchanged: 0, kept: 0, missing: 0, aside: 0 });
   assert.deepEqual(listFiles(root), [R1.path, R2.path].sort());
   assert.equal(fs.readFileSync(path.join(root, R1.path), "utf8"), "ride one");
   assert.equal(loadManifest(root).files[R1.path].id, "a");
@@ -142,4 +142,31 @@ test("정리(upkeep): 글자 캐시는 폴더에 있는 파일 것만, 기록은
   // 두 번째 정리는 할 일이 없음
   const again = await upkeep({ root, trash, now: Date.parse("2026-12-20T00:00:00Z"), events: quiet(root) });
   assert.equal(again.textRemoved + again.archivesRemoved + again.asideToTrash, 0); assert.equal(again.logRotated, false);
+});
+
+const { archiveCode } = require("../lib/folder");
+// 앱과 Mac이 같은 코드를 내는지: 같은 입력(id:지문)이면 같은 8글자. 앱 쪽 단위 테스트(expense.test.js)에도 같은 값.
+test("보관 확인 코드: 묶음의 모든 원본이 같은 내용으로 있을 때만, 앱과 같은 규칙의 코드", async () => {
+  const w = tmp(), root = path.join(w, "영수증");
+  const zip = exportZip(w, [R1, R2]);
+  await sync({ root, from: zip, events: quiet(root) });
+  const a = await archiveCode({ root, from: zip });
+  assert.equal(a.ok, true); assert.equal(a.files, 2);
+  const want = sha256(Buffer.from([`a:${sha256(Buffer.from(R1.body))}`, `b:${sha256(Buffer.from(R2.body))}`].sort().join("\n"))).slice(0, 8).toUpperCase();
+  assert.equal(a.code, want.slice(0, 4) + "-" + want.slice(4));
+  fs.writeFileSync(path.join(root, R2.path), "changed");
+  const b = await archiveCode({ root, from: zip });
+  assert.equal(b.ok, false); assert.equal(b.problems[0].kind, "내용 다름");
+});
+
+test("sync: 원본이 Mac에만 있는 영수증(묶음에 파일 없음, 지문 같음)은 그대로 두고 _검토로 옮기지 않음", async () => {
+  const w = tmp(), root = path.join(w, "영수증");
+  await sync({ root, from: exportZip(w, [R1, R2]), events: quiet(root) });
+  // 다음 묶음: R2는 원본을 Mac으로 옮겨서 CSV에만 있고 파일은 없음
+  const zip = path.join(w, "later.zip");
+  const csv = "﻿" + [HEAD, [R1, R2].map((r) => [r.date, r.time, r.cat, r.purpose || "", "", r.vendor, r.amount, "", "", r.path, r.id, sha256(Buffer.from(r.body))].join(",")).join("\r\n")].join("\r\n") + "\r\n";
+  fs.writeFileSync(zip, writeZip([{ name: R1.path, data: Buffer.from(R1.body) }, { name: "경비내역.csv", data: Buffer.from(csv) }]));
+  const c = await sync({ root, from: zip, events: quiet(root) });
+  assert.equal(c.kept, 1); assert.equal(c.aside, 0); assert.equal(c.missing, 0);
+  assert.equal(fs.readFileSync(path.join(root, R2.path), "utf8"), "tacos");
 });

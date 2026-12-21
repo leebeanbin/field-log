@@ -313,7 +313,8 @@
           const next = new Map();
           for (const d of qs.docs) {
             const x = d.data() || {};
-            next.set(d.id, { date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", purpose: PURPOSES.includes(x.purpose) ? x.purpose : "", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), fileHash: typeof x.fileHash === "string" ? x.fileHash : "", createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "" });
+            next.set(d.id, { date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", purpose: PURPOSES.includes(x.purpose) ? x.purpose : "", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), fileHash: typeof x.fileHash === "string" ? x.fileHash : "",
+              origId: x.origId ? String(x.origId) : "", origType: String(x.origType || ""), origArchived: x.origArchived === true, archivedAt: String(x.archivedAt || ""), createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "" });
           }
           setReceipts(next);
         }, (err) => { done = true; clearTimeout(timer); setLoaded(true); setBanner("영수증을 불러오지 못했습니다: " + (err?.message || "")); }),
@@ -439,12 +440,15 @@
     const openReceipt = (r, file) => setSheet({ type: "receipt", key: Date.now(), r, file, date: day });
     const openIssue = (x) => setSheet({ type: "issue", key: Date.now(), x, date: day });
 
-    async function saveAuto(r, upload) {
+    // stored: { fileId, fileType, origId?, origType? } from storeReceiptFile, or a bare upload result.
+    async function saveAuto(r, stored) {
       const now = new Date().toISOString();
       const payer = R.trip.members.includes(R.lastPayer) ? R.lastPayer : "";
-      const data = { ...r, payer, source: "auto", createdAt: now, updatedAt: now };
+      const { box, ...rest } = r;
+      const data = { ...rest, payer, source: "auto", createdAt: now, updatedAt: now };
       if (r.category === "교통" && !r.purpose) { const p = ridePurpose(r, R.days.get(r.date)?.breaks); if (p) data.purpose = p; }
-      if (upload) { data.fileId = upload.id; data.fileType = upload.contentType; }
+      const f = stored?.fileId ? stored : stored ? { fileId: stored.id, fileType: stored.contentType } : null;
+      if (f) Object.assign(data, f);
       const ref = await R.col("receipts").add(data);
       markFresh(ref.id); setSel(r.date);
       return ref.id;
@@ -481,7 +485,8 @@
       R.holder = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
       R.ready = new Promise((res) => { R.setReady = res; });
       R.intake = createIntake({ bus: R.bus, workers: 3, ready: () => R.ready, db: () => R.db, assets: () => R.assets, sample: () => R.sample, img: () => R.img,
-        receipts: () => R.receipts, room: () => R.room, me: () => R.holder, who: () => R.lastPayer || "", save: (r, u) => R.saveAuto(r, u) });
+        receipts: () => R.receipts, room: () => R.room, me: () => R.holder, who: () => R.lastPayer || "", save: (r, u) => R.saveAuto(r, u),
+        relink: (id, up) => R.col("receipts").doc(id).update({ origId: up.id, origType: up.contentType, origArchived: false, updatedAt: new Date().toISOString() }) });
       R.bus.on("*", (m) => R.onIntake?.(m));
     }
     R.onIntake = (m) => {
@@ -501,18 +506,23 @@
         case "retry": qSet(qid, { head: `분석 중… 다시 시도 ${m.attempt}` }); break;
         case "read": if (m.cached) qSet(qid, { sub: `${m.name} · 저장해 둔 분석 결과를 씁니다` }); break;
         case "review": {
-          const { receipt: r, upload, dup } = m;
+          const { receipt: r, upload, dup, file } = m;
           // Skipping removes the file just uploaded, so no orphan is left in storage.
           const done = () => { b?.skips.delete(qid); b?.bump(); };
           const skip = () => { if (upload) R.assets?.delete(upload.id).catch(() => {}); qDel(qid); done(); };
           if (b) { b.skips.set(qid, skip); b.dup++; b.done++; b.bump(); }
           qSet(qid, { kind: "dup", head: "이미 있는 영수증 같습니다", sub: `${r.vendor} ${money(r.cents)} · ${describe(r)} · 있는 것: ${dup.time || "시각 없음"} ${dup.vendor}`, actions: [
             { label: "건너뛰기", variant: "ghost", onClick: skip },
-            { label: "그래도 추가", onClick: async () => { try { showSaved(qid, r, await saveAuto(r, upload)); if (b) { b.dup--; b.saved++; } done(); } catch (e) { qSet(qid, { kind: "err", head: "저장하지 못했습니다", sub: e?.message || "", actions: [] }); } } },
+            { label: "그래도 추가", onClick: async () => { try { const st = upload && file ? await storeReceiptFile(R.assets, file, { box: r.box, original: upload }).catch(() => upload) : upload; showSaved(qid, r, await saveAuto(r, st)); if (b) { b.dup--; b.saved++; } done(); } catch (e) { qSet(qid, { kind: "err", head: "저장하지 못했습니다", sub: e?.message || "", actions: [] }); } } },
           ] });
           break;
         }
         case "saved": showSaved(qid, m.receipt, m.id); b?.bump("saved"); break;
+        case "relinked":
+          if (b) { qDel(qid); b.bump("dup"); break; }
+          qSet(qid, { kind: "ok", head: "원본을 다시 연결했습니다", sub: `${m.receipt.vendor} ${money(m.receipt.cents)} · ${describe(m.receipt)}`, actions: [close] });
+          setTimeout(() => qDel(qid), 12000);
+          break;
         case "failed": {
           b?.bump("err");
           const upload = m.upload;

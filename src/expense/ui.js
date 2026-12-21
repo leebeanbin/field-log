@@ -83,10 +83,14 @@
         if (payer) ctx.setLastPayer(payer);
         if (file) {
           setMsg(["파일 올리는 중…", ""]);
-          const up = await ctx.assets().upload(file, { type: file.type || undefined });
-          data.fileId = up.id; data.fileType = up.contentType;
+          Object.assign(data, await storeReceiptFile(ctx.assets(), file)); // a photo: scan + original
           const h = await fileHash(file); if (h) data.fileHash = h;
-        } else if (attached) { data.fileId = attached.fileId; data.fileType = attached.fileType || ""; }
+        } else if (attached) {
+          // Keep everything about the file that is already there — set() replaces the whole record.
+          const prev = (editing && ctx.receipt(r.id)) || {};
+          Object.assign(data, { fileId: attached.fileId, fileType: attached.fileType || "" });
+          for (const k of ["fileHash", "origId", "origType", "origArchived", "archivedAt"]) if (prev[k]) data[k] = prev[k];
+        }
         let id = r.id;
         if (editing) {
           const prev = ctx.receipt(r.id) || {};
@@ -139,7 +143,11 @@
             ${attached
               ? html`<div id="fileLine" className="flex min-h-11 items-center justify-between gap-3 text-sm">
                   <span className="inline-flex items-center gap-2 font-semibold"><${Icon} n=${isImg ? "image" : "file"} size=${18} />${attached.fileType === "application/pdf" ? "영수증 PDF 첨부됨" : "영수증 사진 첨부됨"}</span>
-                  <a href=${blobUrl(attached.fileId)} target="_blank" rel="noopener" className="font-semibold text-brand underline underline-offset-4">보기</a></div>`
+                  <span className="flex items-center gap-3">
+                    <a href=${blobUrl(attached.fileId)} target="_blank" rel="noopener" className="font-semibold text-brand underline underline-offset-4">${r.origId || r.origArchived ? "스캔본" : "보기"}</a>
+                    ${r.origId && html`<a id="fOrig" href=${blobUrl(r.origId)} target="_blank" rel="noopener" className="font-semibold text-brand underline underline-offset-4">원본 보기</a>`}
+                  </span></div>
+                  ${r.origArchived && html`<p id="fOrigMac" className="text-xs text-muted-foreground">원본은 Mac의 영수증 폴더에 보관했습니다${r.archivedAt ? ` (${r.archivedAt.slice(0, 10)})` : ""}. 원본 파일을 다시 끌어 놓으면 앱에 다시 연결됩니다.</p>`}`
               : ctx.hasAssets && html`<div className="flex flex-wrap items-center gap-2">
                   <${FileButton} id="fCam" accept="image/*" capture="environment" label="영수증 사진 찍기" onFiles=${(fs) => setFile(fs[0])}><${Icon} n="camera" size=${17} />사진 찍기<//>
                   <${FileButton} id="fFile" accept="image/*,application/pdf" label="영수증 파일 고르기" onFiles=${(fs) => setFile(fs[0])}><${Icon} n="file" size=${17} />파일 고르기<//>

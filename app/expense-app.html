@@ -1281,7 +1281,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   const vendorName = (v) => { const m = /^(.*?)\s*\((Uber Eats|DoorDash)\)$/.exec(v || ""); return safeName(m ? `${m[2].replace(" ", "")}-${m[1]}` : v); };
   // Same naming as the receipt folders (tools/receipts): 날짜/구분/날짜_시각_업체[_용도]_금액USD.ext — the ZIP export and
   // the folder on disk name every file the same way.
-  const receiptPath = (r) => `${r.date}/${r.category}/${r.date}_${(r.time || "0000").replace(":", "")}_${vendorName(r.vendor)}${purposeOf(r) ? "_" + purposeOf(r).replace(/\s/g, "") : ""}_${amountStr(r.cents)}${CFG.currency}.${EXT[r.fileType] || "bin"}`;
+  const receiptPath = (r) => `${r.date}/${r.category}/${r.date}_${(r.time || "0000").replace(":", "")}_${vendorName(r.vendor)}${purposeOf(r) ? "_" + purposeOf(r).replace(/\s/g, "") : ""}_${amountStr(r.cents)}${CFG.currency}.${EXT[r.origType || r.fileType] || "bin"}`; // named after the original
 
   function receiptsCsv(rows) {
     // id and 파일 지문 let tools/receipts match each row to its file on disk.
@@ -1376,7 +1376,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     const what = mail ? "one receipt email (its text is at the end)" : pages > 1 ? pages + " page images of one receipt" : "one receipt image";
     return `You are reading ${what} for a business-trip expense ledger. Today is ${todayStr()}.
 Extract the purchase and reply with ONLY one JSON object, no prose:
-{"is_receipt": true, "date": "YYYY-MM-DD", "time": "HH:MM", "vendor": "...", "category": "식비", "amount": 12.34, "currency": "${CFG.currency}", "note": "", "purpose": ""}
+{"is_receipt": true, "date": "YYYY-MM-DD", "time": "HH:MM", "vendor": "...", "category": "식비", "amount": 12.34, "currency": "${CFG.currency}", "note": "", "purpose": "", "box": null}
 
 Rules:
 - date/time: when the purchase happened, 24-hour. For Uber/Lyft ride receipts use the date and time printed at the very TOP of the receipt (next to the date), NOT the pickup/drop-off times and NOT the payment timestamp. For other receipts use the order or transaction time. If the year is missing use ${new Date().getFullYear()}. time "" if not shown.
@@ -1384,6 +1384,7 @@ Rules:
 - vendor: short merchant name exactly as printed. An Uber/Lyft ride → "Uber" / "Lyft". A delivery order → "<store> (Uber Eats)" or "<store> (DoorDash)". If no merchant name is printed anywhere, use "" (do not guess).
 - currency: ISO code of the amount as printed (the trip's currency is ${CFG.currency}).
 - category: "교통" for rides, taxis, transit, parking, fuel, flights, car rental; "식비" for restaurants, cafes, food delivery, groceries/snacks; "숙박" for hotels and lodging; otherwise "기타".
+- box: for a PHOTO of a paper receipt, where the paper is in the image: [left, top, right, bottom] as fractions 0–1 of the image width and height. null for a PDF, a screenshot, an email or when unsure.
 - purpose: rides only (category "교통"), else "". "출퇴근" for a trip between lodging and a work site; "식사 이동" when the pickup or drop-off is a restaurant, cafe or food place; "업무 이동" for other work trips; "" if you cannot tell (do not guess).
 - note: Korean, at most 20 characters, only for tip/discount facts (e.g. "팁 $14.10 포함", "프로모션 적용") or an airport trip ("공항 → 숙소"). Never include street addresses, car type or city names. Otherwise "".
 - For an email: the date and time come from the receipt in the body (for a ride, the trip date and time at the top of the receipt). The email's sent time is only a fallback.
@@ -1411,7 +1412,8 @@ ${mail.body}` : ""}`;
     const cur = String(x.currency || CFG.currency).toUpperCase();
     if (cur && cur !== CFG.currency) note = (note ? note + " · " : "") + `${cur} 금액 · 환산 필요`;
     const purpose = category === "교통" && PURPOSES.includes(x.purpose) ? x.purpose : "";
-    return { date, time, vendor, category, cents: Math.round(amount * 100), note, ...(purpose ? { purpose } : {}) };
+    const box = validBox(x.box);
+    return { date, time, vendor, category, cents: Math.round(amount * 100), note, ...(purpose ? { purpose } : {}), ...(box ? { box } : {}) };
   }
 
   function errText(e) {
@@ -1468,6 +1470,70 @@ ${mail.body}` : ""}`;
     }
   }
 
+  // ━━━━━━━━━━ src/expense/files.js ━━━━━━━━━━
+  // 영수증 파일: 원본과 스캔본. A photo of a receipt is kept twice: the original as taken (원본, `origId`) and a scan —
+  // cut to the paper, grey, 1600 px, WebP (JPEG where the browser can't write WebP) — that the app shows and reads
+  // (`fileId`). Receipts are printed on thermal paper, so grey loses nothing: a 3 MB photo becomes ~70 KB and stays
+  // readable. PDFs and small screenshots are kept as they are (a scan would not be smaller).
+  // When a trip is settled, originals can move to the Mac folder (tools/receipts) and leave the app — only after the Mac
+  // proves it holds every one of them with the same bytes (보관 확인 코드). Dropping an original back re-links it.
+  const SCAN = { max: 1600, webp: 0.6, jpeg: 0.7, keepBelow: 0.5, margin: 0.02 };
+  const isPhoto = (type) => /^image\/(jpeg|png|webp|heic|heif)$/i.test(type || "");
+  // Keep a scan only when it is clearly smaller than the original (screenshots are often smaller as they are).
+  const keepScan = (origBytes, scanBytes) => scanBytes > 0 && scanBytes < origBytes * SCAN.keepBelow;
+  // Claude's box around the paper, [x0, y0, x1, y1] as fractions of the photo; anything odd → no crop.
+  function validBox(b) {
+    if (!Array.isArray(b) || b.length !== 4 || !b.every((v) => typeof v === "number" && v >= 0 && v <= 1)) return null;
+    const [x0, y0, x1, y1] = b;
+    if (x1 <= x0 || y1 <= y0 || (x1 - x0) * (y1 - y0) < 0.15) return null;
+    const m = SCAN.margin;
+    return [Math.max(0, x0 - m), Math.max(0, y0 - m), Math.min(1, x1 + m), Math.min(1, y1 + m)];
+  }
+  // The original's id and type: the one stored at origId, or the file itself when no scan was made.
+  const originalOf = (r) => ({ id: r.origId || (r.origArchived ? "" : r.fileId || ""), type: r.origType || r.fileType || "" });
+
+  async function makeScan(file, box) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("decode")); i.src = url; });
+      const W = img.naturalWidth, H = img.naturalHeight, b = validBox(box) || [0, 0, 1, 1];
+      const sx = Math.round(b[0] * W), sy = Math.round(b[1] * H), sw = Math.round((b[2] - b[0]) * W), sh = Math.round((b[3] - b[1]) * H);
+      const k = Math.min(1, SCAN.max / Math.max(sw, sh));
+      const cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(sw * k)); cv.height = Math.max(1, Math.round(sh * k));
+      const ctx = cv.getContext("2d", { willReadFrequently: true });
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+      // Grey, with a little contrast (canvas filters are not everywhere, so by hand).
+      const d = ctx.getImageData(0, 0, cv.width, cv.height), p = d.data;
+      for (let i = 0; i < p.length; i += 4) { const y = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2], v = Math.max(0, Math.min(255, (y - 128) * 1.15 + 140)); p[i] = p[i + 1] = p[i + 2] = v; }
+      ctx.putImageData(d, 0, 0);
+      const out = (type, q) => new Promise((res) => cv.toBlob(res, type, q));
+      let blob = await out("image/webp", SCAN.webp);
+      if (!blob || blob.type !== "image/webp") blob = await out("image/jpeg", SCAN.jpeg);
+      return blob;
+    } catch { return null; }
+    finally { URL.revokeObjectURL(url); }
+  }
+  // Upload a photo as scan + original (or the file alone when no scan is worth keeping).
+  // → { fileId, fileType, origId?, origType?, bytes } for the receipt; original upload can be passed in if already started.
+  async function storeReceiptFile(assets, file, { box, original } = {}) {
+    const up = original || await assets.upload(file, { type: file.type || undefined });
+    if (!isPhoto(up.contentType || file.type)) return { fileId: up.id, fileType: up.contentType };
+    const scan = await makeScan(file, box);
+    if (!scan || !keepScan(file.size, scan.size)) return { fileId: up.id, fileType: up.contentType };
+    const s = await assets.upload(new File([scan], "scan." + (scan.type === "image/webp" ? "webp" : "jpg"), { type: scan.type }), { type: scan.type });
+    return { fileId: s.id, fileType: s.contentType, origId: up.id, origType: up.contentType };
+  }
+
+  // 보관 확인 코드: the same 8 characters on the Mac and in the app when both hold the same originals for the same
+  // receipts — SHA-256 over the sorted lines "id:지문", first 8 hex, as XXXX-XXXX. tools/receipts computes it from the
+  // files it actually has; the app from the ledger. A match is the only way originals leave the app.
+  async function archiveCode(rows) {
+    const text = rows.filter((r) => r.id && r.sha256).map((r) => `${r.id}:${r.sha256}`).sort().join("\n");
+    const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+    return (h.slice(0, 4) + "-" + h.slice(4, 8)).toUpperCase();
+  }
+
   // ━━━━━━━━━━ src/expense/intake.js ━━━━━━━━━━
   // 영수증 받기(intake): a dropped or picked file passes through fixed stages, and each stage is a message.
   //   received → (duplicate | busy) → claimed → read (from the cache or by Claude) → saved | review | failed
@@ -1505,8 +1571,16 @@ ${mail.body}` : ""}`;
       // Files dropped while the page is still connecting (storage, Claude) wait for it instead of failing.
       await env.ready?.();
       const hash = await fileHash(job.file);
-      const have = hash && [...env.receipts().values()].find((x) => x.fileHash === hash);
-      if (have) return say("duplicate", { receipt: have });
+      const hit = hash && [...env.receipts().entries()].find(([, x]) => x.fileHash === hash);
+      if (hit) {
+        // The original of a receipt whose original was moved to the Mac: put it back and link it again.
+        const [rid, have] = hit;
+        if (have.origArchived && !have.origId && env.relink) {
+          try { await env.ready?.(); const up = await env.assets().upload(job.file, { type: job.file.type || undefined }); await env.relink(rid, up); return say("relinked", { receipt: have }); }
+          catch (error) { return say("failed", { error }); }
+        }
+        return say("duplicate", { receipt: have });
+      }
       if (hash && inflight.has(hash)) return say("duplicate", { inflight: true });
       if (hash) inflight.set(hash, job.id);
       const db = env.db();
@@ -1538,8 +1612,10 @@ ${mail.body}` : ""}`;
         say("read", { cached, receipt: r });
         const upload = await uploading;
         const dup = findDuplicate(env.receipts(), r);
-        if (dup) return say("review", { receipt: r, upload, dup });
-        const id = await env.save(r, upload);
+        if (dup) return say("review", { receipt: r, upload, dup, file: job.file });
+        // A photo is kept as a scan (shown, read) + the original (원본) — src/expense/files.js.
+        const stored = upload ? await storeReceiptFile(env.assets(), job.file, { box: r.box, original: upload }).catch(() => ({ fileId: upload.id, fileType: upload.contentType })) : null;
+        const id = await env.save(r, stored);
         saved = true;
         say("saved", { id, receipt: r });
         env.room()?.emit("intake.saved", { what: `${r.vendor} ${money(r.cents)}`.slice(0, 80), who: env.who() || "" }).catch(() => {});
@@ -1602,25 +1678,49 @@ ${mail.body}` : ""}`;
   // Reads what is stored (files, cache, claim marks, and every trip's receipts and issues for the files they point at),
   // and removes what planUpkeep says may go — one document at a time, each delete awaited.
   async function scanStorage({ db, assets, tripIds = ["main"] }) {
-    const refs = new Set();
+    const refs = new Set(), toScan = [];
     for (const id of tripIds) {
       const base = id === "main" ? "" : `trips/${id}/`;
       for (const col of ["receipts", "issues"]) {
         const qs = await db.collection(base + col).get();
-        for (const d of qs.docs) { const f = d.data()?.fileId; if (f) refs.add(String(f)); }
+        for (const d of qs.docs) {
+          const x = d.data() || {};
+          for (const f of [x.fileId, x.origId]) if (f) refs.add(String(f));
+          // Receipt photos uploaded before scans existed (v42): they can get a scan, the photo becoming the 원본.
+          if (col === "receipts" && x.fileId && isPhoto(x.fileType) && !x.origId && !x.origArchived && !x.scanChecked) toScan.push({ path: base + col + "/" + d.id, fileId: String(x.fileId), fileType: String(x.fileType) });
+        }
       }
     }
     const list = assets ? await assets.list().catch(() => null) : null;
     const rows = async (col) => (await db.collection(col).get()).docs.map((d) => ({ id: d.id, at: String(d.data()?.at || "") }));
     const [cache, claims] = await Promise.all([rows("cache"), rows("intake")]);
     const plan = planUpkeep({ assets: list?.assets || [], usage: list?.usage || null, refs, cache, claims });
-    return { ...plan, usage: list?.usage || null, files: list?.assets.length ?? null, refs: refs.size, cacheCount: cache.length, claimCount: claims.length };
+    return { ...plan, toScan, usage: list?.usage || null, files: list?.assets.length ?? null, refs: refs.size, cacheCount: cache.length, claimCount: claims.length };
   }
   async function runUpkeep(plan, { db, assets, files = true }) {
     const done = { cache: 0, claims: 0, files: 0, failed: 0 };
     for (const id of plan.staleClaims) { try { await db.doc(`intake/${id}`).delete(); done.claims++; } catch { done.failed++; } }
     for (const id of plan.staleCache) { try { await db.doc(`cache/${id}`).delete(); done.cache++; } catch { done.failed++; } }
     if (files && assets) for (const id of plan.orphans) { try { const r = await assets.delete(id); if (r?.deleted !== false) done.files++; } catch { done.failed++; } }
+    return done;
+  }
+
+  // Make scans for older receipt photos: the photo stays (as 원본), the scan becomes what the app shows. One at a time.
+  async function scanExisting(items, { db, assets, onStep }) {
+    const done = { made: 0, kept: 0, failed: 0 };
+    for (const [i, it] of items.entries()) {
+      onStep?.(i + 1, items.length);
+      try {
+        const res = await fetch(blobUrl(it.fileId)); if (!res.ok) throw new Error("fetch");
+        const blob = await res.blob(), file = new File([blob], "photo", { type: it.fileType || blob.type });
+        const scan = await makeScan(file, null);
+        // Already small (e.g. a screenshot): mark it checked so it is not offered again.
+        if (!scan || !keepScan(file.size, scan.size)) { await db.doc(it.path).update({ scanChecked: true }); done.kept++; continue; }
+        const s = await assets.upload(new File([scan], "scan", { type: scan.type }), { type: scan.type });
+        await db.doc(it.path).update({ fileId: s.id, fileType: s.contentType, origId: it.fileId, origType: it.fileType, updatedAt: new Date().toISOString() });
+        done.made++;
+      } catch { done.failed++; }
+    }
     return done;
   }
 
@@ -1892,10 +1992,14 @@ ${mail.body}` : ""}`;
         if (payer) ctx.setLastPayer(payer);
         if (file) {
           setMsg(["파일 올리는 중…", ""]);
-          const up = await ctx.assets().upload(file, { type: file.type || undefined });
-          data.fileId = up.id; data.fileType = up.contentType;
+          Object.assign(data, await storeReceiptFile(ctx.assets(), file)); // a photo: scan + original
           const h = await fileHash(file); if (h) data.fileHash = h;
-        } else if (attached) { data.fileId = attached.fileId; data.fileType = attached.fileType || ""; }
+        } else if (attached) {
+          // Keep everything about the file that is already there — set() replaces the whole record.
+          const prev = (editing && ctx.receipt(r.id)) || {};
+          Object.assign(data, { fileId: attached.fileId, fileType: attached.fileType || "" });
+          for (const k of ["fileHash", "origId", "origType", "origArchived", "archivedAt"]) if (prev[k]) data[k] = prev[k];
+        }
         let id = r.id;
         if (editing) {
           const prev = ctx.receipt(r.id) || {};
@@ -1948,7 +2052,11 @@ ${mail.body}` : ""}`;
             ${attached
               ? html`<div id="fileLine" className="flex min-h-11 items-center justify-between gap-3 text-sm">
                   <span className="inline-flex items-center gap-2 font-semibold"><${Icon} n=${isImg ? "image" : "file"} size=${18} />${attached.fileType === "application/pdf" ? "영수증 PDF 첨부됨" : "영수증 사진 첨부됨"}</span>
-                  <a href=${blobUrl(attached.fileId)} target="_blank" rel="noopener" className="font-semibold text-brand underline underline-offset-4">보기</a></div>`
+                  <span className="flex items-center gap-3">
+                    <a href=${blobUrl(attached.fileId)} target="_blank" rel="noopener" className="font-semibold text-brand underline underline-offset-4">${r.origId || r.origArchived ? "스캔본" : "보기"}</a>
+                    ${r.origId && html`<a id="fOrig" href=${blobUrl(r.origId)} target="_blank" rel="noopener" className="font-semibold text-brand underline underline-offset-4">원본 보기</a>`}
+                  </span></div>
+                  ${r.origArchived && html`<p id="fOrigMac" className="text-xs text-muted-foreground">원본은 Mac의 영수증 폴더에 보관했습니다${r.archivedAt ? ` (${r.archivedAt.slice(0, 10)})` : ""}. 원본 파일을 다시 끌어 놓으면 앱에 다시 연결됩니다.</p>`}`
               : ctx.hasAssets && html`<div className="flex flex-wrap items-center gap-2">
                   <${FileButton} id="fCam" accept="image/*" capture="environment" label="영수증 사진 찍기" onFiles=${(fs) => setFile(fs[0])}><${Icon} n="camera" size=${17} />사진 찍기<//>
                   <${FileButton} id="fFile" accept="image/*,application/pdf" label="영수증 파일 고르기" onFiles=${(fs) => setFile(fs[0])}><${Icon} n="file" size=${17} />파일 고르기<//>
@@ -3101,11 +3209,14 @@ ${mail.body}` : ""}`;
     const saveZip = async () => {
       setEx({ busy: "zip", msg: ["영수증 파일 모으는 중…", ""] });
       const files = [], seen = new Set();
-      let miss = 0, i = 0;
+      let miss = 0, i = 0, onMac = 0;
       for (const r of all.filter((x) => x.fileId)) {
         setEx({ busy: "zip", msg: [`영수증 파일 모으는 중… ${++i}/${nFiles}`, ""] });
+        // Originals go in the ZIP; one already moved to the Mac stays listed in the CSV (the folder keeps it).
+        const o = originalOf(r);
+        if (!o.id) { onMac++; continue; }
         try {
-          const res = await fetch(blobUrl(r.fileId));
+          const res = await fetch(blobUrl(o.id));
           if (!res.ok) throw 0;
           let name = receiptPath(r), k = 2;
           while (seen.has(name)) name = receiptPath(r).replace(/(\.\w+)$/, `_${k++}$1`);
@@ -3117,6 +3228,7 @@ ${mail.body}` : ""}`;
       files.push({ name: "경비내역.csv", data: enc.encode(receiptsCsv(st.rows)) }, { name: "보고서.txt", data: enc.encode(reportText(st, trip, range)) });
       await save("zip", base + "_영수증.zip", makeZip(files));
       if (miss) setEx((x) => ({ ...x, msg: [x.msg[0] + ` (${miss}개 파일은 받지 못했습니다)`, "err"] }));
+      else if (onMac) setEx((x) => ({ ...x, msg: [x.msg[0] + ` (원본이 Mac에 있는 ${onMac}개는 목록에만)`, x.msg[1]] }));
     };
     // One section at a time instead of one long page.
     const SECS = ["요약", "수집", "이슈", "보고서", "내보내기"];
@@ -3210,6 +3322,7 @@ ${mail.body}` : ""}`;
           <//>
           ${ex.msg[0] && html`<div className="border-t px-4 py-3"><${Msg} m=${ex.msg} /></div>`}
         <//>
+        ${downloads && ctx.hasAssets && html`<${ArchiveCard} list=${all} ctx=${ctx} />`}
         `}
       </div>`;
   }
@@ -3250,6 +3363,14 @@ ${mail.body}` : ""}`;
         await load();
       } finally { setBusy(false); }
     };
+    const scan = async () => {
+      setBusy(true);
+      try {
+        const d = await scanExisting(plan.toScan, { db: ctx.db(), assets: ctx.assets(), onStep: (i, n) => setMsg([`스캔본 만드는 중… ${i}/${n}`, ""]) });
+        setMsg([`스캔본 ${d.made}장을 만들었습니다. 원본은 그대로 있고 "원본 보기"로 엽니다.${d.kept ? ` (${d.kept}장은 이미 작아서 그대로)` : ""}${d.failed ? ` · 못 만듦 ${d.failed}` : ""}`, d.failed ? "err" : "ok"]);
+        await load();
+      } finally { setBusy(false); }
+    };
     const u = plan?.usage;
     return html`
       <div id="storageCard" className="col-span-2 grid gap-3">
@@ -3262,9 +3383,11 @@ ${mail.body}` : ""}`;
           <ul id="stPlan" className="grid gap-1 text-sm">
             <li className="flex justify-between"><span className="text-muted-foreground">장부에 없는 파일 (하루 지난 것)</span><span className="tabular-nums">${plan.orphans.length}개${plan.orphanBytes ? " · " + bytesStr(plan.orphanBytes) : ""}</span></li>
             <li className="flex justify-between"><span className="text-muted-foreground">오래된 분석 결과 (14일·200개 넘음)</span><span className="tabular-nums">${plan.staleCache.length} / ${plan.cacheCount}</span></li>
+            <li className="flex justify-between"><span className="text-muted-foreground">스캔본이 없는 예전 사진</span><span className="tabular-nums">${plan.toScan.length}장</span></li>
             <li className="flex justify-between"><span className="text-muted-foreground">남은 처리 표시 (하루 지난 것)</span><span className="tabular-nums">${plan.staleClaims.length} / ${plan.claimCount}</span></li>
           </ul>
           <div className="flex flex-wrap gap-2">
+            ${plan.toScan.length > 0 && html`<${Button} id="stScan" variant="secondary" disabled=${busy} onClick=${scan}><${Icon} n="image" size=${16} />사진 ${plan.toScan.length}장 스캔본 만들기<//>`}
             ${confirm
               ? html`<${Button} id="stConfirm" variant="destructive" disabled=${busy} onClick=${() => run(true)}>파일 ${plan.orphans.length}개까지 지우기 (되돌릴 수 없음)<//>
                      <${Button} variant="ghost" onClick=${() => setConfirm(false)}>취소<//>`
@@ -3275,6 +3398,53 @@ ${mail.body}` : ""}`;
         `}
         <${Msg} m=${msg} />
       </div>`;
+  }
+
+  // 보고 › 내보내기 › 원본 보관: after the trip is settled, move photo originals to the Mac folder and leave the scans
+  // here. Three steps — save the ZIP (originals), run `receipts archive-code --from <zip>` on the Mac (it checks every
+  // file it holds against the ledger's fingerprints), type the code here. Only a matching code lets originals go.
+  function ArchiveCard({ list, ctx }) {
+    const withFile = list.filter((r) => r.fileId);
+    const rows = withFile.filter((r) => r.fileHash).map((r) => ({ id: r.id, sha256: r.fileHash }));
+    const releasable = withFile.filter((r) => r.origId && r.fileHash);
+    const unsure = withFile.length - rows.length, onMac = withFile.filter((r) => r.origArchived).length;
+    const [code, setCode] = useState(""), [ok, setOk] = useState(false), [busy, setBusy] = useState(false), [msg, setMsg] = useState(["", ""]);
+    const check = async () => {
+      const want = await archiveCode(rows);
+      const got = code.toUpperCase().replace(/[^0-9A-F]/g, "");
+      if (got === want.replace("-", "")) { setOk(true); setMsg([`코드가 맞습니다. Mac 폴더에 원본 ${rows.length}건이 모두 같은 내용으로 있습니다.`, "ok"]); }
+      else { setOk(false); setMsg(["코드가 다릅니다. 이 기간의 묶음을 Mac에서 sync한 뒤 archive-code를 다시 실행하세요.", "err"]); }
+    };
+    const release = async () => {
+      setBusy(true); let n = 0, failed = 0;
+      for (const r of releasable) {
+        try {
+          await ctx.assets()?.delete(r.origId);
+          await ctx.col("receipts").doc(r.id).update({ origId: "", origArchived: true, archivedAt: new Date().toISOString() });
+          n++;
+        } catch { failed++; }
+      }
+      setBusy(false); setOk(false); setCode("");
+      setMsg([`원본 ${n}장을 앱에서 비웠습니다. 스캔본은 남아 있고, 원본은 Mac 폴더에 있습니다.${failed ? ` (${failed}장은 못 비움)` : ""}`, failed ? "err" : "ok"]);
+    };
+    return html`
+      <${Card} aria-labelledby="arTitle" id="archiveCard">
+        <${CardHeader} id="arTitle" title="원본 보관" desc=${`정산이 끝난 뒤 · 사진 원본 ${releasable.length}장을 Mac으로${onMac ? ` · 이미 보관 ${onMac}장` : ""}`} />
+        <${CardContent} className="grid gap-3">
+          <ol className="grid list-decimal gap-1 pl-5 text-sm text-muted-foreground">
+            <li>위의 <b className="text-foreground">영수증 원본 묶음(.zip)</b>을 저장합니다.</li>
+            <li>Mac에서 <code className="rounded bg-secondary px-1">npm run receipts -- sync --from 묶음.zip</code> 뒤 <code className="rounded bg-secondary px-1">archive-code --from 묶음.zip</code></li>
+            <li>나온 보관 확인 코드를 아래에 넣습니다. 맞을 때만 원본을 비울 수 있습니다.</li>
+          </ol>
+          ${unsure > 0 && html`<p className="text-xs text-warning">지문이 없는 ${unsure}건은 확인할 수 없어 원본을 앱에 그대로 둡니다.</p>`}
+          <div className="flex flex-wrap items-end gap-2">
+            <${Field} label="보관 확인 코드" htmlFor="arCode" className="w-40"><${Input} id="arCode" value=${code} maxLength="9" autoComplete="off" placeholder="XXXX-XXXX" onChange=${(e) => { setCode(e.target.value); setOk(false); }} /><//>
+            <${Button} id="arCheck" variant="secondary" disabled=${!code.trim() || !rows.length} onClick=${check}>확인<//>
+            ${ok && releasable.length > 0 && html`<${Button} id="arRelease" variant="destructive" disabled=${busy} onClick=${release}>원본 ${releasable.length}장 앱에서 비우기<//>`}
+          </div>
+          <${Msg} m=${msg} />
+        <//>
+      <//>`;
   }
 
   // ━━━━━━━━━━ src/trip/ui.js ━━━━━━━━━━
@@ -3720,7 +3890,8 @@ ${mail.body}` : ""}`;
           const next = new Map();
           for (const d of qs.docs) {
             const x = d.data() || {};
-            next.set(d.id, { date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", purpose: PURPOSES.includes(x.purpose) ? x.purpose : "", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), fileHash: typeof x.fileHash === "string" ? x.fileHash : "", createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "" });
+            next.set(d.id, { date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", purpose: PURPOSES.includes(x.purpose) ? x.purpose : "", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), fileHash: typeof x.fileHash === "string" ? x.fileHash : "",
+              origId: x.origId ? String(x.origId) : "", origType: String(x.origType || ""), origArchived: x.origArchived === true, archivedAt: String(x.archivedAt || ""), createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "" });
           }
           setReceipts(next);
         }, (err) => { done = true; clearTimeout(timer); setLoaded(true); setBanner("영수증을 불러오지 못했습니다: " + (err?.message || "")); }),
@@ -3846,12 +4017,15 @@ ${mail.body}` : ""}`;
     const openReceipt = (r, file) => setSheet({ type: "receipt", key: Date.now(), r, file, date: day });
     const openIssue = (x) => setSheet({ type: "issue", key: Date.now(), x, date: day });
 
-    async function saveAuto(r, upload) {
+    // stored: { fileId, fileType, origId?, origType? } from storeReceiptFile, or a bare upload result.
+    async function saveAuto(r, stored) {
       const now = new Date().toISOString();
       const payer = R.trip.members.includes(R.lastPayer) ? R.lastPayer : "";
-      const data = { ...r, payer, source: "auto", createdAt: now, updatedAt: now };
+      const { box, ...rest } = r;
+      const data = { ...rest, payer, source: "auto", createdAt: now, updatedAt: now };
       if (r.category === "교통" && !r.purpose) { const p = ridePurpose(r, R.days.get(r.date)?.breaks); if (p) data.purpose = p; }
-      if (upload) { data.fileId = upload.id; data.fileType = upload.contentType; }
+      const f = stored?.fileId ? stored : stored ? { fileId: stored.id, fileType: stored.contentType } : null;
+      if (f) Object.assign(data, f);
       const ref = await R.col("receipts").add(data);
       markFresh(ref.id); setSel(r.date);
       return ref.id;
@@ -3888,7 +4062,8 @@ ${mail.body}` : ""}`;
       R.holder = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
       R.ready = new Promise((res) => { R.setReady = res; });
       R.intake = createIntake({ bus: R.bus, workers: 3, ready: () => R.ready, db: () => R.db, assets: () => R.assets, sample: () => R.sample, img: () => R.img,
-        receipts: () => R.receipts, room: () => R.room, me: () => R.holder, who: () => R.lastPayer || "", save: (r, u) => R.saveAuto(r, u) });
+        receipts: () => R.receipts, room: () => R.room, me: () => R.holder, who: () => R.lastPayer || "", save: (r, u) => R.saveAuto(r, u),
+        relink: (id, up) => R.col("receipts").doc(id).update({ origId: up.id, origType: up.contentType, origArchived: false, updatedAt: new Date().toISOString() }) });
       R.bus.on("*", (m) => R.onIntake?.(m));
     }
     R.onIntake = (m) => {
@@ -3908,18 +4083,23 @@ ${mail.body}` : ""}`;
         case "retry": qSet(qid, { head: `분석 중… 다시 시도 ${m.attempt}` }); break;
         case "read": if (m.cached) qSet(qid, { sub: `${m.name} · 저장해 둔 분석 결과를 씁니다` }); break;
         case "review": {
-          const { receipt: r, upload, dup } = m;
+          const { receipt: r, upload, dup, file } = m;
           // Skipping removes the file just uploaded, so no orphan is left in storage.
           const done = () => { b?.skips.delete(qid); b?.bump(); };
           const skip = () => { if (upload) R.assets?.delete(upload.id).catch(() => {}); qDel(qid); done(); };
           if (b) { b.skips.set(qid, skip); b.dup++; b.done++; b.bump(); }
           qSet(qid, { kind: "dup", head: "이미 있는 영수증 같습니다", sub: `${r.vendor} ${money(r.cents)} · ${describe(r)} · 있는 것: ${dup.time || "시각 없음"} ${dup.vendor}`, actions: [
             { label: "건너뛰기", variant: "ghost", onClick: skip },
-            { label: "그래도 추가", onClick: async () => { try { showSaved(qid, r, await saveAuto(r, upload)); if (b) { b.dup--; b.saved++; } done(); } catch (e) { qSet(qid, { kind: "err", head: "저장하지 못했습니다", sub: e?.message || "", actions: [] }); } } },
+            { label: "그래도 추가", onClick: async () => { try { const st = upload && file ? await storeReceiptFile(R.assets, file, { box: r.box, original: upload }).catch(() => upload) : upload; showSaved(qid, r, await saveAuto(r, st)); if (b) { b.dup--; b.saved++; } done(); } catch (e) { qSet(qid, { kind: "err", head: "저장하지 못했습니다", sub: e?.message || "", actions: [] }); } } },
           ] });
           break;
         }
         case "saved": showSaved(qid, m.receipt, m.id); b?.bump("saved"); break;
+        case "relinked":
+          if (b) { qDel(qid); b.bump("dup"); break; }
+          qSet(qid, { kind: "ok", head: "원본을 다시 연결했습니다", sub: `${m.receipt.vendor} ${money(m.receipt.cents)} · ${describe(m.receipt)}`, actions: [close] });
+          setTimeout(() => qDel(qid), 12000);
+          break;
         case "failed": {
           b?.bump("err");
           const upload = m.upload;

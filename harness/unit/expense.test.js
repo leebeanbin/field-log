@@ -80,3 +80,26 @@ test("파일 이름: 날짜/구분/날짜_시각_업체[_용도]_금액USD — �
   assert.equal(c.receiptPath({ date: "2026-12-20", time: "11:45", category: "식비", vendor: "Taco Bell (Uber Eats)", cents: 4615, fileType: "application/pdf" }), "2026-12-20/식비/2026-12-20_1145_UberEats-Taco-Bell_46.15USD.pdf");
   assert.equal(c.receiptPath({ date: "2026-12-16", time: "08:35", category: "교통", vendor: "Uber", cents: 1475, note: "출근", fileType: "application/pdf" }), "2026-12-16/교통/2026-12-16_0835_Uber_출퇴근_14.75USD.pdf"); // 메모로 출퇴근
 });
+
+// v42: 영수증 파일 — 사진은 스캔본(보여 주기·읽기) + 원본, 원본 보관 확인 코드
+test("파일: 사진만 스캔본, 절반보다 작을 때만, 종이 영역 상자는 검증 뒤 여백 2%", () => {
+  assert.equal(c.isPhoto("image/jpeg"), true); assert.equal(c.isPhoto("application/pdf"), false);
+  assert.equal(c.keepScan(3_000_000, 74_000), true);   // 3MB 사진 → 74KB 스캔본
+  assert.equal(c.keepScan(116_000, 241_000), false);   // 화면 캡처 PNG는 스캔본이 더 큼 → 그대로
+  assert.equal(c.keepScan(100_000, 60_000), false);    // 절반보다 크면 얻는 것이 적음
+  const bx = c.validBox([0.2, 0.1, 0.8, 0.9]); // 상자 바깥으로 2%씩
+  [0.18, 0.08, 0.82, 0.92].forEach((v, i) => assert.ok(Math.abs(bx[i] - v) < 1e-9));
+  assert.equal(c.validBox([0.5, 0.5, 0.55, 0.55]), null); // 너무 작음 → 자르지 않음
+  assert.equal(c.validBox([0.8, 0.1, 0.2, 0.9]), null);   // 뒤집힘
+  assert.equal(c.validBox("x"), null);
+  assert.equal(JSON.stringify(c.originalOf({ fileId: "scan", fileType: "image/webp", origId: "orig", origType: "image/jpeg" })), JSON.stringify({ id: "orig", type: "image/jpeg" }));
+  assert.equal(JSON.stringify(c.originalOf({ fileId: "pdf", fileType: "application/pdf" })), JSON.stringify({ id: "pdf", type: "application/pdf" }));
+  assert.equal(c.originalOf({ fileId: "scan", fileType: "image/webp", origType: "image/jpeg", origArchived: true }).id, ""); // 원본은 Mac에
+});
+
+test("원본 보관 확인 코드: Mac(tools/receipts)과 같은 규칙 — 정렬한 'id:지문'의 SHA-256 앞 8글자", async () => {
+  const rows = [{ id: "b", sha256: "2".repeat(64) }, { id: "a", sha256: "1".repeat(64) }, { id: "c", sha256: "" }];
+  const code = await c.archiveCode(rows);
+  const want = require("crypto").createHash("sha256").update(`a:${"1".repeat(64)}\nb:${"2".repeat(64)}`).digest("hex").slice(0, 8).toUpperCase();
+  assert.equal(code, want.slice(0, 4) + "-" + want.slice(4)); // 지문 없는 c는 빠짐, 순서와 무관
+});

@@ -159,11 +159,14 @@
     const saveZip = async () => {
       setEx({ busy: "zip", msg: ["영수증 파일 모으는 중…", ""] });
       const files = [], seen = new Set();
-      let miss = 0, i = 0;
+      let miss = 0, i = 0, onMac = 0;
       for (const r of all.filter((x) => x.fileId)) {
         setEx({ busy: "zip", msg: [`영수증 파일 모으는 중… ${++i}/${nFiles}`, ""] });
+        // Originals go in the ZIP; one already moved to the Mac stays listed in the CSV (the folder keeps it).
+        const o = originalOf(r);
+        if (!o.id) { onMac++; continue; }
         try {
-          const res = await fetch(blobUrl(r.fileId));
+          const res = await fetch(blobUrl(o.id));
           if (!res.ok) throw 0;
           let name = receiptPath(r), k = 2;
           while (seen.has(name)) name = receiptPath(r).replace(/(\.\w+)$/, `_${k++}$1`);
@@ -175,6 +178,7 @@
       files.push({ name: "경비내역.csv", data: enc.encode(receiptsCsv(st.rows)) }, { name: "보고서.txt", data: enc.encode(reportText(st, trip, range)) });
       await save("zip", base + "_영수증.zip", makeZip(files));
       if (miss) setEx((x) => ({ ...x, msg: [x.msg[0] + ` (${miss}개 파일은 받지 못했습니다)`, "err"] }));
+      else if (onMac) setEx((x) => ({ ...x, msg: [x.msg[0] + ` (원본이 Mac에 있는 ${onMac}개는 목록에만)`, x.msg[1]] }));
     };
     // One section at a time instead of one long page.
     const SECS = ["요약", "수집", "이슈", "보고서", "내보내기"];
@@ -268,6 +272,7 @@
           <//>
           ${ex.msg[0] && html`<div className="border-t px-4 py-3"><${Msg} m=${ex.msg} /></div>`}
         <//>
+        ${downloads && ctx.hasAssets && html`<${ArchiveCard} list=${all} ctx=${ctx} />`}
         `}
       </div>`;
   }
