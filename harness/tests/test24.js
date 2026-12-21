@@ -63,6 +63,9 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   check(await p.locator("#cumChart .cmark").count() === 1, "누적 그래프에 범위 변경 표시 ①");
   check(/박스/.test(await txt("#scopeNow")) && /영상 제외/.test(await txt("#scopeNow")), "지금 수집 범위: 박스 · 영상 제외");
   check(/0:40/.test(await txt("#anIssue")), "이슈 시간 0:40 (범위 변경은 안 들어감)");
+  await p.evaluate(() => window.__db.seed("issues/slow", { date: "2026-12-21", time: "09:00", endTime: "", blocking: false, kind: "자재·장비", text: "컨베이어 고장으로 셋업 시간 2배", updates: [] }));
+  await sleep(400);
+  check(/효율 저하 요인/.test(await txt("#anSlow")) && /컨베이어 고장/.test(await txt("#anSlow")) && /0:40/.test(await txt("#anIssue")), "멈추지 않은 이슈는 '효율 저하 요인'으로, 이슈 시간은 그대로");
   await p.locator("#scopeLog .crow").first().click(); await p.waitForSelector("#changeSheet");
   await p.click('#chStatus button[data-v="수용"]'); await p.click("#chSave"); await sleep(500);
   check(/수용/.test(await txt("#scopeLog")), "이력에서 눌러 상태를 수용으로");

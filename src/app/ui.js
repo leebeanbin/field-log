@@ -787,7 +787,7 @@
 
         ${tab === "analysis" && html`<${AnalysisView} g=${goal} trip=${trip} cRows=${cRows} todaySt=${todaySt} daySt=${daySt} tw=${tw} today=${t} day=${day}
           changes=${changeList} issues=${issueList} onDay=${(d) => setSel(d)} onCollect=${() => setSheet({ type: "collect", key: Date.now() })}
-          onSettings=${() => setSheet({ type: "settings", key: Date.now() })} onChange=${openChange} onAddChange=${() => openChange(null)} onIssues=${() => goTab("act")} />`}
+          onSettings=${() => setSheet({ type: "settings", key: Date.now() })} onChange=${openChange} onAddChange=${() => openChange(null)} onIssues=${() => goTab("act")} onIssue=${openIssue} />`}
 
         ${tab === "report" && html`
           <div id="tab-report" className="grid grid-cols-1 gap-3">

@@ -59,7 +59,9 @@
     </figure>`;
   }
 
-  function AnalysisView({ g, trip, cRows, todaySt, daySt, tw, today, day, changes, issues, onDay, onCollect, onSettings, onChange, onAddChange, onIssues }) {
+  function AnalysisView({ g, trip, cRows, todaySt, daySt, tw, today, day, changes, issues, onDay, onCollect, onSettings, onChange, onAddChange, onIssues, onIssue }) {
+    // Issues marked "작업이 멈추지 않음" that are still open or recent: what slowed the work without stopping it.
+    const slow = issues.filter((x) => x.blocking === false && x.date <= today).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 6);
     const past = cRows.filter((r) => r.d <= today);
     const S = sumStats(past);
     const prior = g ? g.prior : trip.goalPrior || 0;
@@ -90,6 +92,11 @@
       <//>
       <${ASection} n="04" id="anDaysT" title="일자별 수집·효율" lead=${past.length ? `${past.length}일 · 효율 ${pctStr(S.eff)} · 시간당 ${perHr(S.rate)}` : "기록이 쌓이면 그래프가 나옵니다"}>
         <${CollectChart} id="collectChart" rows=${cRows} sel=${day} onDay=${onDay} />
+        ${slow.length > 0 && html`<div id="anSlow" className="grid gap-2 rounded-xl border-l-4 border-warning bg-warning/10 px-3.5 py-3">
+          <h3 className="text-sm font-bold">효율 저하 요인 <span className="font-normal text-muted-foreground">· 작업은 계속됐지만 속도를 늦춘 이슈</span></h3>
+          <ul className="grid gap-1.5 text-sm">${slow.map((x) => html`<li key=${x.id}><button type="button" onClick=${() => onIssue(x)} className="hit -mx-1 rounded px-1 text-left">
+            <span className="font-semibold tabular-nums">${short(x.date)}${issueSpan(x).open ? "~ 진행 중" : ""}</span> · ${x.text}${x.updates.length ? html`<span className="text-muted-foreground"> → ${x.updates[x.updates.length - 1].text}</span>` : ""}</button></li>`)}</ul>
+        </div>`}
         <div className="grid gap-2">
           <h3 className="text-sm font-bold">${day === today ? "오늘" : short(day)} 효율 흐름</h3>
           <${Formula} s=${daySt} />
