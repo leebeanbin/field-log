@@ -52,6 +52,12 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   check(await p.locator('a[href^="javascript"]').count() === 0, "javascript: 링크는 만들지 않음");
   await p.keyboard.press("Escape"); await sleep(300);
   check(dialogs === 0, "경고창 한 번도 안 뜸(스크립트 실행 없음)");
+  // 5. 출장 설정은 편집자만(규칙 거절) → 알아듣는 안내
+  await p.evaluate(() => { window.__deny = "config"; });
+  await p.click("#settingsBtn"); await p.waitForSelector("#setMailTrust");
+  await p.fill("#setMailTrust", "uber.com"); await p.click("#setSave"); await sleep(400);
+  check(/편집자\(Editor\)만 바꿀 수 있습니다/.test(await p.locator("#setMsg").textContent()), "설정 저장이 거절되면 편집자만 바꿀 수 있다고 안내");
+  await p.evaluate(() => { window.__deny = null; }); await p.keyboard.press("Escape"); await sleep(300);
   console.log("errors:", errs.length ? errs : "none");
   await b.close();
 })().catch((e) => { console.error("CRASH", e.message.slice(0, 400)); process.exit(1); });

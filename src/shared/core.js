@@ -49,6 +49,8 @@
 
   const blobUrl = (id) => "/_blob/" + encodeURIComponent(id);
 
+  // A write the page's access rules refuse comes back as invalid_argument (출장 설정 is editors-only, docs/SECURITY.md).
+  const saveErr = (e) => (e?.code === "invalid_argument" || e?.code === "permission_denied" ? "출장 설정은 편집자(Editor)만 바꿀 수 있습니다. 공유한 사람에게 편집 권한을 부탁하세요." : "저장하지 못했습니다: " + (e?.message || ""));
   const hasStr = (v) => typeof v === "string" && v !== "";
 
   // 이슈 시간: minutes of the day's work span covered by at least one work-stopping issue (overlapping issues counted once;

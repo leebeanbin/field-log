@@ -787,7 +787,7 @@
         try { const res = await R.mcp.callTool(GMAIL, "search_threads", { query: mailQ, pageSize: 50, view: "THREAD_VIEW_MINIMAL" }); const n = R.onMailRows(mailRows(res.payload)); return n ? `새 메일 ${n}통을 큐에 넣고 있습니다` : "새 메일이 없습니다"; }
         catch (e) { setMailPoll({ at: new Date().toISOString(), err: mailErr(e) }); throw new Error(mailErr(e)); }
       }
-      if (k === "auto") { await R.cfgRef().update({ mailAuto: true }); return "자동 가져오기를 켰습니다"; }
+      if (k === "auto") { try { await R.cfgRef().update({ mailAuto: true }); } catch (e) { throw new Error(saveErr(e)); } return "자동 가져오기를 켰습니다"; }
       if (k === "apply") { R.intake.submitQueued([m]); return "이 기기에서 반영합니다"; }
       if (k === "applyAll") { R.intake.submitQueued(m.list); return `${m.list.length}건을 이 기기에서 반영합니다`; }
       if (k === "retry") { // back through the producer: the queue row goes, the mail is read again from this mailbox

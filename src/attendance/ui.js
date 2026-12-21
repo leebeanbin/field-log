@@ -128,7 +128,7 @@
       if (bad >= 0) { setMsg(["예약마다 시작과 끝 시각을 넣어 주세요.", "err"]); return; }
       if (sorted.some((b, i) => i && toMin(b.s) < toMin(sorted[i - 1].e))) { setMsg(["예약끼리 겹칩니다.", "err"]); return; }
       setBusy(true);
-      try { await onSave(sorted, scope); onClose(); } catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || ""), "err"]); setBusy(false); }
+      try { await onSave(sorted, scope); onClose(); } catch (e) { setMsg([saveErr(e), "err"]); setBusy(false); }
     };
     const radio = (v, title, meta) => html`<label className="flex cursor-pointer items-start gap-3 rounded-xl border border-input p-3.5 has-[:checked]:border-[hsl(var(--primary))]">
       <input type="radio" name="planScope" value=${v} checked=${scope === v} onChange=${() => setScope(v)} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />

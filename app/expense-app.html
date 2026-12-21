@@ -271,6 +271,8 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 
   const blobUrl = (id) => "/_blob/" + encodeURIComponent(id);
 
+  // A write the page's access rules refuse comes back as invalid_argument (출장 설정 is editors-only, docs/SECURITY.md).
+  const saveErr = (e) => (e?.code === "invalid_argument" || e?.code === "permission_denied" ? "출장 설정은 편집자(Editor)만 바꿀 수 있습니다. 공유한 사람에게 편집 권한을 부탁하세요." : "저장하지 못했습니다: " + (e?.message || ""));
   const hasStr = (v) => typeof v === "string" && v !== "";
 
   // 이슈 시간: minutes of the day's work span covered by at least one work-stopping issue (overlapping issues counted once;
@@ -2801,7 +2803,7 @@ ${mail.body}` : ""}`;
       if (bad >= 0) { setMsg(["예약마다 시작과 끝 시각을 넣어 주세요.", "err"]); return; }
       if (sorted.some((b, i) => i && toMin(b.s) < toMin(sorted[i - 1].e))) { setMsg(["예약끼리 겹칩니다.", "err"]); return; }
       setBusy(true);
-      try { await onSave(sorted, scope); onClose(); } catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || ""), "err"]); setBusy(false); }
+      try { await onSave(sorted, scope); onClose(); } catch (e) { setMsg([saveErr(e), "err"]); setBusy(false); }
     };
     const radio = (v, title, meta) => html`<label className="flex cursor-pointer items-start gap-3 rounded-xl border border-input p-3.5 has-[:checked]:border-[hsl(var(--primary))]">
       <input type="radio" name="planScope" value=${v} checked=${scope === v} onChange=${() => setScope(v)} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
@@ -4419,7 +4421,7 @@ ${mail.body}` : ""}`;
         currency: f.currency, homeRate: f.currency === "KRW" ? 0 : rate, limitCats: f.limitCats, autoClock: f.autoClock, mailAuto: f.mailAuto, mailTrust: normTrust(split(f.trust)), issueKinds: split(f.kinds).slice(0, 12).length ? split(f.kinds).slice(0, 12) : ISSUES_DEFAULT,
         goalHours: goalH, goalDate: f.goalDate, goalWeekends: f.goalWeekends, goalPrior: prior, goalPriorNote: f.priorNote.trim(), goalEndTime: f.goalEnd, goalOff: f.goalOff };
       try { await ctx.cfgRef().set(tripDoc(t)); onClose(); ctx.toast("설정을 저장했습니다"); }
-      catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || ""), "err"]); }
+      catch (e) { setMsg([saveErr(e), "err"]); }
     };
     const curSym = (c) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: c, currencyDisplay: "narrowSymbol" }).formatToParts(0).find((x) => x.type === "currency").value; } catch { return c; } };
     return html`
@@ -5319,7 +5321,7 @@ ${mail.body}` : ""}`;
         try { const res = await R.mcp.callTool(GMAIL, "search_threads", { query: mailQ, pageSize: 50, view: "THREAD_VIEW_MINIMAL" }); const n = R.onMailRows(mailRows(res.payload)); return n ? `새 메일 ${n}통을 큐에 넣고 있습니다` : "새 메일이 없습니다"; }
         catch (e) { setMailPoll({ at: new Date().toISOString(), err: mailErr(e) }); throw new Error(mailErr(e)); }
       }
-      if (k === "auto") { await R.cfgRef().update({ mailAuto: true }); return "자동 가져오기를 켰습니다"; }
+      if (k === "auto") { try { await R.cfgRef().update({ mailAuto: true }); } catch (e) { throw new Error(saveErr(e)); } return "자동 가져오기를 켰습니다"; }
       if (k === "apply") { R.intake.submitQueued([m]); return "이 기기에서 반영합니다"; }
       if (k === "applyAll") { R.intake.submitQueued(m.list); return `${m.list.length}건을 이 기기에서 반영합니다`; }
       if (k === "retry") { // back through the producer: the queue row goes, the mail is read again from this mailbox

@@ -23,7 +23,7 @@
         currency: f.currency, homeRate: f.currency === "KRW" ? 0 : rate, limitCats: f.limitCats, autoClock: f.autoClock, mailAuto: f.mailAuto, mailTrust: normTrust(split(f.trust)), issueKinds: split(f.kinds).slice(0, 12).length ? split(f.kinds).slice(0, 12) : ISSUES_DEFAULT,
         goalHours: goalH, goalDate: f.goalDate, goalWeekends: f.goalWeekends, goalPrior: prior, goalPriorNote: f.priorNote.trim(), goalEndTime: f.goalEnd, goalOff: f.goalOff };
       try { await ctx.cfgRef().set(tripDoc(t)); onClose(); ctx.toast("설정을 저장했습니다"); }
-      catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || ""), "err"]); }
+      catch (e) { setMsg([saveErr(e), "err"]); }
     };
     const curSym = (c) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: c, currencyDisplay: "narrowSymbol" }).formatToParts(0).find((x) => x.type === "currency").value; } catch { return c; } };
     return html`

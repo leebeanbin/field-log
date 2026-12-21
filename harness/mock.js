@@ -8,8 +8,9 @@
   const docRef = (p) => ({
     id: p.split("/").pop(), path: p,
     get: async () => snap(p),
-    set: async (d) => { store.set(p, JSON.parse(JSON.stringify(d))); notify(); },
-    update: async (d) => { store.set(p, { ...(store.get(p) || {}), ...d }); notify(); },
+    // window.__deny = "config" makes writes at or under that path fail like a db rule refusal (invalid_argument).
+    set: async (d) => { if (window.__deny && (p + "/").startsWith(window.__deny + "/")) throw { code: "invalid_argument", message: "denied" }; store.set(p, JSON.parse(JSON.stringify(d))); notify(); },
+    update: async (d) => { if (window.__deny && (p + "/").startsWith(window.__deny + "/")) throw { code: "invalid_argument", message: "denied" }; store.set(p, { ...(store.get(p) || {}), ...d }); notify(); },
     delete: async () => { store.delete(p); notify(); },
     onSnapshot(next) { const fn = () => next(snap(p)); listeners.add(fn); fn(); return () => listeners.delete(fn); },
     // Cooperative lease, like the runtime's: set-if-not-busy, renewable by the same holder, expires on its own.
