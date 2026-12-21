@@ -28,6 +28,12 @@
     return out;
   }
 
+  // 특이사항: notes on the day that explain something out of the ordinary (an extra ride, a late start), each with the
+  // receipts it explains. Kept in the day's doc: days/<date>.notes = [{ t, text, refs: [receipt id] }].
+  const normNotes = (a) => (Array.isArray(a) ? a.filter((n) => n && String(n.text || "").trim()).map((n) => ({ t: /^\d{2}:\d{2}$/.test(String(n.t || "")) ? n.t : "", text: String(n.text).trim().slice(0, 300), refs: Array.isArray(n.refs) ? n.refs.map(String).slice(0, 10) : [] })).slice(0, 30) : []);
+  // receipt id → the 특이사항 that explains it
+  const noteOf = (notes) => new Map(notes.flatMap((n) => n.refs.map((id) => [id, n.text])));
+
   // The breaks to save for a clock action. Only recorded breaks are stored; ending a planned break early records it
   // from its start to now (which then replaces the plan's window for the day).
   function breaksAfter(w, k, n) {
@@ -77,7 +83,7 @@
     }
     const state = type === "휴무" ? "휴무" : s == null ? "before" : e != null ? "done" : onBreak ? "break" : "working";
     return { type, start, end, startAuto: !hs && !!start, endAuto: !he && !!end, canReset, overnight, worked, over, std,
-      breaks, recBreaks, breakPlan: plan, planned, onBreak, breakRec, breakUsed, breakDefault, state, log: d.log || "", plan: d.plan || "" };
+      breaks, recBreaks, breakPlan: plan, planned, onBreak, breakRec, breakUsed, breakDefault, state, log: d.log || "", plan: d.plan || "", notes: d.notes || [] };
   }
 
   // Toast text for an attendance change.

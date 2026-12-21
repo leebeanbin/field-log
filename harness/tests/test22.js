@@ -18,12 +18,12 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
       mk("m2", "Your Monday morning trip with Uber", "2026-12-21T16:28:00Z", "RIDE Total $15.37 Dec 21, 2026 8:16 AM"),
       mk("m3", "Uber One: save 20% this week", "2026-12-21T10:00:00Z", "PROMO no receipt here"),
     ];
-    const R = { "12.45": ["2026-12-20", "08:20", 12.45], "15.37": ["2026-12-21", "08:16", 15.37], "17.26": ["2026-12-21", "08:30", 17.26] };
+    const R = { "29.12": ["2026-12-21", "09:13", 29.12, "식비", "Starbucks (Uber Eats)"], "33.84": ["2026-12-21", "09:13", 33.84, "식비", "Starbucks (Uber Eats)"], "12.45": ["2026-12-20", "08:20", 12.45], "15.37": ["2026-12-21", "08:16", 15.37], "17.26": ["2026-12-21", "08:30", 17.26] };
     window.__sampleFake = (prompt) => {
       const k = Object.keys(R).find((x) => prompt.includes("$" + x));
       if (!k) return { is_receipt: false };
-      const [date, time, amount] = R[k];
-      return { is_receipt: true, date, time, vendor: "Uber", category: "교통", amount, currency: "USD", note: "", purpose: "출퇴근" };
+      const [date, time, amount, cat, vendor] = R[k];
+      return { is_receipt: true, date, time, vendor: vendor || "Uber", category: cat || "교통", amount, currency: "USD", note: "", purpose: "출퇴근" };
     };
   });
   await p.goto(BASE); await p.waitForSelector("#tabs");
@@ -59,6 +59,19 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   await p.evaluate(() => window.__db.seed("mailq/x9", { state: "new", r: { date: "2026-12-21", time: "12:05", vendor: "Uber", category: "교통", cents: 1250, note: "", purpose: "식사 이동" }, url: "https://mail.google.com/mail/?authuser=other#all/x9", from: "이수집", at: new Date().toISOString(), subject: "Your trip" }));
   await sleep(900);
   check((await q()).x9?.state === "done" && (await recs()).some((r) => r.gmailId === "x9" && r.cents === 1250), "팀원 메일함에서 올라온 메시지를 중앙에서 반영");
+
+  // 3b. Uber Eats: 주문 메일 뒤에 같은 스레드로 팁 영수증이 오면, 새 영수증이 아니라 금액을 최신 메일로 바꿈
+  const n0 = (await recs()).length;
+  await p.evaluate(() => window.__mailbox.push({ id: "e1", thread: "t-eats", from: "noreply@uber.com", subject: "Your Monday morning order with Uber Eats", date: "2026-12-21T17:33:55Z", body: "Thanks for ordering Total $29.12 Dec 21, 2026 9:13 AM" }));
+  await settle();
+  await p.evaluate(() => window.__mailbox.push({ id: "e2", thread: "t-eats", from: "noreply@uber.com", subject: "Your Monday morning order with Uber Eats", date: "2026-12-21T17:34:04Z", body: "Thanks for tipping Total $33.84 Dec 21, 2026 9:13 AM" }));
+  await settle();
+  const eats = (await recs()).filter((r) => r.vendor.startsWith("Starbucks"));
+  check((await recs()).length === n0 + 1 && eats.length === 1 && eats[0].cents === 3384 && eats[0].gmailId === "e2", "같은 주문의 팁 메일 → 영수증 하나, 금액 $33.84로 바뀜");
+  check((await q()).e2?.how === "최신 메일로 금액 바꿈", "큐에 '최신 메일로 금액 바꿈'");
+  await p.click("#queue button:has-text('닫기')").catch(() => {});
+  await p.evaluate(() => [...document.querySelectorAll("#queue button")].filter((b) => /닫기|close/i.test(b.getAttribute("aria-label") || b.textContent)).forEach((b) => b.click()));
+  await sleep(300);
 
   // 4. 자동으로 들어온 영수증을 되돌리면 다시 들어오지 않음
   await p.locator("#queue .q").first().waitFor({ timeout: 5000 }).catch(() => {});

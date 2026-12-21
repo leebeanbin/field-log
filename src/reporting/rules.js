@@ -23,7 +23,7 @@
   }
 
   // One day's report in a fixed shape: hours → work done → issues (with follow-ups) → tomorrow → spend.
-  function dailyText(date, w, list, di, trip, cs) {
+  function dailyText(date, w, list, di, trip, cs, ch = []) {
     const { free, trans } = sums(list);
     const L = [`[일일 보고] ${dayLabel(date)} · ${trip.name || "출장"} · ${trip.people}명`];
     if (w.type === "휴무") L.push("■ 근무: 휴무");
@@ -36,6 +36,11 @@
       for (const c of cs.cps || []) L.push(`- ${c.t} 누적 ${hm(c.m)} · 효율 ${pctStr(c.eff)}${c.ieff != null ? ` · 직전 이후 ${pctStr(c.ieff)}` : ""}`);
     }
     L.push("", `■ 이슈 ${di.length ? di.length + "건" : "없음"}`, ...di.flatMap((x) => issueLines(x, false)));
+    if ((w.notes || []).length) L.push("", "■ 특이사항", ...w.notes.map((n) => {
+      const rel = n.refs.map((id) => list.find((r) => r.id === id)).filter(Boolean).map((r) => `${r.time ? r.time + " " : ""}${r.vendor} ${money(r.cents)}`);
+      return `- ${n.t ? n.t + " " : ""}${n.text}${rel.length ? ` (관련: ${rel.join(", ")})` : ""}`;
+    }));
+    if (ch.length) L.push("", "■ 수집 범위 변경", ...changeOrder(ch).map((c) => `- ${changeTitle(c)} · ${c.from} ${c.status}${c.text ? ` · ${c.text}` : ""}`));
     if (plan.length) L.push("", "■ 내일 할 일", ...plan.map((x) => "- " + x));
     L.push("", `■ 경비: ${limitLabel()} ${money(free)}${limitOf(trip) ? ` / 팀 한도 ${money(limitOf(trip))}` : ""} · ${costLabel()} 실비 ${money(trans)}${ridesBy(list).length ? ` (${ridesBy(list).map(([k, c]) => `${k} ${money(c)}`).join(", ")})` : ""}${homeOf(trip, free + trans) ? ` (≈ ${homeOf(trip, free + trans)})` : ""}`);
     return L.join("\n");

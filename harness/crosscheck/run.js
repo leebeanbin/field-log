@@ -63,10 +63,16 @@ const rows=[...document.querySelectorAll("#gsPast tr")].map(tr=>{const c=[...tr.
 const sheet=layout();
 await fetch("/report?e="+e,{method:"POST",body:JSON.stringify({engine:e,ua:navigator.userAgent,home,issue,period,sheet,rows})});
 document.title="crosscheck done "+e;
+// Safari: after the first accessibility dump (analysis tab), open a dialog for the second one.
+if(e==="safari"){for(let i=0;i<300;i++){const g=await fetch("/go").then(r=>r.text()).catch(()=>"");if(g==="1")break;await sleep(200);}
+await click("#addBtn");await fetch("/report2?e="+e,{method:"POST",body:"{}"});}
 })();</script>`;
 const MOCK = fs.readFileSync(path.join(H, "harness", "mock.js"), "utf8");
 const reports = {};
+let go = false, opened = false;
 const server = http.createServer((req, res) => {
+  if (req.url.startsWith("/go")) { res.end(go ? "1" : "0"); return; }
+  if (req.url.startsWith("/report2")) { req.resume(); req.on("end", () => { opened = true; res.end("ok"); }); return; }
   if (req.url.startsWith("/report")) { let b = ""; req.on("data", (d) => (b += d)); req.on("end", () => { const r = JSON.parse(b); reports[r.engine] = r; res.end("ok"); }); return; }
   if (req.url.startsWith("/_blob/")) { res.writeHead(200, { "content-type": "image/png" }); res.end(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64")); return; }
   const app = fs.readFileSync(process.env.APP || path.join(H, "app", "expense-app.html"), "utf8");
@@ -93,7 +99,7 @@ const have = (cmd, args) => { try { return spawnSync(cmd, args, { encoding: "utf
     if (await waitFor("ios", 40)) engines.push("ios"); else console.log("ios: no report within 40 s");
   } else console.log("ios: no booted iPhone simulator (xcrun simctl boot \"iPhone 17\"; open -a Simulator) — skipped");
   // Mac Safari + accessibility tree
-  let ax = null;
+  let ax = null, axDialog = null;
   if (process.platform === "darwin" && !process.env.SKIP_SAFARI) {
     have("open", ["-a", "Safari", BASE + "?e=safari&t=" + Date.now()]);
     if (await waitFor("safari", 40)) {
@@ -102,6 +108,11 @@ const have = (cmd, args) => { try { return spawnSync(cmd, args, { encoding: "utf
       if (!fs.existsSync(bin)) have("swiftc", ["-O", path.join(H, "harness", "ios", "axdump.swift"), "-o", bin]);
       const r = fs.existsSync(bin) ? have(bin, []) : null;
       ax = r && r.status === 0 ? r.stdout : null;
+      go = true;
+      for (let i = 0; i < 100 && !opened; i++) await sleep(100);
+      await sleep(800);
+      const r2 = opened && fs.existsSync(bin) ? have(bin, []) : null;
+      axDialog = r2 && r2.status === 0 ? r2.stdout : null;
       if (!ax) console.log("voiceover tree: unavailable (give the terminal Accessibility permission) — skipped");
     } else console.log("safari: no report within 40 s");
   }
@@ -118,7 +129,7 @@ const have = (cmd, args) => { try { return spawnSync(cmd, args, { encoding: "utf
     if (got.length !== want.length) diffs.push(`행 수 ${got.length} ≠ 기대 ${want.length}`);
     want.forEach((w, i) => { const g = got[i] || {}; for (const k of ["collect", "rate", "eff"]) if (g[k] !== w[k]) diffs.push(`${w.label} ${k}: 화면 ${g[k] ?? "없음"} / 독립 계산 ${w[k]}`); if (g.label && !g.label.startsWith(w.label)) diffs.push(`${i + 1}행 날짜: 화면 ${g.label} / 기대 ${w.label}`); });
     add(e, "날짜별 수집·시간당·효율과 합계가 독립 계산과 같음", !diffs.length, diffs.join("; "));
-    for (const [where, L] of [["오늘", reports[e].home], ["이슈 창", reports[e].issue], ["기간 보고", reports[e].period], ["목표 창", reports[e].sheet]]) {
+    for (const [where, L] of [["오늘", reports[e].home], ["이슈 창", reports[e].issue], ["기간 보고", reports[e].period], ["분석 탭", reports[e].sheet]]) {
       add(e, `${where}: 가로 넘침 없음`, !L.overflowX);
       add(e, `${where}: 입력 칸이 구역 밖으로 안 나감`, !L.clipped.length, L.clipped.join(", "));
       add(e, `${where}: 44pt보다 작은 터치 영역 없음`, !L.small.length, L.small.join(", "));
@@ -130,10 +141,11 @@ const have = (cmd, args) => { try { return spawnSync(cmd, args, { encoding: "utf
   }
   if (ax) {
     const lines = ax.split("\n").filter(Boolean);
-    const dlg = lines.findIndex((l) => /web dialog/.test(l));
-    const outside = lines.filter((l, i) => i > 0 && (dlg < 0 || i < dlg) && !/^\S/.test(l) && /, (button|link|pop up button|text field)/.test(l));
-    add("voiceover", "목표 창이 대화상자로 읽힘", dlg >= 0);
-    add("voiceover", "창이 열려 있을 때 창 밖 컨트롤이 읽히지 않음", !outside.length, outside.map((l) => l.trim()).join(" | "));
+    const dl = (axDialog || "").split("\n").filter(Boolean);
+    const dlg = dl.findIndex((l) => /web dialog/.test(l));
+    const outside = dl.filter((l, i) => i > 0 && (dlg < 0 || i < dlg) && !/^\S/.test(l) && /, (button|link|pop up button|text field)/.test(l));
+    add("voiceover", "기록하기 창이 대화상자로 읽힘", dlg >= 0);
+    add("voiceover", "창이 열려 있을 때 창 밖 컨트롤이 읽히지 않음", dlg >= 0 && !outside.length, outside.map((l) => l.trim()).join(" | "));
     const unnamed = lines.filter((l) => /^\s*(button|link|pop up button|toggle button|checkbox|text field)(,|$)/.test(l));
     add("voiceover", "이름 없는 컨트롤 없음", !unnamed.length, unnamed.map((l) => l.trim()).join(" | "));
     const dup = lines.filter((l, i) => i && l.trim() && l.trim() === lines[i - 1].trim() && /, (button|link)/.test(l));

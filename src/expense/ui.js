@@ -39,7 +39,7 @@
           : groups.map(([title, rows]) => {
             const ride = title.startsWith("실비");
             const shut = ride && !rideOpen && !rows.some((r) => fresh.has(r.id));
-            const head = html`<span className="inline-flex items-center gap-1.5">${ride && html`<${Icon} n="chevron" size=${15} sw=${2.4} className=${cn("transition-transform", shut ? "" : "rotate-90")} />`}${title} · ${rows.length}건</span><span className="tabular-nums">${total(rows)}</span>`;
+            const head = html`<span className="inline-flex items-center gap-1.5">${ride && html`<${Icon} n="chevron" size=${15} sw=${2.4} className=${cn("transition-transform", shut ? "" : "rotate-90")} />`}${title} · ${rows.length}건${rows.some((r) => r.flag) ? html`<span className="font-bold text-warning"> · 특이사항 ${rows.filter((r) => r.flag).length}</span>` : ""}</span><span className="tabular-nums">${total(rows)}</span>`;
             return html`
             <div key=${title} className="border-t">
               ${ride
@@ -47,7 +47,7 @@
                 : html`<div className="flex min-h-11 items-center justify-between bg-secondary/50 px-4 text-xs font-semibold text-muted-foreground">${head}</div>`}
               ${!shut && html`<${List}>${rows.map((r) => html`<li key=${r.id}><${ListRow} className=${cn("row", fresh.has(r.id) && "flash")} onClick=${() => onOpen(r)}
                 lead=${html`<${CatMark} cat=${r.category} />`} title=${r.vendor}
-                meta=${[purposeOf(r) || r.category, r.time, r.payer, r.note].filter(Boolean).join(" · ") + (r.fileId ? " · 첨부" : "")} value=${money(r.cents)} /></li>`)}<//>`}
+                meta=${[purposeOf(r) || r.category, r.time, r.payer, r.note, r.flag && "특이사항: " + r.flag].filter(Boolean).join(" · ") + (r.fileId ? " · 첨부" : "")} value=${money(r.cents)} /></li>`)}<//>`}
             </div>`; })}
       <//>`;
   }
@@ -95,7 +95,7 @@
         if (editing) {
           const prev = ctx.receipt(r.id) || {};
           // The mail this receipt came from (or was linked to) stays with it — set() replaces the whole record.
-          for (const k of ["gmailId", "gmailUrl"]) if (prev[k]) data[k] = prev[k];
+          for (const k of ["gmailId", "gmailUrl", "gmailThread", "gmailAt"]) if (prev[k]) data[k] = prev[k];
           if (!attached && !file && prev.origArchived) for (const k of ["fileHash", "fileType", "origType", "origArchived", "archivedAt"]) if (prev[k]) data[k] = prev[k];
           data.createdAt = prev.createdAt || now;
           if (prev.source) data.source = prev.source;

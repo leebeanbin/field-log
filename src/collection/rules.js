@@ -168,3 +168,11 @@
       deadline: trip.goalDate, endTime: trip.goalEndTime || "", offDays: trip.goalOff || [], prior, priorNote: trip.goalPriorNote, histDays: hist.length, withToday: todayRow.length > 0,
       onTrack: projected != null ? projected >= goal : null };
   }
+
+  // 누적 수집 by day, for 분석: [{ d, add, cum }] starting from the hours collected before the app (prior), days with a
+  // 수집 value up to today.
+  function cumSeries(cRows, prior = 0, today = todayStr()) {
+    let cum = prior;
+    return cRows.filter((r) => r.d <= today && r.collect != null).map((r) => ({ d: r.d, add: r.collect, cum: (cum += r.collect) }));
+  }
+  const dayGap = (a, b) => Math.round((Date.parse(b + "T12:00") - Date.parse(a + "T12:00")) / 864e5);

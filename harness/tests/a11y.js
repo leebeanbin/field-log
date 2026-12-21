@@ -31,8 +31,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     };
     const shot = (n) => p.screenshot({ path: `shots/A-${scheme}-${n}.png`, fullPage: true });
     await run("day"); await shot("day");
-    for (const [sel, name] of [["#heroMore", "work-sheet"], ["#kEffCard", "chart-sheet"], ["#kCollect", "collect-sheet"]]) { await p.click(sel); await sleep(300); await run(name); await p.screenshot({ path: `shots/A-${scheme}-${name}.png` }); await p.keyboard.press("Escape"); await sleep(200); }
+    for (const [sel, name] of [["#heroMore", "work-sheet"], ["#kCollect", "collect-sheet"]]) { await p.click(sel); await sleep(300); await run(name); await p.screenshot({ path: `shots/A-${scheme}-${name}.png` }); await p.keyboard.press("Escape"); await sleep(200); }
     await p.locator('[data-tab="act"]').click(); await sleep(200); await run("act"); await shot("act");
+    await p.locator('[data-tab="analysis"]').click(); await sleep(300); await run("analysis"); await shot("analysis");
+    await p.locator('[data-tab="day"]').click(); await sleep(200);
     await p.locator('[data-tab="day"]').click(); await sleep(200);
     // open every fold on the day tab
     for (let k = 0; k < 8 && await p.locator("h2 > button[aria-expanded='false']").count(); k++) { await p.locator("h2 > button[aria-expanded='false']").first().click(); await sleep(80); }

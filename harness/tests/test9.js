@@ -165,7 +165,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.click("#kEffCard"); await sleep(300);
   log("check table:", (await p.innerText("#cpBody")).replace(/\n/g, " | ").replace(/\t/g, " "));
   await p.screenshot({ path: "shots/T-checks.png" });
-  await p.keyboard.press("Escape"); await sleep(200);
+  await p.locator('[data-tab="day"]').click(); await sleep(200);
   await p.click("#kCollect"); await sleep(250);
   await p.fill("#cHour", "00"); await p.fill("#cMin", "30"); await p.locator("#cMin").blur(); await p.click("#cOk"); await sleep(200);
   log("decreasing total →", await p.textContent("#collectSheet [role=alert]").catch(() => "no error"));

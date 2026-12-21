@@ -29,14 +29,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.fill("#setGoalH", "80"); await p.fill("#setGoalDate", deadline); await p.click("#setSave"); await sleep(400);
   console.log("goal card:", (await p.innerText("#goalCard")).replace(/\n/g, " | "));
   await p.click("#goalCard button"); await sleep(300);
-  console.log("goal sheet:", (await p.innerText("#goalSheet")).replace(/\n/g, " | ").slice(0, 900));
+  console.log("goal sheet:", (await p.innerText("#tab-analysis")).replace(/\n/g, " | ").slice(0, 900));
   await p.screenshot({ path: "shots/T-goal.png" });
   await p.addScriptTag({ content: AXE });
   const axe = async (n) => console.log("axe", n, JSON.stringify(await p.evaluate(async () => (await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map((v) => v.id + ":" + v.nodes.map((x) => x.target.join(" ")).slice(0, 2).join(",")))));
   await axe("goal-sheet");
   for (const id of ["gsTodayT", "gsProjT"]) { const sec = p.locator(`section[aria-labelledby="${id}"]`); await sec.scrollIntoViewIfNeeded(); await sec.screenshot({ path: `shots/T-${id}.png` }); }
   await p.screenshot({ path: "shots/T-goal-full.png", fullPage: true });
-  await p.keyboard.press("Escape"); await sleep(200);
+  await p.locator('[data-tab="day"]').click(); await sleep(200);
   await p.click("#toInterim"); await sleep(400);
   console.log("interim:\n" + (await p.locator('[id$="Preview"]').first().textContent()));
   await p.screenshot({ path: "shots/T-interim-sheet.png" });

@@ -239,7 +239,7 @@
   function StatCards({ s, free, lim, weekTotal, std, onCollect, onChart, onIssues, onMoney, onWork, onInterim }) {
     const card = "flex h-full w-full flex-col items-start rounded-2xl bg-card p-3.5 text-left transition-colors hover:bg-accent";
     const effTone = s.eff == null ? "text-muted-foreground" : s.eff >= 0.7 ? "text-success" : s.eff >= 0.4 ? "text-warning" : "text-destructive";
-    const Item = ({ id, label, value, valueId, tone, sub, onClick, aria, bar }) => html`<li className="w-[9.25rem] shrink-0 snap-start">
+    const Item = ({ id, label, value, valueId, tone, sub, onClick, aria, bar }) => html`<li className="min-w-0">
       <button id=${id} type="button" onClick=${onClick} aria-label=${aria} className=${card}>
         <span className="text-xs font-semibold text-muted-foreground">${label}</span>
         <span id=${valueId} className=${cn("mt-1.5 text-2xl font-bold leading-none tabular-nums", tone)}>${value}</span>
@@ -249,7 +249,7 @@
     return html`
       <section aria-labelledby="statsT" className="grid gap-2">
         <h2 id="statsT" className="sr-only">오늘 숫자</h2>
-        <ul className="no-swipe no-bar -mx-[16px] flex snap-x gap-2 overflow-x-auto scroll-px-[16px] px-[16px] pb-1">
+        <ul className="grid grid-cols-2 gap-2">
           <${Item} id="kCollect" label="수집" valueId="kCollectV" value=${s.collect != null ? hmShort(s.collect) : "–:––"} tone=${s.collect == null && "text-muted-foreground"}
             sub=${s.rate != null ? `시간당 ${perHr(s.rate)}` : s.asOf ? `${s.asOf} 확인` : ""} onClick=${onCollect} aria=${`수집 ${s.collect != null ? hm(s.collect) : "입력 안 함"}. 눌러서 입력`} />
           <${Item} id="kEffCard" label="효율" valueId="kEff" value=${pctStr(s.eff)} tone=${effTone} bar=${{ v: s.eff || 0, tone: s.eff >= 0.7 ? "bg-success" : s.eff >= 0.4 ? "bg-warning" : "bg-destructive" }}
@@ -339,7 +339,7 @@
   // The goal analysis answers two questions, each with one verdict line and three numbers: will today's target be
   // reached at the current pace (시간당 수집 now vs. what the rest of today needs), and will the deadline be met.
   // The day-by-day plan stays one tap away.
-  function GoalSheet({ g, today, todaySt, tw, cRows, onDay, onCollect, onSettings, onClose }) {
+  function GoalBody({ g, today, todaySt, tw, cRows, onDay, onCollect, onSettings }) {
     const Tile = ({ k, v, sub, id }) => html`<div className="min-w-0 rounded-xl bg-card px-3 py-2.5"><dt className="text-xs font-semibold text-muted-foreground">${k}</dt><dd id=${id} className="text-lg font-bold tabular-nums">${v}</dd>${sub && html`<dd className="text-xs text-muted-foreground">${sub}</dd>`}</div>`;
     const Verdict = ({ ok, id, children }) => html`<p id=${id} className=${cn("flex items-center gap-2 text-base font-bold", ok ? "text-success" : "text-warning")}><${Icon} n=${ok ? "check" : "alert"} size=${18} sw=${2.4} />${children}</p>`;
     const rules = [`${short(g.deadline)}${g.endTime ? ` ${g.endTime}` : ""}까지`, g.offDays.length && `${g.offDays.map(short).join(", ")} 제외`].filter(Boolean).join(" · ");
@@ -354,7 +354,8 @@
       else today_ = [false, `지금 속도면 ${hmShort(g.paceShort)} 부족`];
     }
     return html`
-      <${Sheet} id="goalSheet" onClose=${onClose} title="수집 목표" desc=${`${hm(g.goal)} · ${rules}`}>
+      <div id="goalBody" className="grid gap-6">
+        <p className="text-sm text-muted-foreground">목표 ${hm(g.goal)} · ${rules}</p>
         ${today_ && html`<${SheetSection} id="gsTodayT" title="오늘">
           <${Verdict} id="gsTodayV" ok=${today_[0]}>${today_[1]}<//>
           <dl className="grid grid-cols-3 gap-2">
@@ -414,5 +415,5 @@
         })()}
         <p className="pb-1 text-xs text-muted-foreground">시간당 = 수집 ÷ 근무(이슈 포함). 효율(수집 ÷ 순수 업무)과는 다릅니다.</p>
         <div className="pb-2"><${Button} variant="ghost" className="-ml-2" onClick=${onSettings}><${Icon} n="settings" size=${16} />목표 바꾸기<//></div>
-      <//>`;
+      </div>`;
   }

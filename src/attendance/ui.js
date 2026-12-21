@@ -502,3 +502,55 @@
         </div>
       <//>`;
   }
+
+  // 특이사항 as a timeline row: what was out of the ordinary that day, and which receipts it explains.
+  function NoteRow({ n, receipts, onOpen }) {
+    const rel = n.refs.map((id) => receipts.find((r) => r.id === id)).filter(Boolean);
+    return html`<button type="button" onClick=${onOpen} aria-label=${`특이사항: ${n.text}. 눌러서 고치기`}
+      className=${cn(ROW, "nrow ti relative !items-start before:absolute before:inset-y-2 before:left-1.5 before:w-1 before:rounded-full before:bg-warning")}>
+      <span className="w-11 shrink-0 pt-0.5 text-xs font-semibold tabular-nums text-muted-foreground">${n.t || "—"}</span>
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-warning/15 text-warning"><${Icon} n="pen" size=${17} /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-warning">특이사항</span>
+        <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">${n.text}</span>
+        ${rel.length > 0 && html`<span className="block text-sm text-muted-foreground">관련: ${rel.map((r) => `${r.time ? r.time + " " : ""}${r.vendor} ${money(r.cents)}`).join(", ")}</span>`}
+      </span>
+    </button>`;
+  }
+
+  // 특이사항 남기기·고치기: a line of text, the time, and the receipts of that day it explains.
+  function NoteSheet({ date, i, refs, notes, receipts, onSave, onClose }) {
+    const cur = i >= 0 ? notes[i] : null;
+    const [text, setText] = useState(cur?.text || "");
+    const [t, setT] = useState(cur?.t || (date === todayStr() ? nowHM() : ""));
+    const [sel, setSel] = useState(() => new Set(cur?.refs || refs || []));
+    const [msg, setMsg] = useState(["", ""]);
+    const toggle = (id) => { const s = new Set(sel); s.has(id) ? s.delete(id) : s.add(id); setSel(s); };
+    const save = () => {
+      if (!text.trim()) { setMsg(["무슨 일이 있었는지 한 줄 적어 주세요.", "err"]); document.getElementById("ntText")?.focus(); return; }
+      const n = { t, text: text.trim(), refs: [...sel] };
+      onSave(i >= 0 ? notes.map((x, j) => (j === i ? n : x)) : [...notes, n], i >= 0 ? "특이사항을 고쳤습니다" : "특이사항을 남겼습니다");
+      onClose();
+    };
+    const del = () => { onSave(notes.filter((_, j) => j !== i), "특이사항을 지웠습니다"); onClose(); };
+    const list = receipts.slice().sort((a, b) => (a.time || "").localeCompare(b.time || ""));
+    return ReactDOM.createPortal(html`
+      <${Sheet} id="noteSheet" onClose=${onClose} title=${cur ? "특이사항 고치기" : "특이사항"} desc=${`${dayLabel(date)} · 평소와 다른 일과 그 이유를 남깁니다. 일일 보고에 들어가고, 연결한 영수증에 표시됩니다.`}
+        footer=${html`<${SheetFoot} onCancel=${onClose}
+          danger=${cur && html`<${Button} id="ntDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
+          primary=${html`<${Button} id="ntSave" size="lg" className="min-w-[6rem]" onClick=${save}>${cur ? "저장" : "남기기"}<//>`} />`}>
+        <${SheetSection} id="ntWhatT" title="무슨 일인가요">
+          <${Textarea} id="ntText" autoFocus rows="2" maxLength="300" value=${text} aria-labelledby="ntWhatT" placeholder="예: 동료 지각으로 출근 Uber를 한 번 더 부름" onChange=${(e) => setText(e.target.value)} />
+        <//>
+        <${SheetSection} id="ntWhenT" title="시각" hint="(선택)">
+          <div className="max-w-[12rem]"><${TimeField} id="ntTime" label="특이사항 시각" value=${t} onChange=${setT} /></div>
+        <//>
+        ${list.length > 0 && html`<${SheetSection} id="ntRefT" title="관련 영수증" hint="(이 일로 생긴 경비)">
+          <ul className="grid gap-2">${list.map((r) => html`<li key=${r.id}><label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-input px-3.5 py-2.5">
+            <input type="checkbox" className="ntRef h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" checked=${sel.has(r.id)} onChange=${() => toggle(r.id)} />
+            <span className="min-w-0 flex-1 text-sm"><span className="font-semibold">${r.vendor}</span><span className="text-muted-foreground"> · ${r.time || "시각 없음"} · ${purposeOf(r) || r.category}</span></span>
+            <span className="text-sm font-semibold tabular-nums">${money(r.cents)}</span></label></li>`)}</ul>
+        <//>`}
+        <${Msg} m=${msg} />
+      <//>`, document.body);
+  }

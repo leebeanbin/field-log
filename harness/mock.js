@@ -96,7 +96,7 @@
       if (tool === "get_message") {
         const m = box.find((x) => x.id === input.messageId);
         if (!m) throw { code: "tool_error", message: "not found", server };
-        return { content: [], payload: { id: m.id, subject: m.subject, date: m.date, sender: m.from, plaintextBody: m.body, viewUrl: "https://mail.google.com/mail/?authuser=me#all/" + m.id } };
+        return { content: [], payload: { id: m.id, threadId: m.thread || m.id, subject: m.subject, date: m.date, sender: m.from, plaintextBody: m.body, viewUrl: "https://mail.google.com/mail/?authuser=me#all/" + m.id } };
       }
       throw { code: "not_in_manifest", message: tool, server };
     },

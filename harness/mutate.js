@@ -58,6 +58,10 @@ const M = [
   ["휴게 예약", "이날만 예약이 무시됨", "if (Array.isArray(d?.breakPlan)) return d.breakPlan;", ""],
   ["휴게 예약", "바꾼 예약이 지난 날에도 적용", "if (p.from <= date) list = p.list;", "list = p.list;"],
   ["휴게 예약", "예약 휴게를 일찍 끝내도 기록 안 됨", "if (w.onBreak?.plan) return [...rec, { s: w.onBreak.s, e: n }];", ""],
+  ["범위 변경", "보류·거절도 범위를 바꿈", "if (c.status === \"요청\" || c.status === \"수용\") {", "if (true) {"],
+  ["범위 변경", "번호가 기록 순서를 안 따름", "(a.date + (a.time || \"99:99\") + a.createdAt).localeCompare(b.date + (b.time || \"99:99\") + b.createdAt)", "0"],
+  ["누적", "이전 시간을 빼고 누적", "let cum = prior;", "let cum = 0;"],
+  ["특이사항", "빈 특이사항도 남음", "a.filter((n) => n && String(n.text || \"\").trim())", "a.filter((n) => n)"],
   ["표시", "시간당 분 환산 빠짐", "`${Math.round(r * 60)}분`", "`${Math.round(r)}분`"],
 ];
 

@@ -23,7 +23,7 @@
     }
   }
   // env: { bus, workers, ready() → Promise (page connected), db(), assets(), sample(), img(), receipts() (Map), room(),
-  //   mcp(), qdoc(id) (this trip's mailq/<id>), linkMail(receiptId, gmailId, url),
+  //   mcp(), qdoc(id) (this trip's mailq/<id>), linkMail(receiptId, gmailId, url), supersede(receiptId, patch),
   //   me() (lease holder), who() (name shown to the team), save(r, upload) → id, sleep? }. Returns { submit(files) → batch id | null, state() }.
   function createIntake(env) {
     const queue = [], inflight = new Map();
@@ -124,7 +124,7 @@
           if (!body) throw Object.assign(new Error("본문이 비어 있습니다."), { code: "empty" });
           const r = normalize(await withRetry(() => env.sample().json(buildPrompt(0, { subject: String(p.subject || m.subject || ""), date: String(p.date || m.date || ""), body }), { modelTier: "default" }), retry));
           const url = /^https:\/\/mail\.google\.com\//.test(String(p.viewUrl || "")) ? String(p.viewUrl) : "";
-          msg = { state: "new", r, url };
+          msg = { state: "new", r, url, thread: String(p.threadId || ""), mailAt: String(p.date || m.date || "") };
         } catch (error) {
           const passing = RETRY_CODES.has(error?.code) || ["needs_reauth", "server_not_connected", "not_granted", "rate_limited", "no_reader"].includes(error?.code);
           if (passing) throw error;
@@ -156,10 +156,24 @@
         const r = cur.data().r, url = cur.data().url || "", ack = (patch) => env.qdoc(q.id).update({ state: "done", doneAt: new Date().toISOString(), ...patch });
         const have = [...env.receipts().entries()].find(([, x]) => x.gmailId === q.id);
         if (have) { await ack({ receiptId: have[0], how: "있음" }); return say("duplicate", { receipt: have[1] }); }
+        // Uber sends a second mail in the same thread when a tip or a fare change lands (same order, same time):
+        // the newer mail replaces the amount of the receipt the first one made, instead of adding another.
+        const thread = cur.data().thread || "", at = cur.data().mailAt || "";
+        const same = thread && [...env.receipts().entries()].find(([, x]) => x.gmailThread === thread && x.vendor === r.vendor && x.date === r.date && x.time === r.time);
+        if (same) {
+          const [rid, x] = same;
+          if (at > (x.gmailAt || "")) {
+            await env.supersede(rid, { cents: r.cents, note: r.note || x.note || "", gmailId: q.id, ...(url ? { gmailUrl: url } : {}), gmailAt: at });
+            await ack({ receiptId: rid, how: "최신 메일로 금액 바꿈", was: x.cents });
+            return say("superseded", { receipt: { ...x, cents: r.cents }, was: x.cents });
+          }
+          await ack({ receiptId: rid, how: "이전 메일(이미 최신)" });
+          return say("duplicate", { receipt: x });
+        }
         const dup = findDuplicate(env.receipts(), r);
         if (dup && dup.gmailId) { await ack({ receiptId: dup.id, how: "같은 영수증" }); return say("duplicate", { receipt: dup }); }
         if (dup) { await env.linkMail(dup.id, q.id, url); await ack({ receiptId: dup.id, how: "원본 연결" }); return say("linked", { receipt: dup }); }
-        const id = await env.save({ ...r, gmailId: q.id, ...(url ? { gmailUrl: url } : {}), source: "gmail" }, null);
+        const id = await env.save({ ...r, gmailId: q.id, ...(url ? { gmailUrl: url } : {}), ...(thread ? { gmailThread: thread, gmailAt: at } : {}), source: "gmail" }, null);
         await ack({ receiptId: id, how: "새 영수증" });
         say("saved", { id, receipt: { ...r, gmailId: q.id } });
         env.room()?.emit("intake.saved", { what: `${r.vendor} ${money(r.cents)}`.slice(0, 80), who: q.from || env.who() || "" }).catch(() => {});
