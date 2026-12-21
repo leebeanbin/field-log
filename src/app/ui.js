@@ -218,16 +218,17 @@
   // instead of a second copy of them. Collection is entered from its row (＋) without leaving home.
   function FlowCard({ date, isToday, receipts, issues, carried, changes, notes = [], lim, free, total, s, onTab, mail, onMail, onCollect, onWork }) {
     const open = issues.filter((x) => issueSpan(x).open).length + carried.length;
-    const effTone = s.eff == null ? "text-muted-foreground" : s.eff >= 0.7 ? "text-success" : s.eff >= 0.4 ? "text-warning" : "text-destructive";
+    // 효율·이슈 시간은 지표이지 문제가 아니라 중립색(경고색은 한도 초과·누락·실패 같은 실제 문제에만).
+    const effTone = s.eff == null ? "text-muted-foreground" : "text-foreground";
     const bar = (v, tone) => html`<span aria-hidden="true" className="mt-1.5 block h-1 w-full max-w-[12rem] overflow-hidden rounded-full bg-secondary"><span className=${cn("block h-full rounded-full", tone)} style=${{ width: Math.min(100, v * 100) + "%" }} /></span>`;
     const rows = [
       { k: "act", icon: "list", title: "타임라인", meta: [issues.length + carried.length ? `이슈 ${issues.length + carried.length}건${open ? ` · 진행 중 ${open}` : " · 모두 해결"}` : "이슈 없음", notes.length && `특이사항 ${notes.length}건`, changes.length && `범위 변경 ${changes.length}건`].filter(Boolean).join(" · "),
-        value: html`<span id="kIssue" className=${s.issue ? "text-warning" : "text-muted-foreground"}>${hmShort(s.issue)}</span>`, sub: "이슈로 멈춤", say: `이슈로 멈춘 시간 ${hm(s.issue)}` },
+        value: html`<span id="kIssue" className=${s.issue ? "text-foreground" : "text-muted-foreground"}>${hmShort(s.issue)}</span>`, sub: "이슈로 멈춤", say: `이슈로 멈춘 시간 ${hm(s.issue)}` },
       { k: "money", icon: "wallet", title: "경비", meta: receipts.length ? `영수증 ${receipts.length}건 · 모두 ${money(total)}` : "영수증 없음",
         value: html`<span id="kMoney" className=${lim && free > lim ? "text-destructive" : ""}>${money(free)}</span>`, sub: lim ? `한도 ${money(lim)}` : "한도 없음",
         extra: lim ? bar(free / lim, free > lim ? "bg-destructive stripes" : free >= lim * 0.8 ? "bg-warning" : "bg-success") : null, say: `한도 경비 ${money(free)}${lim ? ` / ${money(lim)}` : ""}` },
       { k: "analysis", icon: "chart", title: "수집·효율", meta: s.collect != null ? `수집 ${hmShort(s.collect)}${s.rate != null ? ` · 시간당 ${perHr(s.rate)}` : ""}${s.asOf ? ` · ${s.asOf} 기준` : ""}` : "수집 입력 전",
-        value: html`<span id="kEff" className=${effTone}>${pctStr(s.eff)}</span>`, sub: "효율", extra: s.eff != null ? bar(s.eff, s.eff >= 0.7 ? "bg-success" : s.eff >= 0.4 ? "bg-warning" : "bg-destructive") : null,
+        value: html`<span id="kEff" className=${effTone}>${pctStr(s.eff)}</span>`, sub: "효율", extra: s.eff != null ? bar(s.eff, "g-fill") : null,
         say: `수집 ${s.collect != null ? hm(s.collect) : "입력 안 함"}, 효율 ${pctStr(s.eff)}`, add: true },
       ...(mail ? [{ k: "mail", icon: "mail", title: "메일 가져오기", meta: mail.issues ? [mail.counts.dead && `실패 ${mail.counts.dead}건`, mail.counts.stuck && `멈춤 ${mail.counts.stuck}건`, mail.producer.level === "err" && "메일함 확인 실패"].filter(Boolean).join(" · ") : mail.producer.text,
         value: html`<span className=${mail.level === "err" ? "text-destructive" : mail.level === "warn" ? "text-warning" : "text-success"}>${mail.issues ? "확인 필요" : mail.producer.level === "off" ? "꺼짐" : "정상"}</span>`, say: "메일 가져오기 상태" }] : []),

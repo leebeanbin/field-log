@@ -344,7 +344,7 @@
             <span className="flex items-center gap-1.5">
               <span id="wHours" className="truncate text-lg font-bold leading-tight tabular-nums">${big}</span>
               ${w.state === "working" && html`<${Icon} n="clock" size=${16} sw=${2.4} className="text-[hsl(var(--success))]" />`}
-              ${w.state === "break" && html`<${Icon} n="pause" size=${16} sw=${2.4} className="text-warning" />`}
+              ${w.state === "break" && html`<${Icon} n="pause" size=${16} sw=${2.4} className="text-primary" />`}
             </span>
             <span id="wSub" className="truncate text-xs text-muted-foreground">${small}</span>
             <span id="wState" className="sr-only">${STATE[w.state][0]}</span>
@@ -411,8 +411,8 @@
           <h3 id="endSumT" className="text-base font-bold">오늘 근무</h3>
           <div className="divide-y rounded-xl bg-card px-4">
             ${row("근무", hm(w1.worked), `${base.start}–${end} · 휴게 ${hm(w1.breakUsed || 0)}${w1.breakDefault ? " (기본)" : ""}`)}
-            ${row("연장", w1.over ? hm(w1.over) : "없음", `기준 ${hm(w1.std)}`, w1.over ? "text-warning" : "")}
-            ${row("야간 (22:00~06:00)", night ? hm(night) : "없음", "", night ? "text-warning" : "")}
+            ${row("연장", w1.over ? hm(w1.over) : "없음", `기준 ${hm(w1.std)}`, "")}
+            ${row("야간 (22:00~06:00)", night ? hm(night) : "없음", "", "")}
             ${row("이번 주", hm(week), week > 52 * 60 ? "주 52시간을 넘습니다" : `52시간까지 ${hm(Math.max(0, 52 * 60 - week))}`, week > 52 * 60 ? "text-destructive" : "")}
           </div>
         </section>`}

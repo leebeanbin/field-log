@@ -69,7 +69,7 @@
     const total = series.length ? series[series.length - 1].cum : prior;
     const goal = g ? g.goal : 0;
     const start = [series[0]?.d, ...changes.map((c) => c.date)].filter(Boolean).sort()[0] || today;
-    const effTone = S.eff == null ? "text-muted-foreground" : S.eff >= 0.7 ? "text-success" : S.eff >= 0.4 ? "text-warning" : "text-destructive";
+    const effTone = S.eff == null ? "text-muted-foreground" : "text-foreground"; // a metric, not a problem
     const kinds = [...issues.reduce((m, x) => m.set(x.kind, (m.get(x.kind) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]);
     const asOf = `${short(today)} ${nowHM()}`;
     const lead1 = goal ? `목표 ${hm(goal)} 중 ${Math.round(Math.min(1, total / goal) * 100)}% · 수집한 날 ${S.days}일` : `수집한 날 ${S.days}일`;
@@ -87,7 +87,7 @@
           <${Kpi} id="anTotal" k="누적 수집" v=${hmShort(total)} sub=${goal ? `목표 ${hmShort(goal)} · ${Math.round(Math.min(1, total / goal) * 100)}%` : prior ? `이전 ${hmShort(prior)} 포함` : ""} />
           <${Kpi} id="anEff" k="평균 효율" v=${pctStr(S.eff)} tone=${effTone} sub="수집 ÷ 순수 업무" />
           <${Kpi} id="anRate" k="시간당 수집" v=${perHr(S.rate)} sub="수집 ÷ 근무" />
-          <${Kpi} id="anIssue" k="이슈로 멈춘 시간" v=${hmShort(S.issue)} tone=${S.issue ? "text-warning" : "text-muted-foreground"} sub=${S.work ? `근무의 ${Math.round((S.issue / S.work) * 100)}%` : "근무 기록 없음"} />
+          <${Kpi} id="anIssue" k="이슈로 멈춘 시간" v=${hmShort(S.issue)} tone=${S.issue ? "text-foreground" : "text-muted-foreground"} sub=${S.work ? `근무의 ${Math.round((S.issue / S.work) * 100)}%` : "근무 기록 없음"} />
         </dl>
       <//>
       <${ASection} n="02" id="anCumT" title="누적 수집 추이" lead=${changes.length ? `번호는 수집 범위 변경 (${changes.length}건) — 05에서 내용 확인` : "목표 경로와 실제 누적"}>

@@ -110,7 +110,7 @@
   // Today at a glance: 수집 · 효율 · 이슈, with the arithmetic spelled out underneath.
   function TodayStats({ s, onCollect }) {
     const tile = "flex min-w-0 flex-col items-start rounded-2xl border bg-card px-3.5 py-3 text-left";
-    const effTone = s.eff == null ? "" : s.eff >= 0.7 ? "text-success" : s.eff >= 0.4 ? "text-warning" : "text-destructive";
+    const effTone = s.eff == null ? "" : "text-foreground"; // a metric, not a problem
     return html`
       <section aria-labelledby="kpiT" className="grid gap-2">
         <h2 id="kpiT" className="sr-only">오늘 지표</h2>
@@ -124,11 +124,11 @@
           <div className=${tile} aria-label=${`효율 ${pctStr(s.eff)}`}>
             <${Eyebrow}>효율<//>
             <span id="kEff" className=${cn("mt-1 text-2xl font-bold leading-none tabular-nums", effTone || "text-muted-foreground")}>${pctStr(s.eff)}</span>
-            <span aria-hidden="true" className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary"><span className=${cn("block h-full rounded-full", s.eff >= 0.7 ? "bg-success" : s.eff >= 0.4 ? "bg-warning" : "bg-destructive")} style=${{ width: Math.min(100, (s.eff || 0) * 100) + "%" }} /></span>
+            <span aria-hidden="true" className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary"><span className="g-fill block h-full rounded-full" style=${{ width: Math.min(100, (s.eff || 0) * 100) + "%" }} /></span>
           </div>
           <div className=${tile} aria-label=${`이슈로 멈춘 시간 ${hm(s.issue)}`}>
             <${Eyebrow}>이슈<//>
-            <span id="kIssue" className=${cn("mt-1 text-2xl font-bold leading-none tabular-nums", s.issue ? "text-warning" : "text-muted-foreground")}>${hmShort(s.issue)}</span>
+            <span id="kIssue" className=${cn("mt-1 text-2xl font-bold leading-none tabular-nums", s.issue ? "text-foreground" : "text-muted-foreground")}>${hmShort(s.issue)}</span>
             <span className="mt-1.5 text-xs text-muted-foreground">${s.work ? `근무의 ${Math.round((s.issue / s.work) * 100)}%` : "근무 기록 없음"}</span>
           </div>
         </div>
@@ -197,9 +197,9 @@
         <div className="grid gap-4 px-4 pb-4">
           <div className="grid grid-cols-2 gap-2">
             <${Big} id="ccCollect" label="총 수집" value=${hmShort(t.collect)} sub=${t.days ? `하루 평균 ${hm(Math.round(t.collect / t.days))}` : "입력한 날 없음"} />
-            <${Big} id="ccEff" label="평균 효율" value=${pctStr(t.eff)} sub="수집 합 ÷ 순수 업무 합" tone=${t.eff == null ? "text-muted-foreground" : t.eff >= 0.7 ? "text-success" : "text-warning"} />
+            <${Big} id="ccEff" label="평균 효율" value=${pctStr(t.eff)} sub="수집 합 ÷ 순수 업무 합" tone=${t.eff == null ? "text-muted-foreground" : ""} />
             <${Big} id="ccPure" label="순수 업무" value=${hmShort(t.pure)} sub=${`근무 ${hmShort(t.work)} 중`} />
-            <${Big} id="ccIssue" label="이슈로 멈춘 시간" value=${hmShort(t.issue)} sub=${t.work ? `근무의 ${Math.round((t.issue / t.work) * 100)}%` : ""} tone=${t.issue ? "text-warning" : ""} />
+            <${Big} id="ccIssue" label="이슈로 멈춘 시간" value=${hmShort(t.issue)} sub=${t.work ? `근무의 ${Math.round((t.issue / t.work) * 100)}%` : ""} tone="" />
           </div>
           <${CollectChart} id="ccChart" rows=${rows} sel=${sel} onDay=${onDay} />
           <div className="no-swipe overflow-x-auto" tabIndex="0" aria-label="일자별 수집 표">
@@ -211,7 +211,7 @@
               <tbody id="ccBody">
                 ${rows.map((r) => html`<tr key=${r.d} className="border-b last:border-0">
                   <th scope="row" className="py-2.5 pr-2 text-left font-semibold">${short(r.d)}</th>
-                  <td className=${cn("px-1.5 text-right tabular-nums", r.issue && "text-warning")}>${r.issue ? hmShort(r.issue) : "–"}</td>
+                  <td className="px-1.5 text-right tabular-nums">${r.issue ? hmShort(r.issue) : "–"}</td>
                   <td className="px-1.5 text-right tabular-nums">${hmShort(r.pure)}</td>
                   <td className="px-1.5 text-right tabular-nums">${r.collect != null ? hmShort(r.collect) : "–"}</td>
                   <td className="pl-1.5 text-right font-bold tabular-nums">${pctStr(r.eff)}</td>

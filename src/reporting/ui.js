@@ -37,7 +37,7 @@
         <div className="grid gap-4 px-4 pb-4">
           ${gaps?.length > 0 && html`<div className="flex flex-wrap items-center gap-2 rounded-xl bg-warning-container px-3.5 py-2.5 text-sm font-medium text-warning-on">
             <${Icon} n="alert" size=${16} />비어 있음: ${gaps.join(", ")}
-            <${Button} variant="link" size="none" className="text-sm !text-warning" onClick=${onFill}>채우기<//></div>`}
+            <${Button} variant="link" size="none" className="text-sm !text-warning-on" onClick=${onFill}>채우기<//></div>`}
 
           <ol className="grid gap-4">
             <li className="grid gap-2">
@@ -194,7 +194,7 @@
           <${CardContent} className="grid gap-4">
             <div className="grid grid-cols-2 gap-x-3 gap-y-3">
               <${Stat} id="rHours" label="총 근무" value=${st.workDays ? `${hm(st.hours)}` : "—"} />
-              <${Stat} id="rOver" label="초과근무" value=${st.over ? "+" + hm(st.over) : "없음"} tone=${st.over && "text-warning"} />
+              <${Stat} id="rOver" label="초과근무" value=${st.over ? "+" + hm(st.over) : "없음"} tone="" />
               <${Stat} id="rTrans" label=${costLabel() + " 실비"} value=${money(st.trans)} sub=${ridesBy(st.rows.flatMap((r) => r.list)).map(([k, c]) => `${k} ${money(c)}`).join(" · ")} />
               <${Stat} id="rIssues" label="이슈" value=${st.issueCount ? `${st.issueCount}건` : "없음"} sub=${st.issueCount ? `진행 중 ${openIss} · 해결 ${st.issueCount - openIss}` : ""} tone=${openIss > 0 && "text-warning"} />
             </div>
@@ -228,7 +228,7 @@
                       ${w.log && html`<div className="mt-0.5 max-w-[13rem] truncate text-xs text-muted-foreground">${lines(w.log).join(" · ")}</div>`}
                     </th>
                     <td className="px-2 py-2.5 text-right tabular-nums">${w.worked != null ? hmShort(w.worked) : "—"}</td>
-                    <td className=${cn("px-2 py-2.5 text-right tabular-nums", w.over && "font-medium text-warning")}>${w.over ? "+" + hmShort(w.over) : "—"}</td>
+                    <td className=${cn("px-2 py-2.5 text-right tabular-nums", w.over && "font-medium")}>${w.over ? "+" + hmShort(w.over) : "—"}</td>
                     <td className=${cn("px-2 py-2.5 text-right tabular-nums", lim && s.free > lim && "font-medium text-destructive")}>${money(s.free)}</td>
                     <td className="py-2.5 pl-2 text-right tabular-nums">${money(s.trans)}</td>
                   </tr>`)}
