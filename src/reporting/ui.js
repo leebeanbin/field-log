@@ -35,7 +35,7 @@
       <${Card} aria-labelledby=${id + "T"} id=${id + "Card"}>
         <${CardHeader} id=${id + "T"} title=${title} desc=${desc} action=${src && html`<${Badge} variant=${src[1]} icon=${src[2]}>${src[0]}<//>`} />
         <div className="grid gap-4 px-4 pb-4">
-          ${gaps?.length > 0 && html`<div className="flex flex-wrap items-center gap-2 rounded-xl bg-warning/10 px-3.5 py-2.5 text-sm font-medium text-warning">
+          ${gaps?.length > 0 && html`<div className="flex flex-wrap items-center gap-2 rounded-xl bg-warning-container px-3.5 py-2.5 text-sm font-medium text-warning-on">
             <${Icon} n="alert" size=${16} />비어 있음: ${gaps.join(", ")}
             <${Button} variant="link" size="none" className="text-sm !text-warning" onClick=${onFill}>채우기<//></div>`}
 
@@ -264,7 +264,7 @@
               lead=${html`<${Mark} icon=${ex.busy === "zip" ? "loader" : "download"} tone="bg-brand/15 text-brand" />`}
               title="영수증 원본 묶음 (.zip)" meta=${`${nFiles}개 · 날짜/구분 폴더로 정리`} /></li>`}
             <li><${ListRow} id="csvBtn" disabled=${!!ex.busy || !nRec} onClick=${saveCsv} chevron=${false}
-              lead=${html`<${Mark} icon=${downloads ? "download" : "copy"} tone="bg-success/15 text-success" />`}
+              lead=${html`<${Mark} icon=${downloads ? "download" : "copy"} tone="bg-success-container text-success-on" />`}
               title=${`경비 내역 표 (${downloads ? ".csv" : "복사"})`} meta=${`${nRec}건 · 엑셀에서 열림`} /></li>
             ${downloads && html`<li><${ListRow} id="txtBtn" disabled=${!!ex.busy || !st.rows.length} onClick=${saveTxt} chevron=${false}
               lead=${html`<${Mark} icon="file" tone="bg-secondary text-secondary-foreground" />`}

@@ -31,7 +31,9 @@
           muted: { DEFAULT: c("muted"), foreground: c("muted-foreground") },
           accent: { DEFAULT: c("accent"), foreground: c("accent-foreground") },
           card: { DEFAULT: c("card"), foreground: c("card-foreground") },
-          destructive: c("destructive"), success: c("success"), warning: c("warning"),
+          destructive: { DEFAULT: c("destructive"), container: c("destructive-container"), on: c("destructive-on") },
+          success: { DEFAULT: c("success"), container: c("success-container"), on: c("success-on") },
+          warning: { DEFAULT: c("warning"), container: c("warning-container"), on: c("warning-on") },
           brand: c("brand"), food: c("food"), ride: c("ride"), scope: c("scope"), star: c("star"),
           tonal: { DEFAULT: c("tonal"), foreground: c("tonal-foreground") },
         },
@@ -72,7 +74,14 @@
   --ring: 217 90% 43%;
   --destructive: 4 71% 41%;
   --success: 138 69% 25%;
-  --warning: 27 100% 30%;
+  --warning: 31 100% 30%;
+  /* Status containers (Google's pairs): a light fill with its own dark text — 경고 yellow, 오류 pink, 정상 green. */
+  --warning-container: 46 93% 92%;
+  --warning-on: 32 100% 20%;
+  --destructive-container: 5 73% 92%;
+  --destructive-on: 3 71% 32%;
+  --success-container: 137 55% 87%;
+  --success-on: 141 77% 21%;
   --brand: 217 90% 43%;
   --scope: 266 55% 47%;
   --star: 30 100% 42%;
@@ -88,9 +97,9 @@
   --radius: 0.875rem;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --page: 240 3% 7.5%; --background: 240 3% 7.5%; --foreground: 0 0% 89%; --card: 210 3% 12%; --card-foreground: 0 0% 89%; --primary: 217 89% 82%; --primary-foreground: 218 90% 23%; --secondary: 210 4% 16.5%; --secondary-foreground: 0 0% 89%; --muted: 210 3% 12%; --muted-foreground: 150 3% 77%; --accent: 210 3% 21%; --accent-foreground: 0 0% 89%; --border: 160 2% 27%; --input: 150 2% 56%; --ring: 217 89% 82%; --destructive: 3 72% 83%; --success: 140 55% 63%; --warning: 42 100% 74%; --brand: 217 89% 82%; --scope: 266 85% 80%; --star: 46 97% 69%; --food: 217 89% 82%; --ride: 217 89% 82%; --tonal: 205 100% 23%; --tonal-foreground: 202 100% 88%; --glow-a: 217 92% 60%; --glow-b: 268 60% 62%; --glow-c: 352 65% 60%; --glass: 210 4% 13%; --glass-edge: 0 0% 100%; color-scheme: dark; }
+  :root:not([data-theme="light"]) { --page: 240 3% 7.5%; --background: 240 3% 7.5%; --foreground: 0 0% 89%; --card: 210 3% 12%; --card-foreground: 0 0% 89%; --primary: 217 89% 82%; --primary-foreground: 218 90% 23%; --secondary: 210 4% 16.5%; --secondary-foreground: 0 0% 89%; --muted: 210 3% 12%; --muted-foreground: 150 3% 77%; --accent: 210 3% 21%; --accent-foreground: 0 0% 89%; --border: 160 2% 27%; --input: 150 2% 56%; --ring: 217 89% 82%; --destructive: 3 72% 83%; --success: 140 55% 63%; --warning: 45 97% 66%; --brand: 217 89% 82%; --scope: 266 85% 80%; --star: 46 97% 69%; --food: 217 89% 82%; --ride: 217 89% 82%; --warning-container: 40 100% 17%; --warning-on: 44 100% 82%; --destructive-container: 3 71% 26%; --destructive-on: 5 73% 92%; --success-container: 138 69% 18%; --success-on: 137 55% 87%; --tonal: 205 100% 23%; --tonal-foreground: 202 100% 88%; --glow-a: 217 92% 60%; --glow-b: 268 60% 62%; --glow-c: 352 65% 60%; --glass: 210 4% 13%; --glass-edge: 0 0% 100%; color-scheme: dark; }
 }
-:root[data-theme="dark"] { --page: 240 3% 7.5%; --background: 240 3% 7.5%; --foreground: 0 0% 89%; --card: 210 3% 12%; --card-foreground: 0 0% 89%; --primary: 217 89% 82%; --primary-foreground: 218 90% 23%; --secondary: 210 4% 16.5%; --secondary-foreground: 0 0% 89%; --muted: 210 3% 12%; --muted-foreground: 150 3% 77%; --accent: 210 3% 21%; --accent-foreground: 0 0% 89%; --border: 160 2% 27%; --input: 150 2% 56%; --ring: 217 89% 82%; --destructive: 3 72% 83%; --success: 140 55% 63%; --warning: 42 100% 74%; --brand: 217 89% 82%; --scope: 266 85% 80%; --star: 46 97% 69%; --food: 217 89% 82%; --ride: 217 89% 82%; --tonal: 205 100% 23%; --tonal-foreground: 202 100% 88%; --glow-a: 217 92% 60%; --glow-b: 268 60% 62%; --glow-c: 352 65% 60%; --glass: 210 4% 13%; --glass-edge: 0 0% 100%; color-scheme: dark; }
+:root[data-theme="dark"] { --page: 240 3% 7.5%; --background: 240 3% 7.5%; --foreground: 0 0% 89%; --card: 210 3% 12%; --card-foreground: 0 0% 89%; --primary: 217 89% 82%; --primary-foreground: 218 90% 23%; --secondary: 210 4% 16.5%; --secondary-foreground: 0 0% 89%; --muted: 210 3% 12%; --muted-foreground: 150 3% 77%; --accent: 210 3% 21%; --accent-foreground: 0 0% 89%; --border: 160 2% 27%; --input: 150 2% 56%; --ring: 217 89% 82%; --destructive: 3 72% 83%; --success: 140 55% 63%; --warning: 45 97% 66%; --brand: 217 89% 82%; --scope: 266 85% 80%; --star: 46 97% 69%; --food: 217 89% 82%; --ride: 217 89% 82%; --warning-container: 40 100% 17%; --warning-on: 44 100% 82%; --destructive-container: 3 71% 26%; --destructive-on: 5 73% 92%; --success-container: 138 69% 18%; --success-on: 137 55% 87%; --tonal: 205 100% 23%; --tonal-foreground: 202 100% 88%; --glow-a: 217 92% 60%; --glow-b: 268 60% 62%; --glow-c: 352 65% 60%; --glass: 210 4% 13%; --glass-edge: 0 0% 100%; color-scheme: dark; }
 /* 고대비: secondary text as strong as body text, every border as visible as a control. */
 :root[data-contrast="high"] { --muted-foreground: 0 0% 15%; --border: 0 0% 46%; --input: 0 0% 20%; --card: 0 0% 100%; --muted: 0 0% 100%; }
 @media (prefers-color-scheme: dark) {

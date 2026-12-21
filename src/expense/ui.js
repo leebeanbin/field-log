@@ -189,7 +189,7 @@
     </label>`;
 
   function QueueItem({ q }) {
-    const tone = { busy: "bg-secondary text-secondary-foreground", ok: "bg-success/15 text-success", dup: "bg-warning/15 text-warning", err: "bg-destructive/15 text-destructive" }[q.kind];
+    const tone = { busy: "bg-secondary text-secondary-foreground", ok: "bg-success-container text-success-on", dup: "bg-warning-container text-warning-on", err: "bg-destructive-container text-destructive-on" }[q.kind];
     return html`
       <div className=${cn("q glass grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-2xl p-3.5", "q-" + q.kind)}>
         <${Mark} small icon=${q.kind === "busy" ? "loader" : q.kind === "ok" ? "check" : "alert"} tone=${tone} />

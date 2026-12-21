@@ -246,7 +246,7 @@
       s.untimed > 0 && ["kWarnUntimed", `시각 없는 이슈 ${s.untimed}건 · 효율에서 빠짐`, "이슈 보기", onIssues],
       s.carried > 0 && ["kWarnCarried", `전날부터 진행 중 ${s.carried}건 · 끝나면 반영`, "이슈 보기", onIssues],
     ].filter(Boolean);
-    return W.length > 0 && html`<div id="kWarn" role="note" className="grid rounded-xl bg-warning/15 px-3.5 py-1 text-sm">
+    return W.length > 0 && html`<div id="kWarn" role="note" className="grid rounded-xl bg-warning-container px-3.5 py-1 text-sm text-warning-on">
       ${W.map(([id, text, act, fn]) => html`<p key=${id} className="flex items-center justify-between gap-2"><span>${text}</span><button id=${id} type="button" className="min-h-11 shrink-0 font-semibold underline underline-offset-4" onClick=${fn}>${act}</button></p>`)}
     </div>`;
   }

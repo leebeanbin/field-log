@@ -61,8 +61,8 @@
     outline: "border border-input bg-transparent text-primary hover:bg-tonal/40",
     ghost: "text-primary hover:bg-tonal/40",
     destructive: "bg-destructive text-primary-foreground hover:bg-destructive/90",
-    "destructive-outline": "bg-destructive/10 text-destructive hover:bg-destructive/15",
-    warning: "bg-warning/10 text-warning hover:bg-warning/15",
+    "destructive-outline": "bg-destructive-container text-destructive-on hover:bg-destructive/15",
+    warning: "bg-warning-container text-warning-on hover:bg-warning/15",
     link: "text-brand underline underline-offset-4",
   };
 
@@ -93,9 +93,9 @@
   const BADGE_V = {
     secondary: "bg-secondary text-secondary-foreground",
     outline: "bg-secondary text-secondary-foreground",
-    success: "bg-success/10 text-success",
-    warning: "bg-warning/10 text-warning",
-    destructive: "bg-destructive/10 text-destructive",
+    success: "bg-success-container text-success-on",
+    warning: "bg-warning-container text-warning-on",
+    destructive: "bg-destructive-container text-destructive-on",
     brand: "bg-brand/10 text-brand",
   };
 
@@ -489,5 +489,5 @@
   const Hi = ({ text, terms }) => {
     if (!terms?.length || !text) return text;
     const re = new RegExp("(" + terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "ig");
-    return String(text).split(re).map((part, i) => (i % 2 ? html`<mark key=${i} className="rounded-sm bg-warning/25 px-0.5 text-foreground">${part}</mark>` : part));
+    return String(text).split(re).map((part, i) => (i % 2 ? html`<mark key=${i} className="rounded-sm bg-warning-container px-0.5 text-warning-on">${part}</mark>` : part));
   };

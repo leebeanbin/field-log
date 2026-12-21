@@ -31,7 +31,9 @@
           muted: { DEFAULT: c("muted"), foreground: c("muted-foreground") },
           accent: { DEFAULT: c("accent"), foreground: c("accent-foreground") },
           card: { DEFAULT: c("card"), foreground: c("card-foreground") },
-          destructive: c("destructive"), success: c("success"), warning: c("warning"),
+          destructive: { DEFAULT: c("destructive"), container: c("destructive-container"), on: c("destructive-on") },
+          success: { DEFAULT: c("success"), container: c("success-container"), on: c("success-on") },
+          warning: { DEFAULT: c("warning"), container: c("warning-container"), on: c("warning-on") },
           brand: c("brand"), food: c("food"), ride: c("ride"), scope: c("scope"), star: c("star"),
           tonal: { DEFAULT: c("tonal"), foreground: c("tonal-foreground") },
         },
@@ -72,7 +74,14 @@
   --ring: 217 90% 43%;
   --destructive: 4 71% 41%;
   --success: 138 69% 25%;
-  --warning: 27 100% 30%;
+  --warning: 31 100% 30%;
+  /* Status containers (Google's pairs): a light fill with its own dark text — 경고 yellow, 오류 pink, 정상 green. */
+  --warning-container: 46 93% 92%;
+  --warning-on: 32 100% 20%;
+  --destructive-container: 5 73% 92%;
+  --destructive-on: 3 71% 32%;
+  --success-container: 137 55% 87%;
+  --success-on: 141 77% 21%;
   --brand: 217 90% 43%;
   --scope: 266 55% 47%;
   --star: 30 100% 42%;
@@ -88,9 +97,9 @@
   --radius: 0.875rem;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --page: 240 3% 7.5%; --background: 240 3% 7.5%; --foreground: 0 0% 89%; --card: 210 3% 12%; --card-foreground: 0 0% 89%; --primary: 217 89% 82%; --primary-foreground: 218 90% 23%; --secondary: 210 4% 16.5%; --secondary-foreground: 0 0% 89%; --muted: 210 3% 12%; --muted-foreground: 150 3% 77%; --accent: 210 3% 21%; --accent-foreground: 0 0% 89%; --border: 160 2% 27%; --input: 150 2% 56%; --ring: 217 89% 82%; --destructive: 3 72% 83%; --success: 140 55% 63%; --warning: 42 100% 74%; --brand: 217 89% 82%; --scope: 266 85% 80%; --star: 46 97% 69%; --food: 217 89% 82%; --ride: 217 89% 82%; --tonal: 205 100% 23%; --tonal-foreground: 202 100% 88%; --glow-a: 217 92% 60%; --glow-b: 268 60% 62%; --glow-c: 352 65% 60%; --glass: 210 4% 13%; --glass-edge: 0 0% 100%; color-scheme: dark; }
+  :root:not([data-theme="light"]) { --page: 240 3% 7.5%; --background: 240 3% 7.5%; --foreground: 0 0% 89%; --card: 210 3% 12%; --card-foreground: 0 0% 89%; --primary: 217 89% 82%; --primary-foreground: 218 90% 23%; --secondary: 210 4% 16.5%; --secondary-foreground: 0 0% 89%; --muted: 210 3% 12%; --muted-foreground: 150 3% 77%; --accent: 210 3% 21%; --accent-foreground: 0 0% 89%; --border: 160 2% 27%; --input: 150 2% 56%; --ring: 217 89% 82%; --destructive: 3 72% 83%; --success: 140 55% 63%; --warning: 45 97% 66%; --brand: 217 89% 82%; --scope: 266 85% 80%; --star: 46 97% 69%; --food: 217 89% 82%; --ride: 217 89% 82%; --warning-container: 40 100% 17%; --warning-on: 44 100% 82%; --destructive-container: 3 71% 26%; --destructive-on: 5 73% 92%; --success-container: 138 69% 18%; --success-on: 137 55% 87%; --tonal: 205 100% 23%; --tonal-foreground: 202 100% 88%; --glow-a: 217 92% 60%; --glow-b: 268 60% 62%; --glow-c: 352 65% 60%; --glass: 210 4% 13%; --glass-edge: 0 0% 100%; color-scheme: dark; }
 }
-:root[data-theme="dark"] { --page: 240 3% 7.5%; --background: 240 3% 7.5%; --foreground: 0 0% 89%; --card: 210 3% 12%; --card-foreground: 0 0% 89%; --primary: 217 89% 82%; --primary-foreground: 218 90% 23%; --secondary: 210 4% 16.5%; --secondary-foreground: 0 0% 89%; --muted: 210 3% 12%; --muted-foreground: 150 3% 77%; --accent: 210 3% 21%; --accent-foreground: 0 0% 89%; --border: 160 2% 27%; --input: 150 2% 56%; --ring: 217 89% 82%; --destructive: 3 72% 83%; --success: 140 55% 63%; --warning: 42 100% 74%; --brand: 217 89% 82%; --scope: 266 85% 80%; --star: 46 97% 69%; --food: 217 89% 82%; --ride: 217 89% 82%; --tonal: 205 100% 23%; --tonal-foreground: 202 100% 88%; --glow-a: 217 92% 60%; --glow-b: 268 60% 62%; --glow-c: 352 65% 60%; --glass: 210 4% 13%; --glass-edge: 0 0% 100%; color-scheme: dark; }
+:root[data-theme="dark"] { --page: 240 3% 7.5%; --background: 240 3% 7.5%; --foreground: 0 0% 89%; --card: 210 3% 12%; --card-foreground: 0 0% 89%; --primary: 217 89% 82%; --primary-foreground: 218 90% 23%; --secondary: 210 4% 16.5%; --secondary-foreground: 0 0% 89%; --muted: 210 3% 12%; --muted-foreground: 150 3% 77%; --accent: 210 3% 21%; --accent-foreground: 0 0% 89%; --border: 160 2% 27%; --input: 150 2% 56%; --ring: 217 89% 82%; --destructive: 3 72% 83%; --success: 140 55% 63%; --warning: 45 97% 66%; --brand: 217 89% 82%; --scope: 266 85% 80%; --star: 46 97% 69%; --food: 217 89% 82%; --ride: 217 89% 82%; --warning-container: 40 100% 17%; --warning-on: 44 100% 82%; --destructive-container: 3 71% 26%; --destructive-on: 5 73% 92%; --success-container: 138 69% 18%; --success-on: 137 55% 87%; --tonal: 205 100% 23%; --tonal-foreground: 202 100% 88%; --glow-a: 217 92% 60%; --glow-b: 268 60% 62%; --glow-c: 352 65% 60%; --glass: 210 4% 13%; --glass-edge: 0 0% 100%; color-scheme: dark; }
 /* 고대비: secondary text as strong as body text, every border as visible as a control. */
 :root[data-contrast="high"] { --muted-foreground: 0 0% 15%; --border: 0 0% 46%; --input: 0 0% 20%; --card: 0 0% 100%; --muted: 0 0% 100%; }
 @media (prefers-color-scheme: dark) {
@@ -378,8 +387,8 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     outline: "border border-input bg-transparent text-primary hover:bg-tonal/40",
     ghost: "text-primary hover:bg-tonal/40",
     destructive: "bg-destructive text-primary-foreground hover:bg-destructive/90",
-    "destructive-outline": "bg-destructive/10 text-destructive hover:bg-destructive/15",
-    warning: "bg-warning/10 text-warning hover:bg-warning/15",
+    "destructive-outline": "bg-destructive-container text-destructive-on hover:bg-destructive/15",
+    warning: "bg-warning-container text-warning-on hover:bg-warning/15",
     link: "text-brand underline underline-offset-4",
   };
 
@@ -410,9 +419,9 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   const BADGE_V = {
     secondary: "bg-secondary text-secondary-foreground",
     outline: "bg-secondary text-secondary-foreground",
-    success: "bg-success/10 text-success",
-    warning: "bg-warning/10 text-warning",
-    destructive: "bg-destructive/10 text-destructive",
+    success: "bg-success-container text-success-on",
+    warning: "bg-warning-container text-warning-on",
+    destructive: "bg-destructive-container text-destructive-on",
     brand: "bg-brand/10 text-brand",
   };
 
@@ -806,7 +815,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   const Hi = ({ text, terms }) => {
     if (!terms?.length || !text) return text;
     const re = new RegExp("(" + terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "ig");
-    return String(text).split(re).map((part, i) => (i % 2 ? html`<mark key=${i} className="rounded-sm bg-warning/25 px-0.5 text-foreground">${part}</mark>` : part));
+    return String(text).split(re).map((part, i) => (i % 2 ? html`<mark key=${i} className="rounded-sm bg-warning-container px-0.5 text-warning-on">${part}</mark>` : part));
   };
 
   // ━━━━━━━━━━ src/issues/rules.js ━━━━━━━━━━
@@ -2210,13 +2219,13 @@ ${mail.body}` : ""}`;
     return html`<div className="relative">
       <button type="button" onClick=${() => onOpen(x)} className=${cn(ROW, "irow ti !items-start !py-3", canResolve && "pr-24")}>
         ${time && html`<span className="w-11 shrink-0 pt-2 text-xs font-semibold tabular-nums text-muted-foreground">${x.time || "—"}</span>`}
-        <span aria-hidden="true" className=${cn("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full", s.open ? "bg-warning/15 text-warning" : "bg-success/10 text-success")}>
+        <span aria-hidden="true" className=${cn("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full", s.open ? "bg-warning-container text-warning-on" : "bg-success-container text-success-on")}>
           <${Icon} n=${s.open ? "flag" : "done"} size=${18} sw=${2.2} fill=${true} /></span>
         <span className="min-w-0 flex-1">
           <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">${x.star && html`<${Star} />`}${x.text || "(사진만)"}</span>
           <span className="mt-0.5 block text-xs text-muted-foreground">${x.kind} · ${s.open ? issueRange(x, withDate).replace(" 진행 중", "") : issueRange(x, withDate)}${s.open ? html` · <span className="font-semibold text-warning">진행 중</span>` : html`<span className="sr-only"> · 해결</span>`}${x.blocking === false ? " · 속도만 늦춤" : ""}</span>
           ${(nNotes > 0 || last || tiny || x.fileId) && html`<span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            ${tiny && html`<span className=${cn(chip, "bg-warning/15 text-warning")}>${s.mins}분 · 시각 확인</span>`}
+            ${tiny && html`<span className=${cn(chip, "bg-warning-container text-warning-on")}>${s.mins}분 · 시각 확인</span>`}
             ${nNotes > 0 && html`<span className=${cn(chip, "inote")}><${Icon} n="note" size=${13} />특이사항 ${nNotes}</span>`}
             ${last && html`<span className=${cn(chip, "min-w-0")}><${Icon} n="undo" size=${13} className="-scale-x-100" /><span className="truncate">${last.time} ${last.text}</span>${x.updates.length > 1 ? html`<span className="shrink-0 text-muted-foreground"> · 후속 ${x.updates.length}</span>` : ""}</span>`}
             ${x.fileId && html`<img src=${blobUrl(x.fileId)} alt="현장 사진" loading="lazy" className="h-7 w-7 rounded-md object-cover" />`}
@@ -2558,7 +2567,7 @@ ${mail.body}` : ""}`;
     </label>`;
 
   function QueueItem({ q }) {
-    const tone = { busy: "bg-secondary text-secondary-foreground", ok: "bg-success/15 text-success", dup: "bg-warning/15 text-warning", err: "bg-destructive/15 text-destructive" }[q.kind];
+    const tone = { busy: "bg-secondary text-secondary-foreground", ok: "bg-success-container text-success-on", dup: "bg-warning-container text-warning-on", err: "bg-destructive-container text-destructive-on" }[q.kind];
     return html`
       <div className=${cn("q glass grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-2xl p-3.5", "q-" + q.kind)}>
         <${Mark} small icon=${q.kind === "busy" ? "loader" : q.kind === "ok" ? "check" : "alert"} tone=${tone} />
@@ -3080,7 +3089,7 @@ ${mail.body}` : ""}`;
             ${row("이번 주", hm(week), week > 52 * 60 ? "주 52시간을 넘습니다" : `52시간까지 ${hm(Math.max(0, 52 * 60 - week))}`, week > 52 * 60 ? "text-destructive" : "")}
           </div>
         </section>`}
-        ${!bad && lack > 0 && html`<label className="flex items-start gap-3 rounded-xl bg-warning/15 px-3.5 py-3 text-sm">
+        ${!bad && lack > 0 && html`<label className="flex items-start gap-3 rounded-xl bg-warning-container px-3.5 py-3 text-sm text-warning-on">
           <input id="endFill" type="checkbox" checked=${fill} onChange=${(e) => setFill(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
           <span><b className="font-semibold">휴게가 ${lack}분 부족합니다.</b> ${hm(span)} 일하면 휴게 ${need}분 이상이 필요합니다(근로기준법 54조). 켜 두면 퇴근 직전 ${lack}분(${fillBlock ? fillBlock.s + "–" + fillBlock.e : hhmmOf(e1 - lack) + "–" + end})을 휴게로 넣습니다. 나중에 시각을 고칠 수 있습니다.</span>
         </label>`}
@@ -3092,7 +3101,7 @@ ${mail.body}` : ""}`;
 
   // A past day clocked in but never out (flex: 퇴근 누락). Shown on 오늘 until it is filled in.
   function MissedCard({ date, w, suggest, onFill }) {
-    return html`<section id="missed" aria-labelledby="missedT" className="grid gap-2 rounded-2xl bg-warning/15 p-4">
+    return html`<section id="missed" aria-labelledby="missedT" className="grid gap-2 rounded-2xl bg-warning-container p-4 text-warning-on">
       <h2 id="missedT" className="flex items-center gap-2 text-base font-bold"><${Icon} n="alert" size=${18} />${short(date)} 퇴근 기록이 없습니다</h2>
       <p className="text-sm">${w.start} 출근만 있습니다. 퇴근을 넣어야 그날 근무 시간과 효율이 맞습니다.${suggest ? ` 마지막 기록은 ${suggest.t}(${suggest.why})입니다.` : ""}</p>
       <${Button} id="missedFill" className="justify-self-start" onClick=${onFill}>퇴근 넣기<//>
@@ -3489,7 +3498,7 @@ ${mail.body}` : ""}`;
       s.untimed > 0 && ["kWarnUntimed", `시각 없는 이슈 ${s.untimed}건 · 효율에서 빠짐`, "이슈 보기", onIssues],
       s.carried > 0 && ["kWarnCarried", `전날부터 진행 중 ${s.carried}건 · 끝나면 반영`, "이슈 보기", onIssues],
     ].filter(Boolean);
-    return W.length > 0 && html`<div id="kWarn" role="note" className="grid rounded-xl bg-warning/15 px-3.5 py-1 text-sm">
+    return W.length > 0 && html`<div id="kWarn" role="note" className="grid rounded-xl bg-warning-container px-3.5 py-1 text-sm text-warning-on">
       ${W.map(([id, text, act, fn]) => html`<p key=${id} className="flex items-center justify-between gap-2"><span>${text}</span><button id=${id} type="button" className="min-h-11 shrink-0 font-semibold underline underline-offset-4" onClick=${fn}>${act}</button></p>`)}
     </div>`;
   }
@@ -3837,7 +3846,7 @@ ${mail.body}` : ""}`;
       <//>
       <${ASection} n="04" id="anDaysT" title="일자별 수집·효율" lead=${past.length ? `${past.length}일 · 효율 ${pctStr(S.eff)} · 시간당 ${perHr(S.rate)}` : "기록이 쌓이면 그래프가 나옵니다"}>
         <${CollectChart} id="collectChart" rows=${cRows} sel=${day} onDay=${onDay} />
-        ${slow.length > 0 && html`<div id="anSlow" className="grid gap-2 rounded-xl border-l-4 border-warning bg-warning/10 px-3.5 py-3">
+        ${slow.length > 0 && html`<div id="anSlow" className="grid gap-2 rounded-xl bg-warning-container px-3.5 py-3 text-warning-on">
           <h3 className="text-sm font-bold">효율 저하 요인 <span className="font-normal text-muted-foreground">· 작업은 계속됐지만 속도를 늦춘 이슈</span></h3>
           <ul className="grid gap-1.5 text-sm">${slow.map((x) => html`<li key=${x.id}><button type="button" onClick=${() => onIssue(x)} className="hit -mx-1 rounded px-1 text-left">
             <span className="font-semibold tabular-nums">${short(x.date)}${issueSpan(x).open ? "~ 진행 중" : ""}</span> · ${x.text}${x.updates.length ? html`<span className="text-muted-foreground"> → ${x.updates[x.updates.length - 1].text}</span>` : ""}</button></li>`)}</ul>
@@ -3903,7 +3912,7 @@ ${mail.body}` : ""}`;
       <${Card} aria-labelledby=${id + "T"} id=${id + "Card"}>
         <${CardHeader} id=${id + "T"} title=${title} desc=${desc} action=${src && html`<${Badge} variant=${src[1]} icon=${src[2]}>${src[0]}<//>`} />
         <div className="grid gap-4 px-4 pb-4">
-          ${gaps?.length > 0 && html`<div className="flex flex-wrap items-center gap-2 rounded-xl bg-warning/10 px-3.5 py-2.5 text-sm font-medium text-warning">
+          ${gaps?.length > 0 && html`<div className="flex flex-wrap items-center gap-2 rounded-xl bg-warning-container px-3.5 py-2.5 text-sm font-medium text-warning-on">
             <${Icon} n="alert" size=${16} />비어 있음: ${gaps.join(", ")}
             <${Button} variant="link" size="none" className="text-sm !text-warning" onClick=${onFill}>채우기<//></div>`}
 
@@ -4132,7 +4141,7 @@ ${mail.body}` : ""}`;
               lead=${html`<${Mark} icon=${ex.busy === "zip" ? "loader" : "download"} tone="bg-brand/15 text-brand" />`}
               title="영수증 원본 묶음 (.zip)" meta=${`${nFiles}개 · 날짜/구분 폴더로 정리`} /></li>`}
             <li><${ListRow} id="csvBtn" disabled=${!!ex.busy || !nRec} onClick=${saveCsv} chevron=${false}
-              lead=${html`<${Mark} icon=${downloads ? "download" : "copy"} tone="bg-success/15 text-success" />`}
+              lead=${html`<${Mark} icon=${downloads ? "download" : "copy"} tone="bg-success-container text-success-on" />`}
               title=${`경비 내역 표 (${downloads ? ".csv" : "복사"})`} meta=${`${nRec}건 · 엑셀에서 열림`} /></li>
             ${downloads && html`<li><${ListRow} id="txtBtn" disabled=${!!ex.busy || !st.rows.length} onClick=${saveTxt} chevron=${false}
               lead=${html`<${Mark} icon="file" tone="bg-secondary text-secondary-foreground" />`}
@@ -4344,7 +4353,7 @@ ${mail.body}` : ""}`;
     return ReactDOM.createPortal(html`
       <${Sheet} id="msgSheet" onClose=${onClose} title="메시지 흐름" desc="영수증 메일이 메일함에서 장부까지 가는 길입니다. 각 메일함은 중앙 큐에 넣기만 하고, 장부에는 열린 앱 하나가 한 번만 반영합니다."
         footer=${html`<${SheetFoot} onCancel=${onClose} primary=${html`<${Button} id="msgPoll" size="lg" className="min-w-[6rem]" disabled=${!auto || !can || !!busy.poll} onClick=${() => act("poll")}>${busy.poll ? html`<${Icon} n="loader" size=${16} className="spin" />` : html`<${Icon} n="undo" size=${16} className="-scale-x-100" />`}지금 확인<//>`} />`}>
-        <div id="msgHead" role="status" data-level=${h.level} className=${cn("flex items-center gap-2.5 rounded-xl px-3.5 py-3 text-sm font-semibold", h.level === "ok" ? "bg-success/10 text-success" : h.level === "warn" ? "bg-warning/10 text-warning" : "bg-destructive/10 text-destructive")}>
+        <div id="msgHead" role="status" data-level=${h.level} className=${cn("flex items-center gap-2.5 rounded-xl px-3.5 py-3 text-sm font-semibold", h.level === "ok" ? "bg-success-container text-success-on" : h.level === "warn" ? "bg-warning-container text-warning-on" : "bg-destructive-container text-destructive-on")}>
           <${Icon} n=${h.level === "ok" ? "check" : "alert"} size=${17} sw=${2.4} />${headline}${h.issues ? ` · ${h.issues}건` : ""}
         </div>
         <${Msg} id="msgMsg" m=${msg} />
@@ -4603,7 +4612,7 @@ ${mail.body}` : ""}`;
       <${Fold} id="tlCard" title="타임라인" desc=${desc || "영수증과 이슈가 시간순으로 쌓입니다"} open=${open} onToggle=${setOpen}>
         <${DayStrip} w=${w} receipts=${receipts} issues=${issues} notes=${notes} changes=${changes} isToday=${isToday} />
         ${withCarried.length > 1 && html`<div className="px-4"><${FilterBar} id="tlFilter" label="타임라인 보기 필터" groups=${fgroups} flt=${flt} shown=${all.length + carriedShown.length} total=${withCarried.length} /></div>`}
-        ${carriedShown.length > 0 && html`<div className="border-t bg-warning/5">
+        ${carriedShown.length > 0 && html`<div className="border-t bg-warning-container/50">
           <${Eyebrow} className="px-4 pt-3">전날부터 이어지는 이슈<//>
           <ul>${carriedShown.map((x) => html`<li key=${"c" + x.id}><${IssueRow} x=${x} withDate onOpen=${onIssue} /></li>`)}</ul>
         </div>`}
@@ -4825,7 +4834,7 @@ ${mail.body}` : ""}`;
           </div>
           <${Chips} id="searchScope" label="찾을 곳" value=${scope} options=${["전체", "이슈", "특이사항", "영수증", "업무 일지"]} onChange=${(v) => { if (v) { setScope(v); setMore({}); } }} />
           <button id="searchStar" type="button" aria-pressed=${starOnly} onClick=${() => { setStarOnly(!starOnly); setMore({}); }}
-            className=${cn("hit inline-flex h-9 items-center gap-1.5 justify-self-start rounded-full px-3.5 text-sm font-semibold transition-colors", starOnly ? "bg-warning/15 text-warning" : "bg-secondary text-secondary-foreground hover:bg-accent")}>
+            className=${cn("hit inline-flex h-9 items-center gap-1.5 justify-self-start rounded-full px-3.5 text-sm font-semibold transition-colors", starOnly ? "bg-warning-container text-warning-on" : "bg-secondary text-secondary-foreground hover:bg-accent")}>
             <${Icon} n="star" size=${15} sw=${2.2} className=${starOnly ? "fill-current" : ""} />중요 표시만</button>
           ${show("이슈") && html`<div className="flex items-center gap-3"><span className="shrink-0 text-sm font-semibold text-muted-foreground">이슈 상태</span><${Chips} id="searchSt" label="이슈 상태" value=${st} options=${["전체", "진행 중", "해결"]} onChange=${(v) => setSt(v || "전체")} /></div>`}
           <p id="searchCount" role="status" className="text-sm font-semibold">${m || starOnly ? (counts || "결과 없음") : `최근 이슈 ${iss.length}건 · 검색어를 넣으면 영수증과 업무 일지도 찾습니다`}</p>
@@ -5480,7 +5489,7 @@ ${mail.body}` : ""}`;
         </header>
         <main id="main" tabIndex="-1" className="grid grid-cols-1 gap-5 outline-none">
         ${!online && html`<div id="offline" role="status" className="flex items-center gap-2.5 rounded-2xl bg-card px-4 py-3 text-sm font-medium"><${Icon} n="alert" size=${16} />오프라인입니다. 연결되면 다시 저장해 주세요.</div>`}
-        ${banner && html`<div id="banner" role="status" className="flex items-start gap-2.5 rounded-2xl bg-warning/10 px-4 py-3 text-sm font-medium text-warning"><${Icon} n="alert" size=${16} className="mt-0.5" />${banner}</div>`}
+        ${banner && html`<div id="banner" role="status" className="flex items-start gap-2.5 rounded-2xl bg-warning-container px-4 py-3 text-sm font-medium text-warning-on"><${Icon} n="alert" size=${16} className="mt-0.5" />${banner}</div>`}
         ${team.length > 0 && html`<p id="teamLive" role="status" className="flex items-center gap-2 rounded-xl bg-secondary px-3.5 py-2.5 text-sm"><${Icon} n="loader" size=${16} className="spin" />다른 기기에서 처리 중: ${team.map((t) => `${t.who} ${t.n}장`).join(" · ")}</p>`}
         <div id="queue" aria-live="polite" className=${queue.length ? "grid gap-2" : "absolute h-0 w-0 overflow-hidden"}>${[...queue.filter((q) => q.pin), ...queue.filter((q) => !q.pin)].map((q) => html`<${QueueItem} key=${q.id} q=${q} />`)}</div>
 

@@ -416,7 +416,7 @@
             ${row("이번 주", hm(week), week > 52 * 60 ? "주 52시간을 넘습니다" : `52시간까지 ${hm(Math.max(0, 52 * 60 - week))}`, week > 52 * 60 ? "text-destructive" : "")}
           </div>
         </section>`}
-        ${!bad && lack > 0 && html`<label className="flex items-start gap-3 rounded-xl bg-warning/15 px-3.5 py-3 text-sm">
+        ${!bad && lack > 0 && html`<label className="flex items-start gap-3 rounded-xl bg-warning-container px-3.5 py-3 text-sm text-warning-on">
           <input id="endFill" type="checkbox" checked=${fill} onChange=${(e) => setFill(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
           <span><b className="font-semibold">휴게가 ${lack}분 부족합니다.</b> ${hm(span)} 일하면 휴게 ${need}분 이상이 필요합니다(근로기준법 54조). 켜 두면 퇴근 직전 ${lack}분(${fillBlock ? fillBlock.s + "–" + fillBlock.e : hhmmOf(e1 - lack) + "–" + end})을 휴게로 넣습니다. 나중에 시각을 고칠 수 있습니다.</span>
         </label>`}
@@ -428,7 +428,7 @@
 
   // A past day clocked in but never out (flex: 퇴근 누락). Shown on 오늘 until it is filled in.
   function MissedCard({ date, w, suggest, onFill }) {
-    return html`<section id="missed" aria-labelledby="missedT" className="grid gap-2 rounded-2xl bg-warning/15 p-4">
+    return html`<section id="missed" aria-labelledby="missedT" className="grid gap-2 rounded-2xl bg-warning-container p-4 text-warning-on">
       <h2 id="missedT" className="flex items-center gap-2 text-base font-bold"><${Icon} n="alert" size=${18} />${short(date)} 퇴근 기록이 없습니다</h2>
       <p className="text-sm">${w.start} 출근만 있습니다. 퇴근을 넣어야 그날 근무 시간과 효율이 맞습니다.${suggest ? ` 마지막 기록은 ${suggest.t}(${suggest.why})입니다.` : ""}</p>
       <${Button} id="missedFill" className="justify-self-start" onClick=${onFill}>퇴근 넣기<//>

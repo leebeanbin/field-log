@@ -17,13 +17,13 @@
     return html`<div className="relative">
       <button type="button" onClick=${() => onOpen(x)} className=${cn(ROW, "irow ti !items-start !py-3", canResolve && "pr-24")}>
         ${time && html`<span className="w-11 shrink-0 pt-2 text-xs font-semibold tabular-nums text-muted-foreground">${x.time || "—"}</span>`}
-        <span aria-hidden="true" className=${cn("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full", s.open ? "bg-warning/15 text-warning" : "bg-success/10 text-success")}>
+        <span aria-hidden="true" className=${cn("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full", s.open ? "bg-warning-container text-warning-on" : "bg-success-container text-success-on")}>
           <${Icon} n=${s.open ? "flag" : "done"} size=${18} sw=${2.2} fill=${true} /></span>
         <span className="min-w-0 flex-1">
           <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">${x.star && html`<${Star} />`}${x.text || "(사진만)"}</span>
           <span className="mt-0.5 block text-xs text-muted-foreground">${x.kind} · ${s.open ? issueRange(x, withDate).replace(" 진행 중", "") : issueRange(x, withDate)}${s.open ? html` · <span className="font-semibold text-warning">진행 중</span>` : html`<span className="sr-only"> · 해결</span>`}${x.blocking === false ? " · 속도만 늦춤" : ""}</span>
           ${(nNotes > 0 || last || tiny || x.fileId) && html`<span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            ${tiny && html`<span className=${cn(chip, "bg-warning/15 text-warning")}>${s.mins}분 · 시각 확인</span>`}
+            ${tiny && html`<span className=${cn(chip, "bg-warning-container text-warning-on")}>${s.mins}분 · 시각 확인</span>`}
             ${nNotes > 0 && html`<span className=${cn(chip, "inote")}><${Icon} n="note" size=${13} />특이사항 ${nNotes}</span>`}
             ${last && html`<span className=${cn(chip, "min-w-0")}><${Icon} n="undo" size=${13} className="-scale-x-100" /><span className="truncate">${last.time} ${last.text}</span>${x.updates.length > 1 ? html`<span className="shrink-0 text-muted-foreground"> · 후속 ${x.updates.length}</span>` : ""}</span>`}
             ${x.fileId && html`<img src=${blobUrl(x.fileId)} alt="현장 사진" loading="lazy" className="h-7 w-7 rounded-md object-cover" />`}

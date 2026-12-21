@@ -74,7 +74,7 @@
     return ReactDOM.createPortal(html`
       <${Sheet} id="msgSheet" onClose=${onClose} title="메시지 흐름" desc="영수증 메일이 메일함에서 장부까지 가는 길입니다. 각 메일함은 중앙 큐에 넣기만 하고, 장부에는 열린 앱 하나가 한 번만 반영합니다."
         footer=${html`<${SheetFoot} onCancel=${onClose} primary=${html`<${Button} id="msgPoll" size="lg" className="min-w-[6rem]" disabled=${!auto || !can || !!busy.poll} onClick=${() => act("poll")}>${busy.poll ? html`<${Icon} n="loader" size=${16} className="spin" />` : html`<${Icon} n="undo" size=${16} className="-scale-x-100" />`}지금 확인<//>`} />`}>
-        <div id="msgHead" role="status" data-level=${h.level} className=${cn("flex items-center gap-2.5 rounded-xl px-3.5 py-3 text-sm font-semibold", h.level === "ok" ? "bg-success/10 text-success" : h.level === "warn" ? "bg-warning/10 text-warning" : "bg-destructive/10 text-destructive")}>
+        <div id="msgHead" role="status" data-level=${h.level} className=${cn("flex items-center gap-2.5 rounded-xl px-3.5 py-3 text-sm font-semibold", h.level === "ok" ? "bg-success-container text-success-on" : h.level === "warn" ? "bg-warning-container text-warning-on" : "bg-destructive-container text-destructive-on")}>
           <${Icon} n=${h.level === "ok" ? "check" : "alert"} size=${17} sw=${2.4} />${headline}${h.issues ? ` · ${h.issues}건` : ""}
         </div>
         <${Msg} id="msgMsg" m=${msg} />

@@ -99,7 +99,7 @@
       <//>
       <${ASection} n="04" id="anDaysT" title="일자별 수집·효율" lead=${past.length ? `${past.length}일 · 효율 ${pctStr(S.eff)} · 시간당 ${perHr(S.rate)}` : "기록이 쌓이면 그래프가 나옵니다"}>
         <${CollectChart} id="collectChart" rows=${cRows} sel=${day} onDay=${onDay} />
-        ${slow.length > 0 && html`<div id="anSlow" className="grid gap-2 rounded-xl border-l-4 border-warning bg-warning/10 px-3.5 py-3">
+        ${slow.length > 0 && html`<div id="anSlow" className="grid gap-2 rounded-xl bg-warning-container px-3.5 py-3 text-warning-on">
           <h3 className="text-sm font-bold">효율 저하 요인 <span className="font-normal text-muted-foreground">· 작업은 계속됐지만 속도를 늦춘 이슈</span></h3>
           <ul className="grid gap-1.5 text-sm">${slow.map((x) => html`<li key=${x.id}><button type="button" onClick=${() => onIssue(x)} className="hit -mx-1 rounded px-1 text-left">
             <span className="font-semibold tabular-nums">${short(x.date)}${issueSpan(x).open ? "~ 진행 중" : ""}</span> · ${x.text}${x.updates.length ? html`<span className="text-muted-foreground"> → ${x.updates[x.updates.length - 1].text}</span>` : ""}</button></li>`)}</ul>
