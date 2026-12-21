@@ -7,6 +7,8 @@
 //   node tools/receipts/cli.js verify [--deep]                  파일 ↔ 기록 ↔ 영수증 내용 대조
 //   node tools/receipts/cli.js status                           요약, 크기, 최근 기록
 //   node tools/receipts/cli.js archive-code --from <묶음.zip>   원본 보관 확인 코드 (앱 › 보고 › 내보내기 › 원본 보관에 입력)
+//   node tools/receipts/cli.js schedule install|uninstall|status  스케줄러(launchd): inbox --watch 상시 + 매일 07:00 daily
+//   node tools/receipts/cli.js daily                            upkeep + verify, 문제가 있을 때만 macOS 알림 (스케줄러가 부름)
 //   node tools/receipts/cli.js upkeep                           정리만 (다른 명령 끝에도 저절로): 글자 캐시·기록 압축 보관·_검토 30일 → 휴지통
 // 공통: --root <폴더> (기본 ~/Downloads/uber/영수증), --from (inbox 기본 ~/Downloads), --trash (기본 ~/.Trash/영수증-inbox)
 const os = require("os");
@@ -14,6 +16,7 @@ const fs = require("fs");
 const path = require("path");
 const { sync, verify, inbox, upkeep, archiveCode, status } = require("./lib/folder");
 const { createEvents } = require("./lib/events");
+const schedule = require("./lib/schedule");
 
 const argv = process.argv.slice(2), cmd = argv[0];
 const opt = (k, d) => { const i = argv.indexOf("--" + k); return i < 0 ? d : argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : true; };
@@ -74,11 +77,23 @@ const tidy = async () => { const u = await upkeep({ root, trash: path.join(home,
     const a = await archiveCode({ root, from: path.resolve(from) });
     if (!a.ok) { for (const p of a.problems) console.log(`✗ ${p.kind}  ${p.rel}`); console.log(`\n원본 ${a.problems.length}개가 폴더에 없거나 다릅니다. 먼저 sync하세요. 코드는 만들지 않았습니다.`); process.exitCode = 1; }
     else console.log(`원본 ${a.files}개가 모두 폴더에 같은 내용으로 있습니다.\n보관 확인 코드:  ${a.code}`);
+  } else if (cmd === "schedule") {
+    const sub = argv[1];
+    const st = sub === "install" ? schedule.install(root) : sub === "uninstall" ? schedule.uninstall() : schedule.status();
+    for (const j of st) console.log(`${j.installed ? "●" : "○"} ${j.label}  ${j.state}${j.installed ? `  · 기록 ${j.log}` : ""}`);
+    if (sub === "install") console.log("\n설치했습니다. 지우려면: npm run receipts -- schedule uninstall");
+  } else if (cmd === "daily") {
+    const u = await upkeep({ root, trash: path.join(home, ".Trash") });
+    const problems = await verify({ root, events: createEvents(root) });
+    const s = status({ root }), trimmed = schedule.trimLogs();
+    console.log(`${new Date().toISOString()} daily · 영수증 ${s.files} · 문제 ${problems.length} · 올릴 것 ${s.waiting} · 검토 ${s.aside} · 글자 캐시 ${u.textRemoved}개 정리${u.logRotated ? " · 기록 보관" : ""}${trimmed ? ` · 로그 ${trimmed}개 줄임` : ""}`);
+    if (problems.length) schedule.notify("영수증 폴더", `확인할 것 ${problems.length}건 — npm run receipts -- verify`);
+    else if (s.waiting) schedule.notify("영수증 폴더", `앱에 올릴 영수증 ${s.waiting}개가 _올릴것에 있습니다`);
   } else if (cmd === "upkeep") {
     const u = await upkeep({ root, trash: path.join(home, ".Trash") });
     console.log(`글자 캐시 ${u.textRemoved}개 지움 · 기록 ${u.logRotated ? "압축 보관함" : "그대로"}${u.archivesRemoved ? ` (오래된 보관 ${u.archivesRemoved}개 지움)` : ""} · _검토 ${u.asideToTrash}개 휴지통으로`);
   } else {
-    console.log(fs.readFileSync(__filename, "utf8").split("\n").slice(1, 11).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
+    console.log(fs.readFileSync(__filename, "utf8").split("\n").slice(1, 13).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
     process.exitCode = cmd ? 1 : 0;
   }
 })().catch((e) => { console.error(e.code === "LOCKED" ? e.message : e.stack || e.message); process.exitCode = 1; });

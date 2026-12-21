@@ -23,6 +23,7 @@
     }
   }
   // env: { bus, workers, ready() → Promise (page connected), db(), assets(), sample(), img(), receipts() (Map), room(),
+  //   mcp(), qdoc(id) (this trip's mailq/<id>), linkMail(receiptId, gmailId, url),
   //   me() (lease holder), who() (name shown to the team), save(r, upload) → id, sleep? }. Returns { submit(files) → batch id | null, state() }.
   function createIntake(env) {
     const queue = [], inflight = new Map();
@@ -92,11 +93,88 @@
         if (db && hash && saved) db.doc(`cache/${hash}`).delete().catch(() => {});
       }
     }
+    // 영수증 메일 — producers and one consumer around a central queue, mailq/<mail id> (the ledger's own storage):
+    //   produce (each viewer, their own Gmail): read the mail and have Claude parse it → post { state: "new", r, url }.
+    //     Only the mailbox's owner can read it, so this side runs per mailbox. A mail that can never be a receipt is
+    //     posted as "dead" (dead letter) so no one retries it. Passing errors post nothing — the next poll retries.
+    //   consume (any open app, one at a time per message by lease): apply it to the ledger — a new receipt, the 원본 of
+    //     a receipt that came as a PDF, or nothing (already there) — and mark it "done". The ledger is written in one place.
+    async function produceMail(job) {
+      const m = job.mail, key = "mail-" + m.id;
+      const say = (type, extra = {}) => env.bus.emit(type, { job: job.id, batch: job.batch, name: m.subject || "메일", mail: m.id, ...extra });
+      say("received");
+      await env.ready?.();
+      if (inflight.has(key)) return say("duplicate", { inflight: true });
+      inflight.set(key, job.id);
+      const db = env.db();
+      let held = false;
+      try {
+        if (!db) throw Object.assign(new Error("저장소에 연결되지 않았습니다."), { code: "no_db" });
+        const lease = await db.doc(`intake/${key}`).acquire({ holder: env.me(), ttlMs: 120000, data: { at: new Date().toISOString() } }).catch(() => null);
+        if (lease && !lease.acquired) return say("busy", { until: lease.expiresAt });
+        held = !!lease?.acquired;
+        if ((await env.qdoc(m.id).get()).exists) return say("duplicate", { queued: true });
+        if (!env.mcp?.() || !env.sample()) throw Object.assign(new Error("메일을 읽을 수 없는 화면입니다."), { code: "no_reader" });
+        const retry = { sleep: env.sleep, onRetry: (n, e) => say("retry", { attempt: n, code: e.code }) };
+        let msg;
+        try {
+          const res = await withRetry(() => env.mcp().callTool(GMAIL, "get_message", { messageId: m.id, messageFormat: "PLAIN_TEXT" }), retry);
+          const p = res.payload || {};
+          const body = String(p.plaintextBody || p.snippet || "").slice(0, 8000);
+          if (!body) throw Object.assign(new Error("본문이 비어 있습니다."), { code: "empty" });
+          const r = normalize(await withRetry(() => env.sample().json(buildPrompt(0, { subject: String(p.subject || m.subject || ""), date: String(p.date || m.date || ""), body }), { modelTier: "default" }), retry));
+          const url = /^https:\/\/mail\.google\.com\//.test(String(p.viewUrl || "")) ? String(p.viewUrl) : "";
+          msg = { state: "new", r, url };
+        } catch (error) {
+          const passing = RETRY_CODES.has(error?.code) || ["needs_reauth", "server_not_connected", "not_granted", "rate_limited", "no_reader"].includes(error?.code);
+          if (passing) throw error;
+          msg = { state: "dead", why: errText(error).slice(0, 120) };
+        }
+        await env.qdoc(m.id).set({ ...msg, subject: String(m.subject || "").slice(0, 120), mailDate: String(m.date || ""), from: env.who() || "", at: new Date().toISOString() });
+        say("posted", { state: msg.state });
+      } catch (error) {
+        say("failed", { error, dead: false });
+      } finally {
+        inflight.delete(key);
+        if (held) db.doc(`intake/${key}`).delete().catch(() => {});
+      }
+    }
+    async function consumeMail(job) {
+      const q = job.queued, key = "mailq-" + q.id;
+      const say = (type, extra = {}) => env.bus.emit(type, { job: job.id, batch: job.batch, name: q.subject || "메일", mail: q.id, ...extra });
+      if (inflight.has(key)) return;
+      inflight.set(key, job.id);
+      const db = env.db();
+      let held = false;
+      try {
+        const lease = await db.doc(`intake/${key}`).acquire({ holder: env.me(), ttlMs: 60000, data: { at: new Date().toISOString() } }).catch(() => null);
+        if (lease && !lease.acquired) return; // someone else is applying it
+        held = !!lease?.acquired;
+        const cur = await env.qdoc(q.id).get();
+        if (!cur.exists || cur.data()?.state !== "new") return; // already applied
+        say("received");
+        const r = cur.data().r, url = cur.data().url || "", ack = (patch) => env.qdoc(q.id).update({ state: "done", doneAt: new Date().toISOString(), ...patch });
+        const have = [...env.receipts().entries()].find(([, x]) => x.gmailId === q.id);
+        if (have) { await ack({ receiptId: have[0], how: "있음" }); return say("duplicate", { receipt: have[1] }); }
+        const dup = findDuplicate(env.receipts(), r);
+        if (dup && dup.gmailId) { await ack({ receiptId: dup.id, how: "같은 영수증" }); return say("duplicate", { receipt: dup }); }
+        if (dup) { await env.linkMail(dup.id, q.id, url); await ack({ receiptId: dup.id, how: "원본 연결" }); return say("linked", { receipt: dup }); }
+        const id = await env.save({ ...r, gmailId: q.id, ...(url ? { gmailUrl: url } : {}), source: "gmail" }, null);
+        await ack({ receiptId: id, how: "새 영수증" });
+        say("saved", { id, receipt: { ...r, gmailId: q.id } });
+        env.room()?.emit("intake.saved", { what: `${r.vendor} ${money(r.cents)}`.slice(0, 80), who: q.from || env.who() || "" }).catch(() => {});
+      } catch (error) {
+        say("failed", { error, dead: false });
+      } finally {
+        inflight.delete(key);
+        if (held) db.doc(`intake/${key}`).delete().catch(() => {});
+      }
+    }
     function pump() {
       while (running < (env.workers || 3) && queue.length) {
         const job = queue.shift();
         running++; tell();
-        run(job).catch((e) => console.error(e)).finally(() => { running--; env.bus.emit("done", { job: job.id, batch: job.batch }); tell(); pump(); });
+        (job.mail ? produceMail(job) : job.queued ? consumeMail(job) : run(job)).catch((e) => console.error(e)).finally(() => { running--; env.bus.emit("done", { job: job.id, batch: job.batch }); tell(); pump(); });
       }
       if (!running && !queue.length) env.bus.emit("idle");
     }
@@ -105,6 +183,16 @@
         const batch = files.length > 1 ? ++batches : null;
         if (batch) env.bus.emit("batch", { batch, total: files.length });
         for (const file of files) queue.push({ id: ++jobs, batch, file });
+        pump();
+        return batch;
+      },
+      // queued: mailq messages in state "new" (any producer's) — the consumer side.
+      submitQueued(list) { for (const queued of list) queue.push({ id: ++jobs, batch: null, queued }); pump(); },
+      // mails: [{ id, subject, date }] this viewer's scheduler found in their own Gmail — the producer side.
+      submitMails(mails) {
+        const batch = mails.length > 1 ? ++batches : null;
+        if (batch) env.bus.emit("batch", { batch, total: mails.length, mail: true });
+        for (const mail of mails) queue.push({ id: ++jobs, batch, mail });
         pump();
         return batch;
       },

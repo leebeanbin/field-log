@@ -9,7 +9,7 @@
       stdHours: Number(d.stdHours) || 8, breakMin: d.breakMin != null ? Number(d.breakMin) : 60, members: strList(d.members, 12),
       currency: CURRENCIES.includes(d.currency) ? d.currency : "USD", homeRate: Number(d.homeRate) > 0 ? Number(d.homeRate) : 0,
       limitCats: Array.isArray(d.limitCats) ? d.limitCats.filter((c) => CATS.includes(c)) : DEFAULT_TRIP.limitCats,
-      autoClock: d.autoClock !== false, issueKinds: kinds.length ? kinds : ISSUES_DEFAULT, createdAt: String(d.createdAt || ""),
+      autoClock: d.autoClock !== false, mailAuto: d.mailAuto === true, issueKinds: kinds.length ? kinds : ISSUES_DEFAULT, createdAt: String(d.createdAt || ""),
       goalHours: Number(d.goalHours) > 0 ? Number(d.goalHours) : 0, goalDate: /^\d{4}-\d{2}-\d{2}$/.test(String(d.goalDate || "")) ? d.goalDate : "", goalWeekends: d.goalWeekends !== false,
       goalPrior: Number(d.goalPrior) > 0 ? Math.round(Number(d.goalPrior)) : 0, goalPriorNote: String(d.goalPriorNote || "").slice(0, 40),
       goalOff: Array.isArray(d.goalOff) ? [...new Set(d.goalOff.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x))))].sort().slice(0, 60) : [],
@@ -19,6 +19,6 @@
 
   // Fields saved to a trip's settings doc (set() replaces the doc, so always write the whole shape).
   const tripDoc = (t) => ({ name: t.name, people: t.people, perPerson: t.perPerson, stdHours: t.stdHours, breakMin: t.breakMin, members: t.members,
-    currency: t.currency, homeRate: t.homeRate, limitCats: t.limitCats, autoClock: t.autoClock, issueKinds: t.issueKinds, createdAt: t.createdAt || "",
+    currency: t.currency, homeRate: t.homeRate, limitCats: t.limitCats, autoClock: t.autoClock, mailAuto: t.mailAuto === true, issueKinds: t.issueKinds, createdAt: t.createdAt || "",
     goalHours: t.goalHours || 0, goalDate: t.goalDate || "", goalWeekends: t.goalWeekends !== false,
     goalPrior: t.goalPrior || 0, goalPriorNote: t.goalPriorNote || "", goalOff: t.goalOff || [], goalEndTime: t.goalEndTime || "" });

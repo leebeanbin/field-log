@@ -170,3 +170,13 @@ test("sync: 원본이 Mac에만 있는 영수증(묶음에 파일 없음, 지문
   assert.equal(c.kept, 1); assert.equal(c.aside, 0); assert.equal(c.missing, 0);
   assert.equal(fs.readFileSync(path.join(root, R2.path), "utf8"), "tacos");
 });
+
+const schedule = require("../lib/schedule");
+test("스케줄러: launchd 작업 두 개(상시 inbox --watch, 매일 07:00 daily), 같은 node·cli·폴더로", () => {
+  const [inbox, daily] = schedule.jobs("/x/영수증");
+  const a = schedule.plist(inbox), d = schedule.plist(daily);
+  assert.match(a, /<key>KeepAlive<\/key><true\/>/); assert.match(a, /<string>inbox<\/string><string>--watch<\/string><string>--root<\/string><string>\/x\/영수증<\/string>/);
+  assert.match(d, /<key>Hour<\/key><integer>7<\/integer>/); assert.match(d, /<string>daily<\/string>/);
+  assert.doesNotMatch(d, /KeepAlive/);
+  assert.ok(a.includes(process.execPath));
+});

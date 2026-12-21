@@ -446,7 +446,7 @@
       const now = new Date().toISOString();
       const payer = R.trip.members.includes(R.lastPayer) ? R.lastPayer : "";
       const { box, ...rest } = r;
-      const data = { ...rest, payer, source: "auto", createdAt: now, updatedAt: now };
+      const data = { ...rest, payer, source: rest.source || "auto", createdAt: now, updatedAt: now };
       if (r.category === "교통" && !r.purpose) { const p = ridePurpose(r, R.days.get(r.date)?.breaks); if (p) data.purpose = p; }
       const f = stored?.fileId ? stored : stored ? { fileId: stored.id, fileType: stored.contentType } : null;
       if (f) Object.assign(data, f);
@@ -456,7 +456,13 @@
     }
     function showSaved(qid, r, id) {
       const edit = () => { const x = R.receipts.get(id); openReceipt(x ? { id, ...x } : { id, ...r }); };
-      const undo = async () => { try { await R.col("receipts").doc(id).delete(); qDel(qid); } catch {} };
+      const undo = async () => {
+        try {
+          await R.col("receipts").doc(id).delete(); qDel(qid);
+          // A mail receipt taken back must not come back on the next poll: put its mail on the dead-letter list.
+          if (r.gmailId) await R.col("mailq").doc(r.gmailId).update({ state: "dead", why: "되돌림", doneAt: new Date().toISOString() }).catch(() => {});
+        } catch {}
+      };
       if (r.vendor === "업체 미확인") {
         qSet(qid, { kind: "dup", head: `${money(r.cents)} 저장됨 · 업체명을 넣어 주세요`, sub: describe(r) + " · 영수증에 가게 이름이 없습니다",
           actions: [{ label: "되돌리기", variant: "ghost", onClick: undo }, { label: "업체명 입력", onClick: () => { edit(); qDel(qid); } }] });
@@ -486,18 +492,45 @@
       R.holder = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
       R.ready = new Promise((res) => { R.setReady = res; });
       R.intake = createIntake({ bus: R.bus, workers: 3, ready: () => R.ready, db: () => R.db, assets: () => R.assets, sample: () => R.sample, img: () => R.img,
-        receipts: () => R.receipts, room: () => R.room, me: () => R.holder, who: () => R.lastPayer || "", save: (r, u) => R.saveAuto(r, u),
+        receipts: () => R.receipts, room: () => R.room, me: () => R.holder, who: () => R.lastPayer || "", save: (r, u) => R.saveAuto(r, u), mcp: () => R.mcp, qdoc: (id) => R.col("mailq").doc(id),
+        linkMail: (id, gmailId, url) => R.col("receipts").doc(id).update({ gmailId, ...(url ? { gmailUrl: url } : {}), updatedAt: new Date().toISOString() }),
         relink: (id, up) => R.col("receipts").doc(id).update({ origId: up.id, origType: up.contentType, origArchived: false, updatedAt: new Date().toISOString() }) });
       R.bus.on("*", (m) => R.onIntake?.(m));
     }
+    // 메일 스케줄러 (src/expense/mailwatch.js): while this trip has 자동 가져오기 on, new receipt mails go to the intake.
+    // Producer: this viewer's own Gmail → the central queue. Consumer: the central queue → the ledger (below).
+    R.mailSeen = R.mailSeen || new Set();
+    const mailQ = mailQuery("uber", dates);
+    useEffect(() => {
+      if (!dbReady || !loaded || !trip.mailAuto || !caps.mail || !caps.sample) return;
+      return startMailWatch({ mcp: R.mcp, query: mailQ, onError: () => {}, onRows: async (rows) => {
+        if (!rows.length) return;
+        const ledgerIds = new Set([...R.receipts.values()].map((x) => x.gmailId).filter(Boolean));
+        const fresh = newMails(rows, { ledgerIds, queuedIds: new Set((R.mailq || new Map()).keys()), seen: R.mailSeen });
+        for (const m of fresh) R.mailSeen.add(m.id);
+        if (fresh.length) R.intake.submitMails(fresh);
+      } });
+    }, [dbReady, loaded, trip.mailAuto, caps.mail, caps.sample, mailQ]);
+    // Consumer: every open app listens to the central queue; each new message is applied once (lease) by whoever gets it.
+    const [mailq, setMailq] = useState(() => new Map());
+    useEffect(() => {
+      if (!dbReady || !loaded) return;
+      return R.col("mailq").onSnapshot((qs) => {
+        const m = new Map(qs.docs.map((d) => [d.id, { id: d.id, ...(d.data() || {}) }]));
+        R.mailq = m; setMailq(m);
+        const fresh = [...m.values()].filter((x) => x.state === "new");
+        if (fresh.length) R.intake.submitQueued(fresh);
+      }, () => {});
+    }, [dbReady, loaded, tripId]);
     R.onIntake = (m) => {
       const b = m.batch ? R.batches.get(m.batch) : null, qid = R.jobQ.get(m.job);
       const close = { label: "닫기", variant: "ghost", onClick: () => qDel(qid) };
       switch (m.type) {
         case "batch": R.batches.set(m.batch, batchOf(m.total)); break;
         case "received": R.jobQ.set(m.job, qAdd(m.name)); break;
+        case "posted": qDel(qid); b?.bump(m.state === "dead" ? "err" : "saved"); break; // handed to the central queue
         case "duplicate":
-          if (b) { qDel(qid); b.bump("dup"); break; }
+          if (b || m.mail) { qDel(qid); b?.bump("dup"); break; }
           qSet(qid, { kind: "dup", head: m.inflight ? "같은 파일을 이미 처리하고 있습니다" : "이미 올린 파일입니다", sub: m.receipt ? `${m.receipt.vendor} ${money(m.receipt.cents)} · ${describe(m.receipt)}` : m.name, actions: [close] });
           break;
         case "busy":
@@ -519,12 +552,19 @@
           break;
         }
         case "saved": showSaved(qid, m.receipt, m.id); b?.bump("saved"); break;
+        case "linked":
+          if (b) { qDel(qid); b.bump("saved"); break; }
+          qSet(qid, { kind: "ok", head: "메일을 원본으로 연결했습니다", sub: `${m.receipt.vendor} ${money(m.receipt.cents)} · ${describe(m.receipt)}`, actions: [close] });
+          setTimeout(() => qDel(qid), 12000);
+          break;
         case "relinked":
           if (b) { qDel(qid); b.bump("dup"); break; }
           qSet(qid, { kind: "ok", head: "원본을 다시 연결했습니다", sub: `${m.receipt.vendor} ${money(m.receipt.cents)} · ${describe(m.receipt)}`, actions: [close] });
           setTimeout(() => qDel(qid), 12000);
           break;
         case "failed": {
+          // Background mail work stays quiet: a passing error is tried again at the next poll.
+          if (m.mail) { qDel(qid); b?.bump("err"); R.mailSeen.delete(m.mail); break; }
           b?.bump("err");
           const upload = m.upload;
           qSet(qid, { kind: "err", head: "자동으로 읽지 못했습니다", sub: errText(m.error) + " · " + m.name, actions: [

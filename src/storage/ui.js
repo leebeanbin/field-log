@@ -15,7 +15,7 @@
       setBusy(true); setConfirm(false);
       try {
         const d = await runUpkeep(plan, { db: ctx.db(), assets: ctx.assets(), files });
-        setMsg([`정리했습니다 · 파일 ${d.files} · 캐시 ${d.cache} · 처리 표시 ${d.claims}${d.failed ? ` · 못 지움 ${d.failed}` : ""}`, d.failed ? "err" : "ok"]);
+        setMsg([`정리했습니다 · 파일 ${d.files} · 캐시 ${d.cache} · 처리 표시 ${d.claims}${d.mail ? ` · 메일 큐 ${d.mail}` : ""}${d.failed ? ` · 못 지움 ${d.failed}` : ""}`, d.failed ? "err" : "ok"]);
         await load();
       } finally { setBusy(false); }
     };
@@ -39,6 +39,7 @@
           <ul id="stPlan" className="grid gap-1 text-sm">
             <li className="flex justify-between"><span className="text-muted-foreground">장부에 없는 파일 (하루 지난 것)</span><span className="tabular-nums">${plan.orphans.length}개${plan.orphanBytes ? " · " + bytesStr(plan.orphanBytes) : ""}</span></li>
             <li className="flex justify-between"><span className="text-muted-foreground">오래된 분석 결과 (14일·200개 넘음)</span><span className="tabular-nums">${plan.staleCache.length} / ${plan.cacheCount}</span></li>
+            <li className="flex justify-between"><span className="text-muted-foreground">메일 큐 (끝난 지 30일 지난 것)</span><span className="tabular-nums">${plan.staleMailq.length} / ${plan.mailqCount}${plan.mailqNew ? ` · 대기 ${plan.mailqNew}` : ""}</span></li>
             <li className="flex justify-between"><span className="text-muted-foreground">스캔본이 없는 예전 사진</span><span className="tabular-nums">${plan.toScan.length}장</span></li>
             <li className="flex justify-between"><span className="text-muted-foreground">남은 처리 표시 (하루 지난 것)</span><span className="tabular-nums">${plan.staleClaims.length} / ${plan.claimCount}</span></li>
           </ul>

@@ -1560,6 +1560,7 @@ ${mail.body}` : ""}`;
     }
   }
   // env: { bus, workers, ready() → Promise (page connected), db(), assets(), sample(), img(), receipts() (Map), room(),
+  //   mcp(), qdoc(id) (this trip's mailq/<id>), linkMail(receiptId, gmailId, url),
   //   me() (lease holder), who() (name shown to the team), save(r, upload) → id, sleep? }. Returns { submit(files) → batch id | null, state() }.
   function createIntake(env) {
     const queue = [], inflight = new Map();
@@ -1629,11 +1630,88 @@ ${mail.body}` : ""}`;
         if (db && hash && saved) db.doc(`cache/${hash}`).delete().catch(() => {});
       }
     }
+    // 영수증 메일 — producers and one consumer around a central queue, mailq/<mail id> (the ledger's own storage):
+    //   produce (each viewer, their own Gmail): read the mail and have Claude parse it → post { state: "new", r, url }.
+    //     Only the mailbox's owner can read it, so this side runs per mailbox. A mail that can never be a receipt is
+    //     posted as "dead" (dead letter) so no one retries it. Passing errors post nothing — the next poll retries.
+    //   consume (any open app, one at a time per message by lease): apply it to the ledger — a new receipt, the 원본 of
+    //     a receipt that came as a PDF, or nothing (already there) — and mark it "done". The ledger is written in one place.
+    async function produceMail(job) {
+      const m = job.mail, key = "mail-" + m.id;
+      const say = (type, extra = {}) => env.bus.emit(type, { job: job.id, batch: job.batch, name: m.subject || "메일", mail: m.id, ...extra });
+      say("received");
+      await env.ready?.();
+      if (inflight.has(key)) return say("duplicate", { inflight: true });
+      inflight.set(key, job.id);
+      const db = env.db();
+      let held = false;
+      try {
+        if (!db) throw Object.assign(new Error("저장소에 연결되지 않았습니다."), { code: "no_db" });
+        const lease = await db.doc(`intake/${key}`).acquire({ holder: env.me(), ttlMs: 120000, data: { at: new Date().toISOString() } }).catch(() => null);
+        if (lease && !lease.acquired) return say("busy", { until: lease.expiresAt });
+        held = !!lease?.acquired;
+        if ((await env.qdoc(m.id).get()).exists) return say("duplicate", { queued: true });
+        if (!env.mcp?.() || !env.sample()) throw Object.assign(new Error("메일을 읽을 수 없는 화면입니다."), { code: "no_reader" });
+        const retry = { sleep: env.sleep, onRetry: (n, e) => say("retry", { attempt: n, code: e.code }) };
+        let msg;
+        try {
+          const res = await withRetry(() => env.mcp().callTool(GMAIL, "get_message", { messageId: m.id, messageFormat: "PLAIN_TEXT" }), retry);
+          const p = res.payload || {};
+          const body = String(p.plaintextBody || p.snippet || "").slice(0, 8000);
+          if (!body) throw Object.assign(new Error("본문이 비어 있습니다."), { code: "empty" });
+          const r = normalize(await withRetry(() => env.sample().json(buildPrompt(0, { subject: String(p.subject || m.subject || ""), date: String(p.date || m.date || ""), body }), { modelTier: "default" }), retry));
+          const url = /^https:\/\/mail\.google\.com\//.test(String(p.viewUrl || "")) ? String(p.viewUrl) : "";
+          msg = { state: "new", r, url };
+        } catch (error) {
+          const passing = RETRY_CODES.has(error?.code) || ["needs_reauth", "server_not_connected", "not_granted", "rate_limited", "no_reader"].includes(error?.code);
+          if (passing) throw error;
+          msg = { state: "dead", why: errText(error).slice(0, 120) };
+        }
+        await env.qdoc(m.id).set({ ...msg, subject: String(m.subject || "").slice(0, 120), mailDate: String(m.date || ""), from: env.who() || "", at: new Date().toISOString() });
+        say("posted", { state: msg.state });
+      } catch (error) {
+        say("failed", { error, dead: false });
+      } finally {
+        inflight.delete(key);
+        if (held) db.doc(`intake/${key}`).delete().catch(() => {});
+      }
+    }
+    async function consumeMail(job) {
+      const q = job.queued, key = "mailq-" + q.id;
+      const say = (type, extra = {}) => env.bus.emit(type, { job: job.id, batch: job.batch, name: q.subject || "메일", mail: q.id, ...extra });
+      if (inflight.has(key)) return;
+      inflight.set(key, job.id);
+      const db = env.db();
+      let held = false;
+      try {
+        const lease = await db.doc(`intake/${key}`).acquire({ holder: env.me(), ttlMs: 60000, data: { at: new Date().toISOString() } }).catch(() => null);
+        if (lease && !lease.acquired) return; // someone else is applying it
+        held = !!lease?.acquired;
+        const cur = await env.qdoc(q.id).get();
+        if (!cur.exists || cur.data()?.state !== "new") return; // already applied
+        say("received");
+        const r = cur.data().r, url = cur.data().url || "", ack = (patch) => env.qdoc(q.id).update({ state: "done", doneAt: new Date().toISOString(), ...patch });
+        const have = [...env.receipts().entries()].find(([, x]) => x.gmailId === q.id);
+        if (have) { await ack({ receiptId: have[0], how: "있음" }); return say("duplicate", { receipt: have[1] }); }
+        const dup = findDuplicate(env.receipts(), r);
+        if (dup && dup.gmailId) { await ack({ receiptId: dup.id, how: "같은 영수증" }); return say("duplicate", { receipt: dup }); }
+        if (dup) { await env.linkMail(dup.id, q.id, url); await ack({ receiptId: dup.id, how: "원본 연결" }); return say("linked", { receipt: dup }); }
+        const id = await env.save({ ...r, gmailId: q.id, ...(url ? { gmailUrl: url } : {}), source: "gmail" }, null);
+        await ack({ receiptId: id, how: "새 영수증" });
+        say("saved", { id, receipt: { ...r, gmailId: q.id } });
+        env.room()?.emit("intake.saved", { what: `${r.vendor} ${money(r.cents)}`.slice(0, 80), who: q.from || env.who() || "" }).catch(() => {});
+      } catch (error) {
+        say("failed", { error, dead: false });
+      } finally {
+        inflight.delete(key);
+        if (held) db.doc(`intake/${key}`).delete().catch(() => {});
+      }
+    }
     function pump() {
       while (running < (env.workers || 3) && queue.length) {
         const job = queue.shift();
         running++; tell();
-        run(job).catch((e) => console.error(e)).finally(() => { running--; env.bus.emit("done", { job: job.id, batch: job.batch }); tell(); pump(); });
+        (job.mail ? produceMail(job) : job.queued ? consumeMail(job) : run(job)).catch((e) => console.error(e)).finally(() => { running--; env.bus.emit("done", { job: job.id, batch: job.batch }); tell(); pump(); });
       }
       if (!running && !queue.length) env.bus.emit("idle");
     }
@@ -1645,8 +1723,35 @@ ${mail.body}` : ""}`;
         pump();
         return batch;
       },
+      // queued: mailq messages in state "new" (any producer's) — the consumer side.
+      submitQueued(list) { for (const queued of list) queue.push({ id: ++jobs, batch: null, queued }); pump(); },
+      // mails: [{ id, subject, date }] this viewer's scheduler found in their own Gmail — the producer side.
+      submitMails(mails) {
+        const batch = mails.length > 1 ? ++batches : null;
+        if (batch) env.bus.emit("batch", { batch, total: mails.length, mail: true });
+        for (const mail of mails) queue.push({ id: ++jobs, batch, mail });
+        pump();
+        return batch;
+      },
       state: () => ({ running, waiting: queue.length, inflight: inflight.size }),
     };
+  }
+
+  // ━━━━━━━━━━ src/expense/mailwatch.js ━━━━━━━━━━
+  // 메일 스케줄러: while the app is open, look for new receipt mails every few minutes (the runtime's watchTool polls,
+  // pauses while the page is hidden and catches up on return). It only finds; the intake does the work. What is new =
+  // not in the ledger (gmailId), not already in the central queue mailq (in any state: new, done, dead), not already
+  // handed over in this page.
+  const MAIL_EVERY = 5 * 60 * 1000;
+  function newMails(rows, { ledgerIds, queuedIds, seen }) {
+    return rows.filter((m) => !ledgerIds.has(m.id) && !queuedIds.has(m.id) && !seen.has(m.id));
+  }
+  function startMailWatch({ mcp, query, onRows, onError, every = MAIL_EVERY }) {
+    if (!mcp?.watchTool) return () => {};
+    return mcp.watchTool(GMAIL, "search_threads", { query, pageSize: 50, view: "THREAD_VIEW_MINIMAL" }, (ev) => {
+      if (ev.type === "error") onError?.(ev.error);
+      else onRows(mailRows(ev.result?.payload));
+    }, { refetchInterval: every, cache: { staleTime: 60 * 1000, gcTime: 10 * 60 * 1000 } });
   }
 
   // ━━━━━━━━━━ src/storage/rules.js ━━━━━━━━━━
@@ -1656,20 +1761,23 @@ ${mail.body}` : ""}`;
   //                  still being saved. Removing is permanent, so only on the viewer's own 정리하기.
   //   read cache     cache/<지문>: kept 14 days, and at most 200 (newest first). A saved receipt drops its own at once.
   //   claim marks    intake/<지문>: the 2-minute lease docs. Removed when a file is done; leftovers after 1 day.
-  const RETENTION = { orphanGraceMs: 864e5, cacheMaxAgeMs: 14 * 864e5, cacheMax: 200, claimMaxAgeMs: 864e5, warnAt: 0.8 };
+  //   mail queue     mailq/<mail id> (src/expense/intake.js): "new" messages stay until applied; "done" and "dead" ones
+  //                  (applied, or set aside) are kept 30 days — long enough that a poll never posts them again — then go.
+  const RETENTION = { orphanGraceMs: 864e5, cacheMaxAgeMs: 14 * 864e5, cacheMax: 200, claimMaxAgeMs: 864e5, mailqMaxAgeMs: 30 * 864e5, warnAt: 0.8 };
   // assets: [{ id, sizeBytes, createdAt }], usage: { files, bytes, maxFiles, maxBytes } | null, refs: Set of asset ids
   // in use, cache / claims: [{ id, at }] (at = ISO time it was written). → what to remove and how full storage is.
-  function planUpkeep({ assets = [], usage = null, refs = new Set(), cache = [], claims = [], now = Date.now(), rules = RETENTION }) {
+  function planUpkeep({ assets = [], usage = null, refs = new Set(), cache = [], claims = [], mailq = [], now = Date.now(), rules = RETENTION }) {
     const age = (iso) => now - (Date.parse(iso) || 0);
     const orphans = assets.filter((a) => !refs.has(a.id) && age(a.createdAt) > rules.orphanGraceMs);
     const newest = [...cache].sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0));
     const staleCache = newest.filter((c, i) => i >= rules.cacheMax || age(c.at) > rules.cacheMaxAgeMs).map((c) => c.id);
     const staleClaims = claims.filter((c) => age(c.at) > rules.claimMaxAgeMs).map((c) => c.id);
+    const staleMailq = mailq.filter((q) => q.state !== "new" && age(q.at) > rules.mailqMaxAgeMs).map((q) => q.path);
     const fill = usage && usage.maxBytes ? Math.max(usage.bytes / usage.maxBytes, usage.maxFiles ? usage.files / usage.maxFiles : 0) : null;
     return {
       orphans: orphans.map((a) => a.id), orphanBytes: orphans.reduce((s, a) => s + (a.sizeBytes || 0), 0),
-      staleCache, staleClaims, fill, full: fill != null && fill >= rules.warnAt,
-      total: orphans.length + staleCache.length + staleClaims.length,
+      staleCache, staleClaims, staleMailq, fill, full: fill != null && fill >= rules.warnAt,
+      total: orphans.length + staleCache.length + staleClaims.length + staleMailq.length,
     };
   }
   const bytesStr = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)}MB` : b >= 1024 ? `${Math.round(b / 1024)}KB` : `${b}B`);
@@ -1678,9 +1786,11 @@ ${mail.body}` : ""}`;
   // Reads what is stored (files, cache, claim marks, and every trip's receipts and issues for the files they point at),
   // and removes what planUpkeep says may go — one document at a time, each delete awaited.
   async function scanStorage({ db, assets, tripIds = ["main"] }) {
-    const refs = new Set(), toScan = [];
+    const refs = new Set(), toScan = [], mailq = [];
     for (const id of tripIds) {
       const base = id === "main" ? "" : `trips/${id}/`;
+      // The central mail queue: messages applied (done) or set aside (dead) are kept 30 days, then cleared.
+      for (const d of (await db.collection(base + "mailq").get()).docs) { const x = d.data() || {}; mailq.push({ id: d.id, path: base + "mailq/" + d.id, at: String(x.doneAt || x.at || ""), state: String(x.state || "") }); }
       for (const col of ["receipts", "issues"]) {
         const qs = await db.collection(base + col).get();
         for (const d of qs.docs) {
@@ -1694,13 +1804,14 @@ ${mail.body}` : ""}`;
     const list = assets ? await assets.list().catch(() => null) : null;
     const rows = async (col) => (await db.collection(col).get()).docs.map((d) => ({ id: d.id, at: String(d.data()?.at || "") }));
     const [cache, claims] = await Promise.all([rows("cache"), rows("intake")]);
-    const plan = planUpkeep({ assets: list?.assets || [], usage: list?.usage || null, refs, cache, claims });
-    return { ...plan, toScan, usage: list?.usage || null, files: list?.assets.length ?? null, refs: refs.size, cacheCount: cache.length, claimCount: claims.length };
+    const plan = planUpkeep({ assets: list?.assets || [], usage: list?.usage || null, refs, cache, claims, mailq });
+    return { ...plan, toScan, mailqCount: mailq.length, mailqNew: mailq.filter((x) => x.state === "new").length, usage: list?.usage || null, files: list?.assets.length ?? null, refs: refs.size, cacheCount: cache.length, claimCount: claims.length };
   }
   async function runUpkeep(plan, { db, assets, files = true }) {
     const done = { cache: 0, claims: 0, files: 0, failed: 0 };
     for (const id of plan.staleClaims) { try { await db.doc(`intake/${id}`).delete(); done.claims++; } catch { done.failed++; } }
     for (const id of plan.staleCache) { try { await db.doc(`cache/${id}`).delete(); done.cache++; } catch { done.failed++; } }
+    for (const p of plan.staleMailq || []) { try { await db.doc(p).delete(); done.mail = (done.mail || 0) + 1; } catch { done.failed++; } }
     if (files && assets) for (const id of plan.orphans) { try { const r = await assets.delete(id); if (r?.deleted !== false) done.files++; } catch { done.failed++; } }
     return done;
   }
@@ -1736,7 +1847,7 @@ ${mail.body}` : ""}`;
       stdHours: Number(d.stdHours) || 8, breakMin: d.breakMin != null ? Number(d.breakMin) : 60, members: strList(d.members, 12),
       currency: CURRENCIES.includes(d.currency) ? d.currency : "USD", homeRate: Number(d.homeRate) > 0 ? Number(d.homeRate) : 0,
       limitCats: Array.isArray(d.limitCats) ? d.limitCats.filter((c) => CATS.includes(c)) : DEFAULT_TRIP.limitCats,
-      autoClock: d.autoClock !== false, issueKinds: kinds.length ? kinds : ISSUES_DEFAULT, createdAt: String(d.createdAt || ""),
+      autoClock: d.autoClock !== false, mailAuto: d.mailAuto === true, issueKinds: kinds.length ? kinds : ISSUES_DEFAULT, createdAt: String(d.createdAt || ""),
       goalHours: Number(d.goalHours) > 0 ? Number(d.goalHours) : 0, goalDate: /^\d{4}-\d{2}-\d{2}$/.test(String(d.goalDate || "")) ? d.goalDate : "", goalWeekends: d.goalWeekends !== false,
       goalPrior: Number(d.goalPrior) > 0 ? Math.round(Number(d.goalPrior)) : 0, goalPriorNote: String(d.goalPriorNote || "").slice(0, 40),
       goalOff: Array.isArray(d.goalOff) ? [...new Set(d.goalOff.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x))))].sort().slice(0, 60) : [],
@@ -1746,7 +1857,7 @@ ${mail.body}` : ""}`;
 
   // Fields saved to a trip's settings doc (set() replaces the doc, so always write the whole shape).
   const tripDoc = (t) => ({ name: t.name, people: t.people, perPerson: t.perPerson, stdHours: t.stdHours, breakMin: t.breakMin, members: t.members,
-    currency: t.currency, homeRate: t.homeRate, limitCats: t.limitCats, autoClock: t.autoClock, issueKinds: t.issueKinds, createdAt: t.createdAt || "",
+    currency: t.currency, homeRate: t.homeRate, limitCats: t.limitCats, autoClock: t.autoClock, mailAuto: t.mailAuto === true, issueKinds: t.issueKinds, createdAt: t.createdAt || "",
     goalHours: t.goalHours || 0, goalDate: t.goalDate || "", goalWeekends: t.goalWeekends !== false,
     goalPrior: t.goalPrior || 0, goalPriorNote: t.goalPriorNote || "", goalOff: t.goalOff || [], goalEndTime: t.goalEndTime || "" });
 
@@ -3368,7 +3479,7 @@ ${mail.body}` : ""}`;
       setBusy(true); setConfirm(false);
       try {
         const d = await runUpkeep(plan, { db: ctx.db(), assets: ctx.assets(), files });
-        setMsg([`정리했습니다 · 파일 ${d.files} · 캐시 ${d.cache} · 처리 표시 ${d.claims}${d.failed ? ` · 못 지움 ${d.failed}` : ""}`, d.failed ? "err" : "ok"]);
+        setMsg([`정리했습니다 · 파일 ${d.files} · 캐시 ${d.cache} · 처리 표시 ${d.claims}${d.mail ? ` · 메일 큐 ${d.mail}` : ""}${d.failed ? ` · 못 지움 ${d.failed}` : ""}`, d.failed ? "err" : "ok"]);
         await load();
       } finally { setBusy(false); }
     };
@@ -3392,6 +3503,7 @@ ${mail.body}` : ""}`;
           <ul id="stPlan" className="grid gap-1 text-sm">
             <li className="flex justify-between"><span className="text-muted-foreground">장부에 없는 파일 (하루 지난 것)</span><span className="tabular-nums">${plan.orphans.length}개${plan.orphanBytes ? " · " + bytesStr(plan.orphanBytes) : ""}</span></li>
             <li className="flex justify-between"><span className="text-muted-foreground">오래된 분석 결과 (14일·200개 넘음)</span><span className="tabular-nums">${plan.staleCache.length} / ${plan.cacheCount}</span></li>
+            <li className="flex justify-between"><span className="text-muted-foreground">메일 큐 (끝난 지 30일 지난 것)</span><span className="tabular-nums">${plan.staleMailq.length} / ${plan.mailqCount}${plan.mailqNew ? ` · 대기 ${plan.mailqNew}` : ""}</span></li>
             <li className="flex justify-between"><span className="text-muted-foreground">스캔본이 없는 예전 사진</span><span className="tabular-nums">${plan.toScan.length}장</span></li>
             <li className="flex justify-between"><span className="text-muted-foreground">남은 처리 표시 (하루 지난 것)</span><span className="tabular-nums">${plan.staleClaims.length} / ${plan.claimCount}</span></li>
           </ul>
@@ -3460,7 +3572,7 @@ ${mail.body}` : ""}`;
   // ━━━━━━━━━━ src/trip/ui.js ━━━━━━━━━━
   function SettingsSheet({ trip, onClose, ctx }) {
     const [f, setF] = useState({ name: trip.name, people: String(trip.people), per: String(trip.perPerson), std: String(trip.stdHours), brk: String(trip.breakMin),
-      members: trip.members.join(", "), currency: trip.currency, rate: trip.homeRate ? String(trip.homeRate) : "", limitCats: trip.limitCats, autoClock: trip.autoClock, kinds: trip.issueKinds.join(", "),
+      members: trip.members.join(", "), currency: trip.currency, rate: trip.homeRate ? String(trip.homeRate) : "", limitCats: trip.limitCats, autoClock: trip.autoClock, mailAuto: trip.mailAuto, kinds: trip.issueKinds.join(", "),
       goalH: trip.goalHours ? String(trip.goalHours) : "", goalDate: trip.goalDate || "", goalWeekends: trip.goalWeekends !== false,
       prior: trip.goalPrior ? `${Math.floor(trip.goalPrior / 60)}:${pad2(trip.goalPrior % 60)}` : "", priorNote: trip.goalPriorNote || "",
       goalEnd: trip.goalEndTime || "", goalOff: trip.goalOff || [], offPick: "" });
@@ -3480,7 +3592,7 @@ ${mail.body}` : ""}`;
       if (miss.length) { setMsg([`${miss.map((m) => m[1]).join(", ")}을 숫자로 넣어 주세요.`, "err"]); document.getElementById(miss[0][0])?.focus(); return; }
       if (!ctx.db()) { setMsg(["저장소에 연결되지 않았습니다.", "err"]); return; }
       const t = { ...trip, name: f.name.trim() || "출장 경비 장부", people, perPerson: per, stdHours: std, breakMin: brk, members: split(f.members).slice(0, 12),
-        currency: f.currency, homeRate: f.currency === "KRW" ? 0 : rate, limitCats: f.limitCats, autoClock: f.autoClock, issueKinds: split(f.kinds).slice(0, 12).length ? split(f.kinds).slice(0, 12) : ISSUES_DEFAULT,
+        currency: f.currency, homeRate: f.currency === "KRW" ? 0 : rate, limitCats: f.limitCats, autoClock: f.autoClock, mailAuto: f.mailAuto, issueKinds: split(f.kinds).slice(0, 12).length ? split(f.kinds).slice(0, 12) : ISSUES_DEFAULT,
         goalHours: goalH, goalDate: f.goalDate, goalWeekends: f.goalWeekends, goalPrior: prior, goalPriorNote: f.priorNote.trim(), goalEndTime: f.goalEnd, goalOff: f.goalOff };
       try { await ctx.cfgRef().set(tripDoc(t)); onClose(); ctx.toast("설정을 저장했습니다"); }
       catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || ""), "err"]); }
@@ -3535,6 +3647,12 @@ ${mail.body}` : ""}`;
             <label className="col-span-2 flex cursor-pointer items-start gap-3 rounded-xl border border-input p-3.5">
               <input id="setAuto" type="checkbox" checked=${f.autoClock} onChange=${(e) => setF({ ...f, autoClock: e.target.checked })} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
               <span className="text-sm"><span className="block font-medium">교통 영수증으로 출퇴근 자동 기록</span><span className="text-muted-foreground">오전 첫 교통 = 출근, 오후 3시 이후 마지막 교통 = 퇴근. 직접 넣은 시간이 항상 우선합니다.</span></span>
+            </label>
+          <//>
+          <${Section} title="영수증 메일">
+            <label className="col-span-2 flex cursor-pointer items-start gap-3 rounded-xl border border-input p-3.5">
+              <input id="setMailAuto" type="checkbox" checked=${f.mailAuto} onChange=${(e) => setF({ ...f, mailAuto: e.target.checked })} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+              <span className="text-sm"><span className="block font-medium">Uber 영수증 메일 자동 가져오기</span><span className="text-muted-foreground">앱이 열려 있는 동안 5분마다 내 Gmail을 확인해, 장부에 없는 영수증 메일을 넣습니다. 이미 PDF로 넣은 영수증엔 메일을 원본으로 연결합니다. 넣은 것은 되돌릴 수 있습니다.</span></span>
             </label>
           <//>
           <${Section} title="이슈">
@@ -4033,7 +4151,7 @@ ${mail.body}` : ""}`;
       const now = new Date().toISOString();
       const payer = R.trip.members.includes(R.lastPayer) ? R.lastPayer : "";
       const { box, ...rest } = r;
-      const data = { ...rest, payer, source: "auto", createdAt: now, updatedAt: now };
+      const data = { ...rest, payer, source: rest.source || "auto", createdAt: now, updatedAt: now };
       if (r.category === "교통" && !r.purpose) { const p = ridePurpose(r, R.days.get(r.date)?.breaks); if (p) data.purpose = p; }
       const f = stored?.fileId ? stored : stored ? { fileId: stored.id, fileType: stored.contentType } : null;
       if (f) Object.assign(data, f);
@@ -4043,7 +4161,13 @@ ${mail.body}` : ""}`;
     }
     function showSaved(qid, r, id) {
       const edit = () => { const x = R.receipts.get(id); openReceipt(x ? { id, ...x } : { id, ...r }); };
-      const undo = async () => { try { await R.col("receipts").doc(id).delete(); qDel(qid); } catch {} };
+      const undo = async () => {
+        try {
+          await R.col("receipts").doc(id).delete(); qDel(qid);
+          // A mail receipt taken back must not come back on the next poll: put its mail on the dead-letter list.
+          if (r.gmailId) await R.col("mailq").doc(r.gmailId).update({ state: "dead", why: "되돌림", doneAt: new Date().toISOString() }).catch(() => {});
+        } catch {}
+      };
       if (r.vendor === "업체 미확인") {
         qSet(qid, { kind: "dup", head: `${money(r.cents)} 저장됨 · 업체명을 넣어 주세요`, sub: describe(r) + " · 영수증에 가게 이름이 없습니다",
           actions: [{ label: "되돌리기", variant: "ghost", onClick: undo }, { label: "업체명 입력", onClick: () => { edit(); qDel(qid); } }] });
@@ -4073,18 +4197,45 @@ ${mail.body}` : ""}`;
       R.holder = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
       R.ready = new Promise((res) => { R.setReady = res; });
       R.intake = createIntake({ bus: R.bus, workers: 3, ready: () => R.ready, db: () => R.db, assets: () => R.assets, sample: () => R.sample, img: () => R.img,
-        receipts: () => R.receipts, room: () => R.room, me: () => R.holder, who: () => R.lastPayer || "", save: (r, u) => R.saveAuto(r, u),
+        receipts: () => R.receipts, room: () => R.room, me: () => R.holder, who: () => R.lastPayer || "", save: (r, u) => R.saveAuto(r, u), mcp: () => R.mcp, qdoc: (id) => R.col("mailq").doc(id),
+        linkMail: (id, gmailId, url) => R.col("receipts").doc(id).update({ gmailId, ...(url ? { gmailUrl: url } : {}), updatedAt: new Date().toISOString() }),
         relink: (id, up) => R.col("receipts").doc(id).update({ origId: up.id, origType: up.contentType, origArchived: false, updatedAt: new Date().toISOString() }) });
       R.bus.on("*", (m) => R.onIntake?.(m));
     }
+    // 메일 스케줄러 (src/expense/mailwatch.js): while this trip has 자동 가져오기 on, new receipt mails go to the intake.
+    // Producer: this viewer's own Gmail → the central queue. Consumer: the central queue → the ledger (below).
+    R.mailSeen = R.mailSeen || new Set();
+    const mailQ = mailQuery("uber", dates);
+    useEffect(() => {
+      if (!dbReady || !loaded || !trip.mailAuto || !caps.mail || !caps.sample) return;
+      return startMailWatch({ mcp: R.mcp, query: mailQ, onError: () => {}, onRows: async (rows) => {
+        if (!rows.length) return;
+        const ledgerIds = new Set([...R.receipts.values()].map((x) => x.gmailId).filter(Boolean));
+        const fresh = newMails(rows, { ledgerIds, queuedIds: new Set((R.mailq || new Map()).keys()), seen: R.mailSeen });
+        for (const m of fresh) R.mailSeen.add(m.id);
+        if (fresh.length) R.intake.submitMails(fresh);
+      } });
+    }, [dbReady, loaded, trip.mailAuto, caps.mail, caps.sample, mailQ]);
+    // Consumer: every open app listens to the central queue; each new message is applied once (lease) by whoever gets it.
+    const [mailq, setMailq] = useState(() => new Map());
+    useEffect(() => {
+      if (!dbReady || !loaded) return;
+      return R.col("mailq").onSnapshot((qs) => {
+        const m = new Map(qs.docs.map((d) => [d.id, { id: d.id, ...(d.data() || {}) }]));
+        R.mailq = m; setMailq(m);
+        const fresh = [...m.values()].filter((x) => x.state === "new");
+        if (fresh.length) R.intake.submitQueued(fresh);
+      }, () => {});
+    }, [dbReady, loaded, tripId]);
     R.onIntake = (m) => {
       const b = m.batch ? R.batches.get(m.batch) : null, qid = R.jobQ.get(m.job);
       const close = { label: "닫기", variant: "ghost", onClick: () => qDel(qid) };
       switch (m.type) {
         case "batch": R.batches.set(m.batch, batchOf(m.total)); break;
         case "received": R.jobQ.set(m.job, qAdd(m.name)); break;
+        case "posted": qDel(qid); b?.bump(m.state === "dead" ? "err" : "saved"); break; // handed to the central queue
         case "duplicate":
-          if (b) { qDel(qid); b.bump("dup"); break; }
+          if (b || m.mail) { qDel(qid); b?.bump("dup"); break; }
           qSet(qid, { kind: "dup", head: m.inflight ? "같은 파일을 이미 처리하고 있습니다" : "이미 올린 파일입니다", sub: m.receipt ? `${m.receipt.vendor} ${money(m.receipt.cents)} · ${describe(m.receipt)}` : m.name, actions: [close] });
           break;
         case "busy":
@@ -4106,12 +4257,19 @@ ${mail.body}` : ""}`;
           break;
         }
         case "saved": showSaved(qid, m.receipt, m.id); b?.bump("saved"); break;
+        case "linked":
+          if (b) { qDel(qid); b.bump("saved"); break; }
+          qSet(qid, { kind: "ok", head: "메일을 원본으로 연결했습니다", sub: `${m.receipt.vendor} ${money(m.receipt.cents)} · ${describe(m.receipt)}`, actions: [close] });
+          setTimeout(() => qDel(qid), 12000);
+          break;
         case "relinked":
           if (b) { qDel(qid); b.bump("dup"); break; }
           qSet(qid, { kind: "ok", head: "원본을 다시 연결했습니다", sub: `${m.receipt.vendor} ${money(m.receipt.cents)} · ${describe(m.receipt)}`, actions: [close] });
           setTimeout(() => qDel(qid), 12000);
           break;
         case "failed": {
+          // Background mail work stays quiet: a passing error is tried again at the next poll.
+          if (m.mail) { qDel(qid); b?.bump("err"); R.mailSeen.delete(m.mail); break; }
           b?.bump("err");
           const upload = m.upload;
           qSet(qid, { kind: "err", head: "자동으로 읽지 못했습니다", sub: errText(m.error) + " · " + m.name, actions: [

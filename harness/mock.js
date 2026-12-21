@@ -85,7 +85,7 @@
   const mcp = {
     async callTool(server, tool, input = {}) {
       (window.__mcpCalls = window.__mcpCalls || []).push({ server, tool, input });
-      if (window.__mcpError) throw { code: window.__mcpError, message: "mock " + window.__mcpError, server };
+      if (window.__mcpError && (!window.__mcpErrorTool || window.__mcpErrorTool === tool)) throw { code: window.__mcpError, message: "mock " + window.__mcpError, server };
       if (server !== "Gmail") throw { code: "server_not_connected", message: "no " + server, server };
       const box = window.__mailbox || [];
       if (tool === "search_threads") {
@@ -99,6 +99,17 @@
         return { content: [], payload: { id: m.id, subject: m.subject, date: m.date, sender: m.from, plaintextBody: m.body, viewUrl: "https://mail.google.com/mail/?authuser=me#all/" + m.id } };
       }
       throw { code: "not_in_manifest", message: tool, server };
+    },
+    // Scheduled reads: runs now, then every refetchInterval (not below window.__minPoll, default 30 s, like the runtime);
+    // a test can run every watch at once with window.__poll().
+    watchTool(server, tool, input, handler, opts = {}) {
+      let alive = true;
+      const run = () => mcp.callTool(server, tool, input).then((result) => alive && handler({ type: "data", result }), (error) => alive && handler({ type: "error", error }));
+      (window.__watchers = window.__watchers || new Set()).add(run);
+      window.__poll = () => Promise.all([...window.__watchers].map((f) => f()));
+      setTimeout(run, 0);
+      const t = opts.refetchInterval ? setInterval(run, Math.max(opts.refetchInterval, window.__minPoll || 30000)) : null;
+      return () => { alive = false; clearInterval(t); window.__watchers.delete(run); };
     },
   };
   // Everyone viewing right now: pages of one browser talk over a BroadcastChannel. emit/on are moments (echoed to the
