@@ -8,9 +8,9 @@ const os = require("os");
 const path = require("path");
 const { execFileSync } = require("child_process");
 
-const LABEL = "com.trip-ledger.receipts";
+const LABEL = "com.field-log.receipts";
 const AGENTS = path.join(os.homedir(), "Library", "LaunchAgents");
-const LOGS = path.join(os.homedir(), "Library", "Logs", "trip-ledger");
+const LOGS = path.join(os.homedir(), "Library", "Logs", "field-log");
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 function plist({ label, args, keepAlive, at }) {
   return `<?xml version="1.0" encoding="UTF-8"?>
