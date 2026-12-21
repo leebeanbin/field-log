@@ -94,6 +94,9 @@
         let id = r.id;
         if (editing) {
           const prev = ctx.receipt(r.id) || {};
+          // The mail this receipt came from (or was linked to) stays with it — set() replaces the whole record.
+          for (const k of ["gmailId", "gmailUrl"]) if (prev[k]) data[k] = prev[k];
+          if (!attached && !file && prev.origArchived) for (const k of ["fileHash", "fileType", "origType", "origArchived", "archivedAt"]) if (prev[k]) data[k] = prev[k];
           data.createdAt = prev.createdAt || now;
           if (prev.source) data.source = prev.source;
           await ctx.col("receipts").doc(r.id).set(data);
@@ -147,7 +150,10 @@
                     <a href=${blobUrl(attached.fileId)} target="_blank" rel="noopener" className="font-semibold text-brand underline underline-offset-4">${r.origId || r.origArchived ? "스캔본" : "보기"}</a>
                     ${r.origId && html`<a id="fOrig" href=${blobUrl(r.origId)} target="_blank" rel="noopener" className="font-semibold text-brand underline underline-offset-4">원본 보기</a>`}
                   </span></div>
+                  ${r.gmailUrl && html`<a id="fMail" href=${r.gmailUrl} target="_blank" rel="noopener" className="text-sm font-semibold text-brand underline underline-offset-4">메일 원본 보기</a>`}
                   ${r.origArchived && html`<p id="fOrigMac" className="text-xs text-muted-foreground">원본은 Mac의 영수증 폴더에 보관했습니다${r.archivedAt ? ` (${r.archivedAt.slice(0, 10)})` : ""}. 원본 파일을 다시 끌어 놓으면 앱에 다시 연결됩니다.</p>`}`
+              : r.origArchived ? html`<p id="fOrigGone" className="text-sm text-muted-foreground">원본은 ${r.gmailUrl ? html`<a href=${r.gmailUrl} target="_blank" rel="noopener" className="font-semibold text-brand underline underline-offset-4">메일</a>과 ` : ""}Mac의 영수증 폴더에 있습니다${r.archivedAt ? ` (${r.archivedAt.slice(0, 10)} 보관)` : ""}.</p>`
+              : r.gmailUrl ? html`<a id="fMail" href=${r.gmailUrl} target="_blank" rel="noopener" className="text-sm font-semibold text-brand underline underline-offset-4">메일 원본 보기</a>`
               : ctx.hasAssets && html`<div className="flex flex-wrap items-center gap-2">
                   <${FileButton} id="fCam" accept="image/*" capture="environment" label="영수증 사진 찍기" onFiles=${(fs) => setFile(fs[0])}><${Icon} n="camera" size=${17} />사진 찍기<//>
                   <${FileButton} id="fFile" accept="image/*,application/pdf" label="영수증 파일 고르기" onFiles=${(fs) => setFile(fs[0])}><${Icon} n="file" size=${17} />파일 고르기<//>
@@ -218,8 +224,10 @@
           const body = String(p.plaintextBody || p.snippet || "").slice(0, 8000);
           if (!body) throw new Error("본문이 비어 있습니다.");
           const r = normalize(await sample.json(buildPrompt(0, { subject: String(p.subject || m.subject), date: String(p.date || m.date), body }), { modelTier: "default" }));
+          const url = /^https:\/\/mail\.google\.com\//.test(String(p.viewUrl || "")) ? String(p.viewUrl) : "";
           const dup = findDuplicate(receipts, r);
-          out.push({ id: m.id, subject: m.subject, r, dup: !!dup, on: !dup });
+          // Already in the ledger (e.g. its PDF was dropped in): link this mail to it as the 원본 instead of adding a copy.
+          out.push({ id: m.id, subject: m.subject, r, url, dup: dup || null, link: !!dup && !dup.gmailId, on: !dup || !dup.gmailId });
         } catch (e) { out.push({ id: m.id, subject: m.subject, err: e && e.code ? mailErr(e) : errText(e), on: false }); }
         setRead([...out]);
       }
@@ -230,12 +238,12 @@
     const chosen = read ? read.filter((x) => x.on && x.r) : [];
     async function save() {
       setBusy("save");
-      try { await onSave(chosen.map((x) => ({ ...x.r, gmailId: x.id }))); onClose(); }
+      try { await onSave(chosen.filter((x) => !x.link).map((x) => ({ ...x.r, gmailId: x.id, ...(x.url ? { gmailUrl: x.url } : {}) })), chosen.filter((x) => x.link).map((x) => ({ id: x.dup.id, gmailId: x.id, gmailUrl: x.url }))); onClose(); }
       catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || ""), "err"]); setBusy(""); }
     }
     const toggle = (set, id, on) => { const n = new Set(set); on ? n.add(id) : n.delete(id); return n; };
     const primary = read
-      ? html`<${Button} id="mailSave" size="lg" disabled=${!chosen.length || !!busy} onClick=${save}>${busy === "save" ? "넣는 중…" : `${chosen.length}건 장부에 넣기`}<//>`
+      ? html`<${Button} id="mailSave" size="lg" disabled=${!chosen.length || !!busy} onClick=${save}>${busy === "save" ? "넣는 중…" : [chosen.filter((x) => !x.link).length && `${chosen.filter((x) => !x.link).length}건 넣기`, chosen.filter((x) => x.link).length && `${chosen.filter((x) => x.link).length}건 원본 연결`].filter(Boolean).join(" · ")}<//>`
       : html`<${Button} id="mailRead" size="lg" disabled=${!rows || !pick.size || !!busy} onClick=${readPicked}>${busy === "read" ? "읽는 중…" : `${pick.size}통 읽기`}<//>`;
     return html`
       <${Sheet} id="mailSheet" onClose=${onClose} title="메일에서 가져오기" desc="내 Gmail에서 영수증 메일을 찾아 Claude가 읽습니다. 확인한 것만 장부에 들어갑니다."
@@ -263,7 +271,8 @@
               <span className="min-w-0 flex-1">${x.r
                 ? html`<span className="flex items-baseline justify-between gap-2"><span className="truncate font-semibold">${x.r.vendor}</span><span className="shrink-0 font-semibold tabular-nums">${money(x.r.cents)}</span></span>
                     <span className="block text-sm text-muted-foreground">${short(x.r.date)}${x.r.time ? " " + x.r.time : ""} · ${x.r.category}${x.r.note ? " · " + x.r.note : ""}</span>
-                    ${x.dup && html`<span className="block text-sm font-semibold text-warning-foreground">이미 있는 영수증 같아서 선택하지 않았습니다</span>`}`
+                    ${x.link ? html`<span className="block text-sm font-semibold">이미 있는 영수증(${x.dup.time || ""} ${x.dup.vendor})에 이 메일을 원본으로 연결합니다</span>`
+                      : x.dup && html`<span className="block text-sm font-semibold text-warning-foreground">이 메일이 연결된 영수증이 이미 있어 선택하지 않았습니다</span>`}`
                 : html`<span className="block truncate font-semibold">${x.subject}</span><span className="block text-sm font-semibold text-destructive">읽지 못함 · ${x.err}</span>`}</span>
             </label></li>`)}</ul><//>
         <//>`}

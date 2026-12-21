@@ -103,3 +103,11 @@ test("원본 보관 확인 코드: Mac(tools/receipts)과 같은 규칙 — 정�
   const want = require("crypto").createHash("sha256").update(`a:${"1".repeat(64)}\nb:${"2".repeat(64)}`).digest("hex").slice(0, 8).toUpperCase();
   assert.equal(code, want.slice(0, 4) + "-" + want.slice(4)); // 지문 없는 c는 빠짐, 순서와 무관
 });
+
+// v43: 원본을 비운 영수증도 CSV에는 원본 경로와 지문이 남아야 Mac sync가 그 원본을 _검토로 옮기지 않음
+test("내보내기 CSV: 원본을 Mac에 보관한 영수증도 첨부 경로·지문을 남김", () => {
+  const r = { id: "r1", date: "2026-12-20", time: "08:20", category: "교통", purpose: "출퇴근", vendor: "Uber", cents: 1245, fileId: "", fileType: "application/pdf", origArchived: true, fileHash: "a".repeat(64), payer: "", note: "" };
+  const csv = c.receiptsCsv([{ list: [r] }]);
+  assert.match(csv, /2026-12-20\/교통\/2026-12-20_0820_Uber_출퇴근_12\.45USD\.pdf,r1,a{64}/);
+  assert.doesNotMatch(c.receiptsCsv([{ list: [{ ...r, origArchived: false }] }]), /\.pdf/); // 파일이 아예 없는 영수증은 경로 없음
+});

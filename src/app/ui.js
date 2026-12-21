@@ -314,7 +314,8 @@
           for (const d of qs.docs) {
             const x = d.data() || {};
             next.set(d.id, { date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", purpose: PURPOSES.includes(x.purpose) ? x.purpose : "", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), fileHash: typeof x.fileHash === "string" ? x.fileHash : "",
-              origId: x.origId ? String(x.origId) : "", origType: String(x.origType || ""), origArchived: x.origArchived === true, archivedAt: String(x.archivedAt || ""), createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "" });
+              origId: x.origId ? String(x.origId) : "", origType: String(x.origType || ""), origArchived: x.origArchived === true, archivedAt: String(x.archivedAt || ""),
+              gmailUrl: /^https:\/\/mail\.google\.com\//.test(String(x.gmailUrl || "")) ? String(x.gmailUrl) : "", createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "" });
           }
           setReceipts(next);
         }, (err) => { done = true; clearTimeout(timer); setLoaded(true); setBanner("영수증을 불러오지 못했습니다: " + (err?.message || "")); }),
@@ -534,13 +535,16 @@
       }
     };
     // Rows confirmed in the mail sheet: one batch, then a toast that can take them all back out.
-    async function saveMail(list) {
+    // links: receipts already in the ledger (their PDF was dropped in) that get this mail as their 원본.
+    async function saveMail(list, links = []) {
       if (!R.db) throw new Error("저장소에 연결되지 않았습니다.");
       const now = new Date().toISOString(), ids = [];
+      for (const l of links) await R.col("receipts").doc(l.id).update({ gmailId: l.gmailId, ...(l.gmailUrl ? { gmailUrl: l.gmailUrl } : {}), updatedAt: now });
       const payer = R.trip.members.includes(R.lastPayer) ? R.lastPayer : "";
       for (const r of list) { const ref = await R.col("receipts").add({ ...r, payer, source: "gmail", createdAt: now, updatedAt: now }); ids.push(ref.id); markFresh(ref.id); }
       if (list[0]) setSel(list[0].date);
-      say(`메일 영수증 ${ids.length}건을 넣었습니다`, async () => { for (const id of ids) await R.col("receipts").doc(id).delete().catch(() => {}); });
+      if (!ids.length) { say(`메일 원본 ${links.length}건을 연결했습니다`); return; }
+      say(`메일 영수증 ${ids.length}건을 넣었습니다${links.length ? ` · 원본 연결 ${links.length}건` : ""}`, async () => { for (const id of ids) await R.col("receipts").doc(id).delete().catch(() => {}); });
     }
     const enqueue = (files) => R.intake.submit([...files]);
     R.enqueue = enqueue;

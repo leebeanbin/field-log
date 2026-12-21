@@ -52,6 +52,7 @@ const M = [
   ["파일", "스캔본이 커도 씀", "scanBytes > 0 && scanBytes < origBytes * SCAN.keepBelow", "scanBytes > 0"],
   ["파일", "원본이 Mac에 있어도 스캔본을 원본으로 내보냄", "r.origId || (r.origArchived ? \"\" : r.fileId || \"\")", "r.origId || r.fileId || \"\""],
   ["파일", "보관 코드가 순서에 따라 달라짐", ".map((r) => `${r.id}:${r.sha256}`).sort().join", ".map((r) => `${r.id}:${r.sha256}`).join"],
+  ["파일", "원본을 비운 영수증의 CSV 경로가 사라짐", "r.fileId || r.origArchived ? receiptPath(r) : \"\"", "r.fileId ? receiptPath(r) : \"\""],
   ["표시", "시간당 분 환산 빠짐", "`${Math.round(r * 60)}분`", "`${Math.round(r)}분`"],
 ];
 

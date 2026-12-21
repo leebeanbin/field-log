@@ -14,7 +14,7 @@
     // id and 파일 지문 let tools/receipts match each row to its file on disk.
     const L = [["날짜", "시각", "구분", "용도", "하루 한도", "업체", `금액(${CFG.currency})`, "결제자", "메모", "첨부", "id", "파일 지문"].join(",")];
     for (const { list } of rows) for (const r of list)
-      L.push([r.date, r.time, r.category, purposeOf(r), isFree(r) ? "포함" : "실비", r.vendor, amountStr(r.cents), r.payer, r.note, r.fileId ? receiptPath(r) : "", r.id || "", r.fileHash || ""].map(csvCell).join(","));
+      L.push([r.date, r.time, r.category, purposeOf(r), isFree(r) ? "포함" : "실비", r.vendor, amountStr(r.cents), r.payer, r.note, r.fileId || r.origArchived ? receiptPath(r) : "", r.id || "", r.fileHash || ""].map(csvCell).join(","));
     return "\uFEFF" + L.join("\r\n") + "\r\n";
   }
 

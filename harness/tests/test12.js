@@ -55,10 +55,11 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   await p.waitForFunction(() => /건을 읽었습니다/.test(document.querySelector("#mailMsg")?.textContent || ""));
   const rows = await p.evaluate(() => [...document.querySelectorAll('#mailRead li')].map((li) => ({ on: li.querySelector("input").checked, dis: li.querySelector("input").disabled, t: li.innerText.replace(/\n/g, " | ") })));
   rows.forEach((r) => console.log("  ", r.on ? "[v]" : "[ ]", r.t));
-  check(rows.filter((r) => r.on).length === 2, "새 영수증 2건만 선택됨");
-  check(rows.some((r) => !r.on && /이미 있는 영수증/.test(r.t)), "이미 넣은 Uber Eats 영수증은 중복 표시, 선택 안 함");
+  // v43: 이미 장부에 있는 영수증(메일 없이 넣은 Uber Eats)과 같은 메일은 새로 넣지 않고 그 영수증에 원본으로 연결
+  check(rows.filter((r) => r.on).length === 3, "새 영수증 2건 + 원본 연결 1건 선택됨");
+  check(rows.some((r) => r.on && /이미 있는 영수증\(19:05 Taco Spot \(Uber Eats\)\)에 이 메일을 원본으로 연결합니다/.test(r.t)), "이미 있는 Uber Eats 영수증엔 '원본으로 연결'");
   check(rows.some((r) => r.dis && /읽지 못함/.test(r.t)), "영수증이 아닌 메일은 '읽지 못함'");
-  check(/2건 장부에 넣기/.test(await p.innerText("#mailSave")), "넣기 버튼에 건수");
+  check(/2건 넣기 · 1건 원본 연결/.test(await p.innerText("#mailSave")), "버튼에 넣기·연결 건수");
   check((await receiptsNow()).length === 1, "확인 전에는 저장하지 않음");
   await axe("mail-review");
   await p.screenshot({ path: "shots/T-mail-review.png" });
@@ -68,12 +69,13 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   console.log("saved:", JSON.stringify(saved.map(({ date, time, vendor, cents, category, gmailId, payer }) => ({ date, time, vendor, cents, category, gmailId, payer }))));
   check(saved.length === 2 && saved.every((r) => r.gmailId && r.category === "교통" && r.date === T.y), "2건 저장 · 교통 · 메일 id 보관");
   check(saved.some((r) => r.cents === 1860 && r.time === "07:42") && saved.some((r) => r.cents === 2115), "금액·시각이 메일 본문 그대로");
-  check(/메일 영수증 2건을 넣었습니다/.test(await p.innerText("#toast")), "알림: 2건 넣음");
+  check(/메일 영수증 2건을 넣었습니다 · 원본 연결 1건/.test(await p.innerText("#toast")), "알림: 2건 넣음 · 1건 연결");
+  check((await receiptsNow()).find((r) => r.k === "receipts/old")?.gmailId, "기존 Uber Eats 영수증에 메일 id가 연결됨(새 영수증 없음)");
 
   // A second import leaves the saved mails unticked.
   await p.click("#addBtn"); await sleep(250); await p.click("#mailQuick"); await p.waitForSelector("#mailList");
   const again = await p.evaluate(() => [...document.querySelectorAll('#mailList li')].map((li) => ({ on: li.querySelector("input").checked, t: li.innerText })));
-  check(again.filter((r) => /이미 넣음/.test(r.t)).length === 2 && again.filter((r) => /이미 넣음/.test(r.t)).every((r) => !r.on), "다시 열면 넣은 메일 2통은 '이미 넣음', 선택 안 함");
+  check(again.filter((r) => /이미 넣음/.test(r.t)).length === 3 && again.filter((r) => /이미 넣음/.test(r.t)).every((r) => !r.on), "다시 열면 넣거나 연결한 메일 3통은 '이미 넣음', 선택 안 함");
   await p.keyboard.press("Escape"); await sleep(250);
 
   // 되돌리기 removes both.

@@ -60,9 +60,10 @@
   // here. Three steps — save the ZIP (originals), run `receipts archive-code --from <zip>` on the Mac (it checks every
   // file it holds against the ledger's fingerprints), type the code here. Only a matching code lets originals go.
   function ArchiveCard({ list, ctx }) {
-    const withFile = list.filter((r) => r.fileId);
+    const withFile = list.filter((r) => r.fileId || r.origArchived);
     const rows = withFile.filter((r) => r.fileHash).map((r) => ({ id: r.id, sha256: r.fileHash }));
-    const releasable = withFile.filter((r) => r.origId && r.fileHash);
+    // Photos: the original goes, the scan stays. PDFs whose mail is linked: the PDF goes, the mail stays as the 원본.
+    const releasable = withFile.filter((r) => r.fileHash && (r.origId || (r.fileId && r.gmailId && !isPhoto(r.fileType))));
     const unsure = withFile.length - rows.length, onMac = withFile.filter((r) => r.origArchived).length;
     const [code, setCode] = useState(""), [ok, setOk] = useState(false), [busy, setBusy] = useState(false), [msg, setMsg] = useState(["", ""]);
     const check = async () => {
@@ -75,8 +76,8 @@
       setBusy(true); let n = 0, failed = 0;
       for (const r of releasable) {
         try {
-          await ctx.assets()?.delete(r.origId);
-          await ctx.col("receipts").doc(r.id).update({ origId: "", origArchived: true, archivedAt: new Date().toISOString() });
+          await ctx.assets()?.delete(r.origId || r.fileId);
+          await ctx.col("receipts").doc(r.id).update({ ...(r.origId ? { origId: "" } : { fileId: "" }), origArchived: true, archivedAt: new Date().toISOString() });
           n++;
         } catch { failed++; }
       }
@@ -85,7 +86,7 @@
     };
     return html`
       <${Card} aria-labelledby="arTitle" id="archiveCard">
-        <${CardHeader} id="arTitle" title="원본 보관" desc=${`정산이 끝난 뒤 · 사진 원본 ${releasable.length}장을 Mac으로${onMac ? ` · 이미 보관 ${onMac}장` : ""}`} />
+        <${CardHeader} id="arTitle" title="원본 보관" desc=${`정산이 끝난 뒤 · 원본 ${releasable.length}개를 Mac으로 (사진 ${releasable.filter((r) => r.origId).length} · 메일이 있는 PDF ${releasable.filter((r) => !r.origId).length})${onMac ? ` · 이미 보관 ${onMac}개` : ""}`} />
         <${CardContent} className="grid gap-3">
           <ol className="grid list-decimal gap-1 pl-5 text-sm text-muted-foreground">
             <li>위의 <b className="text-foreground">영수증 원본 묶음(.zip)</b>을 저장합니다.</li>
@@ -96,7 +97,7 @@
           <div className="flex flex-wrap items-end gap-2">
             <${Field} label="보관 확인 코드" htmlFor="arCode" className="w-40"><${Input} id="arCode" value=${code} maxLength="9" autoComplete="off" placeholder="XXXX-XXXX" onChange=${(e) => { setCode(e.target.value); setOk(false); }} /><//>
             <${Button} id="arCheck" variant="secondary" disabled=${!code.trim() || !rows.length} onClick=${check}>확인<//>
-            ${ok && releasable.length > 0 && html`<${Button} id="arRelease" variant="destructive" disabled=${busy} onClick=${release}>원본 ${releasable.length}장 앱에서 비우기<//>`}
+            ${ok && releasable.length > 0 && html`<${Button} id="arRelease" variant="destructive" disabled=${busy} onClick=${release}>원본 ${releasable.length}개 앱에서 비우기<//>`}
           </div>
           <${Msg} m=${msg} />
         <//>
