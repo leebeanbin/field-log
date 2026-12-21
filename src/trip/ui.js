@@ -1,6 +1,6 @@
   function SettingsSheet({ trip, onClose, ctx }) {
     const [f, setF] = useState({ name: trip.name, people: String(trip.people), per: String(trip.perPerson), std: String(trip.stdHours), brk: String(trip.breakMin),
-      members: trip.members.join(", "), currency: trip.currency, rate: trip.homeRate ? String(trip.homeRate) : "", limitCats: trip.limitCats, autoClock: trip.autoClock, mailAuto: trip.mailAuto, kinds: trip.issueKinds.join(", "),
+      members: trip.members.join(", "), currency: trip.currency, rate: trip.homeRate ? String(trip.homeRate) : "", limitCats: trip.limitCats, autoClock: trip.autoClock, mailAuto: trip.mailAuto, trust: (trip.mailTrust || []).join(", "), kinds: trip.issueKinds.join(", "),
       goalH: trip.goalHours ? String(trip.goalHours) : "", goalDate: trip.goalDate || "", goalWeekends: trip.goalWeekends !== false,
       prior: trip.goalPrior ? `${Math.floor(trip.goalPrior / 60)}:${pad2(trip.goalPrior % 60)}` : "", priorNote: trip.goalPriorNote || "",
       goalEnd: trip.goalEndTime || "", goalOff: trip.goalOff || [], offPick: "" });
@@ -20,7 +20,7 @@
       if (miss.length) { setMsg([`${miss.map((m) => m[1]).join(", ")}을 숫자로 넣어 주세요.`, "err"]); document.getElementById(miss[0][0])?.focus(); return; }
       if (!ctx.db()) { setMsg(["저장소에 연결되지 않았습니다.", "err"]); return; }
       const t = { ...trip, name: f.name.trim() || "출장 경비 장부", people, perPerson: per, stdHours: std, breakMin: brk, members: split(f.members).slice(0, 12),
-        currency: f.currency, homeRate: f.currency === "KRW" ? 0 : rate, limitCats: f.limitCats, autoClock: f.autoClock, mailAuto: f.mailAuto, issueKinds: split(f.kinds).slice(0, 12).length ? split(f.kinds).slice(0, 12) : ISSUES_DEFAULT,
+        currency: f.currency, homeRate: f.currency === "KRW" ? 0 : rate, limitCats: f.limitCats, autoClock: f.autoClock, mailAuto: f.mailAuto, mailTrust: normTrust(split(f.trust)), issueKinds: split(f.kinds).slice(0, 12).length ? split(f.kinds).slice(0, 12) : ISSUES_DEFAULT,
         goalHours: goalH, goalDate: f.goalDate, goalWeekends: f.goalWeekends, goalPrior: prior, goalPriorNote: f.priorNote.trim(), goalEndTime: f.goalEnd, goalOff: f.goalOff };
       try { await ctx.cfgRef().set(tripDoc(t)); onClose(); ctx.toast("설정을 저장했습니다"); }
       catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || ""), "err"]); }
@@ -82,6 +82,8 @@
               <input id="setMailAuto" type="checkbox" checked=${f.mailAuto} onChange=${(e) => setF({ ...f, mailAuto: e.target.checked })} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
               <span className="text-sm"><span className="block font-medium">Uber 영수증 메일 자동 가져오기</span><span className="text-muted-foreground">앱이 열려 있는 동안 5분마다 내 Gmail을 확인해, 장부에 없는 영수증 메일을 넣습니다. 이미 PDF로 넣은 영수증엔 메일을 원본으로 연결합니다. 넣은 것은 되돌릴 수 있습니다.</span></span>
             </label>
+            <${Field} className="col-span-2" label="믿는 보낸 사람 (쉼표로 구분)" htmlFor="setMailTrust"><${Input} id="setMailTrust" maxLength="300" autoComplete="off" value=${f.trust} onChange=${set("trust")} placeholder="uber.com" aria-describedby="setMailTrustHint" /><//>
+            <p id="setMailTrustHint" className="col-span-2 -mt-2 text-sm text-muted-foreground">자동 가져오기는 이 도메인·주소에서 온 메일만 장부에 넣습니다. 다른 곳에서 온 메일(전달 포함)은 메시지 흐름의 실패 목록에 남고, ＋ › 메일에서 가져오기로 확인한 뒤 넣을 수 있습니다.</p>
             ${ctx.openMsg && html`<${Button} id="setMsgFlow" variant="secondary" className="col-span-2 justify-self-start rounded-full" onClick=${ctx.openMsg}><${Icon} n="layers" size=${16} />메시지 흐름 보기 · 실패 다시 처리<//>`}
           <//>
           <${Section} title="이슈">

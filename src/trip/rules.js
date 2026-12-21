@@ -1,5 +1,7 @@
   const DEFAULT_TRIP = { name: "출장 경비 장부", people: 3, perPerson: 80, stdHours: 8, breakMin: 60, members: [], currency: "USD", homeRate: 0, limitCats: ["식비", "기타"], autoClock: true, issueKinds: ISSUES_DEFAULT, createdAt: "", goalHours: 0, goalDate: "", goalWeekends: true, goalPrior: 0, goalPriorNote: "", goalOff: [], goalEndTime: "" };
 
+  // 믿는 보낸 사람: lowercase domains or addresses, at most 10; none → Uber's own domain.
+  const normTrust = (a) => { const l = Array.isArray(a) ? [...new Set(a.map((x) => String(x || "").trim().toLowerCase().replace(/^@/, "")).filter((x) => /^[a-z0-9._%+-]*@?[a-z0-9.-]+\.[a-z]{2,}$/.test(x)))].slice(0, 10) : []; return l.length ? l : MAIL_TRUST_DEFAULT; };
   const strList = (a, max) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 20)))].slice(0, max) : []);
 
   // 휴게 예약: [{ from: "YYYY-MM-DD", list: [{ s, e }] }] — each change starts on a day, oldest first.
@@ -19,6 +21,7 @@
       goalOff: Array.isArray(d.goalOff) ? [...new Set(d.goalOff.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x))))].sort().slice(0, 60) : [],
       goalEndTime: /^\d{2}:\d{2}$/.test(String(d.goalEndTime || "")) ? d.goalEndTime : "",
       breakPlans: normPlans(d.breakPlans),
+      mailTrust: normTrust(d.mailTrust),
     };
   }
 
@@ -26,4 +29,4 @@
   const tripDoc = (t) => ({ name: t.name, people: t.people, perPerson: t.perPerson, stdHours: t.stdHours, breakMin: t.breakMin, members: t.members,
     currency: t.currency, homeRate: t.homeRate, limitCats: t.limitCats, autoClock: t.autoClock, mailAuto: t.mailAuto === true, issueKinds: t.issueKinds, createdAt: t.createdAt || "",
     goalHours: t.goalHours || 0, goalDate: t.goalDate || "", goalWeekends: t.goalWeekends !== false,
-    goalPrior: t.goalPrior || 0, goalPriorNote: t.goalPriorNote || "", goalOff: t.goalOff || [], goalEndTime: t.goalEndTime || "", breakPlans: normPlans(t.breakPlans) });
+    goalPrior: t.goalPrior || 0, goalPriorNote: t.goalPriorNote || "", goalOff: t.goalOff || [], goalEndTime: t.goalEndTime || "", breakPlans: normPlans(t.breakPlans), mailTrust: normTrust(t.mailTrust) });

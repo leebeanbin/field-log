@@ -120,6 +120,8 @@
         try {
           const res = await withRetry(() => env.mcp().callTool(GMAIL, "get_message", { messageId: m.id, messageFormat: "PLAIN_TEXT" }), retry);
           const p = res.payload || {};
+          // 자동 가져오기: 믿는 보낸 사람이 아니면 읽지 않고 실패 목록으로 (사람이 메일에서 직접 골라 넣을 수 있음).
+          if (!senderOk(p.sender, env.trust?.())) throw Object.assign(new Error(`믿는 보낸 사람이 아님(${mailAddr(p.sender) || "알 수 없음"}) · 메일에서 직접 고르기로 넣을 수 있습니다`), { code: "untrusted" });
           const body = String(p.plaintextBody || p.snippet || "").slice(0, 8000);
           if (!body) throw Object.assign(new Error("본문이 비어 있습니다."), { code: "empty" });
           const r = normalize(await withRetry(() => env.sample().json(buildPrompt(0, { subject: String(p.subject || m.subject || ""), date: String(p.date || m.date || ""), body }), { modelTier: "default" }), retry));
@@ -153,7 +155,8 @@
         const cur = await env.qdoc(q.id).get();
         if (!cur.exists || cur.data()?.state !== "new") return; // already applied
         say("received");
-        const r = cur.data().r, url = cur.data().url || "", ack = (patch) => env.qdoc(q.id).update({ state: "done", doneAt: new Date().toISOString(), ...patch });
+        const r = checkQueued(cur.data().r), raw = String(cur.data().url || ""), url = /^https:\/\/mail\.google\.com\//.test(raw) ? raw : "", ack = (patch) => env.qdoc(q.id).update({ state: "done", doneAt: new Date().toISOString(), ...patch });
+        if (!r) { await env.qdoc(q.id).update({ state: "dead", why: "큐 메시지 형식이 올바르지 않음", doneAt: new Date().toISOString() }); return say("failed", { error: new Error("큐 메시지 형식 오류"), dead: true }); }
         const have = [...env.receipts().entries()].find(([, x]) => x.gmailId === q.id);
         if (have) { await ack({ receiptId: have[0], how: "있음" }); return say("duplicate", { receipt: have[1] }); }
         // Uber sends a second mail in the same thread when a tip or a fare change lands (same order, same time):

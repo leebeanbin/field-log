@@ -32,6 +32,15 @@ function listFiles(root) {
   if (fs.existsSync(root)) walk(root, "");
   return out.sort();
 }
+// 보안: a path from the ledger export must stay inside the folder — no absolute path, no "..", no hidden or special
+// top folder. The export is built from shared data, so a crafted date or name must not write anywhere else on the Mac.
+function safeRel(rel) {
+  const r = String(rel || "");
+  if (!r || r.length > 300 || /[\0\\]/.test(r) || path.isAbsolute(r) || /^[a-zA-Z]:/.test(r)) return false;
+  const parts = r.split("/");
+  if (parts.some((p) => !p || p === "." || p === ".." || p.startsWith("."))) return false;
+  return !SPECIAL.has(parts[0]);
+}
 const stamp = () => new Date().toISOString().replace(/[-:]/g, "").slice(0, 15);
 const aside = (root, rel, why) => moveSafe(path.join(root, rel), path.join(root, "_검토", `${stamp()}_${why}_${rel.replace(/\//g, "__")}`));
 function pruneEmpty(dir, root) {
@@ -49,7 +58,8 @@ async function sync({ root, from, concurrency = 4, events = createEvents(root) }
     const byHash = new Map(Object.entries(man.files).map(([rel, f]) => [f.sha256, rel]));
     const next = {}, taken = new Set();
     const counts = { added: 0, renamed: 0, replaced: 0, unchanged: 0, kept: 0, missing: 0, aside: 0 };
-    const items = rows.filter((r) => r.rel).map((r) => {
+    for (const r of rows.filter((r) => r.rel && !safeRel(r.rel))) events.emitEvent("unsafe-path", { id: r.id, rel: String(r.rel).slice(0, 120), why: "폴더 밖을 가리키는 경로라 건너뜀" });
+    const items = rows.filter((r) => r.rel && safeRel(r.rel)).map((r) => {
       let rel = r.rel;
       for (let k = 2; taken.has(rel); k++) { const e = path.extname(r.rel); rel = r.rel.slice(0, r.rel.length - e.length) + ` (${k})` + e; }
       taken.add(rel); return { r, rel };
@@ -205,4 +215,4 @@ function status({ root }) {
   const count = (d) => (fs.existsSync(path.join(root, d)) ? fs.readdirSync(path.join(root, d)).filter((n) => !n.startsWith(".")).length : 0);
   return { files: Object.keys(man.files).length, total: Object.values(man.files).reduce((a, f) => a + f.cents, 0), by, waiting: count("_올릴것"), aside: count("_검토"), recent: createEvents(root, { log: false }).read().slice(-8), sizes: sizes(root), limits: LIMITS };
 }
-module.exports = { sync, verify, inbox, upkeep, archiveCode, status, sizes, loadManifest, listFiles, LIMITS };
+module.exports = { safeRel, sync, verify, inbox, upkeep, archiveCode, status, sizes, loadManifest, listFiles, LIMITS };

@@ -180,3 +180,9 @@ test("스케줄러: launchd 작업 두 개(상시 inbox --watch, 매일 07:00 da
   assert.doesNotMatch(d, /KeepAlive/);
   assert.ok(a.includes(process.execPath));
 });
+
+test("보안: 내보내기 경로는 폴더 안만 — 절대 경로·..·숨김·특수 폴더는 건너뜀", () => {
+  const { safeRel } = require("../lib/folder");
+  for (const ok of ["2026-12-21/교통/2026-12-21_0830_Uber_17.26USD.pdf", "날짜없음/기타/x.png"]) assert.equal(safeRel(ok), true, ok);
+  for (const bad of ["../x.pdf", "a/../../x", "/etc/passwd", "C:/x", "a\\b", ".lock/x", "_검토/x", "a//b", "a/./b", "a/.hidden", "", "a\0b"]) assert.equal(safeRel(bad), false, JSON.stringify(bad));
+});

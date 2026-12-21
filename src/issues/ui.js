@@ -98,11 +98,10 @@
       catch (e) { setMsg(["삭제하지 못했습니다: " + (e?.message || ""), "err"]); }
     };
     return html`
-      <${Sheet} id="issueSheet" onClose=${onClose} title=${editing ? "이슈 수정" : "이슈 남기기"} desc=${editing ? `${short(x.date)} ${x.time || ""} 시작` : "시작 시각은 지금으로 찍힙니다."}
+      <${Sheet} id="issueSheet" onClose=${onClose} tools=${html`<${StarToggle} id="isStar" on=${star} onChange=${flipStar} />`} title=${editing ? "이슈 수정" : "이슈 남기기"} desc=${editing ? `${short(x.date)} ${x.time || ""} 시작` : "시작 시각은 지금으로 찍힙니다."}
         footer=${html`<${SheetFoot} onCancel=${onClose}
           danger=${editing && html`<${Button} id="isDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
           primary=${html`<${Button} id="isSave" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${save}>${busy && html`<${Icon} n="loader" className="spin" />`}${editing ? "저장" : "남기기"}<//>`} />`}>
-        <${StarToggle} id="isStar" on=${star} onChange=${flipStar} />
         <${SheetSection} id="isWhatT" title="무슨 일인가요">
           <div className="relative">
             <label htmlFor="isText" className="sr-only">이슈 내용</label><${Textarea} id="isText" ...${inv("isText")} autoFocus rows="2" maxLength="200" value=${text} className=${ctx.hasDict ? "pr-14" : ""}

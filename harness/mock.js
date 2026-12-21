@@ -59,7 +59,7 @@
   sample.limits = async () => ({ maxPromptBytes: 262144, images: { maxCount: 5, maxInputBytes: 20e6, mediaTypes: ["image/jpeg", "image/png", "image/gif", "image/webp"] } });
   sample.json = async (prompt, opts = {}) => {
     // A test can answer text-only prompts itself (no Claude CLI needed): window.__sampleFake(prompt) → object.
-    if (window.__sampleFake && !opts.images) { window.__sampleCalls = (window.__sampleCalls || 0) + 1; return window.__sampleFake(prompt); }
+    if (window.__sampleFake && !opts.images) { window.__sampleCalls = (window.__sampleCalls || 0) + 1; (window.__samplePrompts = window.__samplePrompts || []).push(String(prompt)); return window.__sampleFake(prompt); }
     // …and image prompts: window.__sampleImage(prompt, opts) → object (receipt reading without the CLI).
     if (window.__sampleImage && opts.images) { window.__sampleCalls = (window.__sampleCalls || 0) + 1; return window.__sampleImage(prompt, opts); }
     const imgs = await Promise.all([].concat(opts.images || []).map(b64));

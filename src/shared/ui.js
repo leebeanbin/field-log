@@ -184,10 +184,11 @@
   }
 
   // 중요 표시: a filled star before an issue's or a note's title; StarToggle marks one from its sheet.
-  const Star = () => html`<${Icon} n="star" size=${14} sw=${2.2} className="star mr-1 inline -mt-0.5 fill-current text-warning" />`;
-  const StarToggle = ({ id, on, onChange }) => html`<button id=${id} type="button" aria-pressed=${!!on} onClick=${() => onChange(!on)}
-    className=${cn("hit inline-flex h-11 items-center gap-1.5 justify-self-start rounded-full px-4 text-sm font-semibold transition-colors", on ? "bg-warning/15 text-warning" : "bg-secondary text-secondary-foreground hover:bg-accent")}>
-    <${Icon} n="star" size=${17} sw=${2.2} className=${on ? "fill-current" : ""} />${on ? "중요 표시됨" : "중요 표시"}</button>`;
+  const Star = () => html`<span className="sr-only">중요 </span><${Icon} n="star" size=${13} sw=${2} className="star mr-1 inline -mt-0.5 fill-current text-star" />`;
+  // In a sheet's title row: an outline star that fills in its own color when on (with a short pop), like Gmail's.
+  const StarToggle = ({ id, on, onChange }) => html`<button id=${id} type="button" aria-pressed=${!!on} aria-label=${on ? "중요 표시 끄기" : "중요 표시"} title=${on ? "중요 표시됨" : "중요 표시"} onClick=${() => onChange(!on)}
+    className=${cn("hit grid h-10 w-10 place-items-center rounded-xl transition-colors", on ? "text-star hover:bg-star/10" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
+    <${Icon} n="star" size=${20} sw=${1.9} className=${cn("transition-transform duration-200", on && "star-pop fill-current")} /></button>`;
   function useOpen(id, def) {
     const [open, setOpen] = useState(() => { try { const v = localStorage.getItem("open:" + id); return v == null ? def : v === "1"; } catch { return def; } });
     const set = (v) => { setOpen(v); try { localStorage.setItem("open:" + id, v ? "1" : "0"); } catch {} };
@@ -221,7 +222,8 @@
   // Sheets can stack (a time picker over the receipt form): only the top one listens for keys and the rest go inert.
   const SHEETS = [];
 
-  function Sheet({ onClose, title, desc, children, footer, id }) {
+  // tools: small round controls in the title row, left of ✕ (e.g. the 중요 star).
+  function Sheet({ onClose, title, desc, children, footer, id, tools }) {
     const closeRef = useRef(onClose); closeRef.current = onClose;
     const boxRef = useRef(null), drag = useRef(null);
     // Read during the first render, before an autoFocus field inside the dialog takes focus.
@@ -282,7 +284,7 @@
               <h2 id=${id + "-t"} className="text-lg font-bold tracking-tight">${title}</h2>
               ${desc && html`<p id=${id + "-d"} className="mt-0.5 text-sm text-muted-foreground">${desc}</p>`}
             </div>
-            <${Button} variant="secondary" size="icon" className="-mr-1 shrink-0 rounded-full" aria-label="닫기" onClick=${onClose}><${Icon} n="x" size=${18} sw=${2.4} /><//>
+            <div className="-mr-1 flex shrink-0 items-center gap-1.5">${tools}<${Button} variant="secondary" size="icon" className="rounded-full" aria-label="닫기" onClick=${onClose}><${Icon} n="x" size=${18} sw=${2.4} /><//></div>
           </div>
           ${children}
           ${footer ? html`<div className="sheet-foot sticky bottom-0 z-10 -mx-5 mt-auto flex items-center gap-2 border-t bg-background px-5 pt-3">${footer}</div>` : html`<div className="sheet-foot" />`}

@@ -63,5 +63,6 @@ function trimLogs(keep = 256 * 1024) {
   return n;
 }
 // A macOS notification (only when something needs a look).
-function notify(title, text) { try { execFileSync("osascript", ["-e", `display notification ${JSON.stringify(text)} with title ${JSON.stringify(title)}`], { stdio: "ignore" }); } catch {} }
+// The text goes to AppleScript as arguments, never pasted into the script, so nothing in it can run as script.
+function notify(title, text) { try { execFileSync("osascript", ["-e", "on run argv", "-e", "display notification (item 1 of argv) with title (item 2 of argv)", "-e", "end run", String(text).slice(0, 200), String(title).slice(0, 80)], { stdio: "ignore" }); } catch {} }
 module.exports = { install, uninstall, status, trimLogs, notify, plist, jobs, LOGS };

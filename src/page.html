@@ -30,7 +30,7 @@
           accent: { DEFAULT: c("accent"), foreground: c("accent-foreground") },
           card: { DEFAULT: c("card"), foreground: c("card-foreground") },
           destructive: c("destructive"), success: c("success"), warning: c("warning"),
-          brand: c("brand"), food: c("food"), ride: c("ride"), scope: c("scope"),
+          brand: c("brand"), food: c("food"), ride: c("ride"), scope: c("scope"), star: c("star"),
         },
         fontSize: {
           xs: ["0.8125rem", "1.15rem"], sm: ["0.9375rem", "1.4rem"], base: ["1.0625rem", "1.6rem"],
@@ -71,14 +71,15 @@
   --warning: 44 100% 23.9%;
   --brand: 219 72% 41.8%;
   --scope: 266 60% 48%;
+  --star: 38 92% 44%;
   --food: 219 72% 41.8%;
   --ride: 219 72% 41.8%;
   --radius: 0.5rem;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --page: 0 0% 0.0%; --background: 0 0% 0.0%; --foreground: 0 0% 100.0%; --card: 0 0% 11.0%; --card-foreground: 0 0% 100.0%; --primary: 0 0% 100.0%; --primary-foreground: 0 0% 0.0%; --secondary: 0 0% 18.0%; --secondary-foreground: 0 0% 100.0%; --muted: 0 0% 11.0%; --muted-foreground: 0 0% 79.6%; --accent: 0 0% 22.0%; --accent-foreground: 0 0% 100.0%; --border: 0 0% 20.0%; --input: 0 0% 54.9%; --ring: 219 89% 65.9%; --destructive: 7 78% 75.1%; --success: 151 94% 39.0%; --warning: 40 100% 63.1%; --brand: 219 89% 65.9%; --scope: 266 85% 76%; --food: 219 89% 65.9%; --ride: 219 89% 65.9%; color-scheme: dark; }
+  :root:not([data-theme="light"]) { --page: 0 0% 0.0%; --background: 0 0% 0.0%; --foreground: 0 0% 100.0%; --card: 0 0% 11.0%; --card-foreground: 0 0% 100.0%; --primary: 0 0% 100.0%; --primary-foreground: 0 0% 0.0%; --secondary: 0 0% 18.0%; --secondary-foreground: 0 0% 100.0%; --muted: 0 0% 11.0%; --muted-foreground: 0 0% 79.6%; --accent: 0 0% 22.0%; --accent-foreground: 0 0% 100.0%; --border: 0 0% 20.0%; --input: 0 0% 54.9%; --ring: 219 89% 65.9%; --destructive: 7 78% 75.1%; --success: 151 94% 39.0%; --warning: 40 100% 63.1%; --brand: 219 89% 65.9%; --scope: 266 85% 76%; --star: 45 96% 58%; --food: 219 89% 65.9%; --ride: 219 89% 65.9%; color-scheme: dark; }
 }
-:root[data-theme="dark"] { --page: 0 0% 0.0%; --background: 0 0% 0.0%; --foreground: 0 0% 100.0%; --card: 0 0% 11.0%; --card-foreground: 0 0% 100.0%; --primary: 0 0% 100.0%; --primary-foreground: 0 0% 0.0%; --secondary: 0 0% 18.0%; --secondary-foreground: 0 0% 100.0%; --muted: 0 0% 11.0%; --muted-foreground: 0 0% 79.6%; --accent: 0 0% 22.0%; --accent-foreground: 0 0% 100.0%; --border: 0 0% 20.0%; --input: 0 0% 54.9%; --ring: 219 89% 65.9%; --destructive: 7 78% 75.1%; --success: 151 94% 39.0%; --warning: 40 100% 63.1%; --brand: 219 89% 65.9%; --scope: 266 85% 76%; --food: 219 89% 65.9%; --ride: 219 89% 65.9%; color-scheme: dark; }
+:root[data-theme="dark"] { --page: 0 0% 0.0%; --background: 0 0% 0.0%; --foreground: 0 0% 100.0%; --card: 0 0% 11.0%; --card-foreground: 0 0% 100.0%; --primary: 0 0% 100.0%; --primary-foreground: 0 0% 0.0%; --secondary: 0 0% 18.0%; --secondary-foreground: 0 0% 100.0%; --muted: 0 0% 11.0%; --muted-foreground: 0 0% 79.6%; --accent: 0 0% 22.0%; --accent-foreground: 0 0% 100.0%; --border: 0 0% 20.0%; --input: 0 0% 54.9%; --ring: 219 89% 65.9%; --destructive: 7 78% 75.1%; --success: 151 94% 39.0%; --warning: 40 100% 63.1%; --brand: 219 89% 65.9%; --scope: 266 85% 76%; --star: 45 96% 58%; --food: 219 89% 65.9%; --ride: 219 89% 65.9%; color-scheme: dark; }
 /* 고대비: secondary text as strong as body text, every border as visible as a control. */
 :root[data-contrast="high"] { --muted-foreground: 0 0% 15%; --border: 0 0% 46%; --input: 0 0% 20%; --card: 0 0% 100%; --muted: 0 0% 100%; }
 @media (prefers-color-scheme: dark) {
@@ -142,6 +143,8 @@ html, body { overscroll-behavior-x: none; } /* the app's own left/right swipe, n
 .flash { animation: flash 2.4s ease; }
 /* Motion (all of it off under 움직임 줄이기 / prefers-reduced-motion below): rows rise in, day-strip bars grow from
    the left, a new day or view fades in, folds open softly, pressed controls give a little. */
+@keyframes star-pop { 40% { transform: scale(1.3); } }
+.star-pop { animation: star-pop .3s cubic-bezier(.2,.8,.2,1); }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 @keyframes grow { from { transform: scaleX(0); } }
 .tl-in { animation: rise .28s cubic-bezier(.2,.8,.2,1) both; }
@@ -162,9 +165,10 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 
 <div id="root"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
-<script src="https://unpkg.com/htm@3.1.1/dist/htm.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
+<!-- 보안: integrity = the exact bytes reviewed; a changed file on the CDN is refused. (cdn.tailwindcss.com sends no CORS header, so it cannot be pinned this way.) -->
+<script src="https://unpkg.com/htm@3.1.1/dist/htm.umd.js" integrity="sha384-toVdrLSMaw7Y55MowcKqkmFL/Ek6Sky62NOk0b5sDDZBu2wcoPyyQUt9unDVjXhL" crossorigin="anonymous"></script>
 <script>
 (() => {
 /*@@APP@@*/

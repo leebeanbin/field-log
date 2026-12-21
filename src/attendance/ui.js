@@ -543,14 +543,13 @@
     const del = () => { onSave(notes.filter((_, j) => j !== i), "특이사항을 지웠습니다"); onClose(); };
     const list = receipts.slice().sort((a, b) => (a.time || "").localeCompare(b.time || ""));
     return ReactDOM.createPortal(html`
-      <${Sheet} id="noteSheet" onClose=${onClose} title=${cur ? "특이사항 고치기" : "특이사항"} desc=${`${dayLabel(date)} · 평소와 다른 일과 그 이유를 남깁니다. 일일 보고에 들어가고, 연결한 영수증에 표시됩니다.`}
+      <${Sheet} id="noteSheet" onClose=${onClose} tools=${html`<${StarToggle} id="ntStar" on=${star} onChange=${setStar} />`} title=${cur ? "특이사항 고치기" : "특이사항"} desc=${`${dayLabel(date)} · 평소와 다른 일과 그 이유를 남깁니다. 일일 보고에 들어가고, 연결한 영수증에 표시됩니다.`}
         footer=${html`<${SheetFoot} onCancel=${onClose}
           danger=${cur && html`<${Button} id="ntDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
           primary=${html`<${Button} id="ntSave" size="lg" className="min-w-[6rem]" onClick=${save}>${cur ? "저장" : "남기기"}<//>`} />`}>
         <${SheetSection} id="ntWhatT" title="무슨 일인가요">
           <${Textarea} id="ntText" autoFocus rows="2" maxLength="300" value=${text} aria-labelledby="ntWhatT" placeholder="예: 동료 지각으로 출근 Uber를 한 번 더 부름" onChange=${(e) => setText(e.target.value)} />
         <//>
-        <${StarToggle} id="ntStar" on=${star} onChange=${setStar} />
         <${SheetSection} id="ntKindT" title="종류" hint=${iss.size ? "(이슈에 대해)" : "(선택)"}>
           <${Chips} id="ntKind" label="특이사항 종류" value=${kind} options=${NOTE_KINDS} onChange=${(v) => v && setKind(v)} />
         <//>

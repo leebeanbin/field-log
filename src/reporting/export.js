@@ -1,4 +1,10 @@
-  const csvCell = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  // 보안: a cell that starts with = + - @ (or tab / CR) would run as a formula in Excel or Sheets — a vendor read from a
+  // mail like "=HYPERLINK(…)" must stay text, so it gets a leading '. Plain numbers (-12.50) stay numbers.
+  const csvCell = (v) => {
+    let s = String(v ?? "");
+    if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s;
+    return /[\x22,\n\r]/.test(s) ? `"${s.replace(/\x22/g, '""')}"` : s; // \x22 = " (kept out of regexes for the test loader)
+  };
 
   const safeName = (s) => String(s || "").replace(/[\\/:*?"<>|\s]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "영수증";
 
@@ -8,7 +14,12 @@
   const vendorName = (v) => { const m = /^(.*?)\s*\((Uber Eats|DoorDash)\)$/.exec(v || ""); return safeName(m ? `${m[2].replace(" ", "")}-${m[1]}` : v); };
   // Same naming as the receipt folders (tools/receipts): 날짜/구분/날짜_시각_업체[_용도]_금액USD.ext — the ZIP export and
   // the folder on disk name every file the same way.
-  const receiptPath = (r) => `${r.date}/${r.category}/${r.date}_${(r.time || "0000").replace(":", "")}_${vendorName(r.vendor)}${purposeOf(r) ? "_" + purposeOf(r).replace(/\s/g, "") : ""}_${amountStr(r.cents)}${CFG.currency}.${EXT[r.origType || r.fileType] || "bin"}`; // named after the original
+  // Only checked pieces go into the path (date, time, category from fixed lists; names through vendorName), so a
+  // crafted record can't point the ZIP or the Mac folder anywhere else.
+  function receiptPath(r) {
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(String(r.date || "")) ? r.date : "날짜없음", c = CATS.includes(r.category) ? r.category : "기타", t = /^\d{2}:\d{2}$/.test(String(r.time || "")) ? r.time.replace(":", "") : "0000";
+    return `${d}/${c}/${d}_${t}_${vendorName(r.vendor)}${purposeOf(r) ? "_" + purposeOf(r).replace(/\s/g, "") : ""}_${amountStr(r.cents)}${CFG.currency}.${EXT[r.origType || r.fileType] || "bin"}`; // named after the original
+  }
 
   function receiptsCsv(rows) {
     // id and 파일 지문 let tools/receipts match each row to its file on disk.
