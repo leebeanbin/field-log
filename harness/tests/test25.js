@@ -95,6 +95,16 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   await pad(30); check(await cur() === "day", "대화상자가 열려 있으면 트랙패드로 안 넘어감");
   await p.keyboard.press("Escape"); await sleep(250);
 
+  // 창은 미끄러져 내려가며 닫힘(움직임 줄이기면 바로)
+  await p.click("#addBtn"); await sleep(400);
+  await p.keyboard.press("Escape"); await sleep(40);
+  check(await p.locator("#quickSheet.sheet-out").count() === 1, "닫을 때: 내려가는 동작 중");
+  await sleep(300);
+  check(await p.locator("#quickSheet").count() === 0, "동작 뒤 닫힘");
+  await p.evaluate(() => { document.documentElement.dataset.motion = "reduce"; });
+  await p.click("#addBtn"); await sleep(300); await p.keyboard.press("Escape"); await sleep(30);
+  check(await p.locator("#quickSheet").count() === 0, "움직임 줄이기: 바로 닫힘");
+  await p.evaluate(() => { delete document.documentElement.dataset.motion; });
   const over = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth);
   check(!over, "가로 넘침 없음");
   console.log("errors:", errs.length ? errs : "none");
