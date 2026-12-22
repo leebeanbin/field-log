@@ -104,9 +104,12 @@ h1, h2, h3 { text-wrap: balance; }
 /* Desktop (≥1024px): like Gemini on the web — a navigation rail on the left, the work bar as a floating card at the
    bottom right, and the tabs laid out in two columns instead of one phone-width column in the middle. */
 @media (min-width: 1024px) {
-  body { padding-left: calc(6rem + max(16px, env(safe-area-inset-left, 0px))); padding-right: 32px; padding-bottom: 9rem; }
+  body { padding-left: calc(6rem + 32px + env(safe-area-inset-left, 0px)); padding-right: 32px; padding-bottom: 9rem; }
   #shell { max-width: 72rem; }
-  #appbar { margin-inline: -32px; padding-inline: 32px; }
+  /* The bar's glass runs from the rail to the right edge, not just across the content column. */
+  #appbar { margin-inline: 0; padding-inline: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  #appbar::before { content: ""; position: fixed; z-index: -1; left: calc(6rem + env(safe-area-inset-left, 0px)); right: 0; top: 0; height: calc(3.5rem + env(safe-area-inset-top, 0px));
+    background: hsl(var(--glass) / .72); -webkit-backdrop-filter: saturate(1.8) blur(20px); backdrop-filter: saturate(1.8) blur(20px); border-bottom: 1px solid hsl(var(--border) / .5); }
   #bottomBar { display: contents; }
   #tabs { position: fixed; z-index: 40; left: 0; top: 0; bottom: 0; width: 6rem; padding-left: env(safe-area-inset-left, 0px);
     background: hsl(var(--glass) / .72); -webkit-backdrop-filter: saturate(1.8) blur(20px); backdrop-filter: saturate(1.8) blur(20px); border-right: 1px solid hsl(var(--border) / .6); }
@@ -133,7 +136,6 @@ h1, h2, h3 { text-wrap: balance; }
   #tab-analysis { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; column-gap: 1.25rem; row-gap: 1.25rem; }
   #tab-analysis > nav, #tab-analysis > footer, #tab-analysis > :nth-child(2) { grid-column: 1 / -1; }
   #tab-analysis > :nth-child(2) dl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  #tab-report { max-width: 54rem; }
   #main { padding-bottom: 5rem; } /* room so the floating work card never hides the last row */
 }
 .tabular-nums { font-variant-numeric: tabular-nums; }
