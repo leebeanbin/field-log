@@ -97,6 +97,45 @@ body {
   padding-block: 0 calc(9.5rem + env(safe-area-inset-bottom, 0px));
 }
 h1, h2, h3 { text-wrap: balance; }
+/* Phone: the goal card and shortcuts sit in one wrapper for the desktop's left column; here they flow as before (goal, glance, shortcuts). */
+.d-left { display: contents; }
+.d-left > .d-short { order: 2; }
+.d-flow { order: 1; }
+/* Desktop (≥1024px): like Gemini on the web — a navigation rail on the left, the work bar as a floating card at the
+   bottom right, and the tabs laid out in two columns instead of one phone-width column in the middle. */
+@media (min-width: 1024px) {
+  body { padding-left: calc(6rem + max(16px, env(safe-area-inset-left, 0px))); padding-right: 32px; padding-bottom: 9rem; }
+  #shell { max-width: 72rem; }
+  #appbar { margin-inline: -32px; padding-inline: 32px; }
+  #bottomBar { display: contents; }
+  #tabs { position: fixed; z-index: 40; left: 0; top: 0; bottom: 0; width: 6rem; padding-left: env(safe-area-inset-left, 0px);
+    background: hsl(var(--glass) / .72); -webkit-backdrop-filter: saturate(1.8) blur(20px); backdrop-filter: saturate(1.8) blur(20px); border-right: 1px solid hsl(var(--border) / .6); }
+  #tabs > div { display: flex; flex-direction: column; justify-content: flex-start; gap: .75rem; height: auto; max-width: none; padding: 5.5rem 0 0; }
+  #tabs button { height: auto; padding-block: .25rem; }
+  #tabs .tab-pill { width: 3.5rem; }
+  #dock { position: fixed; z-index: 40; right: 24px; bottom: 24px; width: 26rem; border: 0; border-radius: 1.5rem;
+    background: hsl(var(--glass) / .85); -webkit-backdrop-filter: saturate(1.8) blur(20px); backdrop-filter: saturate(1.8) blur(20px);
+    box-shadow: 0 1px 0 hsl(var(--glass-edge) / .3) inset, 0 18px 48px -20px rgb(0 0 0 / .35); }
+  #dock > div { max-width: none; padding: .625rem .75rem .625rem 1.25rem; }
+  #tab-day { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  #tab-day > * { grid-column: 1 / -1; }
+  #tab-day > .d-left { grid-column: 1; display: grid; gap: 1.25rem; }
+  #tab-day > .d-flow { grid-column: 2; }
+  #tab-act { grid-template-columns: minmax(0, 1fr) 22rem; align-items: start; column-gap: 1.25rem; }
+  #tab-act > * { grid-column: 1 / -1; }
+  #tab-act > #recView { grid-column: 1; }
+  #tab-act:has(#tab-money) > #recView { grid-column: 1 / -1; }
+  #tab-act > :nth-child(2):not(#tab-money) { grid-column: 1; }
+  #tab-act > :nth-child(3) { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 4.5rem; }
+  #tab-money { grid-template-columns: 22rem minmax(0, 1fr); align-items: start; column-gap: 1.25rem; }
+  #tab-money > * { grid-column: 2; }
+  #tab-money > :first-child { grid-column: 1; grid-row: 1 / span 3; position: sticky; top: 4.5rem; }
+  #tab-analysis { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; column-gap: 1.25rem; row-gap: 1.25rem; }
+  #tab-analysis > nav, #tab-analysis > footer, #tab-analysis > :nth-child(2) { grid-column: 1 / -1; }
+  #tab-analysis > :nth-child(2) dl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #tab-report { max-width: 54rem; }
+  #main { padding-bottom: 5rem; } /* room so the floating work card never hides the last row */
+}
 .tabular-nums { font-variant-numeric: tabular-nums; }
 
 /* 초점 이동과 표시: one strong, always-visible keyboard focus ring for every control. */
@@ -5720,11 +5759,13 @@ ${mail.body}` : ""}`;
           <div id="tab-day" className="grid grid-cols-1 gap-5">
             ${missedDay && html`<${MissedCard} date=${missedDay} w=${workOf(rDays.get(missedDay) || [], days.get(missedDay), trip, missedDay)} suggest=${suggestEnd(missedDay)} onFill=${() => openEnd(missedDay, suggestEnd(missedDay))} />`}
             ${!(day === shiftDay && openShift(day, w)) && html`<${WorkSummary} w=${w} isToday=${day === t} date=${day} weekTotal=${week.reduce((a, x) => a + (x.m || 0), 0)} onOpen=${openWork} />`}
-            <${GoalCard} g=${goal} onOpen=${() => goTab("analysis")} onSetup=${() => setSheet({ type: "settings", key: Date.now() })} />
-            <${FlowCard} date=${day} isToday=${day === t} receipts=${list} issues=${dayIssues} carried=${carried} changes=${dayChanges} notes=${dayNotes} lim=${lim} free=${sums(list).free}
+            <div className="d-left min-w-0">
+            <div className="d-goal grid min-w-0"><${GoalCard} g=${goal} onOpen=${() => goTab("analysis")} onSetup=${() => setSheet({ type: "settings", key: Date.now() })} /></div>
+              ${day === t && html`<div className="d-short grid min-w-0"><${Shortcuts} onFiles=${enqueue} onIssue=${() => openIssue(null)} onCollect=${() => setSheet({ type: "collect", key: Date.now() })} onInterim=${() => setSheet({ type: "interim", key: Date.now() })} /></div>`}
+            </div>
+            <div className="d-flow grid min-w-0"><${FlowCard} date=${day} isToday=${day === t} receipts=${list} issues=${dayIssues} carried=${carried} changes=${dayChanges} notes=${dayNotes} lim=${lim} free=${sums(list).free}
               total=${list.reduce((a, r) => a + r.cents, 0)} s=${daySt} onTab=${goTab} onCollect=${() => setSheet({ type: "collect", key: Date.now() })} onWork=${openWork}
-              mail=${trip.mailAuto || mailq.size ? mailHealth([...mailq.values()], { auto: trip.mailAuto, can: caps.mail && caps.sample, poll: mailPoll }) : null} onMail=${() => setSheet({ type: "msg", key: Date.now() })} />
-            ${day === t && html`<${Shortcuts} onFiles=${enqueue} onIssue=${() => openIssue(null)} onCollect=${() => setSheet({ type: "collect", key: Date.now() })} onInterim=${() => setSheet({ type: "interim", key: Date.now() })} />`}
+              mail=${trip.mailAuto || mailq.size ? mailHealth([...mailq.values()], { auto: trip.mailAuto, can: caps.mail && caps.sample, poll: mailPoll }) : null} onMail=${() => setSheet({ type: "msg", key: Date.now() })} /></div>
           </div>`}
 
         ${tab === "act" && html`

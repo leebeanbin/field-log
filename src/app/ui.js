@@ -955,11 +955,13 @@
           <div id="tab-day" className="grid grid-cols-1 gap-5">
             ${missedDay && html`<${MissedCard} date=${missedDay} w=${workOf(rDays.get(missedDay) || [], days.get(missedDay), trip, missedDay)} suggest=${suggestEnd(missedDay)} onFill=${() => openEnd(missedDay, suggestEnd(missedDay))} />`}
             ${!(day === shiftDay && openShift(day, w)) && html`<${WorkSummary} w=${w} isToday=${day === t} date=${day} weekTotal=${week.reduce((a, x) => a + (x.m || 0), 0)} onOpen=${openWork} />`}
-            <${GoalCard} g=${goal} onOpen=${() => goTab("analysis")} onSetup=${() => setSheet({ type: "settings", key: Date.now() })} />
-            <${FlowCard} date=${day} isToday=${day === t} receipts=${list} issues=${dayIssues} carried=${carried} changes=${dayChanges} notes=${dayNotes} lim=${lim} free=${sums(list).free}
+            <div className="d-left min-w-0">
+            <div className="d-goal grid min-w-0"><${GoalCard} g=${goal} onOpen=${() => goTab("analysis")} onSetup=${() => setSheet({ type: "settings", key: Date.now() })} /></div>
+              ${day === t && html`<div className="d-short grid min-w-0"><${Shortcuts} onFiles=${enqueue} onIssue=${() => openIssue(null)} onCollect=${() => setSheet({ type: "collect", key: Date.now() })} onInterim=${() => setSheet({ type: "interim", key: Date.now() })} /></div>`}
+            </div>
+            <div className="d-flow grid min-w-0"><${FlowCard} date=${day} isToday=${day === t} receipts=${list} issues=${dayIssues} carried=${carried} changes=${dayChanges} notes=${dayNotes} lim=${lim} free=${sums(list).free}
               total=${list.reduce((a, r) => a + r.cents, 0)} s=${daySt} onTab=${goTab} onCollect=${() => setSheet({ type: "collect", key: Date.now() })} onWork=${openWork}
-              mail=${trip.mailAuto || mailq.size ? mailHealth([...mailq.values()], { auto: trip.mailAuto, can: caps.mail && caps.sample, poll: mailPoll }) : null} onMail=${() => setSheet({ type: "msg", key: Date.now() })} />
-            ${day === t && html`<${Shortcuts} onFiles=${enqueue} onIssue=${() => openIssue(null)} onCollect=${() => setSheet({ type: "collect", key: Date.now() })} onInterim=${() => setSheet({ type: "interim", key: Date.now() })} />`}
+              mail=${trip.mailAuto || mailq.size ? mailHealth([...mailq.values()], { auto: trip.mailAuto, can: caps.mail && caps.sample, poll: mailPoll }) : null} onMail=${() => setSheet({ type: "msg", key: Date.now() })} /></div>
           </div>`}
 
         ${tab === "act" && html`
