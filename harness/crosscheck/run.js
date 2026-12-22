@@ -57,6 +57,8 @@ await click('[data-tab="report"]');await click('#rMode button[data-v="기간 보
 await click('[data-tab="day"]');window.scrollTo(0,0);await sleep(300);
 document.querySelector("#goalCard button")?.click();
 for(let i=0;i<40&&!document.querySelector("#gsPast");i++) await sleep(100);
+// The daily table is folded (details) by default; open it so the screen reader can reach its caption.
+document.querySelector("#gsPastT")?.setAttribute("open","");
 await sleep(400);
 const cell=(td)=>(td.querySelector("b")||td).textContent.trim();
 const rows=[...document.querySelectorAll("#gsPast tr")].map(tr=>{const c=[...tr.children];return {label:c[0].querySelector("button")?.textContent.trim()||c[0].firstChild?.textContent?.trim()||c[0].textContent.trim(),collect:cell(c[1]),rate:cell(c[2]),eff:cell(c[3])};});

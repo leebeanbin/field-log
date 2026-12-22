@@ -105,13 +105,13 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   await p.click("#addBtn"); await sleep(300); await p.keyboard.press("Escape"); await sleep(30);
   check(await p.locator("#quickSheet").count() === 0, "움직임 줄이기: 바로 닫힘");
   await p.evaluate(() => { delete document.documentElement.dataset.motion; });
-  // 컴퓨터 화면: 왼쪽 탐색 레일, 오른쪽 아래 근무 카드, 오늘은 두 칸
+  // 컴퓨터 화면: 왼쪽 탐색 레일, 아래 가운데 근무 카드, 오늘은 두 칸
   await p.setViewportSize({ width: 1280, height: 860 }); await sleep(300);
   const desk = await p.evaluate(() => { const r = (s) => document.querySelector(s)?.getBoundingClientRect();
     const t = r("#tabs"), d = r("#dock"), g = r(".d-goal"), f = r(".d-flow");
-    return { rail: t && t.left === 0 && t.width < 120 && t.height > 600, dock: d && d.right <= innerWidth && d.width < 500 && d.bottom <= innerHeight,
+    return { rail: t && t.left === 0 && t.width < 120 && t.height > 600, dock: d && d.bottom <= innerHeight && d.width < 600 && Math.abs((d.left + d.right) / 2 - (t.right + innerWidth) / 2) < 4,
       cols: !!(g && f && f.left > g.right - 1), wide: document.documentElement.scrollWidth > innerWidth }; });
-  check(desk.rail, "컴퓨터: 왼쪽 탐색 레일"); check(desk.dock, "컴퓨터: 근무 카드는 오른쪽 아래");
+  check(desk.rail, "컴퓨터: 왼쪽 탐색 레일"); check(desk.dock, "컴퓨터: 근무 카드는 본문 아래 가운데");
   check(desk.cols, "컴퓨터: 오늘 화면 두 칸"); check(!desk.wide, "컴퓨터: 가로 넘침 없음");
   await p.setViewportSize({ width: 393, height: 852 }); await sleep(300);
   const over = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth);
