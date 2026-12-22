@@ -1,8 +1,8 @@
   const ISSUES_DEFAULT = ["일정 변경", "고객 요청", "자재·장비", "안전", "기타"];
 
-  const PALETTE = ["#4e8cf0", "#9b6cf0", "#e8892e", "#e5484d", "#2fa37a", "#d4a017", "#8b8f98"];
+  const PALETTE = ["#4285F4", "#A142F4", "#FA7B17", "#EA4335", "#34A853", "#FBBC04", "#80868B"]; // Google chart colors
 
-  const KIND_FIXED = { "일정 변경": "#4e8cf0", "고객 요청": "#9b6cf0", "자재·장비": "#e8892e", "안전": "#e5484d", "기타": "#8b8f98" };
+  const KIND_FIXED = { "일정 변경": "#4285F4", "고객 요청": "#A142F4", "자재·장비": "#FA7B17", "안전": "#EA4335", "기타": "#80868B" };
 
   const kindColor = (k) => KIND_FIXED[k] || PALETTE[Math.abs([...String(k)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) | 0, 7)) % PALETTE.length];
 

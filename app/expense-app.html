@@ -28,50 +28,50 @@
    Type: Figtree (Latin, figures tabular) with Noto Sans KR; titles semibold, not heavy.
    Color: every text pair ≥ 4.5:1, controls and borders ≥ 3:1 (KWCAG 2.2 · WCAG 2.2 AA). */
 :root {
-  --page: 0 0% 100%;
-  --background: 0 0% 100%;
-  --foreground: 0 0% 12.2%;
-  --card: 214 47% 96.1%;
-  --card-foreground: 0 0% 12.2%;
-  --primary: 217 90% 43%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 216 41% 94.1%;
-  --secondary-foreground: 0 0% 12.2%;
-  --muted: 214 47% 96.1%;
-  --muted-foreground: 210 4% 35.5%;
-  --accent: 213 27% 89%;
-  --accent-foreground: 0 0% 12.2%;
-  --border: 210 14% 87%;
-  --input: 150 1% 46%;
-  --ring: 217 90% 43%;
-  --destructive: 4 71% 41%;
-  --success: 138 69% 25%;
-  --warning: 31 100% 30%;
-  /* Status containers (Google's pairs): a light fill with its own dark text — 경고 yellow, 오류 pink, 정상 green. */
-  --warning-container: 46 93% 92%;
-  --warning-on: 32 100% 20%;
-  --destructive-container: 5 73% 92%;
-  --destructive-on: 3 71% 32%;
-  --success-container: 137 55% 87%;
-  --success-on: 141 77% 21%;
-  --brand: 217 90% 43%;
-  --scope: 266 55% 47%;
-  --star: 30 100% 42%;
-  --food: 217 90% 43%;
-  --ride: 217 90% 43%;
-  --tonal: 217 91% 91%;
-  --tonal-foreground: 219 89% 15%;
-  --glow-a: 217 92% 62%;
-  --glow-b: 268 62% 66%;
-  --glow-c: 352 72% 66%;
-  --glass: 214 47% 97%;
-  --glass-edge: 0 0% 100%;
+  /* Google Material 3 values (as in Gemini): surfaces F0F4F9 · E9EEF6, text 1F1F1F · 444746, outline 747775 · C4C7C5, primary 0B57D0, tonal D3E3FD. */
+  --page: 0 0.0% 100.0%;
+  --background: 0 0.0% 100.0%;
+  --foreground: 0 0.0% 12.2%;
+  --card: 213 42.9% 95.9%;
+  --card-foreground: 0 0.0% 12.2%;
+  --primary: 217 90.0% 42.9%;
+  --primary-foreground: 0 0.0% 100.0%;
+  --secondary: 217 41.9% 93.9%;
+  --secondary-foreground: 0 0.0% 12.2%;
+  --muted: 213 42.9% 95.9%;
+  --muted-foreground: 160 2.2% 27.3%;
+  --accent: 212 23.6% 89.2%;
+  --accent-foreground: 0 0.0% 12.2%;
+  --border: 140 2.6% 77.5%;
+  --input: 140 1.3% 46.1%;
+  --ring: 217 90.0% 42.9%;
+  --destructive: 3 71.3% 41.0%;
+  --success: 138 68.8% 25.1%;
+  --warning: 33 100.0% 27.8%;
+  --warning-container: 45 96.7% 88.0%;
+  --warning-on: 30 74.3% 21.4%;
+  --destructive-container: 4 70.7% 92.0%;
+  --destructive-on: 3 70.7% 32.2%;
+  --success-container: 137 55.3% 85.1%;
+  --success-on: 138 69.1% 19.0%;
+  --brand: 217 90.0% 42.9%;
+  --scope: 272 62.2% 49.8%;
+  --star: 31 100.0% 44.5%;
+  --food: 217 90.0% 42.9%;
+  --ride: 217 90.0% 42.9%;
+  --tonal: 217 91.3% 91.0%;
+  --tonal-foreground: 217 89.6% 15.1%;
+  --glow-a: 210 73.6% 58.4%;
+  --glow-b: 260 41.7% 62.4%;
+  --glow-c: 352 48.5% 59.6%;
+  --glass: 213 42.9% 95.9%;
+  --glass-edge: 0 0.0% 100.0%;
   --radius: 0.875rem;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --page: 240 3% 7.5%; --background: 240 3% 7.5%; --foreground: 0 0% 89%; --card: 210 3% 12%; --card-foreground: 0 0% 89%; --primary: 217 89% 82%; --primary-foreground: 218 90% 23%; --secondary: 210 4% 16.5%; --secondary-foreground: 0 0% 89%; --muted: 210 3% 12%; --muted-foreground: 150 3% 77%; --accent: 210 3% 21%; --accent-foreground: 0 0% 89%; --border: 160 2% 27%; --input: 150 2% 56%; --ring: 217 89% 82%; --destructive: 3 72% 83%; --success: 140 55% 63%; --warning: 45 97% 66%; --brand: 217 89% 82%; --scope: 266 85% 80%; --star: 46 97% 69%; --food: 217 89% 82%; --ride: 217 89% 82%; --warning-container: 40 100% 17%; --warning-on: 44 100% 82%; --destructive-container: 3 71% 26%; --destructive-on: 5 73% 92%; --success-container: 138 69% 18%; --success-on: 137 55% 87%; --tonal: 205 100% 23%; --tonal-foreground: 202 100% 88%; --glow-a: 217 92% 60%; --glow-b: 268 60% 62%; --glow-c: 352 65% 60%; --glass: 210 4% 13%; --glass-edge: 0 0% 100%; color-scheme: dark; }
+  :root:not([data-theme="light"]) { --page: 240 2.6% 7.6%; --background: 240 2.6% 7.6%; --foreground: 0 0.0% 89.0%; --card: 210 3.2% 12.2%; --card-foreground: 0 0.0% 89.0%; --primary: 217 89.1% 82.0%; --primary-foreground: 217 89.7% 22.9%; --secondary: 210 4.8% 16.5%; --secondary-foreground: 0 0.0% 89.0%; --muted: 210 3.2% 12.2%; --muted-foreground: 140 2.6% 77.5%; --accent: 210 3.8% 20.8%; --accent-foreground: 0 0.0% 89.0%; --border: 160 2.2% 27.3%; --input: 140 1.3% 56.3%; --ring: 217 89.1% 82.0%; --destructive: 3 70.1% 82.9%; --success: 138 55.3% 63.1%; --warning: 45 97.5% 69.0%; --warning-container: 42 100.0% 18.4%; --warning-on: 41 100.0% 80.0%; --destructive-container: 3 70.7% 32.2%; --destructive-on: 4 70.7% 92.0%; --success-container: 138 69.1% 19.0%; --success-on: 137 55.3% 85.1%; --brand: 217 89.1% 82.0%; --scope: 272 90.6% 83.3%; --star: 45 97.5% 69.0%; --food: 217 89.1% 82.0%; --ride: 217 89.1% 82.0%; --tonal: 203 100.0% 23.3%; --tonal-foreground: 204 100.0% 88.0%; --glow-a: 210 73.6% 58.4%; --glow-b: 260 41.7% 62.4%; --glow-c: 352 48.5% 59.6%; --glass: 210 3.2% 12.2%; --glass-edge: 0 0.0% 100.0%; color-scheme: dark; }
 }
-:root[data-theme="dark"] { --page: 240 3% 7.5%; --background: 240 3% 7.5%; --foreground: 0 0% 89%; --card: 210 3% 12%; --card-foreground: 0 0% 89%; --primary: 217 89% 82%; --primary-foreground: 218 90% 23%; --secondary: 210 4% 16.5%; --secondary-foreground: 0 0% 89%; --muted: 210 3% 12%; --muted-foreground: 150 3% 77%; --accent: 210 3% 21%; --accent-foreground: 0 0% 89%; --border: 160 2% 27%; --input: 150 2% 56%; --ring: 217 89% 82%; --destructive: 3 72% 83%; --success: 140 55% 63%; --warning: 45 97% 66%; --brand: 217 89% 82%; --scope: 266 85% 80%; --star: 46 97% 69%; --food: 217 89% 82%; --ride: 217 89% 82%; --warning-container: 40 100% 17%; --warning-on: 44 100% 82%; --destructive-container: 3 71% 26%; --destructive-on: 5 73% 92%; --success-container: 138 69% 18%; --success-on: 137 55% 87%; --tonal: 205 100% 23%; --tonal-foreground: 202 100% 88%; --glow-a: 217 92% 60%; --glow-b: 268 60% 62%; --glow-c: 352 65% 60%; --glass: 210 4% 13%; --glass-edge: 0 0% 100%; color-scheme: dark; }
+:root[data-theme="dark"] { --page: 240 2.6% 7.6%; --background: 240 2.6% 7.6%; --foreground: 0 0.0% 89.0%; --card: 210 3.2% 12.2%; --card-foreground: 0 0.0% 89.0%; --primary: 217 89.1% 82.0%; --primary-foreground: 217 89.7% 22.9%; --secondary: 210 4.8% 16.5%; --secondary-foreground: 0 0.0% 89.0%; --muted: 210 3.2% 12.2%; --muted-foreground: 140 2.6% 77.5%; --accent: 210 3.8% 20.8%; --accent-foreground: 0 0.0% 89.0%; --border: 160 2.2% 27.3%; --input: 140 1.3% 56.3%; --ring: 217 89.1% 82.0%; --destructive: 3 70.1% 82.9%; --success: 138 55.3% 63.1%; --warning: 45 97.5% 69.0%; --warning-container: 42 100.0% 18.4%; --warning-on: 41 100.0% 80.0%; --destructive-container: 3 70.7% 32.2%; --destructive-on: 4 70.7% 92.0%; --success-container: 138 69.1% 19.0%; --success-on: 137 55.3% 85.1%; --brand: 217 89.1% 82.0%; --scope: 272 90.6% 83.3%; --star: 45 97.5% 69.0%; --food: 217 89.1% 82.0%; --ride: 217 89.1% 82.0%; --tonal: 203 100.0% 23.3%; --tonal-foreground: 204 100.0% 88.0%; --glow-a: 210 73.6% 58.4%; --glow-b: 260 41.7% 62.4%; --glow-c: 352 48.5% 59.6%; --glass: 210 3.2% 12.2%; --glass-edge: 0 0.0% 100.0%; color-scheme: dark; }
 /* 고대비: secondary text as strong as body text, every border as visible as a control. */
 :root[data-contrast="high"] { --muted-foreground: 0 0% 15%; --border: 0 0% 46%; --input: 0 0% 20%; --card: 0 0% 100%; --muted: 0 0% 100%; }
 @media (prefers-color-scheme: dark) {
@@ -144,7 +144,7 @@ html, body { overscroll-behavior-x: none; } /* the app's own left/right swipe, n
 #pager > * > * { animation: rise .35s cubic-bezier(.2,.8,.2,1) both; }
 #pager > * > *:nth-child(2) { animation-delay: .04s; } #pager > * > *:nth-child(3) { animation-delay: .08s; } #pager > * > *:nth-child(n+4) { animation-delay: .12s; }
 .scrim { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); animation: fade-in .2s ease both; }
-.ai-grad { background: linear-gradient(115deg, #4C8DF6 10%, #9B72CB 55%, #D96570 95%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ai-grad { background: linear-gradient(115deg, hsl(var(--glow-a)) 10%, hsl(var(--glow-b)) 55%, hsl(var(--glow-c)) 95%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .pager { touch-action: pan-y pinch-zoom; }
 #main { overflow-x: clip; } /* a tab sliding in must not widen the page (phones would zoom out and everything shifts) */ /* no will-change: a transform would trap fixed sheets inside */
 .no-bar { scrollbar-width: none; } .no-bar::-webkit-scrollbar { display: none; }
@@ -819,9 +819,9 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   // ━━━━━━━━━━ src/issues/rules.js ━━━━━━━━━━
   const ISSUES_DEFAULT = ["일정 변경", "고객 요청", "자재·장비", "안전", "기타"];
 
-  const PALETTE = ["#4e8cf0", "#9b6cf0", "#e8892e", "#e5484d", "#2fa37a", "#d4a017", "#8b8f98"];
+  const PALETTE = ["#4285F4", "#A142F4", "#FA7B17", "#EA4335", "#34A853", "#FBBC04", "#80868B"]; // Google chart colors
 
-  const KIND_FIXED = { "일정 변경": "#4e8cf0", "고객 요청": "#9b6cf0", "자재·장비": "#e8892e", "안전": "#e5484d", "기타": "#8b8f98" };
+  const KIND_FIXED = { "일정 변경": "#4285F4", "고객 요청": "#A142F4", "자재·장비": "#FA7B17", "안전": "#EA4335", "기타": "#80868B" };
 
   const kindColor = (k) => KIND_FIXED[k] || PALETTE[Math.abs([...String(k)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) | 0, 7)) % PALETTE.length];
 
