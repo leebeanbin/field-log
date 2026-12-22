@@ -42,8 +42,9 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   check(/\| 업무명 \| Data 수집 용역 \|/.test(pv2) && /\| 업무수행장소 \| 현장 2층 \|/.test(pv2) && /로봇 학습용 작업 데이터를 수집한다\./.test(pv2), "보고서 정보가 1·2장에");
   // Word로 저장
   await p.click("#fmDoc"); await sleep(400);
-  const dl = await p.evaluate(() => (window.__downloads || []).map((d) => ({ f: d.filename, h: atob(d.b64) })));
-  check(dl.length === 1 && /중간보고서_2026-12-21\.doc$/.test(dl[0].f) && /<h2>1\. 업무 개요<\/h2>/.test(decodeURIComponent(escape(dl[0].h))) && /<table>/.test(dl[0].h), "Word(.doc): 제목·표가 있는 문서");
+  const dl = await p.evaluate(() => (window.__downloads || []).map((d) => ({ f: d.filename, t: new TextDecoder().decode(Uint8Array.from(atob(d.b64), (ch) => ch.charCodeAt(0))) })));
+  check(dl.length === 1 && /중간보고서_2026-12-21\.docx$/.test(dl[0].f) && dl[0].t.startsWith("PK") && /word\/document\.xml/.test(dl[0].t) && /1\. 업무 개요/.test(dl[0].t) && /<w:tbl>/.test(dl[0].t), "Word(.docx): 제목·표가 있는 문서");
+  require("fs").writeFileSync(require("os").tmpdir() + "/test30.docx", Buffer.from(await p.evaluate(() => window.__downloads[0].b64), "base64"));
   // 양식 문서 넣기: 구성만 뽑아 저장(문서의 이름·숫자는 저장 안 함)
   await p.evaluate(() => { window.__sampleFake = (prompt) => /양식/.test(prompt) ? { title: "용역 완료 보고서", sections: [{ no: "1", title: "업무 개요", kind: "table", columns: ["항목", "내용"], hint: "업무명·기간·담당 표" }, { no: "2", title: "월별 실적", kind: "table", columns: ["월", "목표", "실적"] }, { no: "3", title: "결론", kind: "text" }] } : { is_receipt: false }; });
   await p.setInputFiles("#fmAdd", { name: "외부 용역 보고서.txt", mimeType: "text/plain", buffer: Buffer.from("1. 업무 개요\n담당자 홍길동\n총 목표량 1,272h\n2. 월별 실적\n3. 결론") });

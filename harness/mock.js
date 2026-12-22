@@ -76,7 +76,11 @@
   };
 
   window.__db = { store, seed(path, data) { store.set(path, data); notify(); } };
+  // Like the runtime: only these extensions may be saved (a .doc was refused in the real app, v51).
+  const DL_EXT = "gif png jpg jpeg webp mp4 webm mov txt json md docx pptx epub csv ttf html svg pdf xlsx zip fig ics mp3 m4a tif tiff otf woff2 psd ai sketch step stp stl 3mf".split(" ");
   const downloads = { save: async ({ filename, data }) => {
+    const ext = String(filename).split(".").pop().toLowerCase();
+    if (!DL_EXT.includes(ext)) throw { code: "invalid_argument", message: `extension .${ext} is not allowed for a download` };
     const blob = data instanceof Blob ? data : new Blob([data]);
     const b = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.readAsDataURL(blob); });
     (window.__downloads = window.__downloads || []).push({ filename, b64: b, size: blob.size });

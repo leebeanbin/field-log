@@ -20,14 +20,20 @@ test("outlineText: 번호·제목·종류·열을 한 줄씩", () => {
   assert.equal(c.outlineText(o), "3. 실적 — table (월 | 목표)\n  3-1. 월별 — bullets");
 });
 
-test("formalDocHtml: 장·절 제목과 표, 글은 이스케이프", () => {
-  const h = c.formalDocHtml("용역 중간 보고서\n1. 업무 개요\n| 항목 | 내용 |\n|---|---|\n| 업무명 | <b>수집</b> |\n3-1. 실적\n ● 장비 지연", "t");
-  assert.match(h, /<h1>용역 중간 보고서<\/h1>/);
-  assert.match(h, /<h2>1\. 업무 개요<\/h2>/);
-  assert.match(h, /<h3>3-1\. 실적<\/h3>/);
-  assert.match(h, /<tr><th>항목<\/th><th>내용<\/th><\/tr><tr><td>업무명<\/td><td>&lt;b&gt;수집&lt;\/b&gt;<\/td><\/tr>/);
-  assert.doesNotMatch(h, /---/);
-  assert.match(h, /<p class="b">● 장비 지연<\/p>/);
+test("docxBody: 제목·장·절·표·목록을 Word 문단으로, 글은 이스케이프", () => {
+  const x = c.docxBody("용역 중간 보고서\n1. 업무 개요\n| 항목 | 내용 |\n|---|---|\n| 업무명 | <b>수집</b> & 정리 |\n3-1. 실적\n ● 장비 지연");
+  assert.match(x, /<w:jc w:val="center"\/>.*용역 중간 보고서/);
+  assert.match(x, /<w:sz w:val="28"\/>.*1\. 업무 개요/);
+  assert.match(x, /<w:sz w:val="24"\/>.*3-1\. 실적/);
+  assert.equal((x.match(/<w:tr>/g) || []).length, 2, "구분선(---)은 행이 아님");
+  assert.match(x, /w:fill="EEF2F7"/);
+  assert.match(x, /&lt;b&gt;수집&lt;\/b&gt; &amp; 정리/);
+  assert.match(x, /<w:ind w:left="300"\/>.*● 장비 지연/);
+});
+
+test("docxParts: Word가 여는 최소 구성 네 파일", () => {
+  const names = c.docxParts("제목\n본문", "보고서").map(([n]) => n);
+  assert.equal(JSON.stringify(names), JSON.stringify(["[Content_Types].xml", "_rels/.rels", "docProps/core.xml", "word/document.xml"]));
 });
 
 test("formalGaps: 보고서 정보에서 빈 칸", () => {
