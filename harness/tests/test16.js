@@ -46,8 +46,8 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   await p.click('[data-tab="act"]').then(() => p.click('#viewMoney')); await sleep(300);
   const trans = await p.innerText("#dTrans"), rides = await p.innerText("#dRides");
   console.log("   실비:", trans, "|", rides);
-  check(trans === "$40.93", "교통 실비 14.75 + 12.88 + 11.00 = $40.93");
-  check(/출퇴근 \$29\.93/.test(rides) && /식사 이동 \$11\.00/.test(rides), "용도별: 출퇴근 $29.93 · 식사 이동 $11.00");
+  check(trans === "$38.63", "교통 실비 14.75 + 12.88 + 11.00 = $38.63");
+  check(/출퇴근 \$27\.63/.test(rides) && /식사 이동 \$11\.00/.test(rides), "용도별: 출퇴근 $27.63 · 식사 이동 $11.00");
   check(/사용 \$79\.30/.test(await p.innerText("body")), "한도 경비는 식비 $79.30만 (교통 미차감)");
   console.log("errors:", errs.length ? errs : "none");
   await b.close();

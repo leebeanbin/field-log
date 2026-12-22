@@ -23,7 +23,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   const txt = (s) => p.locator(s).first().innerText().catch(() => "");
 
   // 1. 오늘 한눈에: 활동·경비·분석이 한 줄씩, 누르면 그 탭으로
-  check(/이슈 1건 · 모두 해결/.test(await txt("#flow-act")) && /영수증 2건 · 모두 \$35\.09/.test(await txt("#flow-money")) && /수집 3:30/.test(await txt("#flow-analysis")) && /0:40/.test(await txt("#flow-act")), "오늘 한눈에: 타임라인·경비·수집 줄마다 대표 숫자");
+  check(/이슈 1건 · 모두 해결/.test(await txt("#flow-act")) && /영수증 2건 · 모두 \$32\.63/.test(await txt("#flow-money")) && /수집 3:30/.test(await txt("#flow-analysis")) && /0:40/.test(await txt("#flow-act")), "오늘 한눈에: 타임라인·경비·수집 줄마다 대표 숫자");
   await p.click("#flow-money"); await sleep(300);
   check(await p.locator("#tab-money").count() === 1 && await p.getAttribute('[data-tab="act"]', "aria-current") === "page", "경비 줄 → 기록 탭의 경비 보기");
   await p.click('[data-tab="day"]'); await sleep(200);
