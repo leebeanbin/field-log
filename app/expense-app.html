@@ -1552,6 +1552,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   const hrs = (m) => (m == null ? "—" : `${(Math.round((m / 60) * 10) / 10).toFixed(1)}h`);
   const pct1 = (v) => (v == null || !isFinite(v) ? "—" : `${(Math.round(v * 1000) / 10).toFixed(1)}%`);
   const kday = (d) => { const p = parts(d); return `${p.y}년 ${p.m}월 ${p.dd}일`; };
+  const one = (t, n) => String(t || "").replace(/\s+/g, " ").trim().slice(0, n); // issue text on one line
   const ISSUE_GROUP = [["자재·장비", "장비·자재 문제"], ["일정 변경", "일정 변경"], ["고객 요청", "고객 요청"], ["안전", "안전"]];
 
   // rp: trip.report (설정 › 보고서 정보); rows: dayStats rows; g: goalPlan; changes, issues: all; notes: notesIndex().all
@@ -1565,7 +1566,21 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     L.push("1. 업무 개요");
     tbl(["항목", "내용"], [["업무명", rp.name || "(보고서 정보)"], ["수행기간", `${kday(rp.from || from)} ~ ${kday(rp.to || trip.goalDate || to)}`],
       ["업무내용", rp.scope || "(보고서 정보)"], ["담당자", rp.owner || "(보고서 정보)"], ["거래처 담당자", rp.client || "(보고서 정보)"], ["업무수행장소", rp.place || "(보고서 정보)"]]);
-    L.push("", "2. 과제 개요", rp.summary || "(설정 › 보고서 정보에 과제 개요를 넣어 주세요)", "");
+    // 2. 과제 개요: the one-line task from 보고서 정보, then each day's collection and issues in one line (the period
+    // in brief — 모은 시간과 그날의 이슈).
+    L.push("", "2. 과제 개요", rp.summary || "(설정 › 보고서 정보에 과제 개요를 넣어 주세요)");
+    const dayList = [...new Set([...rows.filter((r) => inR(r.d)).map((r) => r.d), ...issues.filter((x) => inR(x.date)).map((x) => x.date)])].sort();
+    if (dayList.length) {
+      L.push("", "일자별 수집·이슈 요약");
+      for (const d of dayList) {
+        // 작업 멈춤 = that day's issue time as the analysis counts it (overlaps once, breaks out), not a plain sum.
+        const r = rows.find((x) => x.d === d), di = issues.filter((x) => x.date === d), stop = r?.issue || 0;
+        if (r?.collect == null && !di.length) continue;
+        const top = di.slice().sort((a, b) => (issueSpan(b).mins || 0) - (issueSpan(a).mins || 0))[0];
+        L.push(`- ${short(d)} 수집 ${r?.collect != null ? hrs(r.collect) : "—"}${r?.eff != null ? ` (효율 ${pctStr(r.eff)})` : ""} · ${di.length ? `이슈 ${di.length}건${stop ? `, 작업 멈춤 ${hmShort(stop)}` : ""}${top ? ` — 주요: ${one(top.text || top.kind, 40)}` : ""}` : "이슈 없음"}`);
+      }
+    }
+    L.push("");
     L.push("3. 수행 범위 및 목표", "3-1. 데이터 수집 목표 및 실적");
     tbl(["구분", "내용"], [["총 목표량", goal ? hrs(goal) : "(목표 없음)"], ["누적 수집", `${hrs(total)}${prior ? ` (이전 수집 ${hrs(prior)} 포함)` : ""}`],
       ["달성률", goal ? pct1(total / goal) : "—"], ["평균 효율", `${pct1(S.eff)} (수집 ÷ 순수 업무)`], ["시간당 수집", S.rate == null ? "—" : `${Math.round(S.rate * 60)}분 (수집 ÷ 근무)`]]);
@@ -1592,10 +1607,9 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     const groups = [...ISSUE_GROUP.map(([k, t]) => [t, iss.filter((x) => x.kind === k)]), ["기타", iss.filter((x) => !ISSUE_GROUP.some(([k]) => k === x.kind))]].filter(([, l]) => l.length);
     let n = 0;
     for (const [title, list] of groups) {
-      const stop = list.reduce((a, x) => a + mins(x), 0);
-      L.push(`4-${++n}. ${title} (${list.length}건${stop ? ` · 작업이 멈춘 시간 ${hmShort(stop)}` : ""})`);
+      L.push(`4-${++n}. ${title} (${list.length}건)`);
       const top = list.slice().sort((a, b) => mins(b) - mins(a) || (a.date + a.time).localeCompare(b.date + b.time));
-      top.slice(0, 5).forEach((x) => L.push(` ● ${short(x.date)} ${x.time || ""} ${String(x.text || "(사진)").slice(0, 70)}${x.blocking === false ? " — 속도 저하(작업은 계속)" : mins(x) ? ` — ${hmShort(mins(x))} 중단` : ""}${issueSpan(x).open ? " · 진행 중" : ""}`));
+      top.slice(0, 5).forEach((x) => L.push(` ● ${short(x.date)} ${x.time || ""} ${one(x.text || "(사진)", 70)}${x.blocking === false ? " — 속도 저하(작업은 계속)" : mins(x) ? ` — ${hmShort(mins(x))} 중단` : ""}${issueSpan(x).open ? " · 진행 중" : ""}`));
       if (top.length > 5) L.push(` ● 그 밖에 ${top.length - 5}건`);
     }
     const nts = notes.filter((x) => inR(x.date));
