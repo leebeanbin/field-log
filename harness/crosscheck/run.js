@@ -117,6 +117,12 @@ const have = (cmd, args) => { try { return spawnSync(cmd, args, { encoding: "utf
       axDialog = r2 && r2.status === 0 ? r2.stdout : null;
       if (!ax) console.log("voiceover tree: unavailable (give the terminal Accessibility permission) — skipped");
     } else console.log("safari: no report within 40 s");
+    // Close the test tab(s) it opened so they don't pile up in the user's Safari.
+    have("osascript", ["-e", `tell application "Safari" to repeat with w in (every window)
+      repeat with i from (count of tabs of w) to 1 by -1
+        if URL of tab i of w starts with "${BASE}" then close tab i of w
+      end repeat
+    end repeat`]);
   }
   server.close();
 
