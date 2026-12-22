@@ -453,7 +453,7 @@
 
   let secN = 0;
 
-  const Section = ({ title, children }) => { const id = useMemo(() => "sec" + ++secN, []); return html`<div role="group" aria-labelledby=${id} className="col-span-2 grid min-w-0 grid-cols-2 gap-3"><h3 id=${id} className="col-span-2 text-base font-bold">${title}</h3>${children}</div>`; };
+  const Section = ({ title, desc, children }) => { const id = useMemo(() => "sec" + ++secN, []); return html`<div role="group" aria-labelledby=${id} className="col-span-2 grid min-w-0 grid-cols-2 gap-3"><h3 id=${id} className="col-span-2 text-base font-bold">${title}</h3>${desc && html`<p className="col-span-2 -mt-2 text-sm text-muted-foreground">${desc}</p>`}${children}</div>`; };
 
   // Small bottom toast; an action (e.g. 되돌리기) keeps it up a little longer.
   // KWCAG 응답시간 조절: the toast waits while a finger, pointer or keyboard focus is on it, and an undo toast stays 10 s.

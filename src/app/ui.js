@@ -331,6 +331,7 @@
     const [days, setDays] = useState(() => new Map());
     const [issues, setIssues] = useState(() => new Map());
     const [changes, setChanges] = useState(() => new Map()); // 수집 범위 변경
+    const [templates, setTemplates] = useState(() => new Map()); // 보고서 양식 (outlines only)
     const changeList = useMemo(() => [...changes.values()], [changes]);
     const [reports, setReports] = useState(() => new Map());
     const [trips, setTrips] = useState(() => new Map());
@@ -358,7 +359,7 @@
     const [drag, setDrag] = useState(false);
     const [logOpen, setLogOpen] = useOpen("log", false);
     const [chartOpen, setChartOpen] = useOpen("chart", true);
-    const [rMode, setRModeState] = useState(() => { try { const v = localStorage.getItem("rMode"); return v === "trip" ? "trip" : "daily"; } catch { return "daily"; } });
+    const [rMode, setRModeState] = useState(() => { try { const v = localStorage.getItem("rMode"); return ["trip", "formal"].includes(v) ? v : "daily"; } catch { return "daily"; } });
     const setRMode = (m) => { setRModeState(m); try { localStorage.setItem("rMode", m); } catch {} };
     const [range, setRangeState] = useState(() => { try { const v = JSON.parse(localStorage.getItem("rRange") || "null"); return v && /^\d{4}-\d{2}-\d{2}$/.test(v.from) && /^\d{4}-\d{2}-\d{2}$/.test(v.to) ? v : null; } catch { return null; } });
     const setRange = (v) => { setRangeState(v); try { localStorage.setItem("rRange", JSON.stringify(v)); } catch {} };
@@ -458,6 +459,11 @@
           }
           R.days = next; setDays(next);
         }),
+        db.collection(base + "templates").onSnapshot((qs) => {
+          const next = new Map();
+          for (const d of qs.docs) { const x = d.data() || {}, o = normOutline(x.outline); if (o) next.set(d.id, { id: d.id, name: String(x.name || o.title).slice(0, 40), outline: o, createdAt: String(x.createdAt || "") }); }
+          setTemplates(next);
+        }, () => {}),
         db.collection(base + "changes").onSnapshot((qs) => {
           const next = new Map();
           for (const d of qs.docs) { const c = normChange(d.id, d.data() || {}); if (c) next.set(d.id, c); }
@@ -1002,9 +1008,11 @@
 
         ${tab === "report" && html`
           <div id="tab-report" className="grid grid-cols-1 gap-3">
-            <${Segmented} id="rMode" className="flex" label="보고 종류" value=${rMode === "trip" ? "기간 보고" : "일일 보고"} options=${["일일 보고", "기간 보고"]}
-              onChange=${(v) => setRMode(v === "기간 보고" ? "trip" : "daily")} />
-            ${rMode !== "trip" ? html`<${DailyReport} date=${day} w=${w} text=${dailyText(day, w, list, dayIssues, trip, daySt, dayChanges, issueList)} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)} ctx=${ctx} saved=${reports.get("d-" + day)}
+            <${Segmented} id="rMode" className="flex" label="보고 종류" value=${rMode === "trip" ? "기간 보고" : rMode === "formal" ? "용역 보고서" : "일일 보고"} options=${["일일 보고", "기간 보고", "용역 보고서"]}
+              onChange=${(v) => setRMode(v === "기간 보고" ? "trip" : v === "용역 보고서" ? "formal" : "daily")} />
+            ${rMode === "formal" ? html`<${FormalReport} trip=${trip} rows=${cRows} g=${goal} changes=${changeList} issues=${issueList} notes=${notesIdx.all} dates=${dates} today=${t}
+              range=${range} setRange=${setRange} templates=${[...templates.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt))} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)} sampleJson=${(...a) => R.sample.json(...a)} downloads=${caps.downloads ? R.downloads : null}
+              ctx=${ctx} savedOf=${(id) => reports.get(id)} onSettings=${() => setSheet({ type: "settings", key: Date.now() })} />` : rMode !== "trip" ? html`<${DailyReport} date=${day} w=${w} text=${dailyText(day, w, list, dayIssues, trip, daySt, dayChanges, issueList)} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)} ctx=${ctx} saved=${reports.get("d-" + day)}
               onEdit=${() => { goTab("act"); setTimeout(focusLog, 50); }} />` : html`<${ReportView} st=${stR} range=${range} setRange=${setRange} dates=${dates} today=${t} trip=${trip} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)}
               downloads=${caps.downloads ? R.downloads : null} onDay=${(d) => { setSel(d); goTab("day"); }} onIssue=${openIssue} onSearch=${() => setSheet({ type: "search", key: Date.now(), scope: "이슈" })} ctx=${ctx} savedTrip=${reports.get(range ? `p-${range.from}~${range.to}` : "trip")} sel=${day} />`}
           </div>`}

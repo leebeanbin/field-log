@@ -10,7 +10,7 @@ const path = require("path");
 const ROOT = path.join(__dirname, "..");
 const ORDER = [
   "shared/core.js", "shared/ui.js",
-  "issues/rules.js", "expense/rules.js", "attendance/rules.js", "collection/rules.js", "scope/rules.js", "reporting/rules.js", "reporting/export.js",
+  "issues/rules.js", "expense/rules.js", "attendance/rules.js", "collection/rules.js", "scope/rules.js", "reporting/rules.js", "reporting/export.js", "reporting/formal.js",
   "expense/read.js", "expense/files.js", "expense/intake.js", "expense/mailwatch.js", "messaging/rules.js", "storage/rules.js", "storage/upkeep.js", "trip/rules.js",
   "issues/ui.js", "expense/ui.js", "attendance/ui.js", "collection/ui.js", "scope/ui.js", "collection/analysis.js", "reporting/ui.js", "storage/ui.js", "messaging/ui.js", "trip/ui.js",
   "app/ui.js", "app/main.js",

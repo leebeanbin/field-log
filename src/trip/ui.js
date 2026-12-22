@@ -1,6 +1,6 @@
   function SettingsSheet({ trip, onClose, ctx }) {
     const [f, setF] = useState({ name: trip.name, people: String(trip.people), per: String(trip.perPerson), std: String(trip.stdHours), brk: String(trip.breakMin),
-      members: trip.members.join(", "), currency: trip.currency, rate: trip.homeRate ? String(trip.homeRate) : "", limitCats: trip.limitCats, autoClock: trip.autoClock, mailAuto: trip.mailAuto, trust: (trip.mailTrust || []).join(", "), kinds: trip.issueKinds.join(", "),
+      members: trip.members.join(", "), currency: trip.currency, rate: trip.homeRate ? String(trip.homeRate) : "", limitCats: trip.limitCats, autoClock: trip.autoClock, mailAuto: trip.mailAuto, trust: (trip.mailTrust || []).join(", "), rp: { ...(trip.report || {}) }, kinds: trip.issueKinds.join(", "),
       goalH: trip.goalHours ? String(trip.goalHours) : "", goalDate: trip.goalDate || "", goalWeekends: trip.goalWeekends !== false,
       prior: trip.goalPrior ? `${Math.floor(trip.goalPrior / 60)}:${pad2(trip.goalPrior % 60)}` : "", priorNote: trip.goalPriorNote || "",
       goalEnd: trip.goalEndTime || "", goalOff: trip.goalOff || [], offPick: "" });
@@ -20,7 +20,7 @@
       if (miss.length) { setMsg([`${miss.map((m) => m[1]).join(", ")}을 숫자로 넣어 주세요.`, "err"]); document.getElementById(miss[0][0])?.focus(); return; }
       if (!ctx.db()) { setMsg(["저장소에 연결되지 않았습니다.", "err"]); return; }
       const t = { ...trip, name: f.name.trim() || "출장 경비 장부", people, perPerson: per, stdHours: std, breakMin: brk, members: split(f.members).slice(0, 12),
-        currency: f.currency, homeRate: f.currency === "KRW" ? 0 : rate, limitCats: f.limitCats, autoClock: f.autoClock, mailAuto: f.mailAuto, mailTrust: normTrust(split(f.trust)), issueKinds: split(f.kinds).slice(0, 12).length ? split(f.kinds).slice(0, 12) : ISSUES_DEFAULT,
+        currency: f.currency, homeRate: f.currency === "KRW" ? 0 : rate, limitCats: f.limitCats, autoClock: f.autoClock, mailAuto: f.mailAuto, mailTrust: normTrust(split(f.trust)), report: normReport(f.rp), issueKinds: split(f.kinds).slice(0, 12).length ? split(f.kinds).slice(0, 12) : ISSUES_DEFAULT,
         goalHours: goalH, goalDate: f.goalDate, goalWeekends: f.goalWeekends, goalPrior: prior, goalPriorNote: f.priorNote.trim(), goalEndTime: f.goalEnd, goalOff: f.goalOff };
       try { await ctx.cfgRef().set(tripDoc(t)); onClose(); ctx.toast("설정을 저장했습니다"); }
       catch (e) { setMsg([saveErr(e), "err"]); }
@@ -85,6 +85,13 @@
             <${Field} className="col-span-2" label="믿는 보낸 사람 (쉼표로 구분)" htmlFor="setMailTrust"><${Input} id="setMailTrust" maxLength="300" autoComplete="off" value=${f.trust} onChange=${set("trust")} placeholder="uber.com" aria-describedby="setMailTrustHint" /><//>
             <p id="setMailTrustHint" className="col-span-2 -mt-2 text-sm text-muted-foreground">자동 가져오기는 이 도메인·주소에서 온 메일만 장부에 넣습니다. 다른 곳에서 온 메일(전달 포함)은 메시지 흐름의 실패 목록에 남고, ＋ › 메일에서 가져오기로 확인한 뒤 넣을 수 있습니다.</p>
             ${ctx.openMsg && html`<${Button} id="setMsgFlow" variant="secondary" className="col-span-2 justify-self-start rounded-full" onClick=${ctx.openMsg}><${Icon} n="layers" size=${16} />메시지 흐름 보기 · 실패 다시 처리<//>`}
+          <//>
+          <${Section} title="보고서 정보" desc="용역 보고서의 1. 업무 개요와 2. 과제 개요에 들어갑니다. 이 출장 설정에만 저장됩니다.">
+            ${[["rpName", "업무명", "name", "예: Data 수집 용역"], ["rpScope", "업무내용", "scope", "예: Teleoperation 기반 데이터 수집"], ["rpOwner", "담당자", "owner", ""], ["rpClient", "거래처 담당자", "client", ""], ["rpPlace", "업무수행장소", "place", ""]].map(([id, label, k, ph]) => html`
+              <${Field} key=${id} className="col-span-2" label=${label} htmlFor=${id}><${Input} id=${id} maxLength="120" autoComplete="off" value=${f.rp[k] || ""} placeholder=${ph} onChange=${(e) => setF({ ...f, rp: { ...f.rp, [k]: e.target.value } })} /><//>`)}
+            <${Field} label="수행 시작일" htmlFor="rpFrom"><${Input} id="rpFrom" type="date" value=${f.rp.from || ""} onChange=${(e) => setF({ ...f, rp: { ...f.rp, from: e.target.value } })} /><//>
+            <${Field} label="수행 종료일" htmlFor="rpTo"><${Input} id="rpTo" type="date" value=${f.rp.to || ""} onChange=${(e) => setF({ ...f, rp: { ...f.rp, to: e.target.value } })} /><//>
+            <${Field} className="col-span-2" label="과제 개요" htmlFor="rpSummary"><${Textarea} id="rpSummary" rows="3" maxLength="800" value=${f.rp.summary || ""} placeholder="이 용역이 무엇을 위해, 어떤 방식으로 수행되는지 두세 문장" onChange=${(e) => setF({ ...f, rp: { ...f.rp, summary: e.target.value } })} /><//>
           <//>
           <${Section} title="이슈">
             <${Field} className="col-span-2" label="이슈 종류 (쉼표로 구분)" htmlFor="setKinds"><${Input} id="setKinds" maxLength="240" autoComplete="off" value=${f.kinds} onChange=${set("kinds")} /><//>

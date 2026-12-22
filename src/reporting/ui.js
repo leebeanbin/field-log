@@ -1,6 +1,7 @@
   const SOURCE = { record: ["기록 그대로", "secondary", "file"], claude: ["Claude 초안", "brand", "sparkles"], edited: ["직접 고침", "success", "pen"] };
 
-  function ReportEditor({ id, kind, title, desc, base, saved, ctx, sampleOk, sample, gaps, onFill, copyId, shareId, shareTitle }) {
+  // prompt: overrides REPORT_PROMPT[kind] (a custom 양식); extra(text): more buttons beside 복사 (e.g. Word로 저장).
+  function ReportEditor({ id, kind, title, desc, base, saved, ctx, sampleOk, sample, gaps, onFill, copyId, shareId, shareTitle, prompt, extra }) {
     const [busy, setBusy] = useState(false);
     const [stream, setStream] = useState("");
     const [msg, setMsg] = useState(["", ""]);
@@ -19,7 +20,7 @@
       setBusy(true); setStream(""); setMsg(["", ""]);
       const notes = notesRef.current.trim();
       try {
-        const res = await sample(`${REPORT_PROMPT[kind]}\n${REPORT_RULES}\n${notes ? `\n[작성자 첨언 · 반드시 반영]\n${notes}\n` : ""}\n[기록]\n${base}`,
+        const res = await sample(`${prompt || REPORT_PROMPT[kind]}\n${REPORT_RULES}\n${notes ? `\n[작성자 첨언 · 반드시 반영]\n${notes}\n` : ""}\n[기록]\n${base}`,
           { onText: ({ text }) => setStream(text), cache: false });
         await write({ text: res.text.trim(), source: "claude", base, claudeText: res.text.trim() });
         setMsg(["Claude가 초안을 만들었습니다. 숫자와 사실이 맞는지 확인하고 고쳐 주세요.", "ok"]);
@@ -64,6 +65,7 @@
               <h3 className="sr-only">보내기</h3>
               <div className="flex flex-wrap gap-2">
                 <${Button} id=${copyId} disabled=${!out} onClick=${() => copy(out)}><${Icon} n=${copied ? "check" : "copy"} size=${17} />${copied ? "복사했습니다" : draft ? "보고서 복사" : "기록 그대로 복사"}<//>
+                ${extra && out && extra(out)}
                 ${canShare() && html`<${Button} id=${shareId} variant="secondary" disabled=${!out} onClick=${async () => { if ((await shareText(shareTitle, out)) === "fail") copy(out); }}><${Icon} n="share" size=${17} />공유<//>`}
                 ${draft && html`<${Button} variant="ghost" onClick=${() => { const prev = saved; doc().delete().then(() => ctx.toast("초안을 지웠습니다", () => doc().set(prev))); }}><${Icon} n="undo" size=${17} />초안 지우기<//>`}
               </div>
@@ -278,6 +280,77 @@
   }
 
   // 중간 보고: one button → a sheet with the snapshot, copy/share, and an optional Claude draft with notes.
+  // 용역 보고서: the built-in five-chapter 양식, or one taken from an uploaded report (outline only). The report is
+  // assembled from the records (formalText); Claude can polish it or rewrite it into the chosen 양식. Saves as Word.
+  async function docText(file) {
+    if (/pdf/i.test(file.type) || /\.pdf$/i.test(file.name)) {
+      const pdfjs = await loadPdfJs(), doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise, out = [];
+      for (let i = 1; i <= Math.min(doc.numPages, 60); i++) out.push((await (await doc.getPage(i)).getTextContent()).items.map((t) => t.str + (t.hasEOL ? "\n" : "")).join(""));
+      return out.join("\n");
+    }
+    return (await file.text()).slice(0, 200000);
+  }
+  function FormalReport({ trip, rows, g, changes, issues, notes, dates, today, range, setRange, templates, sampleOk, sample, sampleJson, downloads, ctx, savedOf, onSettings }) {
+    const [tpl, setTpl] = useState(() => { try { return localStorage.getItem("formalTpl") || ""; } catch { return ""; } });
+    const pickTpl = (v) => { setTpl(v); try { localStorage.setItem("formalTpl", v); } catch {} };
+    const [busy, setBusy] = useState("");
+    const [msg, setMsg] = useState(["", ""]);
+    const from = range?.from || dates[0] || today, to = range?.to || today;
+    const final = !!trip.goalDate && to >= trip.goalDate;
+    const asOf = `${short(today)} ${nowHM()}`;
+    const t = templates.find((x) => x.id === tpl) || null;
+    const base = formalText({ trip, rp: trip.report || {}, rows, g, changes, issues, notes, from, to, asOf, final });
+    const id = `f-${t ? t.id : "base"}-${from}~${to}`;
+    const name = `${safeName(trip.report?.name || trip.name || "용역")}_${final ? "완료" : "중간"}보고서_${to}`;
+    const save = async (kind, text) => {
+      setBusy(kind); setMsg(["", ""]);
+      try { await downloads.save(kind === "doc" ? { filename: name + ".doc", data: formalDocHtml(text, name) } : { filename: name + ".md", data: text }); setMsg([`${name}.${kind} 저장했습니다.`, "ok"]); }
+      catch (e) { setMsg([e?.code === "declined" ? "저장을 취소했습니다." : "저장하지 못했습니다: " + (e?.message || e?.code || ""), e?.code === "declined" ? "" : "err"]); }
+      setBusy("");
+    };
+    const addTpl = async (files) => {
+      const file = files[0]; if (!file) return;
+      if (!sampleOk) { setMsg(["양식을 읽으려면 Claude 사용을 허용해야 합니다.", "err"]); return; }
+      setBusy("tpl"); setMsg(["양식 문서를 읽는 중… (문서 내용은 저장하지 않고 장·표 구성만 남깁니다)", ""]);
+      try {
+        const isImg = /^image\//.test(file.type);
+        const res = isImg ? await sampleJson(OUTLINE_PROMPT + "(첨부 이미지)", { images: [await imageToJpeg(file)], modelTier: "default" })
+          : await sampleJson(OUTLINE_PROMPT + (await docText(file)).slice(0, 60000), { modelTier: "default" });
+        const o = normOutline(res);
+        if (!o) throw new Error("장·절 구성을 찾지 못했습니다.");
+        const ref = await ctx.col("templates").add({ name: file.name.replace(/\.[^.]+$/, "").slice(0, 40), outline: o, createdAt: new Date().toISOString() });
+        pickTpl(ref.id); setMsg([`양식 "${o.title}"을 넣었습니다 · ${o.sections.length}장`, "ok"]);
+      } catch (e) { setMsg(["양식을 읽지 못했습니다: " + (e?.message || errText(e)), "err"]); }
+      setBusy("");
+    };
+    const delTpl = async () => { if (!t) return; try { await ctx.col("templates").doc(t.id).delete(); pickTpl(""); setMsg(["양식을 지웠습니다.", "ok"]); } catch (e) { setMsg(["지우지 못했습니다: " + (e?.message || ""), "err"]); } };
+    const gaps = formalGaps(trip.report);
+    return html`<div id="formalReport" className="grid gap-3">
+      <${Card} aria-labelledby="fmT">
+        <${CardHeader} id="fmT" title="양식" desc=${t ? `${t.name} · 장 ${t.outline.sections.length}개 · 구성만 저장됨` : "기본: 업무 개요 · 과제 개요 · 수행 범위 및 목표 · 제약사항 · 결론"} />
+        <div className="grid gap-3 px-4 pb-4">
+          <div id="fmTpl" role="group" aria-label="보고서 양식" className="flex flex-wrap gap-2">
+            ${[{ id: "", name: "기본 용역 보고서" }, ...templates].map((x) => html`<button key=${x.id || "base"} type="button" aria-pressed=${tpl === x.id} onClick=${() => pickTpl(x.id)}
+              className=${cn("hit inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm transition-colors", tpl === x.id ? CHOSEN : "bg-secondary font-semibold text-secondary-foreground hover:bg-accent")}>${tpl === x.id && html`<${Icon} n="check" size=${15} sw=${2.6} />`}${x.name}</button>`)}
+          </div>
+          ${t && html`<details className="rounded-xl bg-background px-3.5 py-2.5 text-sm"><summary className="cursor-pointer font-semibold">양식 구성 보기</summary><pre className="mt-2 whitespace-pre-wrap font-sans text-xs text-muted-foreground">${outlineText(t.outline)}</pre></details>`}
+          <div className="flex flex-wrap gap-2">
+            <${FileButton} id="fmAdd" accept="application/pdf,.pdf,.txt,.md,text/plain,text/markdown,image/*" label="양식 문서 넣기" onFiles=${addTpl}>${busy === "tpl" ? html`<${Icon} n="loader" size=${16} className="spin" />` : html`<${Icon} n="file" size=${16} />`}양식 문서 넣기 (PDF·글·사진)<//>
+            ${t && html`<${Button} id="fmDel" variant="ghost" size="sm" onClick=${delTpl}><${Icon} n="x" size=${16} />이 양식 지우기<//>`}
+          </div>
+          <p className="text-xs text-muted-foreground">넣은 문서는 Claude가 장·절 번호, 표의 열, 목록·문단 구성만 뽑습니다. 이름·회사·숫자·문장은 저장하지 않습니다.</p>
+        </div>
+      <//>
+      <${RangePicker} dates=${dates} today=${today} range=${range} onChange=${setRange} />
+      <${ReportEditor} key=${id} id=${id} kind="formal" title=${`용역 ${final ? "완료" : "중간"} 보고서`} desc=${`${short(from)}~${short(to)} · ${asOf} 기준`} base=${base} saved=${savedOf(id)} ctx=${ctx}
+        sampleOk=${sampleOk} sample=${sample} gaps=${gaps} onFill=${onSettings} copyId="fmCopy" shareId="fmShare" shareTitle=${name}
+        prompt=${t ? fillPrompt(t.outline) : null}
+        extra=${(text) => downloads && html`<${Button} id="fmDoc" variant="secondary" disabled=${!!busy} onClick=${() => save("doc", text)}><${Icon} n=${busy === "doc" ? "loader" : "download"} size=${17} className=${busy === "doc" ? "spin" : ""} />Word로 저장<//>
+          <${Button} id="fmMd" variant="ghost" disabled=${!!busy} onClick=${() => save("md", text)}><${Icon} n="download" size=${17} />.md<//>`} />
+      <${Msg} id="fmMsg" m=${msg} />
+    </div>`;
+  }
+
   function InterimSheet({ build, date, sampleOk, sample, ctx, saved, onClose }) {
     const [scope, setScope] = useState("open");
     const [at] = useState(nowHM);
