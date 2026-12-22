@@ -152,7 +152,7 @@ html, body { overscroll-behavior-x: none; } /* the app's own left/right swipe, n
 /* Ledger rule under the header: a dashed tear line like the top of a receipt roll. */
 .tear { height: 0; border-top: 2px dashed hsl(var(--border)); }
 /* Sheets rise with a soft spring and leave by sliding down; the backdrop fades with them. */
-@keyframes sheet-up { from { transform: translateY(40px) scale(.98); opacity: 0; } }
+@keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } }
 @keyframes sheet-down { to { transform: translateY(48px) scale(.98); opacity: 0; } }
 @keyframes scrim-fade { to { opacity: 0; } }
 .sheet-out { animation: sheet-down .17s cubic-bezier(.4,0,1,1) forwards !important; }
