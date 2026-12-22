@@ -304,7 +304,9 @@
     const name = `${safeName(trip.report?.name || trip.name || "용역")}_${final ? "완료" : "중간"}보고서_${to}`;
     const save = async (kind, text) => {
       setBusy(kind); setMsg(["", ""]);
-      try { await downloads.save(kind === "doc" ? { filename: name + ".doc", data: formalDocHtml(text, name) } : { filename: name + ".md", data: text }); setMsg([`${name}.${kind} 저장했습니다.`, "ok"]); }
+      const enc = new TextEncoder();
+      const file = kind === "docx" ? { filename: name + ".docx", data: new Blob([makeZip(docxParts(text, name).map(([n, x]) => ({ name: n, data: enc.encode(x) })))], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }) } : { filename: name + ".md", data: text };
+      try { await downloads.save(file); setMsg([`${file.filename} 저장했습니다.`, "ok"]); }
       catch (e) { setMsg([e?.code === "declined" ? "저장을 취소했습니다." : "저장하지 못했습니다: " + (e?.message || e?.code || ""), e?.code === "declined" ? "" : "err"]); }
       setBusy("");
     };
@@ -345,7 +347,7 @@
       <${ReportEditor} key=${id} id=${id} kind="formal" title=${`용역 ${final ? "완료" : "중간"} 보고서`} desc=${`${short(from)}~${short(to)} · ${asOf} 기준`} base=${base} saved=${savedOf(id)} ctx=${ctx}
         sampleOk=${sampleOk} sample=${sample} gaps=${gaps} onFill=${onSettings} copyId="fmCopy" shareId="fmShare" shareTitle=${name}
         prompt=${t ? fillPrompt(t.outline) : null}
-        extra=${(text) => downloads && html`<${Button} id="fmDoc" variant="secondary" disabled=${!!busy} onClick=${() => save("doc", text)}><${Icon} n=${busy === "doc" ? "loader" : "download"} size=${17} className=${busy === "doc" ? "spin" : ""} />Word로 저장<//>
+        extra=${(text) => downloads && html`<${Button} id="fmDoc" variant="secondary" disabled=${!!busy} onClick=${() => save("docx", text)}><${Icon} n=${busy === "docx" ? "loader" : "download"} size=${17} className=${busy === "docx" ? "spin" : ""} />Word로 저장<//>
           <${Button} id="fmMd" variant="ghost" disabled=${!!busy} onClick=${() => save("md", text)}><${Icon} n="download" size=${17} />.md<//>`} />
       <${Msg} id="fmMsg" m=${msg} />
     </div>`;

@@ -1656,25 +1656,39 @@ JSON 하나만: {"title": "...", "sections": [{"no": "1", "title": "...", "kind"
 ${outlineText(o)}
 `;
 
-  // Word: the plain report → a small HTML document Word and Google Docs open as a formatted file (.doc).
-  function formalDocHtml(text, title) {
-    const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  // Word (.docx): the plain report → WordprocessingML. Lines become a title, chapter (1.) and section (3-1.) headings,
+  // bullets, paragraphs, and "| a | b |" blocks become bordered tables with a shaded head row. docxParts() is pure
+  // (tested); the screen zips it with makeZip. (The runtime refuses .doc, so this is a real .docx.)
+  const xmlEsc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  function docxBody(text) {
+    const run = (t, { b, sz = 22 } = {}) => `<w:r><w:rPr><w:rFonts w:ascii="Malgun Gothic" w:hAnsi="Malgun Gothic" w:eastAsia="Malgun Gothic"/>${b ? "<w:b/>" : ""}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr><w:t xml:space="preserve">${xmlEsc(t)}</w:t></w:r>`;
+    const para = (t, o = {}) => `<w:p><w:pPr>${o.center ? '<w:jc w:val="center"/>' : ""}<w:spacing w:before="${o.before || 0}" w:after="${o.after ?? 80}"/>${o.ind ? `<w:ind w:left="${o.ind}"/>` : ""}</w:pPr>${run(t, o)}</w:p>`;
+    const cell = (t, head) => `<w:tc><w:tcPr>${head ? '<w:shd w:val="clear" w:color="auto" w:fill="EEF2F7"/>' : ""}</w:tcPr><w:p><w:pPr><w:spacing w:after="0"/></w:pPr>${run(t, { b: head, sz: 20 })}</w:p></w:tc>`;
+    const border = ["top", "left", "bottom", "right", "insideH", "insideV"].map((k) => `<w:${k} w:val="single" w:sz="4" w:space="0" w:color="999999"/>`).join("");
     const out = [], lines = String(text).split("\n");
+    let first = true;
     for (let i = 0; i < lines.length; i++) {
       const l = lines[i];
       if (/^\|.*\|$/.test(l.trim())) {
         const rowsT = []; for (; i < lines.length && /^\|.*\|$/.test(lines[i].trim()); i++) rowsT.push(lines[i].trim());
-        i--; const cells = (r) => r.slice(1, -1).split("|").map((c) => c.trim());
-        const body = rowsT.filter((r) => !/^\|(\s*-+\s*\|)+$/.test(r));
-        out.push(`<table>${body.map((r, j) => `<tr>${cells(r).map((c) => (j ? `<td>${esc(c)}</td>` : `<th>${esc(c)}</th>`)).join("")}</tr>`).join("")}</table>`);
-      } else if (/^\d+-\d+\.\s/.test(l)) out.push(`<h3>${esc(l)}</h3>`);
-      else if (/^\d+\.\s/.test(l)) out.push(`<h2>${esc(l)}</h2>`);
-      else if (/^\s*[●\-]\s/.test(l)) out.push(`<p class="b">${esc(l.trim())}</p>`);
-      else if (!l.trim()) continue;
-      else if (!out.length) out.push(`<h1>${esc(l)}</h1>`);
-      else out.push(`<p>${esc(l)}</p>`);
+        i--; const body = rowsT.filter((r) => !/^\|(\s*-+\s*\|)+$/.test(r)), cells = (r) => r.slice(1, -1).split("|").map((c) => c.trim());
+        out.push(`<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${border}</w:tblBorders></w:tblPr>${body.map((r, j) => `<w:tr>${cells(r).map((c) => cell(c, j === 0)).join("")}</w:tr>`).join("")}</w:tbl>`, para("", { after: 60 }));
+      } else if (!l.trim()) continue;
+      else if (first) { out.push(para(l, { b: true, sz: 40, center: true, after: 120 })); first = false; }
+      else if (/^\d+-\d+\.\s/.test(l)) out.push(para(l, { b: true, sz: 24, before: 120 }));
+      else if (/^\d+\.\s/.test(l)) out.push(para(l, { b: true, sz: 28, before: 240 }));
+      else if (/^\s*[●\-]\s/.test(l)) out.push(para(l.trim(), { ind: 300, after: 40 }));
+      else out.push(para(l));
     }
-    return `<html><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:11pt;line-height:1.6}h1{font-size:20pt;text-align:center}h2{font-size:14pt;margin-top:18pt}h3{font-size:12pt}table{border-collapse:collapse;width:100%;margin:6pt 0}th,td{border:1px solid #999;padding:4pt 6pt;text-align:left;vertical-align:top}th{background:#eef2f7}p.b{margin:2pt 0 2pt 12pt}</style></head><body>${out.join("\n")}</body></html>`;
+    return out.join("");
+  }
+  function docxParts(text, title) {
+    return [
+      ["[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>'],
+      ["_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>'],
+      ["docProps/core.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${xmlEsc(title)}</dc:title></cp:coreProperties>`],
+      ["word/document.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${docxBody(text)}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1418" w:right="1134" w:bottom="1418" w:left="1134" w:header="851" w:footer="992" w:gutter="0"/></w:sectPr></w:body></w:document>`],
+    ];
   }
 
   // ━━━━━━━━━━ src/expense/read.js ━━━━━━━━━━
@@ -4295,7 +4309,9 @@ ${mail.body}` : ""}`;
     const name = `${safeName(trip.report?.name || trip.name || "용역")}_${final ? "완료" : "중간"}보고서_${to}`;
     const save = async (kind, text) => {
       setBusy(kind); setMsg(["", ""]);
-      try { await downloads.save(kind === "doc" ? { filename: name + ".doc", data: formalDocHtml(text, name) } : { filename: name + ".md", data: text }); setMsg([`${name}.${kind} 저장했습니다.`, "ok"]); }
+      const enc = new TextEncoder();
+      const file = kind === "docx" ? { filename: name + ".docx", data: new Blob([makeZip(docxParts(text, name).map(([n, x]) => ({ name: n, data: enc.encode(x) })))], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }) } : { filename: name + ".md", data: text };
+      try { await downloads.save(file); setMsg([`${file.filename} 저장했습니다.`, "ok"]); }
       catch (e) { setMsg([e?.code === "declined" ? "저장을 취소했습니다." : "저장하지 못했습니다: " + (e?.message || e?.code || ""), e?.code === "declined" ? "" : "err"]); }
       setBusy("");
     };
@@ -4336,7 +4352,7 @@ ${mail.body}` : ""}`;
       <${ReportEditor} key=${id} id=${id} kind="formal" title=${`용역 ${final ? "완료" : "중간"} 보고서`} desc=${`${short(from)}~${short(to)} · ${asOf} 기준`} base=${base} saved=${savedOf(id)} ctx=${ctx}
         sampleOk=${sampleOk} sample=${sample} gaps=${gaps} onFill=${onSettings} copyId="fmCopy" shareId="fmShare" shareTitle=${name}
         prompt=${t ? fillPrompt(t.outline) : null}
-        extra=${(text) => downloads && html`<${Button} id="fmDoc" variant="secondary" disabled=${!!busy} onClick=${() => save("doc", text)}><${Icon} n=${busy === "doc" ? "loader" : "download"} size=${17} className=${busy === "doc" ? "spin" : ""} />Word로 저장<//>
+        extra=${(text) => downloads && html`<${Button} id="fmDoc" variant="secondary" disabled=${!!busy} onClick=${() => save("docx", text)}><${Icon} n=${busy === "docx" ? "loader" : "download"} size=${17} className=${busy === "docx" ? "spin" : ""} />Word로 저장<//>
           <${Button} id="fmMd" variant="ghost" disabled=${!!busy} onClick=${() => save("md", text)}><${Icon} n="download" size=${17} />.md<//>`} />
       <${Msg} id="fmMsg" m=${msg} />
     </div>`;
