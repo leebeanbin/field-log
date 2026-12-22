@@ -48,7 +48,8 @@
         ${every.length > 1 && html`<div className="px-4"><${FilterBar} id="rcFilter" label="영수증 보기 필터" groups=${fgroups} flt=${flt} shown=${list.length} total=${every.length} /></div>`}
         ${!list.length
           ? (every.length ? html`<p id="rcNone" className="mx-4 mb-4 flex items-center justify-between gap-2 rounded-xl bg-background px-4 py-3 text-sm text-muted-foreground">고른 조건에 맞는 영수증이 없습니다<button type="button" className="min-h-11 font-semibold text-foreground underline underline-offset-4" onClick=${flt.clear}>필터 지우기</button></p>`
-            : html`<${Empty}>${loaded ? "＋로 찍거나 올리면 Claude가 읽어 저장합니다." : "불러오는 중…"}<//>`)
+            : loaded ? html`<${Empty}>＋로 찍거나 올리면 Claude가 읽어 저장합니다<//>`
+              : html`<div aria-busy="true" aria-label="불러오는 중" className="grid gap-2 px-4 pb-4">${[0, 1, 2].map((i) => html`<div key=${i} className="flex items-center gap-3"><span className="skel h-10 w-10 !rounded-full" /><span className="grid flex-1 gap-1.5"><span className="skel h-3.5 w-2/3" /><span className="skel h-3 w-1/3" /></span></div>`)}</div>`)
           : groups.map(([title, rows]) => {
             const ride = title.startsWith("실비");
             const shut = ride && !rideOpen && !flt.on && !rows.some((r) => fresh.has(r.id));

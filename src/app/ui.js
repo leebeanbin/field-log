@@ -175,7 +175,7 @@
 
   // Four big targets for what people add during the day.
   function Shortcuts({ onFiles, onIssue, onCollect, onInterim }) {
-    const tile = "relative flex min-h-[3.75rem] flex-col items-center justify-center gap-1 rounded-2xl bg-card px-1 py-2.5 text-center text-xs font-semibold transition-colors hover:bg-accent active:bg-accent";
+    const tile = "lift relative flex min-h-[3.75rem] flex-col items-center justify-center gap-1 rounded-2xl bg-card px-1 py-2.5 text-center text-xs font-semibold transition-colors hover:bg-accent active:bg-accent";
     const file = (id, label, icon, props) => html`<li><label className=${cn(tile, "cursor-pointer focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-[hsl(var(--ring))]")}>
       <${Icon} n=${icon} size=${20} sw=${1.9} /><span aria-hidden="true">${label}</span>
       <input id=${id} type="file" ...${props} className="absolute inset-0 cursor-pointer opacity-0" onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) onFiles(fs); }} /></label></li>`;
@@ -219,7 +219,7 @@
           <button id=${"flow-" + r.k} type="button" onClick=${() => (r.k === "mail" ? onMail() : onTab(r.k))} className=${cn(ROW, "min-w-0 flex-1")} aria-haspopup=${r.k === "mail" ? "dialog" : undefined}
             aria-label=${`${r.title}: ${r.meta}. ${r.say}. ${r.k === "mail" ? "메시지 흐름 열기" : r.k === "analysis" ? "분석 탭으로" : `기록 › ${r.title}으로`}`}>
             <${RowBody} lead=${html`<${Mark} icon=${r.icon} tone="text-foreground" />`} title=${r.title} meta=${r.meta} extra=${r.extra}
-              value=${html`<span className="flex items-center gap-1"><span className="text-right"><span className="block text-base font-bold tabular-nums">${r.value}</span>${r.sub && html`<span className="block text-xs font-medium text-muted-foreground">${r.sub}</span>`}</span>${!r.add && html`<${Icon} n="chevron" size=${16} className="text-muted-foreground" />`}</span>`} />
+              value=${html`<span className="flex items-center gap-1"><span className="text-right"><span key=${String(r.say)} className="num-in block text-base font-bold tabular-nums">${r.value}</span>${r.sub && html`<span className="block text-xs font-medium text-muted-foreground">${r.sub}</span>`}</span>${!r.add && html`<${Icon} n="chevron" size=${16} className="text-muted-foreground" />`}</span>`} />
           </button>
           ${r.add && html`<button id="kCollect" type="button" aria-haspopup="dialog" aria-label="수집 입력" onClick=${onCollect} className="hit grid w-14 shrink-0 place-items-center border-l text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"><${Icon} n="plus" size=${20} sw=${2.4} /></button>`}
         </li>`)}</ul><//>

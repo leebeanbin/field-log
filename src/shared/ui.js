@@ -238,6 +238,15 @@
   function Sheet({ onClose, title, desc, children, footer, id, tools }) {
     const closeRef = useRef(onClose); closeRef.current = onClose;
     const boxRef = useRef(null), drag = useRef(null);
+    // Closing slides the sheet down and fades the backdrop first (0.17 s), unless motion is reduced.
+    const [leaving, setLeaving] = useState(false), leavingRef = useRef(false);
+    const close = () => {
+      if (leavingRef.current) return;
+      const still = document.documentElement.dataset.motion === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (still) { closeRef.current(); return; }
+      leavingRef.current = true; setLeaving(true); setTimeout(() => closeRef.current(), 170);
+    };
+    const closeAnim = useRef(close); closeAnim.current = close;
     // Read during the first render, before an autoFocus field inside the dialog takes focus.
     const opener = useRef(document.activeElement);
     const [z] = useState(() => 50 + SHEETS.length * 2);
@@ -249,7 +258,7 @@
       // Focus stays inside the open dialog: Tab from the last control wraps to the first, Shift+Tab the other way.
       const key = (e) => {
         if (SHEETS[SHEETS.length - 1] !== box) return;
-        if (e.key === "Escape") { e.stopPropagation(); closeRef.current(); return; }
+        if (e.key === "Escape") { e.stopPropagation(); closeAnim.current(); return; }
         if (e.key !== "Tab") return;
         const f = [...box.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter((el) => el.getClientRects().length);
         if (!f.length) return;
@@ -283,11 +292,11 @@
     // Pull the grab handle (or title row) down to dismiss, like a native sheet. The ✕ button does the same for everyone else.
     const tStart = (e) => { if (boxRef.current.scrollTop > 0) return; drag.current = { y: e.touches[0].clientY, dy: 0 }; };
     const tMove = (e) => { const d = drag.current; if (!d) return; d.dy = Math.max(0, e.touches[0].clientY - d.y); boxRef.current.style.transform = `translateY(${d.dy}px)`; };
-    const tEnd = () => { const d = drag.current; drag.current = null; if (!d) return; if (d.dy > 90) closeRef.current(); else boxRef.current.style.transform = ""; };
+    const tEnd = () => { const d = drag.current; drag.current = null; if (!d) return; const el = boxRef.current; el.style.transition = "transform .22s cubic-bezier(.2,.8,.2,1)"; el.style.transform = ""; setTimeout(() => { el.style.transition = ""; }, 240); if (d.dy > 90) close(); };
     return html`
-      <div className="scrim fixed inset-0 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" style=${{ zIndex: z }} onMouseDown=${(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className=${cn("scrim fixed inset-0 flex items-end justify-center bg-black/45 sm:items-center sm:p-4", leaving && "scrim-out")} style=${{ zIndex: z }} onMouseDown=${(e) => { if (e.target === e.currentTarget) close(); }}>
         <div ref=${boxRef} role="dialog" aria-modal="true" aria-labelledby=${id + "-t"} aria-describedby=${desc ? id + "-d" : undefined} id=${id} tabIndex="-1"
-          className="sheet relative flex max-h-[92dvh] w-full max-w-lg flex-col gap-6 overflow-y-auto overscroll-contain rounded-t-[1.25rem] bg-background px-5 pb-0 pt-5 shadow-2xl transition-transform duration-75 sm:rounded-[1.25rem]">
+          className=${cn("sheet relative flex max-h-[92dvh] w-full max-w-lg flex-col gap-6 overflow-y-auto overscroll-contain rounded-t-[1.5rem] bg-background px-5 pb-0 pt-5 shadow-2xl sm:rounded-[1.5rem]", leaving && "sheet-out")}>
           <div className="-mx-5 -mt-5 -mb-3 flex cursor-grab touch-none justify-center pb-1 pt-2.5 sm:hidden" onTouchStart=${tStart} onTouchMove=${tMove} onTouchEnd=${tEnd}>
             <span className="h-1.5 w-10 rounded-full bg-border" />
           </div>
@@ -296,7 +305,7 @@
               <h2 id=${id + "-t"} className="text-lg font-bold tracking-tight">${title}</h2>
               ${desc && html`<p id=${id + "-d"} className="mt-0.5 text-sm text-muted-foreground">${desc}</p>`}
             </div>
-            <div className="-mr-1 flex shrink-0 items-center gap-1.5">${tools}<${Button} variant="secondary" size="icon" className="rounded-full" aria-label="닫기" onClick=${onClose}><${Icon} n="x" size=${18} sw=${2.4} /><//></div>
+            <div className="-mr-1 flex shrink-0 items-center gap-1.5">${tools}<${Button} variant="secondary" size="icon" className="rounded-full" aria-label="닫기" onClick=${close}><${Icon} n="x" size=${18} sw=${2.4} /><//></div>
           </div>
           ${children}
           ${footer ? html`<div className="sheet-foot sticky bottom-0 z-10 -mx-5 mt-auto flex items-center gap-2 border-t bg-background px-5 pt-3">${footer}</div>` : html`<div className="sheet-foot" />`}

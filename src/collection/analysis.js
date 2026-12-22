@@ -13,9 +13,9 @@
       <div className="grid gap-4 border-t px-4 pb-4 pt-4">${children}</div>
     </section>`;
 
-  const Kpi = ({ id, k, v, sub, tone }) => html`<div className="min-w-0 rounded-xl border bg-background px-3.5 py-3">
+  const Kpi = ({ id, k, v, sub, tone }) => html`<div className="lift min-w-0 rounded-2xl bg-background px-3.5 py-3">
     <dt className="text-xs font-semibold text-muted-foreground">${k}</dt>
-    <dd id=${id} className=${cn("mt-1 text-[1.375rem] font-bold leading-none tabular-nums tracking-tight", tone)}>${v}</dd>
+    <dd id=${id} className=${cn("mt-1 text-[1.375rem] font-bold leading-none tabular-nums tracking-tight", tone)}><span key=${String(v)} className="num-in">${v}</span></dd>
     ${sub && html`<dd className="mt-1.5 text-xs text-muted-foreground">${sub}</dd>`}</div>`;
 
   // Burn-up: 누적 수집 against the straight path to the goal, with each 수집 범위 변경 as a numbered line on its day.

@@ -151,10 +151,25 @@ html, body { overscroll-behavior-x: none; } /* the app's own left/right swipe, n
 .stripes { background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,.3) 0 6px, transparent 6px 12px); }
 /* Ledger rule under the header: a dashed tear line like the top of a receipt roll. */
 .tear { height: 0; border-top: 2px dashed hsl(var(--border)); }
-@keyframes sheet-up { from { transform: translateY(24px); opacity: .4; } }
+/* Sheets rise with a soft spring and leave by sliding down; the backdrop fades with them. */
+@keyframes sheet-up { from { transform: translateY(40px) scale(.98); opacity: 0; } }
+@keyframes sheet-down { to { transform: translateY(48px) scale(.98); opacity: 0; } }
+@keyframes scrim-fade { to { opacity: 0; } }
+.sheet-out { animation: sheet-down .17s cubic-bezier(.4,0,1,1) forwards !important; }
+.scrim-out { animation: scrim-fade .17s ease forwards !important; }
+/* Numbers that change come in from below; details open softly; the active tab's pill grows from the middle. */
+@keyframes num-in { from { transform: translateY(35%); opacity: 0; } }
+.num-in { display: inline-block; animation: num-in .32s cubic-bezier(.2,.8,.2,1); }
+details[open] > :not(summary) { animation: rise .22s ease both; }
+@keyframes pill-in { from { transform: scaleX(.45); opacity: .4; } }
+[aria-current="page"] .tab-pill { animation: pill-in .32s cubic-bezier(.2,.8,.2,1); }
+/* Loading placeholders: soft bars with a light sweep. */
+.skel { border-radius: 12px; background: linear-gradient(90deg, hsl(var(--secondary)) 25%, hsl(var(--accent)) 50%, hsl(var(--secondary)) 75%) 0 0 / 200% 100%; animation: shimmer 1.4s linear infinite; }
+/* Cards lift a little under the pointer on desktop. */
+@media (hover: hover) { .lift { transition: transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s; } .lift:hover { transform: translateY(-2px); box-shadow: 0 10px 28px -16px rgb(0 0 0 / .25); } }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes flash { 0%, 40% { background: hsl(var(--brand) / .14); } 100% { background: transparent; } }
-.sheet { animation: sheet-up .22s cubic-bezier(.2,.8,.2,1); }
+.sheet { animation: sheet-up .32s cubic-bezier(.2,.9,.25,1); }
 .sheet-foot { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
 .nav { padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
 @keyframes toast-in { from { transform: translateY(12px); opacity: 0; } }
