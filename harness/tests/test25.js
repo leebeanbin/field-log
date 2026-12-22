@@ -87,7 +87,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   check(await cur() === "day", "세로 스크롤로는 탭이 안 바뀜");
 
   // 제목·날짜 줄을 밀면 날짜
-  await touch("header h1", 160); await sleep(300);
+  await touch("#dayHead", 160); await sleep(300);
   check(await sel() === "2026-12-20" && await cur() === "day", "제목 줄 오른쪽으로 밀기 → 전날, 탭은 그대로");
 
   // 대화상자 안에서는 넘기지 않음

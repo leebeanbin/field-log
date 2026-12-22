@@ -932,8 +932,11 @@
             </div>
           </div>
           <div className="flex flex-wrap items-baseline gap-x-2.5">
-            <h1 className="g-text text-[1.875rem] font-semibold leading-tight tracking-tight">${TITLES[tab]}</h1>
-            <p id="tripSub" className="text-sm text-muted-foreground">${tab === "analysis" ? `출장 전체 · ${dayN ? `${dayN}일차` : ""}` : [dayLabel(day), dayN ? `${dayN}일차` : ""].filter(Boolean).join(" · ")}</p>
+            ${/* The tab's name is already in the bottom bar (and 기록's views in its switch), so the visible headline is
+                 the day; the h1 keeps the tab name for screen readers and the document outline. */""}
+            <h1 className="sr-only">${TITLES[tab]}</h1>
+            <p id="dayHead" className="g-text text-[1.625rem] font-semibold leading-tight tracking-tight">${tab === "analysis" ? "출장 전체" : dayLabel(day)}</p>
+            <p id="tripSub" className="text-sm text-muted-foreground">${[tab !== "analysis" && day === t && "오늘", dayN ? `${dayN}일차` : ""].filter(Boolean).join(" · ")}</p>
           </div>
           ${tab !== "report" && tab !== "analysis" && html`<div className="flex items-center gap-1">
             <${Button} id="prevDay" variant="ghost" size="icon-sm" className="shrink-0 rounded-full" aria-label="이전 날짜" disabled=${dates.indexOf(day) <= 0} onClick=${() => setSel(dates[dates.indexOf(day) - 1])}><${Icon} n="left" size=${18} sw=${2.4} /><//>

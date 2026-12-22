@@ -50,7 +50,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // swipe right on the header → previous day (on the body it turns tabs; test25)
   const swipe = async (dx) => p.evaluate((dx) => {
-    const el = document.querySelector("header h1");
+    const el = document.querySelector("#dayHead");
     const mk = (x) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 400 });
     el.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [mk(200)], changedTouches: [mk(200)] }));
     el.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [], changedTouches: [mk(200 + dx)] }));
