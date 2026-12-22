@@ -93,7 +93,7 @@
     const Row = ({ label, value, sub }) => html`<div className="flex items-baseline justify-between gap-3 text-sm"><span className="text-muted-foreground">${label}</span><span className="text-right"><b className="font-sans font-medium tabular-nums">${value}</b>${sub && html`<span className="block text-xs text-muted-foreground">${sub}</span>`}</span></div>`;
     return html`
       <${Card} aria-labelledby="autoTitle" id="autoCard">
-        <${CardHeader} id="autoTitle" title="자동화" desc="이 출장에서 도구가 대신 처리한 일" action=${saved > 0 && html`<${Badge} variant="brand">약 ${hm(saved)} 절약<//>`} />
+        <${CardHeader} id="autoTitle" title="자동화" desc="도구가 대신 한 일" action=${saved > 0 && html`<${Badge} variant="brand">약 ${hm(saved)} 절약<//>`} />
         <${CardContent} className="grid gap-2.5">
           <${Row} label="영수증 자동 인식" value=${`${st.autoReceipts} / ${st.nReceipts}건`} sub=${st.nReceipts ? `${Math.round((st.autoReceipts / st.nReceipts) * 100)}% · 날짜·업체·금액·분류` : ""} />
           <${Row} label="출퇴근 자동 기록" value=${`${st.autoDays}일`} sub="교통 영수증 시각 기준" />
@@ -340,7 +340,7 @@
             <${FileButton} id="fmAdd" accept="application/pdf,.pdf,.txt,.md,text/plain,text/markdown,image/*" label="양식 문서 넣기" onFiles=${addTpl}>${busy === "tpl" ? html`<${Icon} n="loader" size=${16} className="spin" />` : html`<${Icon} n="file" size=${16} />`}양식 문서 넣기 (PDF·글·사진)<//>
             ${t && html`<${Button} id="fmDel" variant="ghost" size="sm" onClick=${delTpl}><${Icon} n="x" size=${16} />이 양식 지우기<//>`}
           </div>
-          <p className="text-xs text-muted-foreground">넣은 문서는 Claude가 장·절 번호, 표의 열, 목록·문단 구성만 뽑습니다. 이름·회사·숫자·문장은 저장하지 않습니다.</p>
+          <p className="text-xs text-muted-foreground">구성만 저장 · 이름·숫자는 저장 안 함</p>
         </div>
       <//>
       <${RangePicker} dates=${dates} today=${today} range=${range} onChange=${setRange} />
@@ -357,7 +357,7 @@
     const [scope, setScope] = useState("open");
     const [at] = useState(nowHM);
     return html`
-      <${Sheet} id="interimSheet" onClose=${onClose} title="중간 보고" desc=${`${short(date)} ${at} 기준 · 효율·목표·이슈를 상사에게 보냅니다`}>
+      <${Sheet} id="interimSheet" onClose=${onClose} title="중간 보고" desc=${`${short(date)} ${at} 기준`}>
         <${SheetSection} id="imScopeT" title="지난 이슈">
           <${Chips} id="imScope" label="지난 이슈" value=${scope === "all" ? "모두" : "진행 중만"} options=${["진행 중만", "모두"]} onChange=${(v) => v && setScope(v === "모두" ? "all" : "open")} />
         <//>

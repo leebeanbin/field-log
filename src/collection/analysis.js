@@ -20,7 +20,7 @@
 
   // Burn-up: 누적 수집 against the straight path to the goal, with each 수집 범위 변경 as a numbered line on its day.
   function CumChart({ series, start, prior, goal, deadline, changes, today }) {
-    if (!series.length) return html`<p className="text-sm text-muted-foreground">수집 확인이 쌓이면 누적 그래프가 나옵니다.</p>`;
+    if (!series.length) return html`<p className="text-sm text-muted-foreground">수집이 쌓이면 나옵니다</p>`;
     const end = [deadline, series[series.length - 1].d, today].filter(Boolean).sort().pop();
     const W = 340, H = 196, L = 34, R = 10, T = 22, B = 26;
     const span = Math.max(1, dayGap(start, end) + 1);
@@ -90,14 +90,14 @@
           <${Kpi} id="anIssue" k="이슈로 멈춘 시간" v=${hmShort(S.issue)} tone=${S.issue ? "text-foreground" : "text-muted-foreground"} sub=${S.work ? `근무의 ${Math.round((S.issue / S.work) * 100)}%` : "근무 기록 없음"} />
         </dl>
       <//>
-      <${ASection} n="02" id="anCumT" title="누적 수집 추이" lead=${changes.length ? `번호는 수집 범위 변경 (${changes.length}건) — 05에서 내용 확인` : "목표 경로와 실제 누적"}>
+      <${ASection} n="02" id="anCumT" title="누적 수집 추이" lead=${changes.length ? `①~ 범위 변경 ${changes.length}건` : "목표 경로와 실제"}>
         <${CumChart} series=${series} start=${start} prior=${prior} goal=${goal} deadline=${g?.deadline || trip.goalDate} changes=${changes} today=${today} />
       <//>
-      <${ASection} n="03" id="anGoalT" title="목표 달성 전망" lead=${!g ? "목표를 정하면 하루·시간대별로 모을 양과 전망을 계산합니다." : g.remain === 0 ? "목표를 채웠습니다." : g.projected != null ? (g.onTrack ? "지금 속도면 마감 전에 달성" : `지금 속도면 ${hmShort(g.goal - g.projected)} 부족`) : "지난 날 수집이 쌓이면 전망이 나옵니다."}>
+      <${ASection} n="03" id="anGoalT" title="목표 달성 전망" lead=${!g ? "목표를 정하면 나옵니다" : g.remain === 0 ? "목표를 채웠습니다." : g.projected != null ? (g.onTrack ? "지금 속도면 마감 전에 달성" : `지금 속도면 ${hmShort(g.goal - g.projected)} 부족`) : "수집이 쌓이면 나옵니다이 나옵니다."}>
         ${g ? html`<${GoalBody} g=${g} today=${today} todaySt=${todaySt} tw=${tw} cRows=${cRows} onDay=${onDay} onCollect=${onCollect} onSettings=${onSettings} />`
           : html`<${Button} id="goalSetup2" variant="secondary" className="justify-self-start" onClick=${onSettings}>목표 정하기<//>`}
       <//>
-      <${ASection} n="04" id="anDaysT" title="일자별 수집·효율" lead=${past.length ? `${past.length}일 · 효율 ${pctStr(S.eff)} · 시간당 ${perHr(S.rate)}` : "기록이 쌓이면 그래프가 나옵니다"}>
+      <${ASection} n="04" id="anDaysT" title="일자별 수집·효율" lead=${past.length ? `${past.length}일 · 효율 ${pctStr(S.eff)} · 시간당 ${perHr(S.rate)}` : "기록이 쌓이면 나옵니다"}>
         <${CollectChart} id="collectChart" rows=${cRows} sel=${day} onDay=${onDay} />
         ${slow.length > 0 && html`<div id="anSlow" className="grid gap-2 rounded-xl bg-warning-container px-3.5 py-3 text-warning-on">
           <h3 className="text-sm font-bold">효율 저하 요인 <span className="font-normal text-muted-foreground">· 작업은 계속됐지만 속도를 늦춘 이슈</span></h3>
@@ -110,10 +110,10 @@
           <${CheckpointPanel} cps=${daySt.cps} onAdd=${onCollect} />
         </div>
       <//>
-      <${ASection} n="05" id="anScopeT" title="수집 범위" lead=${changes.length ? `변경 ${changes.length}건 · 지금 수집: ${nowScope.join(", ") || "—"}` : "시나리오 추가·제외, 길이 변경 기록"}>
+      <${ASection} n="05" id="anScopeT" title="수집 범위" lead=${changes.length ? `변경 ${changes.length}건 · 지금 수집: ${nowScope.join(", ") || "—"}` : "변경 없음"}>
         <${ScopePanel} changes=${changes} onOpen=${onChange} onAdd=${onAddChange} />
       <//>
-      <${ASection} n="06" id="anIssueT" title="이슈" lead=${issues.length ? `${issues.length}건 · 멈춘 시간 ${hmShort(S.issue)}` : "기록된 이슈가 없습니다"}
+      <${ASection} n="06" id="anIssueT" title="이슈" lead=${issues.length ? `${issues.length}건 · 멈춘 시간 ${hmShort(S.issue)}` : "없음"}
         action=${issues.length > 0 && html`<${Button} variant="ghost" size="sm" className="-mr-2 shrink-0" onClick=${onIssues}>이슈 보기<//>`}>
         ${kinds.length > 0 && html`<ul id="anKinds" className="grid gap-2">${kinds.map(([k, n]) => html`<li key=${k} className="flex items-center gap-3 text-sm">
           <span className="w-20 shrink-0 truncate font-semibold">${k}</span>
@@ -121,8 +121,7 @@
           <span className="w-8 shrink-0 text-right tabular-nums">${n}건</span></li>`)}</ul>`}
       <//>
       <footer className="grid gap-1 px-1 pb-2 text-xs text-muted-foreground">
-        <p>효율 = 수집 ÷ 순수 업무(근무 − 이슈) · 시간당 = 수집 ÷ 근무 · 수집 범위 변경은 이슈 시간에 넣지 않습니다.</p>
-        <p className="tabular-nums">${asOf} 기준</p>
+        <details><summary className="cursor-pointer">계산 방식 · <span className="tabular-nums">${asOf}</span> 기준</summary><p className="mt-1">효율 = 수집 ÷ 순수 업무(근무 − 휴게 − 작업이 멈춘 이슈) · 시간당 = 수집 ÷ 근무 · 범위 변경은 이슈 시간에 넣지 않음</p></details>
       </footer>
     </div>`;
   }

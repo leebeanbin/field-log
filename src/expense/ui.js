@@ -139,7 +139,7 @@
           <${SheetSection} id="rsCat" title="분류"><${Chips} id="catSeg" label="분류" value=${cat} options=${CATS} onChange=${(v) => v && setCat(v)} /><//>
           ${cat === "교통" && html`<${SheetSection} id="rsPurpose" title="용도" hint="(정산은 되고 한도에서는 빠짐)">
             <${Chips} id="purposeSeg" label="용도" value=${purpose} options=${PURPOSES} onChange=${setPurpose} />
-            <p className="text-xs text-muted-foreground">출퇴근만 출퇴근 시각 자동 기록에 쓰입니다. 식사·업무 이동은 정산에만 들어갑니다.</p>
+            <p className="text-xs text-muted-foreground">출퇴근만 출퇴근 시각에 쓰임</p>
           <//>`}
           <${SheetSection} id="rsWhen" title="언제">
             <div className="grid grid-cols-2 gap-3">
@@ -184,7 +184,7 @@
     <label id=${id} className="desk-only cursor-pointer place-items-center gap-1 rounded-2xl border-2 border-dashed border-input bg-background px-4 py-5 text-center text-sm text-muted-foreground transition-colors hover:border-brand hover:text-foreground focus-within:outline focus-within:outline-[3px] focus-within:outline-[hsl(var(--ring))]">
       <${Icon} n="download" size=${22} />
       <span className="font-semibold text-foreground">영수증 PDF·사진을 여기로 끌어 놓기</span>
-      <span className="text-xs">여러 개 한 번에 · 이미 올린 파일은 건너뜀 · 눌러서 고르기</span>
+      <span className="text-xs">여러 개 · 중복은 건너뜀</span>
       <input type="file" multiple accept="image/*,application/pdf" className="sr-only" onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) onFiles(fs); }} />
     </label>`;
 
@@ -259,9 +259,9 @@
       ? html`<${Button} id="mailSave" size="lg" disabled=${!chosen.length || !!busy} onClick=${save}>${busy === "save" ? "넣는 중…" : [chosen.filter((x) => !x.link).length && `${chosen.filter((x) => !x.link).length}건 넣기`, chosen.filter((x) => x.link).length && `${chosen.filter((x) => x.link).length}건 원본 연결`].filter(Boolean).join(" · ")}<//>`
       : html`<${Button} id="mailRead" size="lg" disabled=${!rows || !pick.size || !!busy} onClick=${readPicked}>${busy === "read" ? "읽는 중…" : `${pick.size}통 읽기`}<//>`;
     return html`
-      <${Sheet} id="mailSheet" onClose=${onClose} title="메일에서 가져오기" desc="내 Gmail에서 영수증 메일을 찾아 Claude가 읽습니다. 확인한 것만 장부에 들어갑니다."
+      <${Sheet} id="mailSheet" onClose=${onClose} title="메일에서 가져오기" desc="확인한 것만 장부에"
         footer=${html`<${SheetFoot} onCancel=${onClose} primary=${primary} />`}>
-        <${SheetSection} id="mailFromT" title="찾을 메일" hint="보낸 사람이나 제목에 이 단어가 있는 메일. 다른 메일함에서 전달받은 영수증도 찾습니다.">
+        <${SheetSection} id="mailFromT" title="찾을 메일" hint="보낸 사람·제목">
           <div className="flex gap-2">
             <${Input} id="mailFrom" aria-labelledby="mailFromT" value=${from} onInput=${(e) => setFrom(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") search(); }} autoComplete="off" spellCheck=${false} />
             <${Button} id="mailSearch" variant="secondary" size="lg" disabled=${!!busy} onClick=${search}>${busy === "search" ? "찾는 중…" : "다시 찾기"}<//>
@@ -277,7 +277,7 @@
                 <span className="block text-sm text-muted-foreground">${mailWhen(m.date)}${imported.has(m.id) ? " · 이미 넣음" : ""}</span></span>
             </label></li>`)}</ul><//>
         <//>`}
-        ${read && html`<${SheetSection} id="mailReadT" title="장부에 넣을 영수증" hint="금액과 시각을 확인하세요. 넣은 뒤에도 각 영수증을 눌러 고칠 수 있습니다.">
+        ${read && html`<${SheetSection} id="mailReadT" title="장부에 넣을 영수증" hint="금액·시각 확인">
           <${Group}><ul id="mailRead" className="divide-y">${read.map((x) => html`<li key=${x.id}>
             <label className=${cn(ROW, "items-start", x.r ? "cursor-pointer" : "cursor-default")}>
               <input id=${"mr-" + x.id} type="checkbox" checked=${x.on} disabled=${!x.r || !!busy} onChange=${(e) => setRead(read.map((y) => (y.id === x.id ? { ...y, on: e.target.checked } : y)))} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />

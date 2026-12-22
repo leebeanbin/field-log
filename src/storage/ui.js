@@ -51,7 +51,7 @@
               : html`<${Button} id="stRun" variant="secondary" disabled=${busy || !plan.total} onClick=${() => (plan.orphans.length ? setConfirm(true) : run(false))}>
                   <${Icon} n=${busy ? "loader" : "check"} size=${16} className=${busy ? "spin" : ""} />${plan.total ? `정리하기 (${plan.total})` : "정리할 것 없음"}<//>`}
           </div>
-          <p className="text-xs text-muted-foreground">장부의 영수증·이슈가 가리키는 파일은 지우지 않습니다. 분석 결과와 처리 표시는 다시 만들 수 있는 것이라 기한이 지나면 정리합니다.</p>
+          <p className="text-xs text-muted-foreground">장부가 쓰는 파일은 지우지 않음</p>
         `}
         <${Msg} m=${msg} />
       </div>`;

@@ -115,65 +115,44 @@
         <span className="text-sm"><span className="block font-semibold">${title}</span><span className="text-muted-foreground">${sub}</span></span>
       </label>`;
     return html`
-      <${Sheet} id="helpSheet" onClose=${onClose} title="도움말 · 화면 설정" desc="화면 설정은 이 기기에만 저장되고 바로 적용됩니다.">
+      <${Sheet} id="helpSheet" onClose=${onClose} title="도움말">
         <section className="grid gap-3" aria-labelledby="hFs">
-          <h3 id="hFs" className="text-base font-bold">글자 크기</h3>
+          <h3 id="hFs" className="text-base font-bold">화면</h3>
           <${Segmented} id="fsSeg" className="flex" label="글자 크기" value=${(FS.find(([k]) => k === (p.fs || "")) || FS[0])[1]} options=${FS.map(([, l]) => l)}
             onChange=${(l) => upd({ fs: FS.find(([, x]) => x === l)[0] })} />
-          <${Check} id="prefContrast" on=${p.contrast} onChange=${(v) => upd({ contrast: v })} title="고대비" sub="흐린 글자와 테두리를 진하게 바꿉니다." />
-          <${Check} id="prefMotion" on=${p.motion} onChange=${(v) => upd({ motion: v })} title="움직임 줄이기" sub="화면이 미끄러지거나 깜빡이는 효과를 끕니다. 기기 설정에서 켜 두셨다면 이미 적용됩니다." />
+          <${Check} id="prefContrast" on=${p.contrast} onChange=${(v) => upd({ contrast: v })} title="고대비" sub="글자와 테두리를 진하게" />
+          <${Check} id="prefMotion" on=${p.motion} onChange=${(v) => upd({ motion: v })} title="움직임 줄이기" sub="전환 효과 끄기" />
         </section>
-        <section className="grid gap-3 text-sm" aria-labelledby="hUse">
-          <h3 id="hUse" className="text-base font-bold">쓰는 법</h3>
-          <ul className="grid list-disc gap-1.5 pl-5">
-            <li><b>오늘</b> 화면의 검은 패널에서 출근·휴게·퇴근을 한 번에 기록하고, 바로가기로 영수증·이슈·수집 시간을 남깁니다. 오른쪽 위 <b>＋</b>에도 같은 메뉴가 있습니다.</li>
-            <li>숫자 카드(수집·효율·이슈 시간·경비·이번 주)를 누르면 근거가 되는 그래프나 기록이 열립니다. 효율 = 수집 ÷ 순수 업무(근무 − 휴게 − 작업이 멈춘 이슈 시간).</li>
-            <li><b>활동</b> 탭에 하루 타임라인, 업무 일지, 일자별 수집 그래프가 있습니다. 맨 위 검색으로 이슈·영수증·업무 일지를 찾습니다(초성 검색 가능).</li>
-            <li>영수증은 Claude가 읽어 날짜·업체·금액·분류를 채웁니다. 틀리면 그 줄을 눌러 고칩니다.</li>
-            <li>날짜는 위쪽 날짜 칸이나 ‹ › 버튼으로 바꿉니다. 제목·날짜 줄을 옆으로 밀어도 됩니다.</li>
-            <li>화면 본문을 옆으로 밀면(트랙패드는 두 손가락으로) 오늘 → 기록(타임라인·경비) → 분석 → 보고 순서로 넘기고, 보고 다음은 다시 오늘입니다.</li>
-            <li>검색은 ⌘K(윈도는 Ctrl+K)나 / 키로 바로 엽니다. ⌘Space는 맥 설정 › 키보드 › 키보드 단축키 › Spotlight에서 'Spotlight 검색 보기'를 끄면 이 앱에서 쓸 수 있습니다.</li>
-            <li>타임라인과 영수증 목록 위의 칩으로 원하는 것만 봅니다. 같은 줄 칩은 '또는', 다른 줄(구분선 너머)끼리는 '그리고'이고, 고른 것은 이 기기에 기억됩니다.</li>
-            <li>삭제한 기록은 알림의 <b>되돌리기</b>로 살릴 수 있습니다. 알림은 손가락이나 초점이 머무는 동안 사라지지 않습니다.</li>
-            <li>출장 이름을 누르면 다른 출장으로 바꾸거나 새 출장을 시작합니다. ⚙에서 통화·한도·근무 기준을 정합니다.</li>
+        <section className="grid gap-2 text-sm" aria-labelledby="hUse">
+          <h3 id="hUse" className="text-base font-bold">빠르게</h3>
+          <ul className="grid gap-1.5">
+            ${[["plus", "＋", "영수증·이슈·출퇴근 기록"], ["left", "본문 밀기", "다음 화면"], ["clock", "날짜 줄 밀기", "다른 날"], ["search", "⌘K · /", "검색 (초성도)"], ["list", "칩", "원하는 것만 보기"], ["undo", "되돌리기", "지운 기록 살리기"]].map(([icon, k, v]) => html`
+              <li key=${k} className="flex items-center gap-3 rounded-xl bg-card px-3.5 py-2.5"><${Icon} n=${icon} size=${18} className="text-primary" /><b className="w-24 shrink-0">${k}</b><span className="text-muted-foreground">${v}</span></li>`)}
           </ul>
         </section>
-        <section className="grid gap-3 text-sm" aria-labelledby="hKey">
-          <h3 id="hKey" className="text-base font-bold">키보드</h3>
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-            <dt><kbd className="rounded border px-1.5 tabular-nums">Tab</kbd></dt><dd>다음 항목으로 이동 (Shift+Tab은 이전)</dd>
-            <dt><kbd className="rounded border px-1.5 tabular-nums">Enter</kbd></dt><dd>버튼 실행, 접힌 카드 펼치기</dd>
-            <dt><kbd className="rounded border px-1.5 tabular-nums">Esc</kbd></dt><dd>열린 창 닫기</dd>
-          </dl>
-          <p className="text-muted-foreground">페이지 맨 처음에서 Tab을 누르면 ‘본문 바로가기’가 나옵니다.</p>
-        </section>
-        <section className="grid gap-3 pb-2 text-sm" aria-labelledby="hA11y">
-          <h3 id="hA11y" className="text-base font-bold">접근성</h3>
-          <p>한국형 웹 콘텐츠 접근성 지침 <b>KWCAG 2.2</b>(KS X OT0003:2022)를 기준으로 만들었습니다.</p>
-          <ul className="grid list-disc gap-1 pl-5 text-muted-foreground">
-            <li>글자와 배경의 명도 대비 4.5:1 이상, 입력칸 테두리 3:1 이상</li>
-            <li>누르는 곳은 최소 32px, 주요 버튼 40px 이상 (KWCAG 2.2 · WCAG 2.2 기준 24px보다 넉넉하게)</li>
-            <li>모든 기능을 키보드로 쓸 수 있고, 초점 위치가 굵은 테두리로 보입니다</li>
-            <li>상태는 색만이 아니라 글자·아이콘·무늬로도 표시합니다</li>
-            <li>밀기·끌기 동작은 모두 버튼으로도 할 수 있습니다</li>
-            <li>입력 오류는 어느 칸이 문제인지 알려 주고 그 칸으로 초점을 옮깁니다</li>
-            <li>화면낭독기용 제목 구조, 레이블, 알림 영역을 갖췄습니다</li>
+        <details className="rounded-xl bg-card px-3.5 py-2.5 text-sm">
+          <summary className="cursor-pointer font-semibold">키보드 · 접근성</summary>
+          <ul className="mt-2 grid list-disc gap-1 pl-5 text-muted-foreground">
+            <li>Tab 이동 · Enter 실행 · Esc 닫기 · 첫 Tab은 '본문 바로가기'</li>
+            <li>KWCAG 2.2 기준: 대비 4.5:1, 키보드로 모든 기능, 색만으로 상태를 나타내지 않음</li>
+            <li>밀기·끌기는 모두 버튼으로도</li>
           </ul>
-        </section>
+        </details>
       <//>`;
   }
 
   // ＋ in the bottom bar: every way to add something, as large thumb-sized rows.
   function QuickSheet({ onClose, onFiles, onIssue, onChange, onNote, onManual, onMail, isToday, w, onClock, hasSample }) {
     const pick = (fs) => { onClose(); onFiles(fs); };
-    const body = (icon, tone, title, meta) => html`<${RowBody} lead=${html`<${Mark} icon=${icon} tone=${tone} />`} title=${title} meta=${meta} />`;
+    // Titles say what each row does; only a time ("지금 15:00") is worth a second line.
+    const body = (icon, tone, title, meta) => html`<${RowBody} lead=${html`<${Mark} icon=${icon} tone=${tone} />`} title=${title} meta=${/\d{1,2}:\d{2}/.test(String(meta || "")) ? meta : null} />`;
     const file = (id, props, row) => html`<li><label className=${cn(ROW, "relative cursor-pointer focus-within:outline focus-within:outline-[3px] focus-within:-outline-offset-[3px] focus-within:outline-[hsl(var(--ring))]")}>${row}<input id=${id} type="file" ...${props} className="absolute inset-0 cursor-pointer opacity-0" onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) pick(fs); }} /></label></li>`;
     const act = (id, fn, row) => html`<li><button id=${id} type="button" className=${ROW} onClick=${() => { onClose(); fn(); }}>${row}</button></li>`;
     const n = nowHM();
     const clocks = !isToday ? [] : { before: [["start", "출근하기", "clock"]], working: [["breakStart", "휴게 시작", "pause"], ["end", "퇴근하기", "home"]],
       break: [["breakEnd", "휴게 끝내기", "clock"], ["end", "퇴근하기", "home"]] }[w.state] || [];
     return html`
-      <${Sheet} id="quickSheet" onClose=${onClose} title="기록하기" desc=${hasSample ? "영수증은 Claude가 읽어서 날짜·업체·금액을 채웁니다." : null}>
+      <${Sheet} id="quickSheet" onClose=${onClose} title="기록하기">
         <div className="grid gap-3">
           <h3 className="text-base font-bold">영수증</h3>
           <${DropZone} id="dropQuick" onFiles=${pick} />
@@ -291,7 +270,7 @@
     ].filter(([k, list]) => show(k) && (list.length || m));
     const counts = groups.map(([k, list]) => `${k} ${list.length}`).join(" · ");
     return html`
-      <${Sheet} id="searchSheet" onClose=${onClose} title="검색" desc="이 출장의 이슈·특이사항·영수증·업무 일지를 찾습니다. ⌘K로 언제든 엽니다.">
+      <${Sheet} id="searchSheet" onClose=${onClose} title="검색" desc="⌘K · 초성 검색">
         <div className="grid gap-3">
           <div className="relative">
             <label htmlFor="searchQ" className="sr-only">검색어</label>

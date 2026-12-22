@@ -25,7 +25,7 @@
     const chip = (label, v, aria) => html`<button key=${aria || label} type="button" aria-label=${aria} aria-pressed=${m === v} onClick=${() => setM(v)}
       className=${cn("hit inline-flex h-9 items-center rounded-full px-3.5 text-sm transition-colors", m === v ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent")}>${label}</button>`;
     return ReactDOM.createPortal(html`
-      <${Sheet} id="collectSheet" onClose=${onClose} title="수집 확인" desc=${`${dayLabel(date)} · 지금까지 모인 수집 시간을 적으면 그 시각 기준으로 효율을 계산합니다`}
+      <${Sheet} id="collectSheet" onClose=${onClose} title="수집 확인" desc=${`${dayLabel(date)} · 지금까지 모인 시간`}
         footer=${html`<${SheetFoot} onCancel=${onClose}
           danger=${items.length > 0 && html`<${Button} id="cClear" variant="destructive-outline" size="lg" onClick=${() => { onSave([], "수집 기록을 모두 지웠습니다"); onClose(); }}>전체 지우기<//>`}
           primary=${html`<${Button} id="cOk" size="lg" onClick=${save}>저장<//>`} />`}>
@@ -53,8 +53,8 @@
             ${[["순수 업무", hmShort(preview.pure)], ["누적 효율", pctStr(preview.eff)], ["직전 이후", preview.ieff != null ? pctStr(preview.ieff) : "—"]].map(([k, v]) => html`
               <div key=${k} className="rounded-xl bg-card px-3 py-2.5"><dt className="text-xs font-semibold text-muted-foreground">${k}</dt><dd className="text-lg font-bold tabular-nums">${v}</dd></div>`)}
           </dl>
-          <p className="text-xs text-muted-foreground">순수 업무 = 출근부터 이 시각까지 − 휴게 − 작업이 멈춘 이슈. ‘직전 이후’는 직전 확인부터 새로 모인 수집 ÷ 새로 늘어난 순수 업무.</p>`
-            : html`<p className="text-sm text-muted-foreground">출근 시간이 있어야 효율을 계산할 수 있습니다.</p>`}
+          `
+            : html`<p className="text-sm text-muted-foreground">출근 시간이 필요합니다</p>`}
         <//>
         ${cps.length > 0 && html`<${SheetSection} id="cListT" title="이날 확인 기록" hint=${`${cps.length}번`}>
           <ol id="cList" className="divide-y border-y">
@@ -255,7 +255,7 @@
   // and where the current pace takes it from the last check (dashed).
   function TodayChart({ g, cps, w }) {
     const s = toMin(w.start);
-    if (s == null || !g.todayTarget) return html`<p className="text-sm text-muted-foreground">출근 기록과 오늘 목표가 있으면 오늘 진행 그래프가 나옵니다.</p>`;
+    if (s == null || !g.todayTarget) return html`<p className="text-sm text-muted-foreground">출근과 목표가 있으면 나옵니다</p>`;
     const W = 320, H = 150, L = 34, R = 10, T = 12, B = 22;
     const fix = (m) => (m < s ? m + 1440 : m);
     const end = Math.max(g.end, ...(cps.map((c) => fix(toMin(c.t)))), g.paceEta ? Math.round(g.paceEta) : 0);
@@ -289,7 +289,7 @@
   // Home: one card with the goal, today's share of it and the next thing to know.
   function GoalCard({ g, onOpen, onSetup }) {
     if (!g) return html`<section aria-labelledby="goalT" className="flex items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3.5">
-      <div><h2 id="goalT" className="text-sm font-bold">수집 목표</h2><p className="text-xs text-muted-foreground">목표 시간과 마감일을 정하면 하루·시간대별로 모을 양을 계산합니다.</p></div>
+      <div><h2 id="goalT" className="text-sm font-bold">수집 목표</h2><p className="text-xs text-muted-foreground">목표와 마감일을 정해 주세요</p></div>
       <${Button} id="goalSetup" variant="secondary" size="sm" className="shrink-0" onClick=${onSetup}>목표 정하기<//></section>`;
     const pct = Math.min(1, g.total / g.goal);
     return html`
@@ -345,7 +345,7 @@
         <${SheetSection} id="gsProjT" title="마감까지">
           ${g.remain === 0 ? html`<${Verdict} id="gsProj" ok=${true}>목표를 채웠습니다<//>`
             : g.projected != null ? html`<${Verdict} id="gsProj" ok=${g.onTrack}>${g.onTrack ? `지금 속도면 ${g.finish ? short(g.finish) + "에 " : ""}달성` : `지금 속도면 ${hmShort(g.goal - g.projected)} 부족`}<//>`
-            : html`<p id="gsProj" className="text-sm text-muted-foreground">지난 날 수집이 쌓이면 전망이 나옵니다.</p>`}
+            : html`<p id="gsProj" className="text-sm text-muted-foreground">수집이 쌓이면 나옵니다</p>`}
           <dl className="grid grid-cols-3 gap-2">
             <${Tile} k="누적" v=${hmShort(g.total)} sub=${`${Math.round(Math.min(1, g.total / g.goal) * 100)}%`} />
             <${Tile} k="남은 양" v=${hmShort(g.remain)} sub=${`${g.n}일`} />
@@ -370,8 +370,10 @@
           const rows = (cRows || []).filter((x) => x.d <= today && (x.collect != null || x.work != null));
           if (!rows.length && !g.prior) return "";
           const top = Math.max(1, ...rows.map((x) => x.collect || 0));
-          return html`<${SheetSection} id="gsPastT" title="지금까지 날짜별">
-            <div className="no-swipe overflow-x-auto" tabIndex="0" aria-label="날짜별 수집 기록">
+          // Folded by default: 04 일자별 수집·효율 already shows the days; this table is the detail with 합계.
+          return html`<details id="gsPastT" className="rounded-xl bg-background px-3.5 py-2.5">
+            <summary className="cursor-pointer text-sm font-semibold">지금까지 날짜별 · 합계 ${hmShort(g.total)}</summary>
+            <div className="no-swipe mt-2 overflow-x-auto" tabIndex="0" aria-label="날짜별 수집 기록">
               <table className="w-full text-sm">
                 <caption className="sr-only">날짜별로 모은 수집 시간, 시간당 수집, 효율과 합계</caption>
                 <thead><tr className="border-b text-xs text-muted-foreground"><th scope="col" className="py-2 pr-2 text-left font-semibold">날짜</th><th scope="col" className="px-1.5 text-left font-semibold">수집</th><th scope="col" className="px-1.5 text-right font-semibold">시간당</th><th scope="col" className="pl-1.5 text-right font-semibold">효율</th></tr></thead>
@@ -386,9 +388,8 @@
                 </tbody>
               </table>
             </div>
-          <//>`;
+          </details>`;
         })()}
-        <p className="pb-1 text-xs text-muted-foreground">시간당 = 수집 ÷ 근무(이슈 포함). 효율(수집 ÷ 순수 업무)과는 다릅니다.</p>
         <div className="pb-2"><${Button} variant="ghost" className="-ml-2" onClick=${onSettings}><${Icon} n="settings" size=${16} />목표 바꾸기<//></div>
       </div>`;
   }

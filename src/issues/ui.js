@@ -141,7 +141,7 @@
         <${SheetSection} id="isEffT" title="효율 계산">
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-input p-3.5">
             <input id="isBlocking" type="checkbox" aria-labelledby="isBlockingL" aria-describedby="isBlockingD" checked=${blocking} onChange=${(e) => setBlocking(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
-            <span className="text-sm"><span id="isBlockingL" className="block font-semibold">이 이슈로 작업이 멈췄음</span><span id="isBlockingD" className="text-muted-foreground">켜 두면 이 기간이 이슈 시간으로 잡혀 순수 업무와 효율에서 빠집니다(시작한 날과 끝난 날만). 기다리기만 하는 이슈면 끄세요.</span></span>
+            <span className="text-sm"><span id="isBlockingL" className="block font-semibold">이 이슈로 작업이 멈췄음</span><span id="isBlockingD" className="text-muted-foreground">켜면 효율에서 이 시간을 뺌</span></span>
           </label>
         <//>
         ${editing && html`<${SheetSection} id="isUpdT" title="진행 기록" hint="(어떻게 됐는지 이어 적기)">
@@ -154,7 +154,7 @@
           </ol>`}
           <label htmlFor="isFollow" className="sr-only">진행 기록 추가</label><${Input} id="isFollow" value=${follow} maxLength="160" onChange=${(e) => setFollow(e.target.value)} placeholder="예: 14시 조립 완료, 오후부터 사용" />
         <//>`}
-        ${editing && act?.notes && html`<${SheetSection} id="isNotesT" title=${`특이사항 ${act.notes(x.id).length}건`} hint="(원인·조치·영향을 따로 남기고 추적)">
+        ${editing && act?.notes && html`<${SheetSection} id="isNotesT" title=${`특이사항 ${act.notes(x.id).length}건`}>
           ${act.notes(x.id).length > 0 && html`<ol id="isNotes" className="divide-y border-y">${act.notes(x.id).map((e) => html`<li key=${e.key}>
             <button type="button" className="flex min-h-11 w-full items-start gap-3 py-2 text-left text-sm hover:bg-accent/60" onClick=${() => { onClose(); act.openNoteAt(e); }}>
               <span className="w-12 shrink-0 font-semibold leading-tight tabular-nums text-muted-foreground"><span className="block">${Number(e.date.slice(5, 7))}/${Number(e.date.slice(8))}</span>${e.t}</span>

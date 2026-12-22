@@ -380,7 +380,7 @@
           <span aria-hidden="true" className="pb-1 text-[2.5rem] font-semibold leading-none text-muted-foreground">:</span>
           <${TimeUnit} id="tMin" label="분" value=${mm} max=${59} onType=${(v) => setT((x) => Math.floor(x / 60) * 60 + v)} onStep=${(d) => nudge(d)} />
         </div>
-        <p className="-mt-2 text-center text-xs text-muted-foreground">숫자를 눌러 직접 입력하거나 ▲▼를 누르세요. 누르고 있으면 빨리 바뀝니다.</p>
+        <p className="-mt-2 text-center text-xs text-muted-foreground">숫자를 누르거나 ▲▼</p>
         <div className="grid gap-2">
           <h3 className="text-base font-bold">조금씩 옮기기</h3>
           <div className="grid grid-cols-6 gap-1.5">

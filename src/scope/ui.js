@@ -40,7 +40,7 @@
       try { await ref.delete(); onClose(); ctx.toast("수집 범위 변경을 지웠습니다", () => ref.set({ ...x, id: undefined })); } catch (e) { setMsg(["지우지 못했습니다: " + (e?.message || ""), "err"]); }
     };
     return ReactDOM.createPortal(html`
-      <${Sheet} id="changeSheet" onClose=${onClose} title=${editing ? "수집 범위 변경 고치기" : "수집 범위 변경"} desc="시나리오 추가·제외, 레코딩·영상 길이처럼 무엇을 모으는지가 바뀐 것을 남깁니다. 이슈 시간·효율에는 들어가지 않고, 분석에서 모아 봅니다."
+      <${Sheet} id="changeSheet" onClose=${onClose} title=${editing ? "수집 범위 변경 고치기" : "수집 범위 변경"} desc="효율에는 넣지 않음"
         footer=${html`<${SheetFoot} onCancel=${onClose}
           danger=${editing && html`<${Button} id="chDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
           primary=${html`<${Button} id="chSave" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${save}>${editing ? "저장" : "남기기"}<//>`} />`}>
@@ -76,7 +76,7 @@
     const scope = scopeNow(changes);
     const log = changeOrder(changes);
     return html`<div className="grid gap-4">
-      ${!log.length ? html`<p className="text-sm text-muted-foreground">고객 요청으로 시나리오가 늘거나 빠지고, 길이가 바뀌면 여기에 남겨 두세요. 누적 그래프에 번호로 표시됩니다.</p>` : html`
+      ${!log.length ? html`<p className="text-sm text-muted-foreground">시나리오 추가·제외·길이 변경을 남기면 그래프에 번호로</p>` : html`
         <div className="grid gap-2" id="scopeNow">
           ${scope.map((s) => html`<div key=${s.scenario} className="rounded-xl border px-3.5 py-3">
             <div className="flex items-center justify-between gap-2">

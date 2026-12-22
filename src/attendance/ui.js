@@ -88,7 +88,7 @@
       onSave({ s, e }); onClose();
     };
     return ReactDOM.createPortal(html`
-      <${Sheet} id="breakSheet" onClose=${onClose} title=${init.s ? "휴게 고치기" : "휴게 추가"} desc="아직 쉬는 중이면 끝 시각을 비워 두세요."
+      <${Sheet} id="breakSheet" onClose=${onClose} title=${init.s ? "휴게 고치기" : "휴게 추가"} desc="쉬는 중이면 끝 시각은 비워 두기"
         footer=${html`<${SheetFoot} onCancel=${onClose}
           danger=${init.s && html`<${Button} id="bkDel" variant="destructive-outline" size="lg" onClick=${() => { onDelete(); onClose(); }}>삭제<//>`}
           primary=${html`<${Button} id="bkSave" size="lg" className="min-w-[6rem]" onClick=${save}>저장<//>`} />`}>
@@ -134,7 +134,7 @@
       <input type="radio" name="planScope" value=${v} checked=${scope === v} onChange=${() => setScope(v)} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
       <span className="text-sm"><span className="block font-medium">${title}</span><span className="text-muted-foreground">${meta}</span></span></label>`;
     return ReactDOM.createPortal(html`
-      <${Sheet} id="planSheet" onClose=${onClose} title="휴게 예약" desc="예약한 시각이 되면 근무 중인 날은 휴게로 셉니다. 앱이 닫혀 있어도 같습니다. 직접 기록한 휴게가 겹치면 기록이 우선입니다."
+      <${Sheet} id="planSheet" onClose=${onClose} title="휴게 예약" desc="시각이 되면 휴게로 · 직접 기록이 우선"
         footer=${html`<${SheetFoot} onCancel=${onClose}
           danger=${(w.breakPlan || []).length > 0 && html`<${Button} id="planOff" variant="destructive-outline" size="lg" disabled=${busy} onClick=${() => go([])}>예약 끄기<//>`}
           primary=${html`<${Button} id="planSave" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${() => go(list)}>저장<//>`} />`}>
@@ -284,7 +284,7 @@
         </div>
       <//>
       ${pick && html`<${TimeSheet} title=${pick === "start" ? "출근 시간" : "퇴근 시간"}
-        desc=${`${dayLabel(date)} · 직접 넣은 시간이 교통 영수증보다 우선합니다.`}
+        desc=${dayLabel(date)}
         value=${w[pick]} presets=${pick === "start" ? START_PRESETS : END_PRESETS} allowClear=${!!w[pick] && !w[pick + "Auto"]}
         onSave=${(v) => onPatch({ [pick]: v })} onClose=${() => setPick(null)} />`}
       ${brk && html`<${BreakSheet} init=${brk} start=${w.start} end=${w.end} onClose=${() => setBrk(null)}
@@ -547,7 +547,7 @@
     const del = () => { onSave(notes.filter((_, j) => j !== i), "특이사항을 지웠습니다"); onClose(); };
     const list = receipts.slice().sort((a, b) => (a.time || "").localeCompare(b.time || ""));
     return ReactDOM.createPortal(html`
-      <${Sheet} id="noteSheet" onClose=${onClose} tools=${html`<${StarToggle} id="ntStar" on=${star} onChange=${setStar} />`} title=${cur ? "특이사항 고치기" : "특이사항"} desc=${`${dayLabel(date)} · 평소와 다른 일과 그 이유를 남깁니다. 일일 보고에 들어가고, 연결한 영수증에 표시됩니다.`}
+      <${Sheet} id="noteSheet" onClose=${onClose} tools=${html`<${StarToggle} id="ntStar" on=${star} onChange=${setStar} />`} title=${cur ? "특이사항 고치기" : "특이사항"} desc=${dayLabel(date)}
         footer=${html`<${SheetFoot} onCancel=${onClose}
           danger=${cur && html`<${Button} id="ntDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
           primary=${html`<${Button} id="ntSave" size="lg" className="min-w-[6rem]" onClick=${save}>${cur ? "저장" : "남기기"}<//>`} />`}>
