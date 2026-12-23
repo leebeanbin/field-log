@@ -5,3 +5,4 @@ harness/imgs-*/
 *.log
 .DS_Store
 harness/crosscheck/out/
+site/
