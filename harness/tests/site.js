@@ -25,6 +25,12 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
       check(await p.evaluate(() => [...window.__store.keys()].filter((k) => k.startsWith("receipts/")).length) === 15, `${vp.width}px: 영수증 15건이 들어 있음`);
       check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${vp.width}px: 가로로 넘치지 않음`);
       await p.screenshot({ path: path.join(__dirname, "..", "shots", `site-${vp.width}.png`) });
+      // the case study rides along at case-study/: every picture loads, nothing spills sideways
+      await p.goto("file://" + path.join(dir, "case-study", "index.html")); await p.waitForLoadState("load");
+      const cs = await p.evaluate(() => ({ title: document.title, imgs: document.images.length, broken: [...document.images].filter((i) => !i.complete || !i.naturalWidth).map((i) => i.getAttribute("src")), wide: document.documentElement.scrollWidth > innerWidth + 1 }));
+      check(cs.title === "Field Log 사례 연구" && cs.imgs > 0, `${vp.width}px: 사례 연구가 열림 (사진 ${cs.imgs}장)`);
+      check(!cs.broken.length, `${vp.width}px: 사례 연구 사진이 모두 열림${cs.broken.length ? " · 깨짐 " + cs.broken.join(", ") : ""}`);
+      check(!cs.wide, `${vp.width}px: 사례 연구가 가로로 넘치지 않음`);
     }
   } finally { await b.close(); fs.rmSync(dir, { recursive: true, force: true }); }
   console.log("errors: " + (errs.length ? JSON.stringify(errs) : "none"));
