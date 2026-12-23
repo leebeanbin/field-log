@@ -59,3 +59,9 @@ test("원칙: 퇴근은 절대 앞당겨지지 않음", () => {
   // 도착 시각이 없는 옛 기록은 영수증 시각
   assert.equal(c.workOf([ride("08:19", ""), ride("22:19", "")], {}, T).end, "22:19");
 });
+
+test("mailQuery: Gmail 날짜는 UTC 자정 기준이라 앞뒤 이틀 (PST 저녁 영수증 누락 방지)", () => {
+  const q = c.mailQuery("uber", ["2026-12-15"]);
+  assert.match(q, /after:2026\/12\/13/);
+  assert.match(q, new RegExp("before:" + c.addDays(c.todayStr(), 2).replace(/-/g, "/")));
+});
