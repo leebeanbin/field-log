@@ -161,8 +161,10 @@ ${mail.body}` : ""}`;
   // Receipt mails from the day before the trip's first record through today. The word matches the sender OR the
   // subject, so receipts forwarded from another mailbox ("Fwd: … trip with Uber") are found too.
   function mailQuery(word, dates) {
-    const first = dates[0] || todayStr(), w = String(word || "uber").replace(/[{}()"]/g, " ").trim() || "uber";
-    return `{from:${w} subject:${w}} after:${gmailDate(addDays(first, -1))} before:${gmailDate(addDays(todayStr(), 1))}`;
+    const first = dates[0] || todayStr(), w = String(word || "uber").replace(/[{}()\x22]/g, " ").trim() || "uber";
+    // Gmail reads after:/before: dates as UTC midnight, so west of UTC an evening mail already carries tomorrow's UTC
+    // date: before: is two days out (a mail can't come from the future), or receipts after 16:00 PST went missing.
+    return `{from:${w} subject:${w}} after:${gmailDate(addDays(first, -2))} before:${gmailDate(addDays(todayStr(), 2))}`;
   }
 
   // search_threads payload → one row per message from the receipt sender (newest first).
