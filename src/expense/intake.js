@@ -124,7 +124,7 @@
           if (!senderOk(p.sender, env.trust?.())) throw Object.assign(new Error(`믿는 보낸 사람이 아님(${mailAddr(p.sender) || "알 수 없음"}) · 메일에서 직접 고르기로 넣을 수 있습니다`), { code: "untrusted" });
           const body = String(p.plaintextBody || p.snippet || "").slice(0, 8000);
           if (!body) throw Object.assign(new Error("본문이 비어 있습니다."), { code: "empty" });
-          const r = normalize(await withRetry(() => env.sample().json(buildPrompt(0, { subject: String(p.subject || m.subject || ""), date: String(p.date || m.date || ""), body }), { modelTier: "default" }), retry));
+          const r = withArrive(normalize(await withRetry(() => env.sample().json(buildPrompt(0, { subject: String(p.subject || m.subject || ""), date: String(p.date || m.date || ""), body }), { modelTier: "default" }), retry)), body);
           const url = /^https:\/\/mail\.google\.com\//.test(String(p.viewUrl || "")) ? String(p.viewUrl) : "";
           msg = { state: "new", r, url, thread: String(p.threadId || ""), mailAt: String(p.date || m.date || "") };
         } catch (error) {

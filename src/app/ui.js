@@ -74,7 +74,7 @@
     const row = ({ k, x }) => k === "n" ? html`<li key=${"n" + x.i} className="tl-in"><${NoteRow} n=${x} receipts=${receipts} issueMap=${issueMap} onOpen=${() => onNote(x.i)} /></li>` : k === "c" ? html`<li key=${"c" + x.id} className="tl-in"><${ChangeRow} c=${x} onOpen=${onChange} time /></li>` : k === "r"
       ? html`<li key=${"r" + x.id} className="tl-in"><${ListRow} className=${cn("ti", fresh.has(x.id) && "flash")} onClick=${() => onReceipt(x)}
           lead=${html`<span className="w-11 shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">${x.time || "—"}</span><${CatMark} cat=${x.category} small />`}
-          title=${x.vendor} meta=${[isFree(x) ? x.category : x.category + " 실비", x.note, x.flag && "특이사항 있음"].filter(Boolean).join(" · ")} value=${money(x.cents)} /></li>`
+          title=${x.vendor} meta=${[isFree(x) ? x.category : x.category + " 실비", x.arrive && `${x.arrive} 도착`, x.note, x.flag && "특이사항 있음"].filter(Boolean).join(" · ")} value=${money(x.cents)} /></li>`
       : html`<li key=${"i" + x.id} className="tl-in"><${IssueRow} x=${x} onOpen=${onIssue} time /></li>`;
     return html`
       <${Fold} id="tlCard" title="타임라인" desc=${desc || "영수증과 이슈가 시간순으로 쌓입니다"} open=${open} onToggle=${setOpen}>
@@ -412,7 +412,7 @@
           const next = new Map();
           for (const d of qs.docs) {
             const x = d.data() || {};
-            next.set(d.id, { date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", purpose: PURPOSES.includes(x.purpose) ? x.purpose : "", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), fileHash: typeof x.fileHash === "string" ? x.fileHash : "",
+            next.set(d.id, { date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", purpose: PURPOSES.includes(x.purpose) ? x.purpose : "", arrive: /^\d{2}:\d{2}$/.test(String(x.arrive || "")) ? x.arrive : "", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), fileHash: typeof x.fileHash === "string" ? x.fileHash : "",
               origId: x.origId ? String(x.origId) : "", origType: String(x.origType || ""), origArchived: x.origArchived === true, archivedAt: String(x.archivedAt || ""),
               gmailUrl: /^https:\/\/mail\.google\.com\//.test(String(x.gmailUrl || "")) ? String(x.gmailUrl) : "", gmailThread: String(x.gmailThread || ""), gmailAt: String(x.gmailAt || ""), createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "" });
           }

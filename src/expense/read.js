@@ -54,7 +54,7 @@
     const what = mail ? "one receipt email (its text is at the end)" : pages > 1 ? pages + " page images of one receipt" : "one receipt image";
     return `You are reading ${what} for a business-trip expense ledger. Today is ${todayStr()}.
 Extract the purchase and reply with ONLY one JSON object, no prose:
-{"is_receipt": true, "date": "YYYY-MM-DD", "time": "HH:MM", "vendor": "...", "category": "식비", "amount": 12.34, "currency": "${CFG.currency}", "note": "", "purpose": "", "box": null}
+{"is_receipt": true, "date": "YYYY-MM-DD", "time": "HH:MM", "vendor": "...", "category": "식비", "amount": 12.34, "currency": "${CFG.currency}", "note": "", "purpose": "", "arrive": "", "box": null}
 
 Rules:
 - date/time: when the purchase happened, 24-hour. For Uber/Lyft ride receipts use the date and time printed at the very TOP of the receipt (next to the date), NOT the pickup/drop-off times and NOT the payment timestamp. For other receipts use the order or transaction time. If the year is missing use ${new Date().getFullYear()}. time "" if not shown.
@@ -64,6 +64,7 @@ Rules:
 - category: "교통" for rides, taxis, transit, parking, fuel, flights, car rental; "식비" for restaurants, cafes, food delivery, groceries/snacks; "숙박" for hotels and lodging; otherwise "기타".
 - box: for a PHOTO of a paper receipt, where the paper is in the image: [left, top, right, bottom] as fractions 0–1 of the image width and height. null for a PDF, a screenshot, an email or when unsure.
 - purpose: rides only (category "교통"), else "". "출퇴근" for a trip between lodging and a work site; "식사 이동" when the pickup or drop-off is a restaurant, cafe or food place; "업무 이동" for other work trips; "" if you cannot tell (do not guess).
+- arrive: rides only (category "교통"): the DROP-OFF time, 24-hour HH:MM. Under "Trip details" two times are listed, pickup then drop-off: use the second. Never the time at the top or the payment time. "" for anything else or if it is not shown.
 - note: Korean, at most 20 characters, only for tip/discount facts (e.g. "팁 $14.10 포함", "프로모션 적용") or an airport trip ("공항 → 숙소"). Never include street addresses, car type or city names. Otherwise "".
 - For an email: the date and time come from the receipt in the body (for a ride, the trip date and time at the top of the receipt). The email's sent time is only a fallback.
 - If it is not a receipt, reply {"is_receipt": false}.
@@ -93,8 +94,29 @@ ${mail.body}` : ""}`;
     if (cur && cur !== CFG.currency) note = (note ? note + " · " : "") + `${cur} 금액 · 환산 필요`;
     const purpose = category === "교통" && PURPOSES.includes(x.purpose) ? x.purpose : "";
     const box = validBox(x.box);
-    return { date, time, vendor, category, cents: Math.round(amount * 100), note, ...(purpose ? { purpose } : {}), ...(box ? { box } : {}) };
+    const arrive = category === "교통" ? hhmm(x.arrive) : "";
+    return { date, time, vendor, category, cents: Math.round(amount * 100), note, ...(purpose ? { purpose } : {}), ...(arrive ? { arrive } : {}), ...(box ? { box } : {}) };
   }
+
+  // "8:34" / "08:34" / "8:34 PM" → "08:34" / "20:34"; anything else → "".
+  function hhmm(v) {
+    const m = /^\s*(\d{1,2}):(\d{2})\s*([AaPp][Mm])?\s*$/.exec(String(v ?? ""));
+    if (!m) return "";
+    let h = +m[1]; const mm = +m[2], ap = (m[3] || "").toUpperCase();
+    if (mm > 59 || h > 23 || (ap && (h < 1 || h > 12))) return "";
+    if (ap) h = (h % 12) + (ap === "PM" ? 12 : 0);
+    return String(h).padStart(2, "0") + ":" + String(mm).padStart(2, "0");
+  }
+  // A ride receipt's drop-off time, read straight from the mail text: under "Trip details" the receipt lists the
+  // pickup time, then the drop-off time. Read from the text, not left to the model, because the work clock uses it.
+  function rideArrive(text) {
+    const s = String(text || ""), i = s.search(/Trip details/i);
+    if (i < 0) return "";
+    const t = [...s.slice(i, i + 4000).matchAll(/\b(\d{1,2}:\d{2}\s?[AP]M)\b/gi)].map((m) => hhmm(m[1]));
+    return t.length >= 2 ? t[1] : "";
+  }
+  // The mail text wins over the model for a ride's arrival time.
+  const withArrive = (r, body) => { const a = r.category === "교통" ? rideArrive(body) : ""; return a ? { ...r, arrive: a } : r; };
 
   function errText(e) {
     switch (e && e.code) {
@@ -131,7 +153,7 @@ ${mail.body}` : ""}`;
     const time = /^\d{2}:\d{2}$/.test(String(r.time || "")) ? r.time : "";
     const category = CATS.includes(r.category) ? r.category : "기타";
     return { date: r.date, time, vendor: String(r.vendor || "").trim().slice(0, 60) || "업체 미확인", category, cents, note: String(r.note || "").trim().slice(0, 80),
-      ...(category === "교통" && PURPOSES.includes(r.purpose) ? { purpose: r.purpose } : {}) };
+      ...(category === "교통" && PURPOSES.includes(r.purpose) ? { purpose: r.purpose } : {}), ...(category === "교통" && hhmm(r.arrive) ? { arrive: hhmm(r.arrive) } : {}) };
   }
 
   const gmailDate = (d) => d.replace(/-/g, "/");

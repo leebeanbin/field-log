@@ -110,6 +110,8 @@
           const prev = ctx.receipt(r.id) || {};
           // The mail this receipt came from (or was linked to) stays with it — set() replaces the whole record.
           for (const k of ["gmailId", "gmailUrl", "gmailThread", "gmailAt"]) if (prev[k]) data[k] = prev[k];
+          // The ride's drop-off time comes from the receipt; it stays while this is still that day's ride.
+          if (prev.arrive && cat === "교통" && date === prev.date) data.arrive = prev.arrive;
           if (!attached && !file && prev.origArchived) for (const k of ["fileHash", "fileType", "origType", "origArchived", "archivedAt"]) if (prev[k]) data[k] = prev[k];
           data.createdAt = prev.createdAt || now;
           if (prev.source) data.source = prev.source;
@@ -237,7 +239,7 @@
           const p = res.payload || {};
           const body = String(p.plaintextBody || p.snippet || "").slice(0, 8000);
           if (!body) throw new Error("본문이 비어 있습니다.");
-          const r = normalize(await sample.json(buildPrompt(0, { subject: String(p.subject || m.subject), date: String(p.date || m.date), body }), { modelTier: "default" }));
+          const r = withArrive(normalize(await sample.json(buildPrompt(0, { subject: String(p.subject || m.subject), date: String(p.date || m.date), body }), { modelTier: "default" })), body);
           const url = /^https:\/\/mail\.google\.com\//.test(String(p.viewUrl || "")) ? String(p.viewUrl) : "";
           const dup = findDuplicate(receipts, r);
           // Already in the ledger (e.g. its PDF was dropped in): link this mail to it as the 원본 instead of adding a copy.

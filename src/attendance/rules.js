@@ -74,8 +74,13 @@
     // still today, only a ride marked 출퇴근 ends it, so a dinner ride never clocks you out mid-shift.
     const rides = (list || []).filter((r) => r.category === "교통" && r.time && ["", "출퇴근"].includes(ridePurpose(r, [...(d.breaks || []), ...plan])));
     const live = rides[0]?.date === todayStr();
-    const sugStart = rides.find((r) => toMin(r.time) < 12 * 60)?.time || "";
-    const sugEnd = [...rides].reverse().find((r) => toMin(r.time) >= 15 * 60 && (!live || purposeOf(r) === "출퇴근"))?.time || "";
+    // A ride's arrival (drop-off) time is when you got to the site or back to lodging; the receipt's own time is
+    // only when the car was called. Older records without it fall back to the receipt time.
+    // Rule: this may only move a clock-out LATER, never earlier — an arrival that is not 1–180 minutes after the
+    // receipt time (a misread) is ignored and the receipt time is used.
+    const rideAt = (r) => { const t = toMin(r.time), a = toMin(r.arrive); if (t == null || a == null) return r.time; const d = (a - t + 1440) % 1440; return d >= 1 && d <= 180 ? r.arrive : r.time; };
+    const sugStart = rideAt(rides.find((r) => toMin(r.time) < 12 * 60) || {}) || "";
+    const sugEnd = rideAt([...rides].reverse().find((r) => toMin(r.time) >= 15 * 60 && (!live || purposeOf(r) === "출퇴근")) || {}) || "";
     const useAuto = type === "근무" && CFG.autoClock;
     const hs = hasStr(d.start), he = hasStr(d.end);
     const start = hs ? d.start : useAuto ? sugStart : "";
