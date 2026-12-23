@@ -18,6 +18,15 @@
     return pdfjsPromise;
   }
 
+  // The Gmail link kept on a receipt: only https://mail.google.com/, and without the account's address. Gmail's viewUrl
+  // carries ?authuser=<the mailbox's address>; the link opens the same mail without it (in the phone's signed-in account),
+  // and the address never reaches the shared ledger.
+  function mailLink(raw) {
+    const s = String(raw || "");
+    if (!/^https:\/\/mail\.google\.com\//.test(s)) return "";
+    return s.replace(/([?&])authuser=[^&#]*&?/g, (m, sep) => (m.endsWith("&") ? sep : "")).replace(/[?&](?=#|$)/, "");
+  }
+
   // A mail receipt's plain text, tidied to read in the receipt sheet. Gmail's plain text of an HTML receipt is a table
   // ("| Total | $45.85 |") full of tracking links: cells become "Total  $45.85", markdown links keep only their words
   // ("[My orders](https://…)" → "My orders", "[](https://…)" → nothing), and lines left with only a link, an image tag or

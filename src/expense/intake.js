@@ -125,7 +125,7 @@
           const body = String(p.plaintextBody || p.snippet || "").slice(0, 8000);
           if (!body) throw Object.assign(new Error("본문이 비어 있습니다."), { code: "empty" });
           const r = withArrive(normalize(await withRetry(() => env.sample().json(buildPrompt(0, { subject: String(p.subject || m.subject || ""), date: String(p.date || m.date || ""), body }), { modelTier: "default" }), retry)), body);
-          const url = /^https:\/\/mail\.google\.com\//.test(String(p.viewUrl || "")) ? String(p.viewUrl) : "";
+          const url = mailLink(p.viewUrl);
           msg = { state: "new", r, url, thread: String(p.threadId || ""), mailAt: String(p.date || m.date || "") };
         } catch (error) {
           const passing = RETRY_CODES.has(error?.code) || ["needs_reauth", "server_not_connected", "not_granted", "rate_limited", "no_reader"].includes(error?.code);
@@ -155,7 +155,7 @@
         const cur = await env.qdoc(q.id).get();
         if (!cur.exists || cur.data()?.state !== "new") return; // already applied
         say("received");
-        const r = checkQueued(cur.data().r), raw = String(cur.data().url || ""), url = /^https:\/\/mail\.google\.com\//.test(raw) ? raw : "", ack = (patch) => env.qdoc(q.id).update({ state: "done", doneAt: new Date().toISOString(), ...patch });
+        const r = checkQueued(cur.data().r), url = mailLink(cur.data().url), ack = (patch) => env.qdoc(q.id).update({ state: "done", doneAt: new Date().toISOString(), ...patch });
         if (!r) { await env.qdoc(q.id).update({ state: "dead", why: "큐 메시지 형식이 올바르지 않음", doneAt: new Date().toISOString() }); return say("failed", { error: new Error("큐 메시지 형식 오류"), dead: true }); }
         const have = [...env.receipts().entries()].find(([, x]) => x.gmailId === q.id);
         if (have) { await ack({ receiptId: have[0], how: "있음" }); return say("duplicate", { receipt: have[1] }); }

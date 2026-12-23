@@ -1783,6 +1783,15 @@ ${outlineText(o)}
     return pdfjsPromise;
   }
 
+  // The Gmail link kept on a receipt: only https://mail.google.com/, and without the account's address. Gmail's viewUrl
+  // carries ?authuser=<the mailbox's address>; the link opens the same mail without it (in the phone's signed-in account),
+  // and the address never reaches the shared ledger.
+  function mailLink(raw) {
+    const s = String(raw || "");
+    if (!/^https:\/\/mail\.google\.com\//.test(s)) return "";
+    return s.replace(/([?&])authuser=[^&#]*&?/g, (m, sep) => (m.endsWith("&") ? sep : "")).replace(/[?&](?=#|$)/, "");
+  }
+
   // A mail receipt's plain text, tidied to read in the receipt sheet. Gmail's plain text of an HTML receipt is a table
   // ("| Total | $45.85 |") full of tracking links: cells become "Total  $45.85", markdown links keep only their words
   // ("[My orders](https://…)" → "My orders", "[](https://…)" → nothing), and lines left with only a link, an image tag or
@@ -2167,7 +2176,7 @@ ${mail.body}` : ""}`;
           const body = String(p.plaintextBody || p.snippet || "").slice(0, 8000);
           if (!body) throw Object.assign(new Error("본문이 비어 있습니다."), { code: "empty" });
           const r = withArrive(normalize(await withRetry(() => env.sample().json(buildPrompt(0, { subject: String(p.subject || m.subject || ""), date: String(p.date || m.date || ""), body }), { modelTier: "default" }), retry)), body);
-          const url = /^https:\/\/mail\.google\.com\//.test(String(p.viewUrl || "")) ? String(p.viewUrl) : "";
+          const url = mailLink(p.viewUrl);
           msg = { state: "new", r, url, thread: String(p.threadId || ""), mailAt: String(p.date || m.date || "") };
         } catch (error) {
           const passing = RETRY_CODES.has(error?.code) || ["needs_reauth", "server_not_connected", "not_granted", "rate_limited", "no_reader"].includes(error?.code);
@@ -2197,7 +2206,7 @@ ${mail.body}` : ""}`;
         const cur = await env.qdoc(q.id).get();
         if (!cur.exists || cur.data()?.state !== "new") return; // already applied
         say("received");
-        const r = checkQueued(cur.data().r), raw = String(cur.data().url || ""), url = /^https:\/\/mail\.google\.com\//.test(raw) ? raw : "", ack = (patch) => env.qdoc(q.id).update({ state: "done", doneAt: new Date().toISOString(), ...patch });
+        const r = checkQueued(cur.data().r), url = mailLink(cur.data().url), ack = (patch) => env.qdoc(q.id).update({ state: "done", doneAt: new Date().toISOString(), ...patch });
         if (!r) { await env.qdoc(q.id).update({ state: "dead", why: "큐 메시지 형식이 올바르지 않음", doneAt: new Date().toISOString() }); return say("failed", { error: new Error("큐 메시지 형식 오류"), dead: true }); }
         const have = [...env.receipts().entries()].find(([, x]) => x.gmailId === q.id);
         if (have) { await ack({ receiptId: have[0], how: "있음" }); return say("duplicate", { receipt: have[1] }); }
@@ -2893,7 +2902,7 @@ ${mail.body}` : ""}`;
           const body = String(p.plaintextBody || p.snippet || "").slice(0, 8000);
           if (!body) throw new Error("본문이 비어 있습니다.");
           const r = withArrive(normalize(await sample.json(buildPrompt(0, { subject: String(p.subject || m.subject), date: String(p.date || m.date), body }), { modelTier: "default" })), body);
-          const url = /^https:\/\/mail\.google\.com\//.test(String(p.viewUrl || "")) ? String(p.viewUrl) : "";
+          const url = mailLink(p.viewUrl);
           const dup = findDuplicate(receipts, r);
           // Already in the ledger (e.g. its PDF was dropped in): link this mail to it as the 원본 instead of adding a copy.
           out.push({ id: m.id, subject: m.subject, r, url, dup: dup || null, link: !!dup && !dup.gmailId, on: !dup || !dup.gmailId });
@@ -5304,7 +5313,7 @@ ${mail.body}` : ""}`;
             const x = d.data() || {};
             next.set(d.id, { date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", purpose: PURPOSES.includes(x.purpose) ? x.purpose : "", arrive: /^\d{2}:\d{2}$/.test(String(x.arrive || "")) ? x.arrive : "", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), fileHash: typeof x.fileHash === "string" ? x.fileHash : "",
               origId: x.origId ? String(x.origId) : "", origType: String(x.origType || ""), origArchived: x.origArchived === true, archivedAt: String(x.archivedAt || ""),
-              gmailUrl: /^https:\/\/mail\.google\.com\//.test(String(x.gmailUrl || "")) ? String(x.gmailUrl) : "", gmailThread: String(x.gmailThread || ""), gmailAt: String(x.gmailAt || ""), createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "" });
+              gmailUrl: mailLink(x.gmailUrl), gmailThread: String(x.gmailThread || ""), gmailAt: String(x.gmailAt || ""), createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "" });
           }
           setReceipts(next);
         }, (err) => { done = true; clearTimeout(timer); setLoaded(true); setBanner("영수증을 불러오지 못했습니다: " + (err?.message || "")); }),

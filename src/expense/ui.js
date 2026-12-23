@@ -279,7 +279,7 @@
           const body = String(p.plaintextBody || p.snippet || "").slice(0, 8000);
           if (!body) throw new Error("본문이 비어 있습니다.");
           const r = withArrive(normalize(await sample.json(buildPrompt(0, { subject: String(p.subject || m.subject), date: String(p.date || m.date), body }), { modelTier: "default" })), body);
-          const url = /^https:\/\/mail\.google\.com\//.test(String(p.viewUrl || "")) ? String(p.viewUrl) : "";
+          const url = mailLink(p.viewUrl);
           const dup = findDuplicate(receipts, r);
           // Already in the ledger (e.g. its PDF was dropped in): link this mail to it as the 원본 instead of adding a copy.
           out.push({ id: m.id, subject: m.subject, r, url, dup: dup || null, link: !!dup && !dup.gmailId, on: !dup || !dup.gmailId });
