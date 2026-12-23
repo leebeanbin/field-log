@@ -7,6 +7,7 @@
 계산은 단위 테스트 80개와 변이 테스트 70개, 화면은 브라우저 테스트 26종과 iPhone·Mac Safari·VoiceOver 교차검증으로 확인하고, push마다 CI가 돌립니다.
 
 **▶ 데모: https://leebeanbin.github.io/field-log/** — 로그인 없이 열립니다. 지어낸 데이터만 들어 있습니다.
+**▶ 사례 연구: https://leebeanbin.github.io/field-log/case-study/** — 문제, 54개 버전의 요청과 판단, 검증, 한계를 한 페이지로.
 
 | 오늘 | 타임라인 | 경비 | 분석 | 보고 | 어두운 화면 |
 |---|---|---|---|---|---|
@@ -44,6 +45,7 @@
 
 | 문서 | 내용 |
 |---|---|
+| [사례 연구](https://leebeanbin.github.io/field-log/case-study/) | 한 페이지 요약: 문제 · 버전별 요청과 판단 · 검증 · 측정 · 한계 (원본 [docs/case-study](docs/case-study)) |
 | [CHANGELOG](docs/CHANGELOG.md) | 0단계(폴더 정리)부터 v54까지 버전마다 요청 · 바뀐 것 · 판단 · 확인 |
 | [DECISIONS](docs/DECISIONS.md) | 설계 결정 35개: 상황, 검토한 안, 결정, 대가 |
 | [CALCULATIONS](docs/CALCULATIONS.md) | 경비·근무·출퇴근·이슈 시간·효율·목표 계산 규칙, 손으로 맞춘 예시, 틀릴 수 있을 때의 알림 |
@@ -64,12 +66,12 @@ src/                   앱 소스, 업무 영역별 (고칠 때는 여기)
   app/                 화면 조립, 시작
 app/expense-app.html   빌드 결과, claude.ai에 게시하는 파일 한 장
 tools/build.js         src/ → app/expense-app.html (--check: CI에서 같은지 확인)
-tools/site.js          공개 데모 페이지 (앱 + 테스트 런타임 + 데모 데이터)
+tools/site.js          공개 데모 페이지 (앱 + 테스트 런타임 + 데모 데이터) + 사례 연구
 tools/screens.js       README 화면 캡처를 데모에서 다시 찍기
 tools/receipts/        내 Mac의 영수증 폴더 관리 (sync · inbox --watch · verify · archive-code · upkeep …)
 harness/               테스트: 단위(영역별) · 변이 · 교차검증 · mock 런타임 · Playwright 브라우저 테스트
 demo/seed.json         데모 데이터 (지어낸 값)
-docs/                  위 문서, 화면 캡처, 버전별 첫 화면
+docs/                  위 문서, 사례 연구, 화면 캡처, 버전별 첫 화면
 ```
 
 ## 버전 이력 보기
@@ -100,7 +102,7 @@ cd harness && npm ci && npm test
 
 ## English summary
 
-Field Log is a phone-first expense and work log that a three-person field team used on an overseas trip. It reads receipts (photos, PDFs and Gmail) with Claude, tracks clock-in/out against labour rules, logs site issues and collection efficiency, and assembles daily and period reports. It was built as a single-file claude.ai artifact and changed 54 times in 7 days from the team's requests; each version's request, decision and check is in the commit history and [docs](docs). Calculations are covered by 80 unit tests and 70 mutants; screens by 26 browser tests and a cross-check against Safari and VoiceOver. **Live demo (made-up data, no sign-in):** https://leebeanbin.github.io/field-log/
+Field Log is a phone-first expense and work log that a three-person field team used on an overseas trip. It reads receipts (photos, PDFs and Gmail) with Claude, tracks clock-in/out against labour rules, logs site issues and collection efficiency, and assembles daily and period reports. It was built as a single-file claude.ai artifact and changed 54 times in 7 days from the team's requests; each version's request, decision and check is in the commit history and [docs](docs). Calculations are covered by 80 unit tests and 70 mutants; screens by 26 browser tests and a cross-check against Safari and VoiceOver. **Live demo (made-up data, no sign-in):** https://leebeanbin.github.io/field-log/ · **Case study (Korean):** https://leebeanbin.github.io/field-log/case-study/
 
 ## 개인정보
 
