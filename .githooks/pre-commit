@@ -1,0 +1,3 @@
+#!/bin/sh
+# 켜기: git config core.hooksPath .githooks
+exec node tools/privacy/check.js --staged

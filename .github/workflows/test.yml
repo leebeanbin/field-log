@@ -20,12 +20,16 @@ jobs:
           cache: npm
           cache-dependency-path: harness/package-lock.json
       - run: npm ci   # tailwindcss·postcss: build.js가 CSS를 만듭니다
+      - name: 공개물 개인정보 검사 (메일·카드·연락처·실제 이름)
+        run: node ../tools/privacy/check.js
+        env:
+          PRIVACY_KEY: ${{ secrets.PRIVACY_KEY }}
       - name: 게시 파일이 src/와 같은지
         run: node ../tools/build.js --check
       - run: npm run test:unit
       - name: 영수증 폴더 도구 (sync · inbox · verify · 잠금 · 원자적 쓰기 · 동시성)
         run: npm run test:tools
-      - name: 변이 테스트 (심은 계산 버그 70개를 테스트가 모두 잡는지)
+      - name: 변이 테스트 (심은 계산 버그 72개를 테스트가 모두 잡는지)
         run: npm run test:mutate
 
   browser:
