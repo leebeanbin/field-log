@@ -1,0 +1,61 @@
+// Uber 도착 시각: 영수증에서 내린 시각을 읽어 출퇴근 제안에 쓰되, 퇴근은 절대 앞당기지 않음 — src/expense/read.js, src/attendance/rules.js
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { c, TRIP } = require("./setup");
+
+// 지어낸 메일 본문 (실제 영수증 값 아님)
+const MAIL = `| Dec 3, 2026 9:05 PM |\n| Total | $9.10 |\n| Payments |\n| 12/3/26 9:24 PM |\n| Trip details |\n| 2.10 miles, 9 minutes |\n| 9:13 PM |\n| 100 Sample St |\n| 9:24 PM |\n| 200 Example Ave |`;
+
+test("hhmm: 12시간제·24시간제를 HH:MM으로", () => {
+  assert.equal(c.hhmm("9:24 PM"), "21:24");
+  assert.equal(c.hhmm("12:05 AM"), "00:05");
+  assert.equal(c.hhmm("12:40 PM"), "12:40");
+  assert.equal(c.hhmm("7:02"), "07:02");
+  assert.equal(c.hhmm("25:00"), "");
+  assert.equal(c.hhmm("13:00 PM"), "");
+  assert.equal(c.hhmm(""), "");
+});
+
+test("rideArrive: Trip details의 두 번째 시각(내린 시각), 맨 위·결제 시각은 아님", () => {
+  assert.equal(c.rideArrive(MAIL), "21:24");
+  assert.equal(c.rideArrive("| Dec 3, 2026 9:05 PM | no details"), "");
+  assert.equal(c.rideArrive("Trip details | 9:13 PM |"), "", "시각 하나뿐이면 비움");
+});
+
+test("withArrive: 메일 본문이 모델보다 우선, 교통만", () => {
+  assert.equal(c.withArrive({ category: "교통", arrive: "21:10" }, MAIL).arrive, "21:24");
+  assert.equal(c.withArrive({ category: "식비" }, MAIL).arrive, undefined);
+});
+
+test("normalize·checkQueued: 도착 시각은 교통에만, 형식 검사", () => {
+  const base = { is_receipt: true, date: "2026-12-03", time: "21:05", vendor: "Uber", amount: 9.1 };
+  assert.equal(c.normalize({ ...base, category: "교통", arrive: "9:24 PM" }).arrive, "21:24");
+  assert.equal(c.normalize({ ...base, category: "식비", arrive: "21:24" }).arrive, undefined);
+  assert.equal(c.normalize({ ...base, category: "교통", arrive: "<b>" }).arrive, undefined);
+  assert.equal(c.checkQueued({ date: "2026-12-03", time: "21:05", category: "교통", cents: 910, arrive: "21:24" }).arrive, "21:24");
+  assert.equal(c.checkQueued({ date: "2026-12-03", time: "21:05", category: "교통", cents: 910, arrive: "x" }).arrive, undefined);
+});
+
+const ride = (time, arrive, purpose = "출퇴근") => ({ date: "2026-12-03", time, arrive, category: "교통", purpose, cents: 900 });
+const T = { ...TRIP, autoClock: true };
+
+test("출퇴근 제안: 출근은 현장 도착, 퇴근은 숙소 도착 시각", () => {
+  const w = c.workOf([ride("08:19", "08:34"), ride("22:19", "22:30")], {}, T);
+  assert.equal(w.start, "08:34");
+  assert.equal(w.end, "22:30");
+});
+
+test("원칙: 퇴근은 절대 앞당겨지지 않음", () => {
+  // 잘못 읽은 도착 시각(영수증 시각보다 이름)은 버리고 영수증 시각
+  assert.equal(c.workOf([ride("08:19", ""), ride("22:19", "22:10")], {}, T).end, "22:19");
+  // 3시간 넘는 차이도 잘못 읽은 것으로 봄
+  assert.equal(c.workOf([ride("08:19", ""), ride("18:00", "23:30")], {}, T).end, "18:00");
+  // 자정을 넘긴 도착은 다음 날로 (늦어지는 쪽)
+  const w = c.workOf([ride("08:19", ""), ride("23:55", "00:12")], {}, T);
+  assert.equal(w.end, "00:12");
+  assert.ok(w.worked >= c.workOf([ride("08:19", ""), ride("23:55", "")], {}, T).worked);
+  // 직접 넣은 퇴근은 그대로
+  assert.equal(c.workOf([ride("08:19", "08:34"), ride("22:19", "22:30")], { end: "22:45" }, T).end, "22:45");
+  // 도착 시각이 없는 옛 기록은 영수증 시각
+  assert.equal(c.workOf([ride("08:19", ""), ride("22:19", "")], {}, T).end, "22:19");
+});

@@ -9,6 +9,10 @@ const SRC = fs.readFileSync(path.join(__dirname, "..", "app", "expense-app.html"
 
 // [area, what the mistake is, exact text, replacement]
 const M = [
+  ["도착 시각", "앞당기는 도착 시각도 받아들임", "return d >= 1 && d <= 180 ? r.arrive : r.time;", "return r.arrive || r.time;"],
+  ["도착 시각", "도착 시각을 안 씀(영수증 시각만)", "return d >= 1 && d <= 180 ? r.arrive : r.time;", "return r.time;"],
+  ["도착 시각", "메일 본문 대신 모델 값을 씀", "const a = r.category === \"교통\" ? rideArrive(body) : \"\"; return a ? { ...r, arrive: a } : r;", "return r;"],
+  ["도착 시각", "맨 위 시각을 도착으로 읽음", "return t.length >= 2 ? t[1] : \"\";", "return t.length >= 2 ? t[0] : \"\";"],
   ["특이사항", "이슈별 특이사항을 시간순으로 안 둠", "all.sort(order); for (const l of byIssue.values()) l.sort(order);", "all.sort(order);"],
   ["특이사항", "이슈 연결을 저장 때 버림", "refs: ids(n.refs), issues: ids(n.issues), ...(n.star", "refs: ids(n.refs), issues: [], ...(n.star"],
   ["검색", "미리 만든 글의 초성을 안 씀", "const h = typeof hay === \"string\" ? squash(hay) : hay.h, c = typeof hay === \"string\" ? chosung(h) : hay.c;", "const h = typeof hay === \"string\" ? squash(hay) : hay.h, c = typeof hay === \"string\" ? chosung(h) : hay.h;"],

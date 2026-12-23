@@ -6,7 +6,7 @@ const path = require("path");
 const vm = require("vm");
 
 const SRC = fs.readFileSync(process.env.CALC_APP || path.join(__dirname, "..", "app", "expense-app.html"), "utf8");
-const NAMES = ["CFG", "pad2", "toMin", "hasStr", "isFree", "status", "sums", "limitOf", "workOf", "at", "issueSpan",
+const NAMES = ["CFG", "pad2", "toMin", "hasStr", "isFree", "status", "sums", "limitOf", "workOf", "at", "hhmm", "rideArrive", "withArrive", "issueSpan",
   "mergeIv", "breakIv", "issueMinutesIn", "issueMinutes", "pureAt", "checkpoints", "dayStats", "pctStr", "SHIFT_MAX", "openShift", "legalBreak", "nightMin", "lastActivity", "liveWork", "sumStats", "todayStr", "nowMin",
   "addDays", "hhmmOf", "normNotes", "noteOf", "NOTE_KINDS", "ids", "notesIndex", "prepHay", "squash", "chosung", "CHO", "makeMatcher", "cumSeries", "dayGap", "normChange", "changeTitle", "changeOrder", "scopeNow", "CHANGE_KINDS", "CHANGE_STATES", "CHANGE_FROM", "planFor", "plannedBreaks", "breaksAfter", "nextPlanned", "planText", "msgStage", "mailHealth", "MSG_STUCK_MIN", "MSG_POLL_LATE_MIN", "ageMin", "isUndone", "goalPlan", "perHr", "PURPOSES", "purposeOf", "ridesBy", "findDuplicate", "inBreak", "ridePurpose", "createBus", "withRetry", "RETRY_CODES", "receiptPath", "vendorName", "safeName", "EXT", "amountStr", "RETENTION", "planUpkeep", "bytesStr", "SCAN", "isPhoto", "keepScan", "validBox", "originalOf", "archiveCode", "receiptsCsv", "csvCell", "normOutline", "OUTLINE_KINDS", "outlineText", "docxBody", "docxParts", "xmlEsc", "formalGaps", "CATS", "senderOk", "mailAddr", "MAIL_TRUST_DEFAULT", "checkQueued", "MAX_CENTS", "normTrust", "normalize", "buildPrompt"];
 
