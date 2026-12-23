@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<title>Field Log 사례 연구</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800&family=Noto+Sans+KR:wght@400;500;700;900&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: a field log read top to bottom — thesis, the phone, then 50 versions as a time-stamped tape, decisions, proof.
+   Visual language borrows the product's own since v49 (Material 3 the way Google's AI apps wear it): white page with a
+   faint blue→violet glow, blue-gray surfaces, Google blue, one blue→violet→rose gradient for the headline. */
+:root {
+  --bg: #ffffff;
+  --fg: #1f1f1f;
+  --muted: #575b5f;
+  --line: #dde3ea;
+  --tile: #f0f4f9;
+  --tonal: #d3e3fd;
+  --on-tonal: #041e49;
+  --accent: #0b57d0;
+  --ok: #146c2e;
+  --ga: #4c8df6; --gb: #9b72cb; --gc: #d96570;
+  --display: Figtree, "Noto Sans KR", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --body: "Noto Sans KR", Figtree, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --measure: 40rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #131314; --fg: #e3e3e3; --muted: #c4c7c5; --line: #333537; --tile: #1e1f20; --tonal: #004a77; --on-tonal: #c2e7ff; --accent: #a8c7fa; --ok: #6dd58c; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --bg: #131314; --fg: #e3e3e3; --muted: #c4c7c5; --line: #333537; --tile: #1e1f20; --tonal: #004a77; --on-tonal: #c2e7ff; --accent: #a8c7fa; --ok: #6dd58c; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.7 var(--body); word-break: keep-all; overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+  background-image: radial-gradient(48rem 24rem at 0% -6rem, color-mix(in srgb, var(--ga) 16%, transparent), transparent 70%), radial-gradient(40rem 22rem at 100% -4rem, color-mix(in srgb, var(--gb) 14%, transparent), transparent 70%);
+  background-repeat: no-repeat;
+}
+.wrap { max-width: 68rem; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+section { padding-block: 4.5rem 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; }
+h2 { font-size: clamp(1.6rem, 3.2vw, 2.2rem); font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; }
+h3 { font-size: 1.125rem; font-weight: 700; line-height: 1.4; }
+p { margin: 0; max-width: var(--measure); }
+.lead { font-size: 1.125rem; color: var(--muted); }
+.kicker { font: 600 0.78rem/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.grad { background: linear-gradient(100deg, var(--ga), var(--gb) 55%, var(--gc)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.stack { display: grid; gap: 1rem; }
+
+/* hero */
+.hero { padding-block: 3.5rem 0; display: grid; gap: 2.5rem; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: end; }
+.hero h1 { font-size: clamp(2.6rem, 7vw, 5rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1.02; }
+.hero h1 span { display: block; color: var(--muted); font-size: 0.42em; letter-spacing: -0.01em; font-weight: 700; margin-top: 0.8rem; line-height: 1.3; -webkit-text-fill-color: currentColor; }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+.facts div { background: var(--tile); padding: 1rem 1.1rem; border-radius: 20px; }
+.facts b { display: block; font: 600 1.9rem/1.1 var(--mono); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.facts small { color: var(--muted); font-size: 0.85rem; }
+@media (max-width: 760px) { .hero { grid-template-columns: minmax(0, 1fr); } }
+
+/* phones */
+.phones { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1.25rem; margin-top: 2.25rem; }
+.phone { margin: 0; }
+.phone img { width: 100%; height: auto; display: block; border-radius: 24px; background: var(--tile); box-shadow: 0 12px 32px -18px rgb(0 0 0 / .35); }
+.phone figcaption { margin-top: 0.6rem; font-size: 0.9rem; color: var(--muted); }
+.phone figcaption b { display: block; color: var(--fg); font-weight: 600; }
+@media (max-width: 860px) { .phones { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* before → after */
+.ba { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.75rem; }
+.ba > div { border-radius: 20px; padding: 1.25rem 1.35rem; background: var(--tile); }
+.ba ul { margin: 0.6rem 0 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; }
+@media (max-width: 680px) { .ba { grid-template-columns: minmax(0, 1fr); } }
+
+/* the tape */
+.tape { margin-top: 2rem; border-top: 2px dashed var(--line); }
+.phase { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 1.5rem; padding-block: 1.6rem; border-bottom: 2px dashed var(--line); }
+.phase-head h3 { font-size: 1.05rem; }
+.phase-head p { color: var(--muted); font-size: 0.9rem; margin-top: 0.35rem; }
+.phase-head .shot { margin-top: 0.9rem; width: 100%; max-width: 10rem; border-radius: 16px; display: block; background: var(--tile); }
+.vlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.1rem; }
+.v { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr); gap: 0.9rem; }
+.v .stamp { font: 600 0.82rem/1.35 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.v .stamp b { display: block; color: var(--fg); font-size: 1rem; }
+.v q { display: block; quotes: none; color: var(--fg); font-weight: 500; }
+.v q::before { content: "“"; color: var(--accent); }
+.v q::after { content: "”"; color: var(--accent); }
+.v .did { color: var(--muted); font-size: 0.95rem; margin-top: 0.2rem; }
+.v .why { font-size: 0.95rem; margin-top: 0.25rem; }
+.v .why::before { content: "판단 · "; font-weight: 600; color: var(--accent); }
+@media (max-width: 720px) { .phase { grid-template-columns: minmax(0, 1fr); gap: 1rem; } .phase-head .shot { display: none; } }
+
+.evo { margin-top: 2rem; }
+.evo img { width: 100%; height: auto; border-radius: 20px; display: block; }
+.evo figcaption { color: var(--muted); font-size: 0.9rem; margin-top: 0.5rem; }
+
+/* decisions */
+.decisions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.75rem; }
+.dec { background: var(--tile); border-radius: 20px; padding: 1.25rem 1.35rem; display: grid; gap: 0.6rem; align-content: start; }
+.dec .tag { justify-self: start; font: 600 0.75rem/1 var(--mono); color: var(--on-tonal); background: var(--tonal); padding: 0.35rem 0.6rem; border-radius: 999px; letter-spacing: 0.02em; }
+.dec p { font-size: 0.96rem; }
+.dec .vs { color: var(--muted); }
+@media (max-width: 760px) { .decisions { grid-template-columns: minmax(0, 1fr); } }
+
+/* tables */
+.tablewrap { overflow-x: auto; margin-top: 1.5rem; border-radius: 20px; background: var(--tile); }
+table { border-collapse: collapse; width: 100%; min-width: 34rem; font-size: 0.95rem; }
+th, td { text-align: left; padding: 0.75rem 1rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { font: 600 0.78rem/1.3 var(--mono); letter-spacing: 0.04em; color: var(--muted); }
+tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pass { color: var(--ok); font-weight: 600; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+
+.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+.cols > div { background: var(--tile); border-radius: 20px; padding: 1.15rem 1.25rem; }
+.cols ul { margin: 0.5rem 0 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; font-size: 0.95rem; }
+@media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+
+.links { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; }
+.links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.2rem; border-radius: 999px; background: var(--accent); color: var(--bg); text-decoration: none; font-weight: 600; }
+.links a.ghost { background: var(--tonal); color: var(--on-tonal); }
+code { font-family: var(--mono); font-size: 0.9em; background: var(--tile); padding: 0.1em 0.35em; border-radius: 6px; }
+footer { padding-block: 4rem 5rem; color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+
+<main class="wrap">
+  <header class="hero">
+    <div class="stack">
+      <p class="kicker">Case study · claude.ai artifact</p>
+      <h1 class="grad">Field Log<span>해외 현장 팀이 쓰면서 7일 동안 54번 고친 휴대폰 장부</span></h1>
+      <p class="lead">영수증·출퇴근·이슈·데이터 수집·보고를 한 화면 흐름으로 묶은 현장 도구입니다. 영수증은 찍거나 메일에서 저절로 들어오고, 출퇴근은 확정 단계를 거치며, 수집 시간을 적을 때마다 효율과 남은 목표가 다시 계산됩니다. 숫자가 틀릴 수 있으면 그렇다고 알리고, 메일 파이프라인이 막히면 어디서 막혔는지 보여 줍니다. 현장 매니저 한 명이 팀 3명의 경비·근무·이슈·수집을 관리하며 실제로 쓴 도구입니다.</p>
+    </div>
+    <div class="facts" role="list" aria-label="숫자로 본 프로젝트">
+      <div role="listitem"><b>v54.1</b><small>12/17 11:08 → 12/23, 버전마다 태그 63개</small></div>
+      <div role="listitem"><b>70/70</b><small>일부러 심은 계산·보안 버그를 테스트가 잡은 수</small></div>
+      <div role="listitem"><b>0분</b><small>실제 장부를 따로 다시 계산했을 때 효율·시간당·누적의 차이 (5일)</small></div>
+      <div role="listitem"><b>~1초</b><small>메일함에서 장부까지 (실제 Uber 메일 9통, 중앙 큐 거쳐)</small></div>
+    </div>
+  </header>
+
+  <div class="phones">
+    <figure class="phone"><img src="img/v54-phone-today.jpg" alt="오늘 화면: 날짜 제목, 그라데이션 목표 막대, 오늘 한눈에(타임라인·경비·수집·효율 한 줄씩), 하단 근무 위젯과 탭" width="786" height="1704"><figcaption><b>오늘</b>다른 탭의 목차</figcaption></figure>
+    <figure class="phone"><img src="img/v54-phone-timeline.jpg" alt="기록 탭 타임라인: 근무·이슈·영수증이 표시된 하루 막대, 보기 필터 칩, 시간대별로 묶인 기록" width="786" height="1704"><figcaption><b>기록 · 타임라인</b>하루 막대와 보기 필터</figcaption></figure>
+    <figure class="phone"><img src="img/v54-phone-analysis.jpg" alt="분석 탭: 번호 붙은 섹션, 핵심 지표, 누적 수집 추이" width="786" height="1704"><figcaption><b>분석</b>번호 붙은 섹션</figcaption></figure>
+    <figure class="phone"><img src="img/v54-phone-report.jpg" alt="보고 탭: 일일·기간 보고와 용역 보고서" width="786" height="1704"><figcaption><b>보고</b>기록에서 조립, Word로 저장</figcaption></figure>
+    <figure class="phone"><img src="img/v54-phone-today-dark.jpg" alt="어두운 화면의 오늘" width="786" height="1704"><figcaption><b>어두운 화면</b>같은 토큰, 반대 짝</figcaption></figure>
+  </div>
+
+  <section aria-labelledby="problem">
+    <p class="kicker">문제</p>
+    <h2 id="problem">손으로 하던 일이 다섯 가지였습니다</h2>
+    <div class="ba">
+      <div>
+        <h3>전에는</h3>
+        <ul>
+          <li>영수증 PDF와 사진을 폴더에 날짜별로 옮기고 이름을 바꿈</li>
+          <li>팀 하루 한도($80 × 3명)를 엑셀로 따로 계산</li>
+          <li>출퇴근과 연장을 기억에 의존해 적음</li>
+          <li>현장 이슈는 메신저에 흩어져 있음</li>
+          <li>상사 보고와 수집 진척은 그때그때 손으로 정리</li>
+        </ul>
+      </div>
+      <div>
+        <h3>지금은</h3>
+        <ul>
+          <li>사진·PDF를 놓거나, Uber 메일이 오면 5분 안에 Claude가 읽어 장부에 넣고 한도와 비교(믿는 보낸 사람만)</li>
+          <li>지금 출근 → 휴게(예약 가능) → 근무 확정 후 퇴근. 법정 휴게·연장·야간·주 52시간 확인</li>
+          <li>이슈와 특이사항(원인·조치·영향)을 서로 연결해 남기고, 하루 막대와 필터로 원하는 것만 봄</li>
+          <li>수집 시간을 적을 때마다 효율·시간당·남은 목표를 다시 계산하고, 수집 범위 변경까지 분석 탭에 모음</li>
+          <li>일일·중간·기간 보고를 기록에서 조립하고 Claude로 초안</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="versions">
+    <p class="kicker">과정</p>
+    <h2 id="versions">54개 버전, 요청 하나에 판단 하나</h2>
+    <p class="lead" style="margin-top:.75rem">버전마다 들어온 요청(따옴표)과 그때 고른 방법을 그대로 적었습니다. 시각은 게시 시각입니다. v1~v36은 앞의 판에서 그대로 옮겼습니다.</p>
+
+    <div class="tape">
+      <div class="phase">
+        <div class="phase-head"><h3>기록하기</h3><p>엑셀에서 웹앱으로, 그리고 영수증 자동 인식</p><img class="shot" src="img/v01.jpg" alt="v1 화면" width="360" height="780"></div>
+        <ol class="vlist">
+          <li class="v"><div class="stamp"><b>0</b>12/17 오전</div><div><q>날짜 별로 분리해서 관리할 수 있는 폴더 구조와 이름으로</q><p class="did">영수증 9건을 날짜/구분/날짜_시각_업체_금액USD로 정리하고 정산표를 만들었습니다.</p><p class="why">가게 이름이 없는 영수증은 이름을 지어내지 않고 영수증 번호로 남김.</p></div></li>
+          <li class="v"><div class="stamp"><b>v1</b>11:08</div><div><q>웹/앱 형태로 하는게 더 좋지 않나? … 3명의 합계 금액만 넘지 않으면</q><p class="did">공유 DB와 파일 저장소를 쓰는 웹 장부. 팀 하루 한도 $240과 비교.</p><p class="why">한 카드로 결제해서 누가 썼는지 알 수 없음 → 사람별이 아닌 팀 합계로 판정.</p></div></li>
+          <li class="v"><div class="stamp"><b>v2–3</b>11:25</div><div><q>영수증만 넣으면 알아서 분석부터 분류 전부 다 되도록</q><p class="did">사진·PDF를 Claude가 읽어 날짜·시각·업체·금액·분류를 채움. 실제 영수증 9장으로 9/9 일치.</p><p class="why">모델이 지어낸 값보다 비어 있는 값이 낫다. 비면 화면이 물어본다.</p></div></li>
+        </ol>
+      </div>
+
+      <div class="phase">
+        <div class="phase-head"><h3>근무와 이슈</h3><p>적을 게 많으면 안 된다는 조건</p><img class="shot" src="img/v04.jpg" alt="v4 화면" width="360" height="780"></div>
+        <ol class="vlist">
+          <li class="v"><div class="stamp"><b>v4</b>11:45</div><div><q>너무 적을게 많고 그러면 또 안돼</q><p class="did">출퇴근은 오전 첫 Uber와 오후 마지막 Uber 시각으로 자동. 연장 자동 계산.</p><p class="why">이미 있는 데이터를 다시 써서 입력을 줄이고, 사람은 틀린 날만 고침.</p></div></li>
+          <li class="v"><div class="stamp"><b>v6–7</b>14:29</div><div><q>그때 그때 이슈 사항을 적어서 보고 할 때 용이하게</q><p class="did">시각이 자동으로 찍히는 이슈 기록, 영수증과 이슈를 한 타임라인으로. 일지는 오늘 한 일 / 내일 할 일.</p><p class="why">한 줄이 보고서 한 항목. 보고서는 정해진 틀로 조립.</p></div></li>
+          <li class="v"><div class="stamp"><b>v8–9</b>23:46</div><div><q>완전히 편한 도구처럼 … 기능을 더 범용적이게</q><p class="did">아래 탭과 ＋, 삭제 되돌리기, ZIP·CSV·TXT 내보내기, 여러 출장, 통화 13개.</p></div></li>
+        </ol>
+      </div>
+
+      <div class="phase">
+        <div class="phase-head"><h3>규격과 일관성</h3><p>KWCAG 2.2, flex의 출퇴근, Uber Base</p><img class="shot" src="img/v14.jpg" alt="v14 화면" width="360" height="780"></div>
+        <ol class="vlist">
+          <li class="v"><div class="stamp"><b>v10–11</b>12/18 10:53</div><div><q>베리어프리한 형태와 한국에서 정해진 규격</q><p class="did">KWCAG 2.2 기준으로 대비·키보드·초점·화면낭독기·오류 안내를 고침. 열리지 않는 시간 선택기 대신 직접 만든 시간 창.</p></div></li>
+          <li class="v"><div class="stamp"><b>v12–13</b>11:28</div><div><q>출퇴근 이런건 flex를 참고하자 … 순수 업무 시간 대비 효율</q><p class="did">출근→휴게→퇴근, 주 52시간, 초성 검색, Claude 초안. 효율 = 수집 ÷ (근무 − 휴게 − 작업이 멈춘 이슈).</p></div></li>
+          <li class="v"><div class="stamp"><b>v14–18</b>12:36</div><div><q>우버의 디자인 시스템을 따라가자 … 아이폰 15를 기준으로</q><p class="did">한 화면 홈과 시트, 하단 근무 위젯, 수집 확인마다 누적 효율. 터치 영역 44×44pt.</p></div></li>
+        </ol>
+      </div>
+
+      <div class="phase">
+        <div class="phase-head"><h3>목표, 메일, 정직한 숫자</h3><p>12/30 18:00까지 80시간</p><img class="shot" src="img/v30.jpg" alt="v30 화면: 오늘 숫자와 휴게 기록 알림" width="359" height="780"></div>
+        <ol class="vlist">
+          <li class="v"><div class="stamp"><b>v19–22</b>15:26</div><div><q>하루 그리고 각 타임별 몇시간을 모아야 … 크리스마스는 수집을 못하는 날</q><p class="did">목표 분석과 남은 날 계획. 날마다 모을 수 있는 시간에 비례해 나누고 마지막 날이 정확히 목표에서 끝남.</p><p class="why">며칠째 진행 중인 이슈가 근무를 통째로 덮던 버그 → 이슈 시간은 시작한 날과 끝난 날에만.</p></div></li>
+          <li class="v"><div class="stamp"><b>v24</b>22:06</div><div><q>근데 만약 다른 메일에 있는 경우라면?</q><p class="did">Gmail 커넥터로 영수증 메일을 찾아 읽기. 확인 전에는 저장하지 않음.</p><p class="why">읽기 도구 두 개만 요청. 보내거나 지우는 권한은 받지 않음.</p></div></li>
+          <li class="v"><div class="stamp"><b>v26–30</b>12/19 15:06</div><div><q>flex 를 참고해서 하자 … 그런식으로 다 알려줘</q><p class="did">2단계 퇴근, 자정 넘긴 근무, 퇴근 누락 알림, 법정 휴게. 휴게 시각 없음·시각 없는 이슈를 알리고 고칠 곳으로.</p><p class="why">빠진 값을 추정해 채우면 보고서에 사실처럼 올라간다. 고치지 말고 알린다.</p></div></li>
+          <li class="v"><div class="stamp"><b>v31–36</b>12/20</div><div><q>더 간략하고 심플하고 확실하게 … 기간을 선택해서 보고</q><p class="did">시간당 수집, "지금 속도" 판정, 기간 보고. iPhone 시뮬레이터 Safari와 VoiceOver 트리로 찾은 문제를 고침.</p></div></li>
+        </ol>
+      </div>
+
+      <div class="phase">
+        <div class="phase-head"><h3>영수증 인프라</h3><p>메시지, 동시성, 캐시, 파일 관리</p><img class="shot" src="img/period.jpg" alt="v34 기간 보고 화면" width="360" height="780"></div>
+        <ol class="vlist">
+          <li class="v"><div class="stamp"><b>v37</b>12/20</div><div><q>출퇴근용이나 식사를 하러갈때 타는 우버의 값도 정산을 하는데, 경비 차감은 안되는 식으로</q><p class="did">교통 영수증에 용도(출퇴근·식사 이동·업무 이동). 정산에는 넣고 하루 한도에서는 뺌.</p></div></li>
+          <li class="v"><div class="stamp"><b>v38–39</b>12/20</div><div><q>이미 계속 등록되어 있는 것 같다고 뜨거든? … 밥먹고 오기 위해서 이동 했던건데</q><p class="did">PDF 27개를 장부와 직접 대조. 중복 규칙(같은 요금이면 시각까지), 파일 지문, 끌어 놓기. 휴게 시간의 Uber는 퇴근이 아니라 식사 이동.</p></div></li>
+          <li class="v"><div class="stamp"><b>v40–41</b>12/20</div><div><q>동시성 처리와 메시징 시스템 … 쌓이기만 하는 구조들이면 그건 소용없어</q><p class="did">영수증 받기를 메시지 흐름으로: 작업자 3개, 팀 안에서 한 번만(임대), 재시도, 캐시. 저장 공간 화면과 정리, Mac 폴더 도구(sync·inbox·verify·upkeep).</p><p class="why">원천에서 줄인다: 처리 표시와 캐시는 끝나면 바로 지움.</p></div></li>
+          <li class="v"><div class="stamp"><b>v42</b>12/20</div><div><q>원본을 아예 못보는건 안되는데</q><p class="did">사진은 종이만 잘라 흑백 WebP 스캔본으로(사진 4장 10.6MB → 0.24MB), 원본은 따로. 정산 뒤 Mac과 보관 확인 코드가 맞을 때만 원본을 비움.</p></div></li>
+        </ol>
+      </div>
+
+      <div class="phase">
+        <div class="phase-head"><h3>메일이 원본, 메시지로</h3><p>메일함마다 생산자, 장부에는 소비자 하나</p><img class="shot" src="img/v50-light-msg.jpg" alt="메시지 흐름 창" width="786" height="1704"></div>
+        <ol class="vlist">
+          <li class="v"><div class="stamp"><b>v43–44</b>12/21</div><div><q>각각의 메일함을 바라보는 것들도 메시징 시스템을 바라보게끔하고 중앙에서 모으면</q><p class="did">5분마다 각자의 Gmail을 확인(생산자) → 중앙 큐 → 열린 앱 하나가 장부에 한 번만 반영(소비자). 영수증이 아니면 dead letter, 되돌린 메일은 다시 안 들어옴. Mac에는 launchd 스케줄러.</p><p class="why">메일함은 주인만 읽을 수 있으니 읽는 쪽은 사람마다, 장부는 한 곳에서 쓴다.</p></div></li>
+          <li class="v"><div class="stamp"><b>v46</b>12/21</div><div><q>메일로 온 내역들도 다 동기화하고 있는거지?</q><p class="did">실제 메일 9통이 자동으로 들어온 것을 확인. Uber Eats 팁 영수증이 같은 주문을 두 번 넣던 것을 찾아, 같은 스레드의 새 메일은 금액만 바꾸게 고침.</p></div></li>
+          <li class="v"><div class="stamp"><b>v47</b>12/21</div><div><q>메시징 시스템들이 잘 되고 있는지 확인할 수 있는 visualizer … 다시 폴백하고 조치하는 것도 거기서</q><p class="did">메시지 흐름 창: 메일함 확인 → 중앙 큐 → 장부 반영 → 장부를 단계별 정상·주의·오류로. 지금 확인, 멈춘 것 지금 반영, 실패 메일 다시 읽기·무시, 수동 대체.</p><p class="why">상태는 저장하지 않고 큐에서 계산하고, 조치는 새 길을 만들지 않고 원래 단계를 다시 부른다.</p></div></li>
+        </ol>
+      </div>
+
+      <div class="phase">
+        <div class="phase-head"><h3>하루를 한 흐름으로</h3><p>예약, 범위, 특이사항, 넘기기</p><img class="shot" src="img/v54-phone-timeline.jpg" alt="기록 탭 타임라인" width="786" height="1704"></div>
+        <ol class="vlist">
+          <li class="v"><div class="stamp"><b>v45</b>12/21</div><div><q>스케줄링이 계속 걸려 있다는 것은 인식하게 해야해. 그리고, 이걸 언제든지 수정</q><p class="did">휴게 예약(오늘만 / 오늘부터 계속 / 끄기), 늘 보이는 표시. 기록이 아니라 계산이라 앱이 닫혀 있어도 같음.</p></div></li>
+          <li class="v"><div class="stamp"><b>v46</b>12/21</div><div><q>전반 수집에 대한 이슈는 조금 표시를 다르게 하고, 분석 창에서 … 더 전문적으로</q><p class="did">수집 범위 변경(시나리오 추가·제외·단축·종료)을 이슈와 따로 남김. 분석을 번호 붙은 6개 섹션의 탭으로. 특이사항을 영수증에 연결.</p><p class="why">범위 변경은 시간을 잃은 일이 아니라 일의 정의가 바뀐 것 → 효율에 넣지 않는다.</p></div></li>
+          <li class="v"><div class="stamp"><b>v47</b>12/21</div><div><q>좌우로 편하게 맥북 트랙패드처럼 … 탭이 이렇게 많을 이유가 있나?</q><p class="did">탭 5개 → 4개(오늘·기록·분석·보고), 손가락·트랙패드로 끝없이 넘기기, 노션식 타임라인(하루 막대 + 시간대 묶음), ⌘K 검색, 이슈 특이사항(원인·조치·영향) 연결.</p><p class="why">홈은 다른 탭의 목차. 같은 숫자를 두 곳에 두지 않는다.</p></div></li>
+          <li class="v"><div class="stamp"><b>v47.1</b>12/21</div><div><q>원하는 것만 보기가 좀 힘들긴하다 … 마킹 등등 최적화 시스템도</q><p class="did">보기 필터(그룹 안은 또는, 그룹끼리는 그리고), 이슈·특이사항 중요 표시, 관계 색인과 미리 만든 검색 글(200건+에서 4글자 입력 약 0.6초).</p></div></li>
+        </ol>
+      </div>
+
+      <div class="phase">
+        <div class="phase-head"><h3>보안과 디자인 언어</h3><p>믿지 않는 입력, Material 3</p><img class="shot" src="img/v54-phone-today-dark.jpg" alt="어두운 화면의 오늘" width="786" height="1704"></div>
+        <ol class="vlist">
+          <li class="v"><div class="stamp"><b>v48</b>12/21</div><div><q>이제 보안 부분을 신경쓰자</q><p class="did">제목에 "uber"만 넣은 가짜 메일이 저절로 경비가 되던 길을 막음(믿는 보낸 사람만). 메일 본문의 숨은 지시, 위조 큐 메시지, 엑셀 수식, Mac 폴더 밖에 쓰기, CDN 변조까지.</p><p class="why">자동으로 하는 일일수록 입력을 더 의심한다. 사람이 고르면 넣을 수 있게 길은 남긴다.</p></div></li>
+          <li class="v"><div class="stamp"><b>v49</b>12/21</div><div><q>google gemini 의 디자인을 따라해도 좋을 것 같아 … 트랜지션 글라스 느낌 그라데이션</q><p class="did">Material 3 토큰, Material Symbols, 알약 버튼, 글라스 막대, 파랑→보라→장밋빛 그라데이션, 누른 자리의 물결. 이슈·특이사항 줄을 한 모양으로.</p></div></li>
+          <li class="v"><div class="stamp"><b>v49.1</b>12/21</div><div><q>강조나 경고를 할때, 구글 혹인 제미나이도 이런 색 조합을 써?</q><p class="did">상태색을 바탕·글자 짝으로(경고 노랑 · 오류 분홍 · 정상 초록). 효율·이슈 시간 같은 지표는 중립색.</p><p class="why">경고색은 사람이 뭔가 해야 할 때만. 지표가 경고처럼 보이면 진짜 경고가 묻힌다.</p></div></li>
+          <li class="v"><div class="stamp"><b>v50</b>12/21</div><div><q>다 하자</q><p class="did">Tailwind를 빌드 때 CSS로(무결성 확인을 못 걸던 스크립트 제거), 출장 설정은 편집자만, 공개 저장소 기록에서 계정 이름 지우기, 저장소 이름 field-log.</p></div></li>
+
+      <div class="phase">
+        <div class="phase-head"><h3>보고서, 컴퓨터 화면, 원칙</h3><p>용역 보고서, 글 줄이기, 도착 시각</p><img class="shot" src="img/v54-phone-report.jpg" alt="보고 탭" width="786" height="1704"></div>
+        <ol class="vlist">
+          <li class="v"><div class="stamp"><b>v51</b>12/21</div><div><q>용역 완료 보고서를 참고해서 … 비슷하게 중간 보고서 만들수 있게 해줄래? 아니면 문서를 이렇게 넣으면 파싱해서 비슷한 양식으로</q><p class="did">기록에서 다섯 장짜리 용역 보고서를 조립하고 진짜 .docx로 저장. 양식 문서를 넣으면 장·절 번호와 표의 열 같은 구성만 뽑아 두고, 이름·숫자·문장과 원문 파일은 남기지 않음.</p><p class="why">양식은 구조만 배운다. 남의 문서 내용이 내 장부에 섞이면 안 된다.</p></div></li>
+          <li class="v"><div class="stamp"><b>v52</b>12/21</div><div><q>지금 글이 너무 많고 그런게 구글 제미나이 디자인 느낌과는 많이 다르지 않아? 트랜지션도</q><p class="did">화면마다 보이는 글자를 재서 많은 곳부터 줄임(도움말 1,047자 → 107자, 설정 903자 → 515자). 스프링처럼 오르내리는 시트, 바뀐 숫자의 움직임. 움직임 줄이기를 켜면 모두 끔.</p></div></li>
+          <li class="v"><div class="stamp"><b>v53</b>12/21</div><div><q>니가 비교를 해. 컴퓨터로 연거야</q><p class="did">1024px 이상에서 왼쪽 탐색 레일, 탭마다 두 칸 배치, 가운데 약 960px 본문과 떠 있는 근무 카드. 휴대폰 화면은 그대로.</p></div></li>
+          <li class="v"><div class="stamp"><b>v54</b>12/23</div><div><q>도착시각으로 하자 … 퇴근 시간이 더 일찍 당겨지거나 하면 안돼. 이건 원칙이야</q><p class="did">Uber 영수증의 내린 시각을 따로 읽어 출근은 현장 도착, 퇴근은 숙소 도착 시각으로 제안. 실제 장부의 Uber 36건에 내린 시각을 채움.</p><p class="why">자동 처리는 퇴근을 늦출 수만 있다. 도착이 부른 시각보다 이르거나 3시간 넘게 차이 나면 버리고, 사람이 넣은 시간은 건드리지 않는다. 단위 테스트와 심은 버그 4개로 지킨다.</p></div></li>
+          <li class="v"><div class="stamp"><b>v54.1</b>12/23</div><div><q>포트폴리오로 사용하긴 할거라서</q><p class="did">Gmail 검색 날짜를 앞뒤 이틀로 넓힘(UTC 자정 기준이라 서부 저녁 메일이 빠질 수 있었음). 같은 앱 파일에 테스트 런타임과 지어낸 데이터를 넣은 공개 데모를 GitHub Pages에, push마다 자동으로.</p></div></li>
+        </ol>
+      </div>
+    </div>
+
+    <figure class="evo">
+      <img src="img/all-versions.jpg" alt="v1부터 v22까지 각 버전을 같은 데이터로 띄운 첫 화면 21장" width="1600" height="1559">
+      <figcaption>같은 예시 데이터로 띄운 v1~v22의 첫 화면. 지금(v54.1) 화면은 맨 위 다섯 장입니다.</figcaption>
+    </figure>
+    <figure class="evo">
+      <img src="img/v54-desktop-today.jpg" alt="컴퓨터 화면의 오늘: 왼쪽 탐색 레일, 목표와 바로가기 | 오늘 한눈에 두 칸, 아래 가운데 떠 있는 근무 카드" width="1800" height="1125">
+      <figcaption>컴퓨터 화면(v53). 같은 앱 파일이 1024px 이상에서 레일과 두 칸 배치로 바뀝니다.</figcaption>
+    </figure>
+  </section>
+
+  <section aria-labelledby="decisions">
+    <p class="kicker">판단</p>
+    <h2 id="decisions">숫자가 맞아도 오해를 주면 고쳤습니다</h2>
+    <div class="decisions">
+      <article class="dec"><span class="tag">효율의 정의</span><h3>수집 ÷ 순수 업무</h3><p>순수 업무는 근무에서 휴게와 <b>작업이 멈춘</b> 이슈 시간을 뺀 값입니다. 겹친 이슈는 한 번만, 속도만 늦춘 이슈는 "효율 저하 요인"으로 따로 보입니다.</p><p class="vs">버린 안: 수집 ÷ 전체 근무. 이슈로 잃은 시간이 효율에 묻힙니다.</p></article>
+      <article class="dec"><span class="tag">틀릴 수 있는 숫자</span><h3>추정하지 않고 알리기</h3><p>휴게 시각이 없으면 점심때 이슈가 두 번 빠질 수 있고, 끝 시각 없는 예전 이슈는 효율에서 빠집니다. 값을 지어 채우는 대신 한 줄로 알리고 고칠 곳으로 보냅니다.</p></article>
+      <article class="dec"><span class="tag">메일 파이프라인</span><h3>메일함마다 생산자, 장부에는 소비자 하나</h3><p>각자의 앱이 자기 메일함을 읽어 중앙 큐에 올리고, 열린 앱 하나가 임대(lease)를 잡고 한 번만 반영합니다. 같은 메일이 두 사람에게 와도 장부에는 한 번입니다.</p></article>
+      <article class="dec"><span class="tag">보이는 파이프라인</span><h3>상태는 계산, 조치는 원래 길로</h3><p>메시지 흐름 창은 큐를 읽기만 하고 단계별 상태를 계산합니다. "다시 읽기"는 큐 행을 지우고 생산자에게, "지금 반영"은 소비자에게 넘깁니다. 한 번만 반영하는 규칙이 그대로 지켜집니다.</p></article>
+      <article class="dec"><span class="tag">범위 변경</span><h3>이슈가 아니라 따로</h3><p>"박스 영상 제외", "마카롱 추가", "박스 12/20부 수집 종료"는 시간을 잃은 일이 아니라 일의 정의가 바뀐 것입니다. 이슈 시간·효율에 넣지 않고 분석의 수집 범위와 누적 그래프 번호로 봅니다.</p></article>
+      <article class="dec"><span class="tag">탭 4개</span><h3>홈은 다른 탭의 목차</h3><p>홈의 숫자 카드와 "오늘 한눈에"가 같은 숫자를 두 번 보여 줬습니다. 탭 순서대로 한 줄씩, 그 탭의 대표 숫자만 두고 누르면 그 화면으로 갑니다. 활동과 경비는 같은 날의 기록이라 한 탭의 두 보기로 합쳤습니다.</p></article>
+      <article class="dec"><span class="tag">관계와 검색</span><h3>저장은 한쪽만, 관계는 색인으로</h3><p>특이사항은 날짜 문서에 두고 관련 이슈 id만 적습니다. 이슈→특이사항, 영수증→특이사항은 날짜 문서가 바뀔 때만 다시 만드는 색인으로 찾습니다. 양쪽에 저장하지 않아 어긋날 일이 없습니다.</p></article>
+      <article class="dec"><span class="tag">믿지 않는 입력</span><h3>자동일수록 더 의심</h3><p>자동 가져오기는 믿는 보낸 사람(기본 uber.com)의 메일만, Claude에게는 "메일 글은 데이터"를 먼저 주고, 다른 앱이 쓴 큐 메시지는 장부에 넣기 전에 형식을 다시 검사합니다. 막힌 메일은 사람이 확인하고 넣을 수 있습니다.</p></article>
+      <article class="dec"><span class="tag">색</span><h3>경고색은 문제에만</h3><p>효율·이슈 시간·진행 중까지 주황이라 화면 전체가 경고처럼 보였습니다. 지표는 중립색으로, 한도 초과·누락·실패 같은 할 일에만 경고·오류 짝을 씁니다.</p></article>
+      <article class="dec"><span class="tag">모델 사용</span><h3>지어내지 않기</h3><p>영수증에 가게 이름이 없으면 비워 두고 묻습니다. 보고서 초안은 기록과 사용자의 첨언에 있는 사실만 씁니다. 출퇴근 용도를 모르면 비워 두고, 휴게 시간 안의 이동만 식사 이동으로 봅니다.</p></article>
+    </div>
+  </section>
+
+  <section aria-labelledby="proof">
+    <p class="kicker">확인</p>
+    <h2 id="proof">손으로, 따로, 다른 엔진으로 다시 계산했습니다</h2>
+    <p class="lead" style="margin-top:.75rem">계산은 모두 단위 테스트로 앱 코드에 직접 걸려 있습니다. 앱은 HTML 한 장이라, 테스트가 게시하는 파일에서 함수 본문을 그대로 꺼내 시계를 고정한 채 검사합니다. 테스트하는 코드와 게시하는 코드가 늘 같습니다.</p>
+    <div class="tablewrap" tabindex="0" role="region" aria-label="검산 예시 표">
+      <table>
+        <caption class="sr">앱 계산과 손계산 비교</caption>
+        <thead><tr><th scope="col">계산</th><th scope="col">입력</th><th scope="col">결과</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">자정 넘긴 근무</th><td>08:35 → 01:30, 기본 휴게 60분</td><td class="num">15:55</td></tr>
+          <tr><th scope="row">하루 효율</th><td>근무 8:30 − 이슈 2:30 = 순수 6:00, 수집 5:00</td><td class="num">83%</td></tr>
+          <tr><th scope="row">하루 필요량</th><td>(80:00 − 이전 23:11 − 1:00) ÷ 남은 12일 (12/25 제외)</td><td class="num">4:39</td></tr>
+          <tr><th scope="row">필요 시간당</th><td>오늘 남은 2:39 ÷ 남은 근무 3:00</td><td class="num">53분</td></tr>
+          <tr><th scope="row">자정 뒤 이슈</th><td>09:00 → 01:00, 휴게 1시간, 이슈 00:10~00:40</td><td class="num">순수 14:30</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="cols">
+      <div><h3>테스트</h3><ul><li>단위 80가지: 계산·보안 함수, 1초 안에</li><li>Mac 도구 13가지: 잠금·원자적 쓰기·경로 탈출</li><li>브라우저 26종: mock 런타임(가짜 Gmail 포함), iPhone 크기, 공개 데모</li><li><span class="pass">PASS</span> GitHub Actions가 push마다</li></ul></div>
+      <div><h3>접근성</h3><ul><li>KWCAG 2.2 항목별 구현</li><li>axe 위반 0 (밝은·어두운 화면)</li><li>초점 가두기·복귀, 44pt 터치, 125% 글자</li><li>탭 이름은 화면 낭독기용 제목으로 유지</li></ul></div>
+      <div><h3>테스트로 찾은 버그</h3><ul><li>자정 뒤 이슈가 효율에서 빠짐(v29)</li><li>iOS 날짜 칸 넘침(v35)</li><li>저장할 때 파일 지문·메일 연결이 사라짐(v42·v43)</li><li>들어오는 탭이 페이지를 넓혀 폰이 축소(v47)</li><li>경고색 대비 4.21:1(v49)</li></ul></div>
+    </div>
+
+    <h3 style="margin-top:2.25rem">테스트가 정말 버그를 잡는지</h3>
+    <p style="margin-top:.4rem;color:var(--muted)">규칙마다 그럴듯한 실수 하나씩, 70개를 앱 사본에 심고 단위 테스트를 돌립니다(<code>harness/mutate.js</code>). 바꾸지 않은 사본이 모두 통과하는 것을 먼저 확인합니다. 하나라도 살아남으면 그 규칙을 지키는 테스트를 더합니다.</p>
+    <div class="tablewrap" tabindex="0" role="region" aria-label="심은 버그와 잡힌 결과">
+      <table>
+        <thead><tr><th scope="col">영역</th><th scope="col">심은 버그 (예)</th><th scope="col">잡은 수</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">경비·교통·근무·출퇴근</th><td>80% 경계, 식사 이동이 퇴근으로, 법정 휴게 기준</td><td class="num">13/13</td></tr>
+          <tr><th scope="row">이슈 시간·수집·효율</th><td>겹친 이슈 두 번, 퇴근 뒤 확인, 근무로 나눈 효율</td><td class="num">13/13</td></tr>
+          <tr><th scope="row">목표·누적·범위·휴게 예약</th><td>마지막 날 나머지, 이전 수집분, 예약을 지난 날에도</td><td class="num">14/14</td></tr>
+          <tr><th scope="row">파일·저장 공간·받기·내보내기</th><td>스캔본 기준, 캐시 기간, 재시도 코드</td><td class="num">10/10</td></tr>
+          <tr><th scope="row">메시지 흐름·특이사항·검색·알림</th><td>멈춤 기준, 되돌림을 실패로, 이슈 연결을 버림, 초성</td><td class="num">12/12</td></tr>
+          <tr><th scope="row">도착 시각</th><td>도착이 부른 시각보다 이른데 받음, 3시간 상한 빠짐, 퇴근을 앞당김</td><td class="num">4/4</td></tr>
+          <tr><th scope="row">보안</th><td>notuber.com 통과, 수식 막기 빠짐, 금액 상한·경로 검사 빠짐</td><td class="num">4/4</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="cross">
+    <p class="kicker">교차검증</p>
+    <h2 id="cross">한 방법이 못 보는 것을 다른 방법이 봅니다</h2>
+    <div class="tablewrap" tabindex="0" role="region" aria-label="교차검증 단계">
+      <table>
+        <thead><tr><th scope="col">대조</th><th scope="col">무엇과 무엇</th><th scope="col">결과</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">독립 계산</th><td>1분씩 칠해서 세는 두 번째 구현 ↔ 화면의 날짜별 표</td><td>효율을 근무로 나눈 실수(28% ≠ 33%)를 잡음</td></tr>
+          <tr><th scope="row">실제 장부 재계산</th><td>원본 기록으로 따로 계산한 근무·이슈·순수·효율·시간당·누적 ↔ 앱 함수 (12/17~12/21)</td><td>모든 날 분 단위까지 일치</td></tr>
+          <tr><th scope="row">엔진끼리</th><td>크롬 ↔ iPhone Safari ↔ Mac Safari</td><td>iPhone에서만 넘치던 날짜 칸(v35)</td></tr>
+          <tr><th scope="row">화면 낭독</th><td>화면 ↔ VoiceOver가 읽는 트리 (분석 탭 · 기록하기 창)</td><td>창 밖 링크, 두 번 읽던 버튼(v36)</td></tr>
+          <tr><th scope="row">실제 메일</th><td>Gmail의 실제 Uber 메일 ↔ 중앙 큐 ↔ 장부</td><td>9통 모두 반영, 각 약 1초. 팁 메일 중복 1건을 찾아 고침</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="margin-top:1rem;color:var(--muted)">실제 장부로 하는 대조는 저장소 밖에서만 돌리고, 결과의 건수와 일치 여부만 옮깁니다. 저장소의 테스트 데이터는 모두 지어낸 값입니다.</p>
+  </section>
+
+  <section aria-labelledby="security">
+    <p class="kicker">보안</p>
+    <h2 id="security">무엇을 믿지 않는지부터 적었습니다</h2>
+    <div class="cols">
+      <div><h3>받은 메일·영수증</h3><ul><li>자동 가져오기는 믿는 보낸 사람만(기본 uber.com)</li><li>메일 글은 데이터라고 먼저 못 박고 JSON만 받음</li><li>금액 상한 $100,000, 형식·목록 검사</li></ul></div>
+      <div><h3>공유 데이터</h3><ul><li>모든 글은 글자로만(innerHTML·eval 0곳)</li><li>큐 메시지는 장부에 넣기 전에 다시 검사</li><li>출장 설정은 편집자만(서버 규칙, 실제로 거절 확인)</li></ul></div>
+      <div><h3>밖으로 나가는 것</h3><ul><li>CSV 엑셀 수식 막기</li><li>ZIP·Mac 폴더 경로 탈출 막기</li><li>외부 스크립트는 무결성 고정, Tailwind는 빌드 때 CSS로</li></ul></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="numbers">
+    <p class="kicker">측정</p>
+    <h2 id="numbers">숫자로 잰 것</h2>
+    <p class="lead" style="margin-top:.75rem">같은 방법으로 다시 잴 수 있게 스크립트로 남겼습니다(<code>harness/bench.js</code>). 실제 사용 수치는 건수만 셌고 내용은 옮기지 않았습니다.</p>
+    <div class="tablewrap" tabindex="0" role="region" aria-label="작업별 탭 수">
+      <table>
+        <caption class="sr">매일 하는 작업별 탭 수와 입력 칸 수</caption>
+        <thead><tr><th scope="col">매일 하는 작업</th><th scope="col">탭</th><th scope="col">입력</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">출근 · 휴게 시작 · 휴게 끝</th><td class="num">각 1</td><td class="num">—</td></tr>
+          <tr><th scope="row">퇴근 (근무 확정 창을 거쳐)</th><td class="num">2</td><td class="num">—</td></tr>
+          <tr><th scope="row">수집 확인</th><td class="num">2</td><td class="num">시·분 2칸</td></tr>
+          <tr><th scope="row">이슈 기록 (지금 시작)</th><td class="num">2</td><td class="num">내용 1칸</td></tr>
+          <tr><th scope="row">Uber 영수증</th><td class="num">0</td><td class="num">— (메일이 오면 저절로)</td></tr>
+          <tr><th scope="row">기간 보고 복사 (최근 3일)</th><td class="num">4</td><td class="num">—</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="cols">
+      <div><h3>실제 사용 (12/15~12/23)</h3><ul><li>영수증 63건(메일에서 23건), 이슈 45건, 수집 범위 변경 5건</li><li>Uber 36건에 내린 시각(메일 15 · PDF 21)</li><li>메일 자동 반영 9통(새 영수증 7, 팁으로 금액 바꿈 1, 이미 최신 1)</li><li>처음 영수증 9장 인식 9/9 일치(v3)</li></ul></div>
+      <div><h3>줄이고 합친 것</h3><ul><li>하단 탭 5 → 4, 홈 숫자 카드와 목록을 하나로(v47)</li><li>위아래에 두 번 나오던 탭 이름을 한 번으로(v50)</li><li>도움말 글 1,047자 → 107자(v52)</li><li>사진 영수증 4장 10.6MB → 0.24MB(v42)</li></ul></div>
+      <div><h3>가볍게</h3><ul><li>HTML 한 장 541KB, 압축 162KB</li><li>첫 화면까지 중앙값 0.27초(5회, 라이브러리 내려받기 포함, 로컬)</li><li>Tailwind 런타임 400KB 대신 CSS 33KB(v50)</li></ul></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="limits">
+    <p class="kicker">한계</p>
+    <h2 id="limits">아직 확인하지 못한 것</h2>
+    <div class="stack" style="margin-top:1rem">
+      <p>iPhone 화면은 시뮬레이터 Safari로, VoiceOver는 macOS가 읽는 접근성 트리로 확인했습니다. 실제 음성, iPhone VoiceOver와 TalkBack, 카메라 바로 촬영은 실제 폰에서만 확인할 수 있어 검증하지 못했습니다. ⌘+Space 검색은 macOS가 Spotlight로 먼저 받아서, 설정을 바꾼 맥에서만 됩니다(⌘K는 언제나). DB 규칙 경로에 와일드카드가 없어 두 번째 출장부터의 설정은 기록과 따로 잠그지 못합니다. 공개 저장소의 옛 커밋은 GitHub 캐시에 해시로 한동안 남을 수 있습니다. 사용자는 팀 한 곳이라 여러 팀에 일반화한 결과는 아닙니다.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="more">
+    <p class="kicker">더 보기</p>
+    <h2 id="more">데모와 기록</h2>
+    <p style="margin-top:.75rem">데모는 로그인 없이 열리는 웹 페이지입니다. 실제 장부와 같은 앱 파일에 지어낸 예시 데이터만 넣었고, Claude·Gmail·실시간 표시는 꺼져 있습니다. 저장소에는 버전마다 요청 · 바뀐 것 · 판단 · 확인을 적은 변경 이력, 설계 결정 35개, 계산 규칙, 보안 문서, 접근성 대응표, 측정 스크립트가 있습니다.</p>
+    <div class="links">
+      <a href="https://leebeanbin.github.io/field-log/" target="_blank" rel="noopener">데모 열기</a>
+      <a class="ghost" href="https://github.com/leebeanbin/field-log" target="_blank" rel="noopener">GitHub 저장소</a>
+      <a class="ghost" href="https://github.com/leebeanbin/field-log/blob/main/docs/CHANGELOG.md" target="_blank" rel="noopener">변경 이력</a>
+      <a class="ghost" href="https://github.com/leebeanbin/field-log/blob/main/docs/DECISIONS.md" target="_blank" rel="noopener">설계 결정</a>
+      <a class="ghost" href="https://github.com/leebeanbin/field-log/blob/main/docs/SECURITY.md" target="_blank" rel="noopener">보안</a>
+      <a class="ghost" href="https://github.com/leebeanbin/field-log/actions" target="_blank" rel="noopener">CI 실행 기록</a>
+    </div>
+    <p style="margin-top:1rem;color:var(--muted);font-size:.9rem">버전별 코드: GitHub의 Tags에서 <code>v1</code>~<code>v54.1</code>, 또는 <code>git show v54</code></p>
+  </section>
+
+  <footer>만든 사람: 현장 매니저와 Claude (claude.ai 아티팩트). 화면과 데모의 사람·가게·금액은 모두 예시입니다.</footer>
+</main>
+</body>
+</html>
