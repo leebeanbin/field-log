@@ -9,6 +9,7 @@ const SRC = fs.readFileSync(path.join(__dirname, "..", "app", "expense-app.html"
 
 // [area, what the mistake is, exact text, replacement]
 const M = [
+  ["메일 링크", "계정 주소를 남김", '.replace(/([?&])authuser=[^&#]*&?/g, (m, sep) => (m.endsWith("&") ? sep : ""))', ""],
   ["메일 보기", "링크만 남은 줄을 지우지 않음", ".filter(([o, t]) => t || !o)", ".filter(() => true)"],
   ["메일 보기", "마크다운 링크의 주소까지 보여 줌", '.replace(/\\[([^\\]]*)\\]\\(https?:\\/\\/[^)\\s]*\\)/g, "$1")', ""],
   ["도착 시각", "앞당기는 도착 시각도 받아들임", "return d >= 1 && d <= 180 ? r.arrive : r.time;", "return r.arrive || r.time;"],

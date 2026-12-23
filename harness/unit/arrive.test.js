@@ -75,3 +75,14 @@ test("mailView: 메일 영수증 본문을 읽기 좋게 (표 칸·추적 링크
   assert.equal(c.mailView("x".repeat(7000)).length, 6000, "6000자까지");
   assert.equal(c.mailView("See [](javascript:alert(1)) here"), "See [](javascript:alert(1)) here", "http 링크가 아니면 건드리지 않음(어차피 글자로만 보임)");
 });
+
+test("mailLink: 메일 링크에서 계정 주소(authuser) 빼기, mail.google.com만", () => {
+  // 지어낸 주소
+  assert.equal(c.mailLink("https://mail.google.com/mail/?authuser=someone@example.com#all/thread-f:1|msg-f:2"), "https://mail.google.com/mail/#all/thread-f:1|msg-f:2");
+  assert.equal(c.mailLink("https://mail.google.com/mail/u/0/?authuser=a%40example.com&view=pt#inbox/x"), "https://mail.google.com/mail/u/0/?view=pt#inbox/x");
+  assert.equal(c.mailLink("https://mail.google.com/mail/?view=pt&authuser=a@example.com"), "https://mail.google.com/mail/?view=pt");
+  assert.equal(c.mailLink("https://mail.google.com/mail/#inbox/x"), "https://mail.google.com/mail/#inbox/x", "없으면 그대로");
+  assert.equal(c.mailLink("javascript:alert(1)"), "");
+  assert.equal(c.mailLink("https://evil.example.com/?authuser=a@example.com"), "");
+  assert.equal(c.mailLink(undefined), "");
+});

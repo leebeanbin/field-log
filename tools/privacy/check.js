@@ -15,7 +15,7 @@ const files = (staged ? git("diff", "--cached", "--name-only", "--diff-filter=AC
 
 const SHAPES = [
   ["개인 메일 주소", /[\w.+-]+@(?:gmail|googlemail|naver|daum|hanmail|kakao|nate|outlook|hotmail|live|yahoo|icloud|me|proton(?:mail)?)\.[a-z.]+/gi],
-  ["Gmail 계정 링크", /authuser=[^&#\s"'`)]+@/gi],
+  ["Gmail 계정 링크", /authuser=[^&#\s"'`)]*(?:@|%40)[^&#\s"'`)]+/gi], // whole address, so example.com stays allowed
   ["카드 끝자리", /(?:•{2,}|\*{4}|x{4})\s?\d{4}\b/gi],
   ["휴대폰 번호", /(?<!\d)01[016789][-. ]?\d{3,4}[-. ]?\d{4}(?!\d)/g],
 ];
