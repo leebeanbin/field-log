@@ -1,6 +1,11 @@
 # 데모 데이터
 
-`seed.json`은 데모 아티팩트(https://claude.ai/artifact/5BUwv5jc1Jtmz4zXc7BmDL)의 DB에 넣은 예시 데이터입니다. 사람 이름, 가게, 금액, 이슈는 모두 지어낸 것입니다.
+`seed.json`은 데모에 넣은 예시 데이터입니다. 두 곳에서 씁니다.
+
+- **공개 데모** https://leebeanbin.github.io/field-log/ — `tools/site.js`가 이 파일을 페이지 안에 넣습니다. 누구나 로그인 없이 열 수 있고, 시계는 12/21 15:00에 맞춰져 있습니다.
+- **데모 아티팩트** https://claude.ai/artifact/5BUwv5jc1Jtmz4zXc7BmDL — 아티팩트 DB에 넣었습니다. 소유자가 공유한 사람만 열 수 있습니다.
+
+사람 이름, 가게, 금액, 이슈는 모두 지어낸 것입니다.
 
 **출장 설정:** "데모 · 로봇 데이터 수집 출장"
 
