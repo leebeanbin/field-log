@@ -53,4 +53,6 @@ fs.writeFileSync(path.join(out, "index.html"), page);
 const thumb = path.join(root, "app", "thumb.jpg");
 if (fs.existsSync(thumb)) fs.copyFileSync(thumb, path.join(out, "thumb.jpg"));
 fs.writeFileSync(path.join(out, ".nojekyll"), "");
+// The case study (docs/case-study) rides along at /case-study/, so the portfolio link needs no claude.ai sign-in.
+fs.cpSync(path.join(root, "docs", "case-study"), path.join(out, "case-study"), { recursive: true });
 console.log(`built ${path.relative(root, path.join(out, "index.html"))} · ${docs.length} demo documents · ${Math.round(page.length / 1024)} KB`);
