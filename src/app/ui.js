@@ -759,6 +759,11 @@
     const ctx = {
       db: () => R.db, col: (n) => R.col(n), cfgRef: () => R.cfgRef(), tripId, trips, setTripId, assets: () => R.assets, receipt: (id) => R.receipts.get(id), issue: (id) => R.issues.get(id),
       hasAssets: caps.assets, hasDict: caps.dict, micOn, mic, stopMic,
+      // 영수증 창에서 메일 영수증 본문 보기: the viewer's own mailbox only (another member's mail is a tool_error).
+      hasMail: caps.mail, readMail: async (id) => {
+        const p = (await R.mcp.callTool(GMAIL, "get_message", { messageId: id, messageFormat: "PLAIN_TEXT" })).payload || {};
+        return { subject: String(p.subject || "").slice(0, 200), body: String(p.plaintextBody || p.snippet || "").slice(0, 8000) };
+      },
       saved: (id, date) => { markFresh(id); setSel(date); },
       issueSaved: (date) => setSel(date), openMsg: () => setSheet({ type: "msg", key: Date.now() }),
       toast: say, members: trip.members, lastPayer: () => (trip.members.includes(lastPayer) ? lastPayer : ""), setLastPayer,

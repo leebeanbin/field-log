@@ -18,6 +18,19 @@
     return pdfjsPromise;
   }
 
+  // A mail receipt's plain text, tidied to read in the receipt sheet. Gmail's plain text of an HTML receipt is a table
+  // ("| Total | $45.85 |") full of tracking links: cells become "Total  $45.85", markdown links keep only their words
+  // ("[My orders](https://…)" → "My orders", "[](https://…)" → nothing), and lines left with only a link, an image tag or
+  // nothing go, with runs of blank lines kept to one. At most 6000 characters.
+  function mailView(body) {
+    const cell = (l) => l.replace(/\[([^\]]*)\]\(https?:\/\/[^)\s]*\)/g, "$1").replace(/\[image:[^\]]*\]/gi, "")
+        .replace(/^\s*\|/, "").replace(/\|\s*$/, "").split("|").map((x) => x.replace(/[ \t\u00a0]+/g, " ").trim()).filter(Boolean).join("  ");
+    // a line emptied by the tidying (only a link, an image or table bars) goes; a line that was blank stays as a break
+    return String(body || "").replace(/\r/g, "").split("\n")
+      .map((l) => [l.trim(), /^<?https?:\/\/\S+>?$/i.test(cell(l)) ? "" : cell(l)]).filter(([o, t]) => t || !o).map(([, t]) => t)
+      .join("\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 6000);
+  }
+
   const canvasBlob = (cv) => new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error("이미지 변환 실패"))), "image/jpeg", 0.88));
 
   async function pdfToImages(file, max) {

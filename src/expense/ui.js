@@ -66,6 +66,43 @@
       <//>`;
   }
 
+  // 영수증 보기 (v55): the receipt itself inside the sheet, not only behind a link that leaves the app — a photo whole,
+  // a PDF drawn page by page with pdf.js (first 3 pages), a mail receipt's text read again from Gmail. Mail is untrusted:
+  // it is shown only as text (never markup), and only the mailbox's owner can read it (others keep the Gmail link).
+  const canView = (attached, r, ctx) => attached ? /^(image\/|application\/pdf$)/.test(attached.fileType || "") : !!(r.gmailId && ctx.hasMail);
+  function ReceiptView({ r, attached, ctx }) {
+    const type = attached?.fileType || "", id = attached?.fileId || "", mailId = !attached && r.gmailId ? r.gmailId : "";
+    const [pdf, setPdf] = useState({ pages: null, err: "" });
+    const [mail, setMail] = useState({ m: null, err: "" });
+    useEffect(() => {
+      if (!id || type !== "application/pdf") return;
+      let gone = false, urls = [];
+      (async () => {
+        try {
+          const res = await fetch(blobUrl(id));
+          if (!res.ok) throw new Error(String(res.status));
+          urls = (await pdfToImages(await res.blob(), 3)).map((b) => URL.createObjectURL(b));
+          if (gone) urls.forEach((u) => URL.revokeObjectURL(u)); else setPdf({ pages: urls, err: "" });
+        } catch { if (!gone) setPdf({ pages: null, err: "PDF를 화면에 그리지 못했습니다. 아래 '보기'로 열어 주세요." }); }
+      })();
+      return () => { gone = true; urls.forEach((u) => URL.revokeObjectURL(u)); };
+    }, [id, type]);
+    useEffect(() => {
+      if (!mailId || !ctx.hasMail) return;
+      let gone = false;
+      ctx.readMail(mailId).then((m) => !gone && setMail({ m, err: "" }), (e) => !gone && setMail({ m: null, err: e?.code === "tool_error" ? "이 메일은 받은 사람의 앱에서만 열립니다." : "메일을 읽지 못했습니다." }));
+      return () => { gone = true; };
+    }, [mailId, ctx.hasMail]);
+    if (type.startsWith("image/")) return html`<a id="rvImg" href=${blobUrl(id)} target="_blank" rel="noopener" className="block"><img src=${blobUrl(id)} alt="영수증 사진" className="mx-auto max-h-[70vh] w-full rounded-xl border bg-white object-contain" /></a>`;
+    if (type === "application/pdf") return html`<div id="rvPdf" className="grid gap-2" aria-busy=${!pdf.pages && !pdf.err}>
+      ${pdf.pages ? pdf.pages.map((u, i) => html`<img key=${u} src=${u} alt=${`영수증 PDF ${i + 1}쪽`} className="w-full rounded-xl border bg-white" />`)
+        : pdf.err ? html`<p className="text-sm text-muted-foreground">${pdf.err}</p>` : html`<div className="skel h-64 rounded-xl" />`}</div>`;
+    if (mailId) return html`<div id="rvMail" className="grid gap-2 rounded-xl border bg-card p-3" aria-busy=${!mail.m && !mail.err}>
+      ${mail.m ? html`<p className="text-sm font-semibold">${mail.m.subject}</p><pre className="max-h-[50vh] overflow-auto whitespace-pre-wrap break-words font-sans text-sm text-muted-foreground">${mailView(mail.m.body)}</pre>`
+        : mail.err ? html`<p className="text-sm text-muted-foreground">${mail.err}</p>` : html`<div className="skel h-40 rounded-xl" />`}</div>`;
+    return null;
+  }
+
   function ReceiptSheet({ init, onClose, ctx }) {
     const r = init.r || {};
     const editing = !!r.id;
@@ -132,6 +169,8 @@
       catch (e) { setMsg(["삭제하지 못했습니다: " + (e?.message || ""), "err"]); }
     };
     const isImg = attached && /^image\//.test(attached.fileType || "");
+    // With the receipt to look at, open on it: no field takes focus (that scrolled the sheet past it and raised the keyboard).
+    const viewable = canView(attached, r, ctx);
     return html`
       <${Sheet} id="receiptSheet" onClose=${onClose} title=${editing ? "영수증 수정" : "영수증 직접 입력"}
         desc=${CFG.limitCats.includes(cat) ? `${limitLabel()}는 팀 하루 한도에 들어갑니다.` : `${cat}는 실비라서 하루 한도에 넣지 않습니다.`}
@@ -139,6 +178,7 @@
           danger=${editing && html`<${Button} id="fDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
           primary=${html`<${Button} id="fSubmit" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${save}>${busy && html`<${Icon} n="loader" className="spin" />`}${editing ? "저장" : "추가"}<//>`} />`}>
         <form className="grid gap-6" onSubmit=${(e) => { e.preventDefault(); save(); }}>
+          ${viewable && html`<${SheetSection} id="rsView" title="영수증"><${ReceiptView} r=${r} attached=${attached} ctx=${ctx} /><//>`}
           <${SheetSection} id="rsCat" title="분류"><${Chips} id="catSeg" label="분류" value=${cat} options=${CATS} onChange=${(v) => v && setCat(v)} /><//>
           ${cat === "교통" && html`<${SheetSection} id="rsPurpose" title="용도" hint="(정산은 되고 한도에서는 빠짐)">
             <${Chips} id="purposeSeg" label="용도" value=${purpose} options=${PURPOSES} onChange=${setPurpose} />
@@ -151,14 +191,13 @@
             </div>
           <//>
           <${SheetSection} id="rsWhat" title="가게와 금액">
-            <${Field} label="업체" req htmlFor="fVendor"><${Input} id="fVendor" ...${inv("fVendor")} aria-required="true" list="vendorList" autoFocus=${!editing || r.vendor === "업체 미확인"} maxLength="60" autoComplete="off" placeholder="예: Chili's" value=${vendor} onChange=${(e) => setVendor(e.target.value)} />
+            <${Field} label="업체" req htmlFor="fVendor"><${Input} id="fVendor" ...${inv("fVendor")} aria-required="true" list="vendorList" autoFocus=${!viewable && (!editing || r.vendor === "업체 미확인")} maxLength="60" autoComplete="off" placeholder="예: Chili's" value=${vendor} onChange=${(e) => setVendor(e.target.value)} />
               <datalist id="vendorList">${ctx.vendors.map((v) => html`<option key=${v} value=${v} />`)}</datalist><//>
-            <${Field} label=${`금액 (${CFG.currency}, 팁·세금 포함)`} req htmlFor="fAmount"><${Input} id="fAmount" ...${inv("fAmount")} aria-required="true" autoFocus=${editing && r.vendor !== "업체 미확인"} type="number" min="0" step=${CFG.dec ? "0.01" : "1"} inputMode="decimal" placeholder="0.00" value=${amount} onChange=${(e) => setAmount(e.target.value)} /><//>
+            <${Field} label=${`금액 (${CFG.currency}, 팁·세금 포함)`} req htmlFor="fAmount"><${Input} id="fAmount" ...${inv("fAmount")} aria-required="true" autoFocus=${!viewable && editing && r.vendor !== "업체 미확인"} type="number" min="0" step=${CFG.dec ? "0.01" : "1"} inputMode="decimal" placeholder="0.00" value=${amount} onChange=${(e) => setAmount(e.target.value)} /><//>
           <//>
           ${ctx.members.length > 0 && html`<${SheetSection} id="rsPayer" title="결제한 사람"><${Chips} id="payerSeg" label="결제한 사람" value=${payer} options=${ctx.members} onChange=${setPayer} /><//>`}
           <${SheetSection} id="rsMore" title="메모와 영수증" hint="(선택)">
             <${Field} label="메모" htmlFor="fNote"><${Input} id="fNote" maxLength="80" autoComplete="off" placeholder="예: 3명 저녁" value=${note} onChange=${(e) => setNote(e.target.value)} /><//>
-            ${isImg && html`<a href=${blobUrl(attached.fileId)} target="_blank" rel="noopener"><img src=${blobUrl(attached.fileId)} alt="영수증 사진" className="mx-auto max-h-56 rounded-xl border bg-white" /></a>`}
             ${attached
               ? html`<div id="fileLine" className="flex min-h-11 items-center justify-between gap-3 text-sm">
                   <span className="inline-flex items-center gap-2 font-semibold"><${Icon} n=${isImg ? "image" : "file"} size=${18} />${attached.fileType === "application/pdf" ? "영수증 PDF 첨부됨" : "영수증 사진 첨부됨"}</span>
