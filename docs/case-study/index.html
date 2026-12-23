@@ -142,7 +142,7 @@ footer { padding-block: 4rem 5rem; color: var(--muted); font-size: 0.9rem; }
     </div>
     <div class="facts" role="list" aria-label="숫자로 본 프로젝트">
       <div role="listitem"><b>v55</b><small>12/17 11:08 → 12/23, 버전마다 태그</small></div>
-      <div role="listitem"><b>72/72</b><small>일부러 심은 계산·보안 버그를 테스트가 잡은 수</small></div>
+      <div role="listitem"><b>73/73</b><small>일부러 심은 계산·보안 버그를 테스트가 잡은 수</small></div>
       <div role="listitem"><b>0분</b><small>실제 장부를 따로 다시 계산했을 때 효율·시간당·누적의 차이 (5일)</small></div>
       <div role="listitem"><b>~1초</b><small>메일함에서 장부까지 (실제 Uber 메일 9통, 중앙 큐 거쳐)</small></div>
     </div>
@@ -322,13 +322,13 @@ footer { padding-block: 4rem 5rem; color: var(--muted); font-size: 0.9rem; }
     </div>
 
     <div class="cols">
-      <div><h3>테스트</h3><ul><li>단위 81가지: 계산·보안 함수, 1초 안에</li><li>Mac 도구 13가지: 잠금·원자적 쓰기·경로 탈출</li><li>브라우저 27종: mock 런타임(가짜 Gmail 포함), iPhone 크기, 공개 데모</li><li><span class="pass">PASS</span> GitHub Actions가 push마다</li></ul></div>
+      <div><h3>테스트</h3><ul><li>단위 82가지: 계산·보안 함수, 1초 안에</li><li>Mac 도구 13가지: 잠금·원자적 쓰기·경로 탈출</li><li>브라우저 27종: mock 런타임(가짜 Gmail 포함), iPhone 크기, 공개 데모</li><li><span class="pass">PASS</span> GitHub Actions가 push마다</li></ul></div>
       <div><h3>접근성</h3><ul><li>KWCAG 2.2 항목별 구현</li><li>axe 위반 0 (밝은·어두운 화면)</li><li>초점 가두기·복귀, 44pt 터치, 125% 글자</li><li>탭 이름은 화면 낭독기용 제목으로 유지</li></ul></div>
       <div><h3>테스트로 찾은 버그</h3><ul><li>자정 뒤 이슈가 효율에서 빠짐(v29)</li><li>iOS 날짜 칸 넘침(v35)</li><li>저장할 때 파일 지문·메일 연결이 사라짐(v42·v43)</li><li>들어오는 탭이 페이지를 넓혀 폰이 축소(v47)</li><li>경고색 대비 4.21:1(v49)</li></ul></div>
     </div>
 
     <h3 style="margin-top:2.25rem">테스트가 정말 버그를 잡는지</h3>
-    <p style="margin-top:.4rem;color:var(--muted)">규칙마다 그럴듯한 실수 하나씩, 72개를 앱 사본에 심고 단위 테스트를 돌립니다(<code>harness/mutate.js</code>). 바꾸지 않은 사본이 모두 통과하는 것을 먼저 확인합니다. 하나라도 살아남으면 그 규칙을 지키는 테스트를 더합니다.</p>
+    <p style="margin-top:.4rem;color:var(--muted)">규칙마다 그럴듯한 실수 하나씩, 73개를 앱 사본에 심고 단위 테스트를 돌립니다(<code>harness/mutate.js</code>). 바꾸지 않은 사본이 모두 통과하는 것을 먼저 확인합니다. 하나라도 살아남으면 그 규칙을 지키는 테스트를 더합니다.</p>
     <div class="tablewrap" tabindex="0" role="region" aria-label="심은 버그와 잡힌 결과">
       <table>
         <thead><tr><th scope="col">영역</th><th scope="col">심은 버그 (예)</th><th scope="col">잡은 수</th></tr></thead>
@@ -339,7 +339,7 @@ footer { padding-block: 4rem 5rem; color: var(--muted); font-size: 0.9rem; }
           <tr><th scope="row">파일·저장 공간·받기·내보내기</th><td>스캔본 기준, 캐시 기간, 재시도 코드</td><td class="num">10/10</td></tr>
           <tr><th scope="row">메시지 흐름·특이사항·검색·알림</th><td>멈춤 기준, 되돌림을 실패로, 이슈 연결을 버림, 초성</td><td class="num">12/12</td></tr>
           <tr><th scope="row">도착 시각</th><td>도착이 부른 시각보다 이른데 받음, 3시간 상한 빠짐, 퇴근을 앞당김</td><td class="num">4/4</td></tr>
-          <tr><th scope="row">메일 보기</th><td>링크만 남은 줄을 안 지움, 마크다운 링크의 주소까지 보임</td><td class="num">2/2</td></tr>
+          <tr><th scope="row">메일 보기</th><td>링크만 남은 줄을 안 지움, 마크다운 링크의 주소까지 보임, 메일 링크에 계정 주소를 남김</td><td class="num">3/3</td></tr>
           <tr><th scope="row">보안</th><td>notuber.com 통과, 수식 막기 빠짐, 금액 상한·경로 검사 빠짐</td><td class="num">4/4</td></tr>
         </tbody>
       </table>
