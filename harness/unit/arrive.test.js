@@ -65,3 +65,13 @@ test("mailQuery: Gmail 날짜는 UTC 자정 기준이라 앞뒤 이틀 (PST 저�
   assert.match(q, /after:2026\/12\/13/);
   assert.match(q, new RegExp("before:" + c.addDays(c.todayStr(), 2).replace(/-/g, "/")));
 });
+
+test("mailView: 메일 영수증 본문을 읽기 좋게 (표 칸·추적 링크·빈 줄 정리, 글자만)", () => {
+  // 지어낸 본문, Gmail이 HTML 영수증을 글자로 바꾼 모양
+  const body = "| | |\n\n| |\n| Dec 3, 2026 9:05 PM |\n\n| |\n| | Refunded |\n\n| Total | $9.10 |\n\n| Service Fee [](https://email.example.com/c/abc) | $1.00 |\n| Want to review? | [My orders](https://email.example.com/c/def) |\nhttps://click.example.com/track?x=1\n[image: Logo]\n<script>alert(1)</script>";
+  assert.equal(c.mailView(body), "Dec 3, 2026 9:05 PM\n\nRefunded\n\nTotal  $9.10\n\nService Fee  $1.00\nWant to review?  My orders\n<script>alert(1)</script>");
+  assert.equal(c.mailView(""), "");
+  assert.equal(c.mailView("a\r\n\r\n\r\n\r\nb"), "a\n\nb", "빈 줄은 하나만");
+  assert.equal(c.mailView("x".repeat(7000)).length, 6000, "6000자까지");
+  assert.equal(c.mailView("See [](javascript:alert(1)) here"), "See [](javascript:alert(1)) here", "http 링크가 아니면 건드리지 않음(어차피 글자로만 보임)");
+});

@@ -9,6 +9,8 @@ const SRC = fs.readFileSync(path.join(__dirname, "..", "app", "expense-app.html"
 
 // [area, what the mistake is, exact text, replacement]
 const M = [
+  ["메일 보기", "링크만 남은 줄을 지우지 않음", ".filter(([o, t]) => t || !o)", ".filter(() => true)"],
+  ["메일 보기", "마크다운 링크의 주소까지 보여 줌", '.replace(/\\[([^\\]]*)\\]\\(https?:\\/\\/[^)\\s]*\\)/g, "$1")', ""],
   ["도착 시각", "앞당기는 도착 시각도 받아들임", "return d >= 1 && d <= 180 ? r.arrive : r.time;", "return r.arrive || r.time;"],
   ["도착 시각", "도착 시각을 안 씀(영수증 시각만)", "return d >= 1 && d <= 180 ? r.arrive : r.time;", "return r.time;"],
   ["도착 시각", "메일 본문 대신 모델 값을 씀", "const a = r.category === \"교통\" ? rideArrive(body) : \"\"; return a ? { ...r, arrive: a } : r;", "return r;"],
