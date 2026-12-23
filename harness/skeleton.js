@@ -1,0 +1,3 @@
+// The document claude.ai wraps a published page in (doctype, head with charset/viewport and the small reset). The test
+// server and the public demo (tools/site.js) both wrap the app in it, so they see the page as the runtime does.
+module.exports = `<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>`;
