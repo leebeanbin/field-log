@@ -1,5 +1,7 @@
   // Work, issue time and pure work from 출근 up to clock time t (capped at 퇴근). Recorded breaks inside the window are
-  // subtracted; the default break only once the whole finished day is inside the window.
+  // subtracted. With none recorded, the default break comes off: on a finished day only once the whole day is inside
+  // the window; on a day still running (and no 휴게 예약) at once, as on the bottom bar (liveNet), never more than the
+  // time worked so far — so 오늘's 효율 and the bar's hours use the same 근무.
   function pureAt(d, w, issues, t) {
     if (!w.start || !t) return null;
     const S = at(d, w.start), fix = (x) => { const v = at(d, x); return v < S ? v + 864e5 : v; };
@@ -10,6 +12,7 @@
     for (const b of w.breaks) { const p = fix(b.s), q = b.e ? fix(b.e) : E; brk += Math.max(0, Math.min(q, E) - Math.max(p, S)); }
     brk /= 60000;
     if (!w.breaks.length && endAbs != null && E >= endAbs) brk = w.breakUsed || 0;
+    else if (!w.breaks.length && endAbs == null && !(w.breakPlan || []).length) brk = Math.min(Number(w.breakMin) || 0, (E - S) / 60000);
     const work = Math.max(0, Math.round((E - S) / 60000 - brk));
     const issue = Math.min(work, issueMinutesIn(S, E, issues, d, breakIv(d, w, E)));
     return { work, issue, pure: Math.max(0, work - issue) };
@@ -56,7 +59,8 @@
     // Numbers that may be off, so the screen can say so. untimed: work-stopping issues left out for lack of a start or
     // end time. carried: issues open since an earlier day, which count today only once they are closed (D11).
     // breakGuess: a closed day with only the default break and some issue time — where the break fell is unknown, so
-    // an issue over lunch may be taken out twice. breakLive: 4 h+ worked today with no break recorded yet.
+    // an issue over lunch may be taken out twice. breakLive: 4 h+ worked today with no break recorded yet (the default
+    // break is already taken off, so the screen says so and offers to record the real one).
     const blk = issues.filter((x) => x.blocking !== false);
     // An old record without an end time that falls inside another issue's span adds nothing, so it is not flagged.
     const spans = blk.filter((x) => x.time && x.endTime).map((x) => [at(x.date, x.time), at(x.endDate || x.date, x.endTime)]);
@@ -135,7 +139,8 @@
     let end = w.end ? toMin(w.end) + (w.overnight ? 1440 : 0) : (s != null ? s : from) + std + brk;
     if (today === trip.goalDate && endT != null) end = Math.min(end, endT);
     const span = Math.max(0, end - from);
-    const breakLeft = !w.breaks.length && !w.end ? Math.min(brk, span) : 0;
+    // The default break not yet taken off: what the bottom bar has already taken (liveDefault) is not counted again.
+    const breakLeft = !w.breaks.length && !w.end ? Math.min(Math.max(0, brk - (s != null ? liveDefault(w, nowM) : 0)), span) : 0;
     const pureLeft = Math.max(0, (span - breakLeft) * (1 - issueShare));
     const needEff = pureLeft > 0 && todayLeft > 0 ? todayLeft / pureLeft : null;
     const workLeft = Math.max(0, span - breakLeft), needRate = workLeft > 0 && todayLeft > 0 ? todayLeft / workLeft : null;
