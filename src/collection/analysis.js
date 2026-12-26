@@ -19,8 +19,18 @@
     </section>`;
 
 
-  // Burn-up: 누적 수집 against the straight path to the goal, with each 수집 범위 변경 as a numbered line on its day.
-  function CumChart({ series, start, prior, goal, deadline, changes, today }) {
+  // 목표 경로: from the first day to the deadline the same amount every working day — days off (설정의 쉬는 날, and
+  // weekends when they are off) add nothing, so the path is flat across them. pathAt(d) = where it stands at d's end.
+  const goalPathOf = (trip, start, prior, goal, deadline) => {
+    if (!(goal > 0) || !deadline || !start) return null;
+    const off = (d) => (trip.goalOff || []).includes(d) || (trip.goalWeekends === false && [0, 6].includes(new Date(d + "T12:00").getDay()));
+    const work = (a, b) => { let n = 0; for (let d = a; d <= b && n < 400; d = addDays(d, 1)) if (!off(d)) n++; return n; };
+    const all = Math.max(1, work(start, deadline));
+    return (d) => (d < start ? prior : prior + (goal - prior) * Math.min(1, work(start, d) / all));
+  };
+
+  // Burn-up: 누적 수집 against the path to the goal, with each 수집 범위 변경 as a numbered line on its day.
+  function CumChart({ series, start, prior, goal, deadline, changes, today, pathAt }) {
     if (!series.length) return html`<p className="text-sm text-muted-foreground">수집이 쌓이면 나옵니다</p>`;
     const end = [deadline, series[series.length - 1].d, today].filter(Boolean).sort().pop();
     const W = 340, H = 196, L = 34, R = 10, T = 22, B = 26;
@@ -42,7 +52,7 @@
     const tip = (() => {
       if (dd == null) return null;
       const p = series.find((q) => q.d === dd), before = [...series].reverse().find((q) => q.d <= dd);
-      const path = goal > 0 && deadline ? prior + (goal - prior) * Math.min(1, (dayGap(start, dd) + 1) / Math.max(1, dayGap(start, deadline) + 1)) : null;
+      const path = pathAt ? pathAt(dd) : null;
       if (dd > today) return { head: dayLabel(dd), rows: ["아직 오지 않은 날", path != null && ["목표 경로", `${hm(Math.round(path))}까지`], ...list.filter((c) => c.date === dd).map((c) => ["범위", `${list.indexOf(c) + 1} ${changeTitle(c)} (${c.status})`])] };
       const rows = [
         ["누적", before ? hm(before.cum) : hm(prior)],
@@ -60,7 +70,7 @@
         ${ticks.map((m) => html`<g key=${"t" + m}><line x1=${L} x2=${W - R} y1=${y(m)} y2=${y(m)} className="stroke-border" strokeWidth="1" />
           <text x=${L - 6} y=${y(m) + 3.5} textAnchor="end" className="fill-muted-foreground text-[0.6875rem] tabular-nums">${Math.round(m / 60)}h</text></g>`)}
         ${days.map((d, i) => i % every === 0 && html`<text key=${"d" + d} x=${x(d, 0.5)} y=${H - 9} textAnchor="middle" className=${cn("text-[0.6875rem] tabular-nums", d === today ? "fill-foreground font-bold" : "fill-muted-foreground")}>${d === today ? "오늘" : `${+d.slice(5, 7)}/${+d.slice(8)}`}</text>`)}
-        ${goal > 0 && deadline && html`<line x1=${x(start, 0)} y1=${y(prior)} x2=${x(deadline)} y2=${y(goal)} className="stroke-muted-foreground" strokeWidth="1.5" strokeDasharray="3 3" />
+        ${pathAt && html`<polyline points=${[`${x(start, 0)},${y(prior)}`, ...days.filter((d) => d <= deadline).map((d) => `${x(d)},${y(pathAt(d))}`)].join(" ")} fill="none" className="stroke-muted-foreground" strokeWidth="1.5" strokeDasharray="3 3" />
           <line x1=${L} x2=${W - R} y1=${y(goal)} y2=${y(goal)} className="stroke-muted-foreground" strokeWidth="1" strokeDasharray="1 3" />
           <text x=${W - R} y=${y(goal) - 4} textAnchor="end" className="fill-muted-foreground text-[0.6875rem] font-semibold">목표 ${Math.round(goal / 60)}h</text>`}
         ${list.map((c, i) => c.date >= start && c.date <= end && html`<g key=${c.id} className="cmark">
@@ -105,8 +115,12 @@
     const nowScope = scopeNow(changes).filter((s) => !s.out).map((s) => s.scenario);
     // Where the goal path says we should be by the end of today (the dashed line in 목표까지): ahead or behind it.
     const deadline = g?.deadline || trip.goalDate;
-    const expected = goal > 0 && deadline && deadline >= today ? prior + (goal - prior) * Math.min(1, (dayGap(start, today) + 1) / Math.max(1, dayGap(start, deadline) + 1)) : null;
-    const gap = expected != null ? Math.round(total - expected) : null;
+    // Ahead or behind: judged at the end of the last finished day (yesterday), since today's share is not due yet.
+    const pathAt = goalPathOf(trip, start, prior, goal, deadline);
+    const yday = addDays(today, -1);
+    const expected = pathAt && yday >= start && deadline >= today ? pathAt(yday) : null;
+    const doneTotal = total - (cRows.find((r) => r.d === today)?.collect || 0);
+    const gap = expected != null ? Math.round(doneTotal - expected) : null;
     const best = past.filter((r) => r.eff != null).reduce((a, r) => (!a || r.eff > a.eff ? r : a), null);
     const verdict = !g ? null : g.remain === 0 ? [true, "목표를 채웠습니다"] : g.projected != null ? (g.onTrack ? [true, `지금 속도면 ${g.finish ? short(g.finish) + "에 " : "마감 전에 "}달성`] : [false, `지금 속도면 ${hm(g.goal - g.projected)} 부족`]) : null;
     const nOpen = issues.filter((x) => issueSpan(x).open).length;
@@ -157,7 +171,7 @@
               <span className="absolute inset-y-0 left-0 rounded-full bg-brand" style=${{ width: Math.min(100, (total / goal) * 100) + "%" }} />
               ${expected != null && html`<span className="absolute -inset-y-1 w-0.5 rounded bg-foreground" style=${{ left: `calc(${Math.min(100, (expected / goal) * 100)}% - 1px)` }} />`}
             </div>
-            ${gap != null && html`<p id="anPath" className="text-xs text-muted-foreground"><span className="inline-block h-2.5 w-0.5 rounded bg-foreground align-middle" /> 오늘까지 목표 경로 ${hm(Math.round(expected))} · <b className=${cn("font-bold", gap >= 0 ? "text-success" : "text-warning")}>${gap >= 0 ? `${hm(gap)} 앞섬` : `${hm(-gap)} 뒤처짐`}</b></p>`}
+            ${gap != null && html`<p id="anPath" className="text-xs text-muted-foreground"><span className="inline-block h-2.5 w-0.5 rounded bg-foreground align-middle" /> 어제까지 목표 경로 ${hm(Math.round(expected))} · <b className=${cn("font-bold", gap >= 0 ? "text-success" : "text-warning")}>${gap >= 0 ? `${hm(gap)} 앞섬` : `${hm(-gap)} 뒤처짐`}</b></p>`}
           </div>`}
           ${verdict && html`<p id="anVerdict" className=${cn("flex items-center gap-2 text-base font-bold", verdict[0] ? "text-success" : "text-warning")}><${Icon} n=${verdict[0] ? "check" : "alert"} size=${18} sw=${2.4} />${verdict[1]}</p>`}
           ${!g && html`<${Button} id="goalSetup2" variant="secondary" className="justify-self-start" onClick=${onSettings}>목표 정하기<//>`}
@@ -172,7 +186,7 @@
 
       <${ASection} id="anCumT" ...${fold("anCumT")} title="목표까지" lead=${g ? `목표 ${hm(g.goal)} · ${short(g.deadline)}${g.endTime ? ` ${g.endTime}` : ""}까지${g.offDays.length ? ` · ${g.offDays.map(short).join(", ")} 제외` : ""}` : changes.length ? `범위 변경 ${changes.length}건` : "누적 수집"}
         action=${g && html`<${Button} variant="ghost" size="sm" className="-mr-2 shrink-0" onClick=${onSettings}><${Icon} n="settings" size=${16} />목표<//>`}>
-        <${CumChart} series=${series} start=${start} prior=${prior} goal=${goal} deadline=${deadline} changes=${changes} today=${today} />
+        <${CumChart} series=${series} start=${start} prior=${prior} goal=${goal} deadline=${deadline} changes=${changes} today=${today} pathAt=${pathAt} />
         ${g && html`<${GoalDeadline} g=${g} today=${today} verdict=${false} />`}
       <//>
 
@@ -227,7 +241,7 @@
         <${ScopePanel} changes=${changes} onOpen=${onChange} onAdd=${onAddChange} />
       <//>
       <footer className="grid gap-1 px-1 pb-2 text-xs text-muted-foreground">
-        <details className="group"><summary className="flex cursor-pointer list-none items-center gap-1">계산 방식 · <span className="tabular-nums">${asOf}</span> 기준<${Icon} n="chevron" size=${16} className="shrink-0 transition-transform group-open:rotate-90" /></summary><p className="mt-1">효율 = 수집 ÷ 순수 업무(근무 − 이슈로 멈춘 시간, 근무는 휴게를 뺀 시간) · 시간당 = 수집 ÷ 근무 · 범위 변경은 이슈 시간에 넣지 않음 · 목표 경로 = 첫날부터 마감까지 같은 양씩</p></details>
+        <details className="group"><summary className="flex cursor-pointer list-none items-center gap-1">계산 방식 · <span className="tabular-nums">${asOf}</span> 기준<${Icon} n="chevron" size=${16} className="shrink-0 transition-transform group-open:rotate-90" /></summary><p className="mt-1">효율 = 수집 ÷ 순수 업무(근무 − 이슈로 멈춘 시간, 근무는 휴게를 뺀 시간) · 시간당 = 수집 ÷ 근무 · 범위 변경은 이슈 시간에 넣지 않음 · 목표 경로 = 첫날부터 마감까지 일하는 날마다 같은 양씩(쉬는 날은 평평), 앞섬·뒤처짐은 어제까지 기준</p></details>
       </footer>
     </div>`;
   }
