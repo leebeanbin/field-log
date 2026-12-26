@@ -237,6 +237,11 @@ button:not(:disabled):active, label:active { transition: transform .08s; }
 .spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pulse-ring { 50% { box-shadow: 0 0 0 5px hsl(var(--destructive) / .25); } }
 .mic-on { animation: pulse-ring 1.4s ease infinite; }
+/* 아주 크게: the dock's number gets its own row and the buttons go under it, so neither is cut off (critique F27). */
+html[data-fs="xl"] #dock > div:first-child { flex-wrap: wrap; row-gap: .25rem; }
+html[data-fs="xl"] #heroMore { flex-basis: 100%; }
+html[data-fs="xl"] #dock > div:first-child > button:not(#heroMore) { flex: 1 1 0; }
+html[data-fs="xl"] #dock #addBtn { flex: 0 0 auto; }
 /* 움직임 줄이기: nothing slides, scales, grows or loops; state changes still show as a short fade so a toast, a sheet
    or a new number is noticed (WCAG 2.3.3 without losing feedback). Loading indicators stop moving and stay visible. */
 @keyframes rm-fade { from { opacity: 0; } }

@@ -320,21 +320,26 @@
       <//>`;
   }
 
-  const ampm = (t) => { const m = toMin(t); if (m == null) return ""; const h = Math.floor(m / 60); return `${h < 12 ? "오전" : "오후"} ${((h + 11) % 12) + 1}:${pad2(m % 60)}`; };
 
-  function WorkDock({ w, onAct, onOpen, prevDay, onPlan }) {
+  function WorkDock({ w, onAct, onOpen, prevDay, onPlan, onAdd, busy, onReport, reported }) {
     const live = w.state === "working" || w.state === "break";
     useSecondTick(live);
     const now = new Date(), n = nowHM(), nowM = now.getHours() * 60 + now.getMinutes();
-    const worked = live ? liveWork(w, nowM) : w.worked;
+    const worked = live ? liveNet(w, nowM) : w.worked;
     const breakFor = w.onBreak ? Math.max(0, (nowM - toMin(w.onBreak.s) + 1440) % 1440) : 0;
     let big, small;
     if (w.state === "휴무") { big = "휴무"; small = "오늘은 쉬는 날"; }
     else if (w.state === "before") { big = "출근 전"; small = `기준 ${hm(w.std)}`; }
-    else if (w.state === "break") { big = `휴게 ${hm(breakFor)}`; small = `${w.onBreak.plan ? "예약 · " : ""}${w.onBreak.s}부터 · 근무 ${hmShort(worked)}에서 멈춤`; }
-    else if (w.state === "working") { big = html`<span id="wTimer">${hm(worked)}</span>`; small = `근무 · ${prevDay ? "어제 " : ""}${w.start} 출근`; }
+    else if (w.state === "break") { big = `휴게 ${hm(breakFor)}`; small = `${w.onBreak.plan ? "예약 · " : ""}${w.onBreak.s}부터 · 근무 ${hm(worked)}에서 멈춤`; }
+    else if (w.state === "working") {
+      // No break recorded or planned yet: 근무 확정 will take the default break (trip.breakMin) off at 퇴근, so say so
+      // here and count the net figure, so the number does not drop by an hour at clock-out (critique F1).
+      const def = liveDefault(w, nowM);
+      big = html`<span id="wTimer">${hm(worked)}</span>`;
+      small = def ? `${prevDay ? "어제 " : ""}${w.start}~ · 휴게 ${hm(def)} 뺌` : `근무 · ${prevDay ? "어제 " : ""}${w.start} 출근`;
+    }
     else { big = hm(worked); small = `근무 완료 · ${w.start}–${w.end}`; }
-    const two = (label, time) => html`<span className="flex flex-col items-center leading-tight"><span className="text-xs font-semibold opacity-80">${label}</span><span className="text-[0.9375rem] font-bold tabular-nums">${ampm(time)}</span></span>`;
+    const two = (label, time) => html`<span className="flex flex-col items-center leading-tight"><span className="text-xs font-semibold opacity-80">${label}</span><span className="text-[0.9375rem] font-bold tabular-nums">${time}</span></span>`;
     const primary = cn(BTN_BASE, "h-12 rounded-xl bg-primary px-4 text-primary-foreground hover:bg-primary/90");
     const secondary = cn(BTN_BASE, "h-12 rounded-xl bg-secondary px-4 text-secondary-foreground hover:bg-accent");
     return html`
@@ -356,7 +361,14 @@
           ${w.state === "break" && html`
             <button id="endNow" type="button" onClick=${() => onAct("end")} className=${secondary}>퇴근</button>
             <button id="breakEndNow" type="button" onClick=${() => onAct("breakEnd")} className=${primary}>${two("휴게 끝", n)}</button>`}
-          ${w.state === "done" && html`<button type="button" onClick=${onOpen} className=${secondary}>기록 보기</button>`}
+          ${/* After 퇴근 the day's last job is the daily report; once it has been copied or shared, back to 기록 보기. */""}
+          ${w.state === "done" && (onReport && !reported ? html`<button id="dockReport" type="button" onClick=${onReport} className=${primary}><${Icon} n="share" size=${17} />일일 보고 보내기</button>`
+            : html`<button type="button" onClick=${onOpen} className=${secondary}>${reported ? html`<${Icon} n="check" size=${17} />보고 보냄` : "기록 보기"}</button>`)}
+          ${onAdd && html`<button id="addBtn" type="button" aria-label="기록하기: 영수증·이슈·메모" aria-haspopup="dialog" onClick=${onAdd}
+            className="fab relative grid h-12 w-12 shrink-0 place-items-center rounded-xl active:scale-95">
+            <${Icon} n="plus" size=${24} sw=${2.6} />
+            ${busy && html`<span aria-hidden="true" className="absolute inset-0 animate-ping rounded-xl bg-brand/30" />`}
+          </button>`}
         </div>
         ${(w.breakPlan || []).length > 0 && w.state !== "휴무" && w.state !== "done" && html`<div className="mx-auto max-w-xl px-4 pb-2"><${PlanChip} w=${w} onPlan=${onPlan} nowM=${nowM} id="planChip" /></div>`}
       </section>`;

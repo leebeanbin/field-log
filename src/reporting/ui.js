@@ -1,7 +1,7 @@
   const SOURCE = { record: ["기록 그대로", "secondary", "file"], claude: ["Claude 초안", "brand", "sparkles"], edited: ["직접 고침", "success", "pen"] };
 
   // prompt: overrides REPORT_PROMPT[kind] (a custom 양식); extra(text): more buttons beside 복사 (e.g. Word로 저장).
-  function ReportEditor({ id, kind, title, desc, base, saved, ctx, sampleOk, sample, gaps, onFill, copyId, shareId, shareTitle, prompt, extra }) {
+  function ReportEditor({ id, kind, title, desc, base, saved, ctx, sampleOk, sample, gaps, note, onFill, copyId, shareId, shareTitle, prompt, extra }) {
     const [busy, setBusy] = useState(false);
     const [stream, setStream] = useState("");
     const [msg, setMsg] = useState(["", ""]);
@@ -30,12 +30,15 @@
     const out = draft || base;
     const copy = (t) => {
       const fail = () => { setFallback(t); setMsg(["자동 복사가 막혀 있습니다. 아래 글을 길게 눌러 복사하세요.", ""]); };
-      try { navigator.clipboard.writeText(t).then(() => { setFallback(""); setCopied(true); setTimeout(() => setCopied(false), 2000); }, fail); } catch { fail(); }
+      try { navigator.clipboard.writeText(t).then(() => { setFallback(""); setCopied(true); setTimeout(() => setCopied(false), 2000); sent(); }, fail); } catch { fail(); }
     };
+    // Copied or shared = sent, as far as the app can tell; 오늘 and the dock stop asking for the daily report.
+    const sent = () => { if (!saved?.sentAt) write({ sentAt: new Date().toISOString() }); };
     return html`
-      <${Card} aria-labelledby=${id + "T"} id=${id + "Card"}>
+      <${Card} aria-labelledby=${id + "T"} id=${id + "Card"} className="![overflow:clip]">
         <${CardHeader} id=${id + "T"} title=${title} desc=${desc} action=${src && html`<${Badge} variant=${src[1]} icon=${src[2]}>${src[0]}<//>`} />
         <div className="grid gap-4 px-4 pb-4">
+          ${note && html`<p className="flex items-center gap-2 text-sm text-muted-foreground"><${Icon} n="clock" size=${16} />${note}</p>`}
           ${gaps?.length > 0 && html`<div className="flex flex-wrap items-center gap-2 rounded-xl bg-warning-container px-4 py-3 text-sm font-medium text-warning-on">
             <${Icon} n="alert" size=${16} />비어 있음: ${gaps.join(", ")}
             <${Button} variant="link" size="none" className="text-sm !text-warning-on" onClick=${onFill}>채우기<//></div>`}
@@ -78,9 +81,12 @@
   }
 
   function DailyReport({ date, text, w, onEdit, sampleOk, sample, ctx, saved }) {
-    const gaps = [!lines(w.log).length && "오늘 한 일", w.type === "근무" && w.worked == null && "근무 시간"].filter(Boolean);
+    // While the shift is still on, the missing 근무 시간 is not a gap: it arrives at 퇴근 (critique F19).
+    const working = w.state === "working" || w.state === "break";
+    const gaps = [!lines(w.log).length && "오늘 한 일", w.type === "근무" && w.worked == null && !working && "근무 시간"].filter(Boolean);
     return html`<${ReportEditor} key=${date} id=${"d-" + date} kind="daily" title=${dayLabel(date)} desc=${null}
       base=${text} saved=${saved} ctx=${ctx} sampleOk=${sampleOk} sample=${sample} gaps=${gaps} onFill=${onEdit}
+      note=${working ? "근무 중 · 퇴근하면 근무 시간이 들어갑니다" : null}
       copyId="dailyCopy" shareId="dailyShare" shareTitle="일일 보고" />`;
   }
 

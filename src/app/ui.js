@@ -141,20 +141,20 @@
       <//>`;
   }
 
-  // ＋ in the bottom bar: every way to add something, as large thumb-sized rows.
-  function QuickSheet({ onClose, onFiles, onIssue, onChange, onNote, onManual, onMail, isToday, w, onClock, hasSample }) {
+  // + in the bottom dock: every way to add a record, as large thumb-sized rows. 출근·휴게·퇴근 are not repeated here;
+  // they are the dock's own buttons (critique F15).
+  const NoRead = () => html`<p className="noRead flex items-start gap-2 text-sm text-muted-foreground"><${Icon} n="alert" size=${16} className="mt-0.5 shrink-0" />이 화면에서는 영수증 자동 읽기를 쓸 수 없어, 올리면 직접 입력으로 이어집니다.</p>`;
+  function QuickSheet({ onClose, onFiles, onIssue, onChange, onNote, onManual, onMail, noRead }) {
     const pick = (fs) => { onClose(); onFiles(fs); };
     // Titles say what each row does; only a time ("지금 15:00") is worth a second line.
     const body = (icon, tone, title, meta) => html`<${RowBody} lead=${html`<${Mark} icon=${icon} tone=${tone} />`} title=${title} meta=${/\d{1,2}:\d{2}/.test(String(meta || "")) ? meta : null} />`;
     const file = (id, props, row) => html`<li><label className=${cn(ROW, "relative cursor-pointer focus-within:outline focus-within:outline-[3px] focus-within:-outline-offset-[3px] focus-within:outline-[hsl(var(--ring))]")}>${row}<input id=${id} type="file" ...${props} className="absolute inset-0 cursor-pointer opacity-0" onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) pick(fs); }} /></label></li>`;
     const act = (id, fn, row) => html`<li><button id=${id} type="button" className=${ROW} onClick=${() => { onClose(); fn(); }}>${row}</button></li>`;
-    const n = nowHM();
-    const clocks = !isToday ? [] : { before: [["start", "출근하기", "clock"]], working: [["breakStart", "휴게 시작", "pause"], ["end", "퇴근하기", "home"]],
-      break: [["breakEnd", "휴게 끝내기", "clock"], ["end", "퇴근하기", "home"]] }[w.state] || [];
     return html`
       <${Sheet} id="quickSheet" onClose=${onClose} title="기록하기">
         <div className="grid gap-3">
           <h3 className="text-base font-bold">영수증</h3>
+          ${noRead && html`<${NoRead} />`}
           <${DropZone} id="dropQuick" onFiles=${pick} />
           <${Group}><ul className="divide-y">
             ${file("upCam", { accept: "image/*", capture: "environment", "aria-label": "영수증 촬영" }, body("camera", "text-foreground", "영수증 촬영", "카메라로 바로 찍기"))}
@@ -165,9 +165,8 @@
           <h3 className="mt-3 text-base font-bold">현장</h3>
           <${Group}><ul className="divide-y">
             ${act("issueBtn", onIssue, body("flag", "text-foreground", "이슈 남기기", "한 줄 + 사진 · 시작·끝 시각"))}
-            ${onNote && act("noteBtn", onNote, body("pen", "text-foreground", "특이사항 남기기", "평소와 다른 일 · 관련 영수증 연결"))}
-            ${onChange && act("changeBtn", onChange, body("layers", "text-[hsl(var(--scope))]", "수집 범위 변경", "시나리오 추가·제외 · 길이 변경 · 고객 요청"))}
-            ${clocks.map(([k, label, icon], i) => act(i ? "qClock" + k : "qClock", () => onClock(k), body(icon, "text-foreground", label, "지금 " + n)))}
+            ${onNote && act("noteBtn", onNote, body("note", "text-foreground", "특이사항 남기기", "평소와 다른 일 · 관련 영수증 연결"))}
+            ${onChange && act("changeBtn", onChange, body("layers", "text-foreground", "수집 범위 변경", "시나리오 추가·제외 · 길이 변경 · 고객 요청"))}
           </ul><//>
         </div>
       <//>`;
@@ -321,6 +320,8 @@
     applyCfg(trip);
     const [loaded, setLoaded] = useState(false);
     const [banner, setBanner] = useState("");
+    // No receipt reading in this view: said where receipts are added, not as a banner over every tab (critique F11).
+    const [noRead, setNoRead] = useState(false);
     const [team, setTeam] = useState([]);
     const [caps, setCaps] = useState({ assets: false, sample: false, dict: false, downloads: false, mail: false });
     const [toast, setToast] = useState(null);
@@ -386,7 +387,7 @@
         R.sample = await window.claude?.use?.("sample");
         const lim = R.sample ? await R.sample.limits().catch(() => null) : null;
         R.img = lim && lim.images ? lim.images : null;
-        if (!R.img) setBanner("이 화면에서는 자동 분석을 쓸 수 없습니다. 올린 영수증은 직접 입력으로 이어집니다.");
+        setNoRead(!R.img);
         R.dict = await window.claude?.use?.("dictation");
         if (R.dict) {
           R.dict.onPartial(({ text }) => R.dictTarget?.partial(text));
@@ -924,11 +925,6 @@
               <${Button} id="searchBtn" variant="ghost" size="icon" className="rounded-full" aria-label="검색: 이슈·영수증·업무 일지 (⌘K)" aria-keyshortcuts="Meta+K Control+K /" title="검색 (⌘K)" aria-haspopup="dialog" onClick=${() => setSheet({ type: "search", key: Date.now() })}><${Icon} n="search" size=${21} /><//>
               <${Button} id="helpBtn" variant="ghost" size="icon" className="rounded-full" aria-label="도움말과 화면 설정 (글자 크기·고대비)" aria-haspopup="dialog" onClick=${() => setSheet({ type: "help", key: Date.now() })}><${Icon} n="help" size=${21} /><//>
               <${Button} id="settingsBtn" variant="ghost" size="icon" className="rounded-full" aria-label="출장 설정" aria-haspopup="dialog" onClick=${() => setSheet({ type: "settings", key: Date.now() })}><${Icon} n="settings" size=${21} /><//>
-              <button id="addBtn" type="button" aria-label="기록하기: 영수증·이슈·출퇴근" aria-haspopup="dialog" onClick=${() => setSheet({ type: "quick", key: Date.now() })}
-                className="fab hit ml-1 grid h-10 w-10 place-items-center rounded-full text-white active:scale-95">
-                <${Icon} n="plus" size=${21} sw=${2.6} />
-                ${queue.some((q) => q.kind === "busy") && html`<span className="absolute inset-0 animate-ping rounded-full bg-brand/40" />`}
-              </button>
             </div>
           </div>
           <div className="flex flex-wrap items-baseline gap-x-3">
@@ -993,6 +989,7 @@
                 onReport=${() => { setRMode("daily"); goTab("report"); }} />` : html`
               <div id="tab-money" className="grid grid-cols-1 gap-3">
                 <${MoneyCard} date=${day} list=${list} trip=${trip} />
+                ${noRead && html`<${NoRead} />`}
                 <${DropZone} id="dropMoney" onFiles=${enqueue} />
                 <${ReceiptList} list=${list} loaded=${loaded} fresh=${fresh} onOpen=${(r) => openReceipt(r)} onManual=${() => openReceipt(null)} />
               </div>`}
@@ -1018,7 +1015,7 @@
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">${toast ? toast.text : ""}</div>
 
       <div id="bottomBar" className="nav glass fixed inset-x-0 bottom-0 z-40">
-      <${WorkDock} w=${tw} prevDay=${shiftDay !== t} onAct=${clock} onPlan=${() => setSheet({ type: "plan", key: Date.now(), date: shiftDay })} onOpen=${() => { setSel(shiftDay); setSheet({ type: "work", key: Date.now() }); }} />
+      <${WorkDock} w=${tw} reported=${!!reports.get("d-" + shiftDay)?.sentAt} onReport=${shiftDay === t ? () => { setSel(t); setRMode("daily"); goTab("report"); } : null} busy=${queue.some((q) => q.kind === "busy")} onAdd=${() => setSheet({ type: "quick", key: Date.now() })} prevDay=${shiftDay !== t} onAct=${clock} onPlan=${() => setSheet({ type: "plan", key: Date.now(), date: shiftDay })} onOpen=${() => { setSel(shiftDay); setSheet({ type: "work", key: Date.now() }); }} />
       <nav id="tabs" aria-label="주요 메뉴">
         <div className="relative mx-auto grid h-[4.5rem] max-w-xl grid-cols-4 items-center px-1">
           ${[["day", "오늘", "home"], ["act", "기록", "list"], ["analysis", "분석", "chart"], ["report", "보고", "file"]].map(([k, label, icon]) => html`
@@ -1036,9 +1033,8 @@
 
       ${sheet?.type === "receipt" && html`<${ReceiptSheet} key=${sheet.key} init=${sheet} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "issue" && html`<${IssueSheet} key=${sheet.key} init=${sheet} ctx=${ctx} onClose=${closeSheet} />`}
-      ${sheet?.type === "quick" && html`<${QuickSheet} key=${sheet.key} onClose=${closeSheet} onFiles=${enqueue} onIssue=${() => openIssue(null)} onChange=${() => openChange(null)} onNote=${() => openNote(null)} onManual=${() => openReceipt(null)}
-        onMail=${caps.mail && caps.sample ? () => setSheet({ type: "mail", key: Date.now() }) : null}
-        isToday=${true} w=${tw} onClock=${clock} hasSample=${caps.sample} />`}
+      ${sheet?.type === "quick" && html`<${QuickSheet} key=${sheet.key} noRead=${noRead} onClose=${closeSheet} onFiles=${enqueue} onIssue=${() => openIssue(null)} onChange=${() => openChange(null)} onNote=${() => openNote(null)} onManual=${() => openReceipt(null)}
+        onMail=${caps.mail && caps.sample ? () => setSheet({ type: "mail", key: Date.now() }) : null} />`}
       ${sheet?.type === "msg" && html`<${MessagingSheet} key=${sheet.key} rows=${[...mailq.values()]} poll=${mailPoll} log=${mailLog} auto=${trip.mailAuto} can=${caps.mail && caps.sample}
         busyN=${R.intake.state().running} me=${lastPayer} ledgerN=${[...receipts.values()].filter((x) => x.gmailId).length} onAct=${msgAct}
         onManualMail=${caps.mail && caps.sample ? () => setSheet({ type: "mail", key: Date.now() }) : null} onManual=${() => openReceipt(null)}
