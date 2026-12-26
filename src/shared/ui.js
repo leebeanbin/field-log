@@ -315,8 +315,13 @@
 
   // Sheet footer: optional danger action on the left, then 취소 · primary on the right. Same order in every sheet.
   // Base button dock on phones: buttons stacked, never side by side — destructive on top, primary, then 취소 closest to the thumb.
-  const SheetFoot = ({ danger, onCancel, primary }) => html`<div className="grid w-full gap-2 sm:flex sm:flex-row-reverse sm:justify-start [&>*]:w-full sm:[&>*]:w-auto">
-    ${primary}<${Button} variant="ghost" size="lg" onClick=${onCancel} className="sm:mr-auto">취소<//>${danger && html`<span className="order-first sm:order-last [&>button]:w-full">${danger}</span>`}</div>`;
+  // Sheet footer. Phone: the main action full width on top (where the thumb lands), then 삭제 and 취소 side by side
+  // below it, so a destructive button is never the first thing under the content. Wider: one row, main action right.
+  const SheetFoot = ({ danger, onCancel, primary }) => html`<div className="grid w-full gap-2 sm:flex sm:flex-row-reverse sm:items-center sm:justify-start">
+    <span className="grid [&>button]:w-full sm:[&>button]:w-auto">${primary}</span>
+    <span className="flex gap-2 sm:contents [&>*]:flex-1 sm:[&>*]:flex-none">
+      <${Button} variant="ghost" size="lg" onClick=${onCancel} className="sm:mr-auto">취소<//>
+      ${danger && html`<span className="grid sm:order-last [&>button]:w-full">${danger}</span>`}</span></div>`;
 
   const Msg = ({ m, id }) => (m && m[0] ? html`<p id=${id} role=${m[1] === "err" ? "alert" : "status"} className=${cn("flex items-start gap-2 text-sm", m[1] === "err" ? "font-semibold text-destructive" : m[1] === "ok" ? "font-medium text-success" : "text-muted-foreground")}>
     ${m[1] === "err" && html`<${Icon} n="alert" size=${16} className="mt-1" />`}${m[1] === "ok" && html`<${Icon} n="check" size=${16} className="mt-1" />`}<span>${m[0]}</span></p>` : null);
@@ -472,12 +477,13 @@
     const run = () => { clearTimeout(timer.current); timer.current = setTimeout(onDone, t.action ? 10000 : 4000); };
     const hold = () => clearTimeout(timer.current);
     useEffect(() => { run(); return hold; }, [t.key]);
+    // M3 snackbar: 8px above the bottom bar, whatever its height is now (--bar-h, kept by the app).
     return html`
-      <div role="region" aria-label="알림" className="pointer-events-none fixed inset-x-0 z-[45] flex justify-center px-4" style=${{ bottom: "calc(8.75rem + env(safe-area-inset-bottom, 0px))" }}>
+      <div role="region" aria-label="알림" className="pointer-events-none fixed inset-x-0 z-[45] flex justify-center px-4" style=${{ bottom: "max(calc(var(--bar-h, 0px) + 0.5rem), calc(1rem + env(safe-area-inset-bottom, 0px)))" }}>
         <div id="toast" onMouseEnter=${hold} onMouseLeave=${run} onTouchStart=${hold} onFocus=${hold} onBlur=${run}
-          className="toast pointer-events-auto flex max-w-md items-center gap-3 rounded-xl bg-foreground py-2 pl-4 pr-2 text-sm text-background shadow-lg">
+          className="toast pointer-events-auto flex max-w-md items-center gap-3 rounded bg-foreground py-2 pl-4 pr-2 text-sm text-background shadow-lg">
           <span className="min-w-0 flex-1 py-2 [overflow-wrap:anywhere]">${t.text}</span>
-          ${t.action ? html`<button id="toastUndo" type="button" className="min-h-11 rounded-md px-3 font-semibold underline underline-offset-4 hover:bg-background/10" onClick=${() => { t.action(); onDone(); }}>되돌리기</button>` : html`<button type="button" aria-label="알림 닫기" className="grid h-11 w-11 place-items-center rounded-md hover:bg-background/10" onClick=${onDone}><${Icon} n="x" size=${16} /></button>`}
+          ${t.action ? html`<button id="toastUndo" type="button" className="min-h-11 rounded-full px-3 font-semibold text-[hsl(var(--inverse-primary))] hover:bg-background/10" onClick=${() => { t.action(); onDone(); }}>되돌리기</button>` : html`<button type="button" aria-label="알림 닫기" className="grid h-11 w-11 place-items-center rounded-md hover:bg-background/10" onClick=${onDone}><${Icon} n="x" size=${16} /></button>`}
         </div>
       </div>`;
   }

@@ -592,7 +592,7 @@
           danger=${cur && html`<${Button} id="ntDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
           primary=${html`<${Button} id="ntSave" size="lg" className="min-w-[6rem]" onClick=${save}>${cur ? "저장" : "남기기"}<//>`} />`}>
         <${SheetSection} id="ntWhatT" title="무슨 일인가요">
-          <${Textarea} id="ntText" autoFocus rows="2" maxLength="300" value=${text} aria-labelledby="ntWhatT" placeholder="예: 동료 지각으로 출근 Uber를 한 번 더 부름" onChange=${(e) => setText(e.target.value)} />
+          <${Textarea} id="ntText" autoFocus=${!cur} rows="2" maxLength="300" value=${text} aria-labelledby="ntWhatT" placeholder="예: 동료 지각으로 출근 Uber를 한 번 더 부름" onChange=${(e) => setText(e.target.value)} />
         <//>
         <${SheetSection} id="ntKindT" title="종류" hint=${iss.size ? "(이슈에 대해)" : "(선택)"}>
           <${Chips} id="ntKind" label="특이사항 종류" value=${kind} options=${NOTE_KINDS} onChange=${(v) => v && setKind(v)} />
