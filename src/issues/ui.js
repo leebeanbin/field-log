@@ -142,7 +142,7 @@
         <${SheetSection} id="isEffT" title="효율 계산">
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-input p-4">
             <input id="isBlocking" type="checkbox" aria-labelledby="isBlockingL" aria-describedby="isBlockingD" checked=${blocking} onChange=${(e) => setBlocking(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
-            <span className="text-sm"><span id="isBlockingL" className="block font-semibold">이 이슈로 작업이 멈췄음</span><span id="isBlockingD" className="text-muted-foreground">켜면 이 시간을 순수 업무에서 빼서 효율이 깎이지 않음 · 끄면 늦춘 이슈로 효율 저하 요인에서 비교</span></span>
+            <span className="text-sm"><span id="isBlockingL" className="block font-semibold">이 이슈로 작업이 멈췄음</span><${Term} t="멈춘 이슈" className="block" /><span id="isBlockingD" className="text-muted-foreground">켜면 이 시간을 순수 업무에서 빼서 효율이 깎이지 않음 · 끄면 늦춘 이슈로 효율 저하 요인에서 비교</span></span>
           </label>
         <//>
         ${editing && html`<${SheetSection} id="isUpdT" title="진행 기록" hint="(어떻게 됐는지 이어 적기)">

@@ -139,7 +139,7 @@
           </div>
         </div>
         <p id="kFormula" className="px-1 text-xs text-muted-foreground">
-          ${s.work != null ? html`근무 <b className="font-semibold text-foreground tabular-nums">${hm(s.work)}</b> − 이슈 <b className="font-semibold text-foreground tabular-nums">${hm(s.issue)}</b> = 순수 업무 <b className="font-semibold text-foreground tabular-nums">${hm(s.pure)}</b>${s.live ? " (진행 중)" : ""} · 효율 = 수집 ÷ 순수 업무` : "출근을 기록하면 순수 업무 시간과 효율이 계산됩니다."}
+          ${s.work != null ? html`근무 <b className="font-semibold text-foreground tabular-nums">${hm(s.work)}</b> − 이슈 <b className="font-semibold text-foreground tabular-nums">${hm(s.issue)}</b> = 순수 업무 <b className="font-semibold text-foreground tabular-nums">${hm(s.pure)}</b>${s.live ? " (진행 중)" : ""} · 효율 = 수집 ÷ 순수 업무<${Term} t="순수 업무" />` : "출근을 기록하면 순수 업무 시간과 효율이 계산됩니다."}
         </p>
       </section>`;
   }

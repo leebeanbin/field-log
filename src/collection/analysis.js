@@ -12,8 +12,8 @@
       <div className="grid gap-4 border-t px-4 pb-4 pt-4">${children}</div>
     </section>`;
 
-  const Kpi = ({ id, k, v, sub, tone }) => html`<div className="lift min-w-0 rounded-2xl bg-background px-4 py-3">
-    <dt className="text-xs font-medium text-muted-foreground">${k}</dt>
+  const Kpi = ({ id, k, v, sub, tone, term }) => html`<div className="lift min-w-0 rounded-2xl bg-background px-4 py-3">
+    <dt className="text-xs font-medium text-muted-foreground">${k}${term && html`<${Term} t=${term} />`}</dt>
     <dd id=${id} className=${cn("mt-1 text-2xl font-bold leading-none tabular-nums tracking-tight", tone)}><span key=${String(v)} className="num-in">${v}</span></dd>
     ${sub && html`<dd className="mt-2 text-xs text-muted-foreground">${sub}</dd>`}</div>`;
 
@@ -91,11 +91,11 @@
       <${ASection} id="anKpiT" title="핵심 지표" lead=${lead1}>
         <dl className="grid grid-cols-2 gap-2">
           <${Kpi} id="anTotal" k="누적 수집" v=${hm(total)} sub=${goal ? `목표 ${hm(goal)} · ${Math.round(Math.min(1, total / goal) * 100)}%` : prior ? `이전 ${hm(prior)} 포함` : ""} />
-          <${Kpi} id="anEff" k="평균 효율" v=${pctStr(S.eff)} tone=${effTone} sub="수집 ÷ 순수 업무" />
-          <${Kpi} id="anRate" k="시간당 수집" v=${perHr(S.rate)} sub="근무 1시간에 모은 분 · 멈춘 시간 포함" />
-          <${Kpi} id="anRecent" k="최근 3일 효율" v=${pctStr(recent.eff)} sub=${recentDiff == null ? "수집한 날이 쌓이면 나옵니다" : recentDiff === 0 ? "전체 평균과 같음" : `전체 평균보다 ${Math.abs(recentDiff)}%p ${recentDiff > 0 ? "높음" : "낮음"}`} />
-          <${Kpi} id="anBest" k="가장 좋았던 구간" v=${bestIv ? pctStr(bestIv.ieff) : "—"} sub=${bestIv ? `수집 확인 사이 30분 이상 · ${ivLabel(bestIv)} · 시간당 ${perHr(bestIv.irate)}` : "수집 확인이 쌓이면 나옵니다"} />
-          <${Kpi} id="anIssue" k="이슈로 멈춘 시간" v=${hm(S.issue)} tone=${S.issue ? "text-foreground" : "text-muted-foreground"} sub=${S.work ? `근무의 ${Math.round((S.issue / S.work) * 100)}%` : "근무 기록 없음"} />
+          <${Kpi} id="anEff" term="효율" k="평균 효율" v=${pctStr(S.eff)} tone=${effTone} sub="수집 ÷ 순수 업무" />
+          <${Kpi} id="anRate" term="시간당 수집" k="시간당 수집" v=${perHr(S.rate)} sub="근무 1시간에 모은 분 · 멈춘 시간 포함" />
+          <${Kpi} id="anRecent" term="%p" k="최근 3일 효율" v=${pctStr(recent.eff)} sub=${recentDiff == null ? "수집한 날이 쌓이면 나옵니다" : recentDiff === 0 ? "전체 평균과 같음" : `전체 평균보다 ${Math.abs(recentDiff)}%p ${recentDiff > 0 ? "높음" : "낮음"}`} />
+          <${Kpi} id="anBest" term="가장 좋았던 구간" k="가장 좋았던 구간" v=${bestIv ? pctStr(bestIv.ieff) : "—"} sub=${bestIv ? `수집 확인 사이 30분 이상 · ${ivLabel(bestIv)} · 시간당 ${perHr(bestIv.irate)}` : "수집 확인이 쌓이면 나옵니다"} />
+          <${Kpi} id="anIssue" term="이슈로 멈춘 시간" k="이슈로 멈춘 시간" v=${hm(S.issue)} tone=${S.issue ? "text-foreground" : "text-muted-foreground"} sub=${S.work ? `근무의 ${Math.round((S.issue / S.work) * 100)}%` : "근무 기록 없음"} />
         </dl>
       <//>
       <${ASection} id="anCumT" title="누적 수집 추이" lead=${changes.length ? `①~ 범위 변경 ${changes.length}건` : "목표 경로와 실제"}>
@@ -108,7 +108,7 @@
       <${ASection} id="anDaysT" title="일자별 수집·효율" lead=${past.length ? `${past.length}일 · 효율 ${pctStr(S.eff)} · 시간당 ${perHr(S.rate)}` : "기록이 쌓이면 나옵니다"}>
         <${CollectChart} id="collectChart" rows=${cRows} sel=${day} onDay=${onDay} />
         ${slow.length > 0 && html`<div id="anSlow" className="grid gap-3 rounded-xl bg-warning-container px-4 py-3 text-warning-on">
-          <div><h3 className="text-sm font-bold">효율 저하 요인</h3><p className="text-xs">늦춘 이슈(작업은 계속) · 이슈 전 3일 효율과 비교</p></div>
+          <div><h3 className="text-sm font-bold">효율 저하 요인<${Term} t="효율 저하 요인" /></h3><p className="text-xs">늦춘 이슈(작업은 계속) · 이슈 전 3일 효율과 비교</p></div>
           <ul className="grid gap-3 text-sm">${slow.map((x) => { const m = slowImpact(cRows, x, today), open = issueSpan(x).open; return html`<li key=${x.id} className="anSlowItem grid gap-2 rounded-lg bg-background/70 px-3 py-3 text-foreground">
             <button type="button" onClick=${() => onIssue(x)} className="hit -mx-1 rounded px-1 text-left">
               <span className="font-semibold tabular-nums">${short(x.date)}${open ? "~ 진행 중" : m.end !== x.date ? "~" + short(m.end) : ""}</span> · ${x.text}</button>
