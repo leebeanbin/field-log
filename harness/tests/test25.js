@@ -18,8 +18,8 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
     S("issues/i1", { date: "2026-12-21", time: "10:00", endDate: "2026-12-21", endTime: "10:40", kind: "자재·장비", text: "장비 점검", updates: [] });
   });
   await sleep(600);
-  // The page: the bottom tab, and for 기록 which view (act = 타임라인, money = 경비).
-  const cur = async () => { const t = await p.getAttribute('[data-tab][aria-current="page"]', "data-tab"); return t === "act" && (await p.getAttribute("#viewMoney", "aria-pressed")) === "true" ? "money" : t; };
+  // The page: the bottom tab (경비 is now the 기록 timeline showing only 영수증, not a page of its own).
+  const cur = async () => p.getAttribute('[data-tab][aria-current="page"]', "data-tab");
   const sel = () => p.getAttribute('.dchip[aria-pressed="true"]', "data-date");
   const touch = (sel, dx, steps = 6) => p.evaluate(([sel, dx, steps]) => {
     const el = document.querySelector(sel);
@@ -59,11 +59,10 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   check(await cur() === "day", "짧게 밀면 그대로");
 
   // 트랙패드: 한 번 쓸면 한 탭(관성으로 두 탭 넘어가지 않음)
-  await pad(30); check(await cur() === "act", "트랙패드 왼쪽 쓸기 → 기록·타임라인");
-  await pad(30); check(await cur() === "money" && await p.locator("#tab-money").count() === 1, "다시 쓸기 → 기록·경비");
+  await pad(30); check(await cur() === "act", "트랙패드 왼쪽 쓸기 → 기록");
   await pad(30); check(await cur() === "analysis", "다시 쓸기 → 분석");
-  await pad(-30); check(await cur() === "money", "반대로 쓸기 → 기록·경비");
-  await pad(4, 3); check(await cur() === "money", "살짝 쓸면 그대로");
+  await pad(-30); check(await cur() === "act", "반대로 쓸기 → 기록");
+  await pad(4, 3); check(await cur() === "act", "살짝 쓸면 그대로");
   await pad(30); await pad(30); check(await cur() === "report", "→ 분석 → 보고");
   await pad(30); check(await cur() === "day", "보고 다음은 오늘(끝없이)");
   await pad(-30); check(await cur() === "report", "오늘 앞은 보고");

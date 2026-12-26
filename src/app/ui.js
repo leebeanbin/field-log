@@ -66,7 +66,7 @@
 
   // 타임라인: the day's records in time order, grouped by hour under quiet headers (오전 8시 · 3건), with the day strip
   // on top and issues still open from earlier days first.
-  function DayTimeline({ w, isToday, receipts, issues, changes = [], notes = [], carried = [], issueMap, onReceipt, onIssue, onChange, onNote, fresh, onAddIssue, onAddMore }) {
+  function DayTimeline({ w, isToday, receipts, issues, changes = [], notes = [], carried = [], issueMap, onReceipt, onIssue, onChange, onNote, fresh, onAddIssue, onAddMore, moneyPanel }) {
     // Folded = header only (counts); unfolded = the whole day in time order.
     const [open, setOpen] = useOpen("timeline2", true);
     // 수집 범위 변경 without a time lead the day (they are about the whole day's work); the rest go in time order.
@@ -89,6 +89,8 @@
       { key: "st", label: "이슈 상태", options: !issueOn ? [] : ["진행 중", "해결"].map((k) => ({ k, n: cnt("st", (e) => stOf(e) === k), all: withCarried.filter((e) => stOf(e) === k).length })) },
       { key: "kind", label: "이슈 분류", options: !issueOn ? [] : [...new Set(withCarried.filter((e) => e.k === "i").map((e) => e.x.kind))].map((k) => ({ k, n: cnt("kind", (e) => e.k === "i" && e.x.kind === k) })) },
     ];
+    // 경비 보기: only 영수증 picked (nothing else) → the receipts grouped with their sums, 분류·결제자 filters, 직접 입력.
+    const moneyMode = !!moneyPanel && (flt.f.type || []).length === 1 && flt.f.type[0] === "영수증" && !["st", "kind", "mark"].some((k) => (flt.f[k] || []).length);
     const all = every.filter((e) => fits(e));
     const carriedShown = carried.filter((x) => fits({ k: "i", x }));
     const desc = [changes.length && `범위 변경 ${changes.length}`, notes.length && `특이사항 ${notes.length}`, receipts.length && `영수증 ${receipts.length}`, issues.length && `이슈 ${issues.length}`, carried.length && `이어지는 이슈 ${carried.length}`].filter(Boolean).join(" · ");
@@ -106,8 +108,8 @@
           ${onAddIssue && html`<${Button} id="tlAddIssue" variant="secondary" size="sm" aria-haspopup="dialog" onClick=${onAddIssue}><${Icon} n="flag" size=${16} />이슈<//>`}
           ${onAddMore && html`<${Button} id="tlAddMore" variant="ghost" size="icon-sm" className="wide-only" aria-haspopup="dialog" aria-label="이 날 기록 더하기: 특이사항·범위 변경·영수증" title="특이사항·범위 변경·영수증" onClick=${onAddMore}><${Icon} n="plus" size=${20} /><//>`}</div>`}>
         <${DayStrip} w=${w} receipts=${receipts} issues=${issues} notes=${notes} changes=${changes} isToday=${isToday} />
-        ${withCarried.length > 1 && html`<div className="px-4"><${FilterBar} id="tlFilter" label="타임라인 보기 필터" groups=${fgroups} flt=${flt} shown=${all.length + carriedShown.length} total=${withCarried.length} /></div>`}
-        ${carriedShown.length > 0 && html`<div className="border-t bg-warning-container/50">
+        ${(withCarried.length > 1 || moneyMode) && html`<div className="px-4"><${FilterBar} id="tlFilter" label="타임라인 보기 필터" groups=${fgroups} flt=${flt} shown=${all.length + carriedShown.length} total=${withCarried.length} /></div>`}
+        ${moneyMode ? moneyPanel : html`${carriedShown.length > 0 && html`<div className="border-t bg-warning-container/50">
           <${Eyebrow} className="px-4 pt-3">전날부터 이어지는 이슈<//>
           <ul>${carriedShown.map((x) => html`<li key=${"c" + x.id}><${IssueRow} x=${x} withDate onOpen=${onIssue} /></li>`)}</ul>
         </div>`}
@@ -116,7 +118,7 @@
           : html`<div id="timeline" className="border-t">${groups.map((g, gi) => html`<section key=${g.h + gi} aria-label=${`${head(g.h)} · ${g.items.length}건`} className="tl-group">
               ${(g.items.length > 1 || !/^\d/.test(g.h)) && html`<h3 className="flex items-center gap-2 bg-background/60 px-4 py-2 text-xs font-medium text-muted-foreground"><span>${head(g.h)}</span><span className="h-px flex-1 bg-border" /><span className="tabular-nums">${g.items.length}</span></h3>`}
               <ul className="divide-y">${g.items.map(row)}</ul>
-            </section>`)}</div>`}
+            </section>`)}</div>`}`}
       <//>`;
   }
 
@@ -342,7 +344,7 @@
   // Bottom tabs. 기록 holds the day's records in two views — 타임라인 and 경비 — and a swipe walks the pages in this
   // order: 오늘 → 기록·타임라인 → 기록·경비 → 분석 → 보고 → 오늘 … (round and round).
   const TABS = ["day", "act", "analysis", "report"];
-  const PAGES = [["day"], ["act", "timeline"], ["act", "money"], ["analysis"], ["report"]];
+  const PAGES = [["day"], ["act"], ["analysis"], ["report"]];
   function App() {
     const [receipts, setReceipts] = useState(() => new Map());
     const [days, setDays] = useState(() => new Map());
@@ -351,9 +353,9 @@
     const [templates, setTemplates] = useState(() => new Map()); // 보고서 양식 (outlines only)
     const changeList = useMemo(() => [...changes.values()], [changes]);
     const [reports, setReports] = useState(() => new Map());
+    const [docOpen, setDocOpen] = useState("");
     const [trips, setTrips] = useState(() => new Map());
     const [tripId, setTripIdState] = useState(() => { try { return localStorage.getItem("trip") || "main"; } catch { return "main"; } });
-    const [docOpen, setDocOpen] = useState("");
     const setTripId = (id) => { setTripIdState(id); setSel(todayStr()); try { localStorage.setItem("trip", id); } catch {} };
     const [dbReady, setDbReady] = useState(false);
     const trip = trips.get(tripId) || trips.get("main") || DEFAULT_TRIP;
@@ -370,8 +372,9 @@
     const [lastPayer, setLastPayerState] = useState(() => { try { return localStorage.getItem("payer") || ""; } catch { return ""; } });
     const setLastPayer = (v) => { setLastPayerState(v); try { localStorage.setItem("payer", v); } catch {} };
     const [tab, setTabState] = useState(() => { try { const t = localStorage.getItem("tab"); return t === "money" ? "act" : TABS.includes(t) ? t : "day"; } catch { return "day"; } });
-    const [recView, setRecViewState] = useState(() => { try { return localStorage.getItem("tab") === "money" || localStorage.getItem("recView") === "money" ? "money" : "timeline"; } catch { return "timeline"; } });
-    const setRecView = (v) => { setRecViewState(v); try { localStorage.setItem("recView", v); } catch {} };
+    // 경비 is no longer a page of its own: it is the timeline showing only 영수증 (with 분류·결제자 and the sums).
+    const setRecView = (v) => setFilter("timeline", v === "money" ? { type: ["영수증"] } : {});
+    useEffect(() => { window.__recView = setRecView; try { if (localStorage.getItem("tab") === "money" || localStorage.getItem("recView") === "money") { localStorage.removeItem("recView"); setRecView("money"); } } catch {} }, []);
     const [sel, setSel] = useState(todayStr);
     const [queue, setQueue] = useState([]);
     const [fresh, setFresh] = useState(() => new Set());
@@ -846,12 +849,12 @@
     // One tap on 해결: the issue ends now; the toast offers 되돌리기.
     const issueAct = {
       notes: (id) => notesIdx.byIssue.get(id) || [],
-      addNote: (x) => openNote(-1, [], { date: todayStr() >= x.date ? todayStr() : x.date, issues: [x.id] }),
-      openNoteAt: (e) => openNote(e.i, [], { date: e.date }),
-      resolve: async (x) => {
       // 현장 문서 kept in the ledger that are about this issue, and opening one in 보고 › 현장 문서.
       docs: (id) => [...reports.values()].filter((r) => r.kind === "doc" && r.issues.includes(id)),
       openDoc: (d) => { setRMode("docs"); setDocOpen(d.id); goTab("report"); },
+      addNote: (x) => openNote(-1, [], { date: todayStr() >= x.date ? todayStr() : x.date, issues: [x.id] }),
+      openNoteAt: (e) => openNote(e.i, [], { date: e.date }),
+      resolve: async (x) => {
         const ref = R.col("issues").doc(x.id), n = nowHM(), d = todayStr(), endDate = d < x.date ? x.date : d;
         try {
           await ref.update({ endDate, endTime: n, updatedAt: new Date().toISOString() });
@@ -922,7 +925,7 @@
     // On the header (title and date row) a swipe still moves between days. Inputs, dialogs and wide tables that can
     // scroll sideways keep the gesture for themselves.
     const pagerRef = useRef(null), sw = useRef(null), slideIn = useRef(0), pageRef = useRef(null);
-    const pageAt = PAGES.findIndex(([k, v]) => k === tab && (!v || v === recView));
+    const pageAt = PAGES.findIndex(([k]) => k === tab);
     // The pages go round: past 보고 comes 오늘 again, and before 오늘 is 보고.
     const hasNext = () => PAGES.length > 1;
     const follow = (dx) => {
@@ -937,7 +940,7 @@
       const el = pagerRef.current, dir = slideIn.current; slideIn.current = 0; if (!el || !dir) return;
       el.style.transition = "none"; el.style.transform = `translateX(${dir * 28}%)`; el.style.opacity = "0";
       void el.offsetWidth; el.style.transition = "transform .24s cubic-bezier(.2,.8,.2,1), opacity .24s"; el.style.transform = ""; el.style.opacity = "";
-    }, [tab, recView]);
+    }, [tab]);
     // 검색 단축키: ⌘K / Ctrl+K anywhere, ⌘Space where macOS has not taken it for Spotlight, and / when not typing.
     useEffect(() => {
       const onKey = (e) => {
@@ -1075,22 +1078,15 @@
 
         ${tab === "act" && html`
           <div id="tab-act" className="grid grid-cols-1 gap-3">
-            <div id="recView" role="group" aria-label="기록 보기" className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1">
-              ${[["timeline", "viewTimeline", "타임라인", "list", list.length + dayIssues.length + dayNotes.length + dayChanges.length], ["money", "viewMoney", "경비", "wallet", list.length]].map(([v, id, label, icon, n]) => html`
-                <button key=${v} id=${id} type="button" aria-pressed=${recView === v} onClick=${() => { if (recView !== v) { slideIn.current = v === "money" ? 1 : -1; setRecView(v); } }}
-                  className=${cn("inline-flex h-11 items-center justify-center gap-2 rounded-lg text-sm transition-colors", recView === v ? "bg-tonal font-bold text-tonal-foreground" : "font-medium text-muted-foreground hover:text-foreground")}>
-                  <${Icon} n=${icon} size=${16} sw=${recView === v ? 2.4 : 1.9} />${label}${n > 0 && html`<span className=${cn("text-xs tabular-nums", recView === v ? "text-tonal-foreground" : "text-muted-foreground")}>${n}</span>`}</button>`)}
-            </div>
-            ${recView === "timeline" ? html`
-              <${DayTimeline} date=${day} w=${w} isToday=${day === t} receipts=${list} issues=${dayIssues} changes=${dayChanges} onChange=${openChange} notes=${dayNotes} issueMap=${issueMap} onNote=${openNote} carried=${carried} fresh=${fresh} onReceipt=${(r) => openReceipt(r)} onIssue=${openIssue} onAddIssue=${() => openIssue(null)} onAddMore=${() => setSheet({ type: "quick", key: Date.now() })} />
-              <${WorkLog} key=${day} w=${w} onSave=${(patch) => saveDay(day, patch)} mic=${caps.dict ? mic : null} micOn=${micOn} open=${logOpen} setOpen=${setLogOpen}
-                onReport=${() => { setRMode("daily"); goTab("report"); }} />` : html`
-              <div id="tab-money" className="grid grid-cols-1 gap-3">
-                <${MoneyCard} date=${day} list=${list} trip=${trip} />
-                ${noRead && html`<${NoRead} />`}
-                <${DropZone} id="dropMoney" onFiles=${enqueue} />
-                <${ReceiptList} list=${list} loaded=${loaded} fresh=${fresh} onOpen=${(r) => openReceipt(r)} onManual=${() => openReceipt(null)} />
-              </div>`}
+            <${MoneyCard} date=${day} list=${list} trip=${trip} compact onOpen=${() => setRecView("money")} />
+            ${noRead && html`<${NoRead} />`}
+            <${DayTimeline} date=${day} w=${w} isToday=${day === t} receipts=${list} issues=${dayIssues} changes=${dayChanges} onChange=${openChange} notes=${dayNotes} issueMap=${issueMap} onNote=${openNote} carried=${carried} fresh=${fresh} onReceipt=${(r) => openReceipt(r)} onIssue=${openIssue} onAddIssue=${() => openIssue(null)} onAddMore=${() => setSheet({ type: "quick", key: Date.now() })}
+              moneyPanel=${html`<div id="tab-money" className="grid">
+                <${DropZone} id="dropMoney" className="wide-only mx-4 mb-3" onFiles=${enqueue} />
+                <${ReceiptList} embedded list=${list} loaded=${loaded} fresh=${fresh} onOpen=${(r) => openReceipt(r)} onManual=${() => openReceipt(null)} />
+              </div>`} />
+            <${WorkLog} key=${day} w=${w} onSave=${(patch) => saveDay(day, patch)} mic=${caps.dict ? mic : null} micOn=${micOn} open=${logOpen} setOpen=${setLogOpen}
+              onReport=${() => { setRMode("daily"); goTab("report"); }} />
           </div>`}
 
         ${tab === "analysis" && html`<${AnalysisView} g=${goal} trip=${trip} cRows=${cRows} todaySt=${todaySt} daySt=${daySt} tw=${tw} today=${t} day=${day}

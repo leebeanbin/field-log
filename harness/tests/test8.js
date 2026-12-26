@@ -56,7 +56,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.fill("#fVendor", "APA Hotel"); await p.fill("#fAmount", "12000"); await p.click("#fSubmit"); await sleep(300);
   log("toast:", await txt("#toast"));
   log("stored under trip:", await p.evaluate((t) => [...window.__store.keys()].filter((k) => k.startsWith("trips/" + t + "/")).join(","), tid));
-  await p.locator('[data-tab=\"act\"]').click().then(() => p.click('#viewMoney')); await sleep(200);
+  await p.locator('[data-tab=\"act\"]').click().then(() => p.evaluate(() => window.__recView("money"))); await sleep(200);
   log("money card:", await txt("#tab-money"));
   await p.click("#addBtn"); await sleep(200); await p.click("#issueBtn"); await sleep(200); log("issue kinds:", await txt("#isKinds")); await p.keyboard.press("Escape"); await sleep(150);
   await p.locator('[data-tab="report"]').click(); await sleep(200);

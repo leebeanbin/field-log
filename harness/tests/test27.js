@@ -20,7 +20,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   });
   await sleep(800);
   const txt = (s) => p.locator(s).first().textContent().catch(() => "");
-  await p.click('[data-tab="act"]'); await p.click("#viewTimeline"); await sleep(300);
+  await p.click('[data-tab="act"]'); await p.evaluate(() => window.__recView("timeline")); await sleep(300);
 
   // 1. 전날부터 이어진 이슈에 전날 특이사항 1건이 붙어 보임
   check(/특이사항 1/.test(await txt('#tlCard .irow:has-text("컨베이어 고장")')), "이어지는 이슈에 '특이사항 1'");
@@ -53,7 +53,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   const rep = await p.evaluate(() => document.querySelector("#tab-report").innerText);
   check(/\[조치\] 벨트 교체 요청, 역방향 셋업 유지 \(관련: 이슈 컨베이어 고장\)/.test(rep), "일일 보고: [조치] … (관련: 이슈 컨베이어 고장)");
   // 6. 중요 표시: 이슈는 창에서 바로 저장, 특이사항은 저장과 함께. 타임라인 '중요' 필터, 검색 '중요 표시만'(먼저 보임), 보고 ★
-  await p.click('[data-tab="act"]'); await p.click("#viewTimeline"); await sleep(300);
+  await p.click('[data-tab="act"]'); await p.evaluate(() => window.__recView("timeline")); await sleep(300);
   await p.locator('#tlCard .irow:has-text("전원 점검")').click(); await p.waitForSelector("#isStar");
   await p.click("#isStar"); await sleep(400);
   check((await p.evaluate(() => window.__store.get("issues/i2"))).star === true && await p.getAttribute("#isStar", "aria-pressed") === "true", "이슈 중요 표시: 저장 누르지 않아도 바로 저장");

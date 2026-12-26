@@ -48,7 +48,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   await p.keyboard.press("Escape"); await sleep(200);
   // 3) receipt sheet: time field opens nested picker; Escape closes only the picker
-  await p.locator('[data-tab=\"act\"]').click().then(() => p.click('#viewMoney')); await sleep(150);
+  await p.locator('[data-tab=\"act\"]').click().then(() => p.evaluate(() => window.__recView("money"))); await sleep(150);
   await p.click("#manualBtn"); await sleep(250);
   await p.click("#fTime"); await sleep(250);
   log("nested picker:", await p.isVisible("#timeSheet"), "| receipt sheet still:", await p.isVisible("#receiptSheet"));
@@ -75,7 +75,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   log("issue saved:", await p.evaluate(() => JSON.stringify([...window.__store.entries()].find(([k, v]) => v.text === "크레인 대기")?.[1], ["date", "time", "endDate", "endTime", "kind"])));
 
   // 5) timeline: today's issue resolved + carried open issue from 2 days ago
-  await p.locator('[data-tab=\"act\"]').click().then(() => p.click('#viewTimeline')); await sleep(200);
+  await p.locator('[data-tab=\"act\"]').click().then(() => p.evaluate(() => window.__recView("timeline"))); await sleep(200);
   if ((await p.getAttribute("#tlCard h2 button", "aria-expanded")) === "false") await p.click("#tlCard h2 button");
   await sleep(150);
   log("timeline:", (await p.innerText("#tlCard")).replace(/\n/g, " | "));
@@ -87,7 +87,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.evaluate((v) => document.querySelector(`#rSec button[data-v="${v}"]`)?.click(), "보고서"); await sleep(200);
     const txt = await p.evaluate(async () => { document.querySelector("#copyBtn").click(); await new Promise((r) => setTimeout(r, 300)); return navigator.clipboard.readText(); });
   log("report issue lines:\n" + txt.split("\n").filter((l) => /이슈|~/.test(l)).join("\n"));
-  await p.locator('[data-tab=\"act\"]').click().then(() => p.click('#viewTimeline')); await sleep(100);
+  await p.locator('[data-tab=\"act\"]').click().then(() => p.evaluate(() => window.__recView("timeline"))); await sleep(100);
   await p.click("#nextDay").catch(() => {}); await p.click("#prevDay"); await sleep(150);
   log("yesterday timeline carried:", (await p.innerText("#tlCard")).replace(/\n/g, " | ").slice(0, 220));
   // one-tap 해결 on the carried issue, then undo

@@ -181,8 +181,11 @@
     const on = Object.values(f).some((v) => v && v.length);
     // pass(key, values): this row's values for that group (one or several); true when the group allows it
     const pass = (key, vals) => { const want = f[key] || []; if (!want.length) return true; const have = Array.isArray(vals) ? vals : [vals]; return have.some((v) => want.includes(v)); };
-    return { f, toggle, clear: () => put({}), on, pass };
+    // Someone else (기록 › 경비로 가기) may set this filter: follow it.
+    useEffect(() => { const h = (e) => { if (e.detail?.id === id) setF(e.detail.v); }; window.addEventListener("filterset", h); return () => window.removeEventListener("filterset", h); }, [id]);
+    return { f, toggle, clear: () => put({}), on, pass, set: put };
   }
+  const setFilter = (id, v) => { try { localStorage.setItem("f:" + id, JSON.stringify(v)); } catch {} window.dispatchEvent(new CustomEvent("filterset", { detail: { id, v } })); };
   function FilterBar({ id, label, groups, flt, shown, total }) {
     const vis = groups.map((g) => ({ ...g, options: g.options.filter((o) => (o.all ?? o.n) > 0 || (flt.f[g.key] || []).includes(o.k)) })).filter((g) => g.options.length > 0);
     if (!vis.length) return null;

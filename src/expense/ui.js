@@ -1,8 +1,28 @@
-  function MoneyCard({ date, list, trip }) {
+  function MoneyCard({ date, list, trip, compact, onOpen }) {
     const { free, trans } = sums(list);
     const lim = limitOf(trip);
     const [cls, txt] = status(free, lim);
     const tone = cls === "over" ? "bg-destructive" : cls === "warn" ? "bg-warning" : "bg-primary";
+    // 기록 탭 맨 위: 한도와 실비를 한 장에 짧게, 누르면 타임라인이 영수증만(경비 보기)으로.
+    if (compact) return html`
+      <${Card} aria-labelledby="moneyTitle" id="moneyCard">
+        <button type="button" id="viewMoney" onClick=${onOpen} className="grid w-full gap-2 px-4 py-3 text-left hover:bg-accent/40">
+          <span className="flex items-baseline justify-between gap-3">
+            <span id="moneyTitle" className="text-sm font-semibold">한도 경비 <span className="font-medium text-muted-foreground">· ${limitLabel()}</span></span>
+            <${Badge} variant=${cls === "over" ? "destructive" : cls === "warn" ? "warning" : "success"}>${txt}<//>
+          </span>
+          <span className="flex flex-wrap items-baseline gap-x-2">
+            <span className="text-xs text-muted-foreground">${!lim ? "사용" : free > lim ? "초과" : "남음"}</span>
+            <span id="dLeft" className=${cn("text-[1.375rem] font-bold leading-7 tabular-nums tracking-tight", lim && free > lim && "text-destructive")}>${money(lim ? Math.abs(lim - free) : free)}</span>
+            <span className="text-sm text-muted-foreground tabular-nums">사용 ${money(free)}${lim ? ` / ${money(lim)}` : ""}</span>
+          </span>
+          ${lim > 0 && html`<${Progress} label="팀 하루 한도 사용률" value=${pct(free, lim)} tone=${tone} striped=${cls === "over"} />`}
+          <span className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
+            <span>${costLabel()} 실비 <b id="dTrans" className="font-medium tabular-nums text-foreground">${money(trans)}</b>${ridesBy(list).length > 0 ? html` <span id="dRides" className=${ridesBy(list).length > 1 ? "text-xs" : "sr-only"}>(${ridesBy(list).map(([k, c]) => `${k} ${money(c)}`).join(" · ")})</span>` : ""}</span>
+            <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-foreground">영수증 ${list.length}건<${Icon} n="chevron" size=${14} sw=${2.4} /></span>
+          </span>
+        </button>
+      <//>`;
     return html`
       <${Card} aria-labelledby="moneyTitle">
         <${CardHeader} id="moneyTitle" title="한도 경비" desc=${dayLabel(date) + " · " + limitLabel()}
@@ -26,7 +46,7 @@
       <//>`;
   }
 
-  function ReceiptList({ list: every, loaded, onOpen, onManual, fresh }) {
+  function ReceiptList({ list: every, loaded, onOpen, onManual, fresh, embedded }) {
     const [rideOpen, setRideOpen] = useOpen("rides", false);
     // 보기 필터: 분류 · 결제자 · 표시(특이사항 · 첨부 · 메일). Picking any opens the folded 실비 group.
     const flt = useFilter("receipts");
@@ -41,10 +61,14 @@
     const list = every.filter((r) => fits(r));
     const groups = [[`한도 포함 · ${limitLabel()}`, list.filter(isFree)], [`실비 · ${costLabel()}`, list.filter((r) => !isFree(r))]].filter(([, rows]) => rows.length);
     const total = (rows) => money(rows.reduce((a, r) => a + r.cents, 0));
+    const Wrap = embedded ? "section" : Card;
     return html`
-      <${Card} aria-labelledby="listTitle">
-        <${CardHeader} id="listTitle" title="영수증" desc=${every.length ? (flt.on ? `${list.length} / ${every.length}건` : `${every.length}건`) : "없음"}
-          action=${html`<${Button} id="manualBtn" variant="secondary" onClick=${onManual}><${Icon} n="plus" size=${17} />직접 입력<//>`} />
+      <${Wrap} aria-labelledby="listTitle">
+        ${embedded ? html`<div className="flex items-center justify-between gap-3 border-t px-4 py-3">
+            <h3 id="listTitle" className="text-base font-semibold">영수증 <span className="text-sm font-medium text-muted-foreground tabular-nums">${every.length ? `${flt.on ? `${list.length} / ` : ""}${every.length}건 · ${total(list)}` : "없음"}</span></h3>
+            <${Button} id="manualBtn" variant="secondary" size="sm" onClick=${onManual}><${Icon} n="plus" size=${16} />직접 입력<//></div>`
+          : html`<${CardHeader} id="listTitle" title="영수증" desc=${every.length ? (flt.on ? `${list.length} / ${every.length}건` : `${every.length}건`) : "없음"}
+          action=${html`<${Button} id="manualBtn" variant="secondary" onClick=${onManual}><${Icon} n="plus" size=${17} />직접 입력<//>`} />`}
         ${every.length > 1 && html`<div className="px-4"><${FilterBar} id="rcFilter" label="영수증 보기 필터" groups=${fgroups} flt=${flt} shown=${list.length} total=${every.length} /></div>`}
         ${!list.length
           ? (every.length ? html`<p id="rcNone" className="mx-4 mb-4 flex items-center justify-between gap-2 rounded-xl bg-background px-4 py-3 text-sm text-muted-foreground">고른 조건에 맞는 영수증이 없습니다<button type="button" className="min-h-11 font-semibold text-foreground underline underline-offset-4" onClick=${flt.clear}>필터 지우기</button></p>`
@@ -222,8 +246,8 @@
   }
 
   // A visible place to drop receipt files on a desktop (the whole window accepts drops too); also a file picker.
-  const DropZone = ({ id, onFiles }) => html`
-    <label id=${id} className="desk-only cursor-pointer place-items-center gap-1 rounded-2xl border-2 border-dashed border-input bg-background px-4 py-5 text-center text-sm text-muted-foreground transition-colors hover:border-brand hover:text-foreground focus-within:outline focus-within:outline-[3px] focus-within:outline-[hsl(var(--ring))]">
+  const DropZone = ({ id, onFiles, className }) => html`
+    <label id=${id} className=${cn("desk-only cursor-pointer place-items-center gap-1 rounded-2xl border-2 border-dashed border-input bg-background px-4 py-5 text-center text-sm text-muted-foreground transition-colors hover:border-brand hover:text-foreground focus-within:outline focus-within:outline-[3px] focus-within:outline-[hsl(var(--ring))]", className)}>
       <${Icon} n="download" size=${22} />
       <span className="font-semibold text-foreground">영수증 PDF·사진을 여기로 끌어 놓기</span>
       <span className="text-xs">여러 개 · 중복은 건너뜀</span>
