@@ -46,6 +46,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   check(/수집 11시간/.test(t), "최근 3일 수집 5:00 + 6:00");
 
   // 직접: 시작을 끝보다 늦게 → 하루로 맞춤
+  await p.click('#rPreset button[data-v="직접"]'); await sleep(200);
   await p.fill("#rFrom", "2026-12-16"); await sleep(200); await p.fill("#rTo", "2026-12-16"); await sleep(300);
   t = await text(); check(/^\[기간 보고\] 12\/16\(수\) ·/.test(t) && /구역 A/.test(t), "직접 고른 12/16 하루");
   await p.fill("#rTo", "2026-12-17"); await sleep(200); await p.fill("#rFrom", "2026-12-18"); await sleep(300);

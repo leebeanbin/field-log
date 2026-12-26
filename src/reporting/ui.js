@@ -1,3 +1,29 @@
+  // Report preview: the text as it will read once pasted, not its markup (critique F17). Headings (#), **bold** and
+  // tables (| a | b |) are drawn; every other line stays as written. Built from elements, never as HTML.
+  function MdPreview({ id, text }) {
+    if (!text) return html`<div id=${id} className="rounded-xl bg-secondary/60 p-4 text-sm text-muted-foreground">(아직 기록이 없습니다)</div>`;
+    const inline = (t) => t.split(/(\*\*[^*]+\*\*)/).map((x, i) => /^\*\*[^*]+\*\*$/.test(x) ? html`<b key=${i} className="font-semibold">${x.slice(2, -2)}</b>` : x);
+    const cells = (l) => l.replace(/^\|/, "").replace(/\|\s*$/, "").split("|").map((c) => c.trim());
+    const out = [], lines = text.split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i];
+      if (/^\s*\|/.test(l)) {
+        const rows = []; while (i < lines.length && /^\s*\|/.test(lines[i])) { if (!/^\s*\|[\s:|-]+\|\s*$/.test(lines[i])) rows.push(cells(lines[i])); i++; } i--;
+        if (!rows.length) continue;
+        const [head, ...body] = rows;
+        out.push(html`<div key=${"t" + i} className="my-1 overflow-x-auto"><table className="w-full text-left text-xs tabular-nums">
+          <thead><tr className="border-b">${head.map((c, j) => html`<th key=${j} scope="col" className="py-1 pr-3 font-semibold">${inline(c)}</th>`)}</tr></thead>
+          <tbody>${body.map((r, k) => html`<tr key=${k} className="border-b border-border/50">${r.map((c, j) => html`<td key=${j} className="py-1 pr-3">${inline(c)}</td>`)}</tr>`)}</tbody></table></div>`);
+        continue;
+      }
+      const h = /^(#{1,3})\s+(.*)$/.exec(l);
+      // div, not p: copied or read as text, a line stays one line (p adds a blank line around itself).
+      out.push(h ? html`<div key=${i} role="heading" aria-level=${h[1].length + 2} className=${cn("font-bold", h[1].length === 1 ? "text-base" : "mt-1 text-sm")}>${inline(h[2])}</div>`
+        : html`<div key=${i} className=${l.trim() ? "whitespace-pre-wrap" : "h-2"}>${l.trim() ? inline(l) : ""}</div>`);
+    }
+    return html`<div id=${id} tabIndex="0" role="document" aria-label="보고서 미리보기" className="max-h-[50vh] overflow-auto rounded-xl bg-secondary/60 p-4 text-sm leading-relaxed">${out}</div>`;
+  }
+
   const SOURCE = { record: ["기록 그대로", "secondary", "file"], claude: ["Claude 초안", "brand", "sparkles"], edited: ["직접 고침", "success", "pen"] };
 
   // prompt: overrides REPORT_PROMPT[kind] (a custom 양식); extra(text): more buttons beside 복사 (e.g. Word로 저장).
@@ -45,7 +71,7 @@
 
           <ol className="grid gap-4">
             <li className="grid gap-2">
-              <${AutoText} key=${id + "n"} id=${id + "Notes"} label="첨언 (선택)" rows=${2}
+              <${AutoText} key=${id + "n"} id=${id + "Notes"} label="덧붙일 말 (선택)" rows=${2}
                 initial=${saved?.notes || ""} onSave=${(v) => { notesRef.current = v; return write({ notes: v }); }}
                 placeholder="예: 밸브 누락은 공급사 사정" />
               <div className="flex flex-wrap gap-2">
@@ -62,14 +88,15 @@
                 : draft ? html`<${AutoText} key=${id + "t"} id=${id + "Text"} label="보고서" hint="고친 내용은 자동 저장됩니다" rows=${12} initial=${draft}
                     onSave=${(v) => write({ text: v, source: saved?.claudeText === v ? "claude" : saved?.source === "record" && v === base ? "record" : "edited" })} />`
                 : html`<div className="grid gap-2"><p className="sr-only">미리보기</p>
-                    <pre id=${id + "Preview"} tabIndex="0" aria-label="보고서 미리보기" className="max-h-[50vh] overflow-auto whitespace-pre-wrap rounded-xl bg-secondary/60 p-4 font-sans text-sm leading-relaxed">${base || "(아직 기록이 없습니다)"}</pre></div>`}
+                    <${MdPreview} id=${id + "Preview"} text=${base} /></div>`}
             </li>
-            <li className="grid gap-2">
+            <li className="send-dock sticky z-10 -mx-4 grid gap-2 bg-card px-4 py-3 shadow-[0_-1px_0_hsl(var(--border))]" style=${{ bottom: "var(--bar-h, 0px)" }}>
               <h3 className="sr-only">보내기</h3>
+              ${/* Copy / share stay in reach at the bottom while the report scrolls (critique F18). */""}
               <div className="flex flex-wrap gap-2">
-                <${Button} id=${copyId} disabled=${!out} onClick=${() => copy(out)}><${Icon} n=${copied ? "check" : "copy"} size=${17} />${copied ? "복사했습니다" : draft ? "보고서 복사" : "기록 그대로 복사"}<//>
+                <${Button} id=${copyId} disabled=${!out} onClick=${() => copy(out)}><${Icon} n=${copied ? "check" : "copy"} size=${17} />${copied ? "복사했습니다" : "보고서 복사"}<//>
                 ${extra && out && extra(out)}
-                ${canShare() && html`<${Button} id=${shareId} variant="secondary" disabled=${!out} onClick=${async () => { if ((await shareText(shareTitle, out)) === "fail") copy(out); }}><${Icon} n="share" size=${17} />공유<//>`}
+                ${canShare() && html`<${Button} id=${shareId} variant="secondary" disabled=${!out} onClick=${async () => { const r = await shareText(shareTitle, out); if (r === "fail") copy(out); else if (r === "shared") sent(); }}><${Icon} n="share" size=${17} />공유<//>`}
                 ${draft && html`<${Button} variant="ghost" onClick=${() => { const prev = saved; doc().delete().then(() => ctx.toast("초안을 지웠습니다", () => doc().set(prev))); }}><${Icon} n="undo" size=${17} />초안 지우기<//>`}
               </div>
             </li>
@@ -117,16 +144,18 @@
     const pick = (k) => { const v = P[k]; onChange(v ? { from: clamp(v[0]), to: clamp(v[1]) } : null); };
     const cur = range || { from: first, to: last };
     const on = Object.keys(P).find((k) => (P[k] ? range && clamp(P[k][0]) === range.from && clamp(P[k][1]) === range.to : !range)) || "";
+    // The two date fields only when 직접 is chosen (or the range matches no preset): five chips, not seven controls (F16).
+    const [own, setOwn] = useState(false), custom = own || !on;
     const set = (k) => (e) => { const v = e.target.value; if (!v) return; let r = { ...cur, [k]: clamp(v) }; if (r.from > r.to) r = k === "from" ? { from: r.from, to: r.from } : { from: r.to, to: r.to }; onChange(r.from === first && r.to === last ? null : r); };
     return html`
       <${Card} aria-labelledby="rRangeT" id="rRange">
         <${CardHeader} id="rRangeT" title="보고 기간" desc=${range ? `${short(range.from)}${range.to !== range.from ? ` ~ ${short(range.to)}` : ""} · ${Math.round((Date.parse(range.to) - Date.parse(range.from)) / 864e5) + 1}일` : `출장 전체 · ${short(first)} ~ ${short(last)}`} />
         <div className="grid gap-3 px-4 pb-4">
-          <${Chips} id="rPreset" label="기간 빠르게 고르기" value=${on} options=${Object.keys(P)} onChange=${(k) => pick(k || "전체")} />
-          <div className="grid grid-cols-2 gap-2">
+          <${Chips} id="rPreset" label="기간 고르기" value=${custom ? "직접" : on} options=${[...Object.keys(P), "직접"]} onChange=${(k) => { if (k === "직접") { setOwn(true); return; } setOwn(false); pick(k || "전체"); }} />
+          ${custom && html`<div className="grid grid-cols-2 gap-2">
             <${Field} label="시작" htmlFor="rFrom"><${Input} id="rFrom" type="date" min=${first} max=${last} value=${cur.from} onChange=${set("from")} /><//>
             <${Field} label="끝" htmlFor="rTo"><${Input} id="rTo" type="date" min=${first} max=${last} value=${cur.to} onChange=${set("to")} /><//>
-          </div>
+          </div>`}
         </div>
       <//>`;
   }
