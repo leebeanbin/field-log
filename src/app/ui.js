@@ -152,8 +152,8 @@
               <li key=${k} className="flex items-center gap-3 rounded-xl bg-card px-4 py-3"><${Icon} n=${icon} size=${18} className="text-primary" /><b className="w-24 shrink-0">${k}</b><span className="text-muted-foreground">${v}</span></li>`)}
           </ul>
         </section>
-        <details className="rounded-xl bg-card px-4 py-3 text-sm">
-          <summary className="cursor-pointer font-semibold">키보드 · 접근성</summary>
+        <details className="group rounded-xl bg-card px-4 py-3 text-sm">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold">키보드 · 접근성<${Icon} n="chevron" size=${16} className="shrink-0 transition-transform group-open:rotate-90" /></summary>
           <ul className="mt-2 grid list-disc gap-1 pl-5 text-muted-foreground">
             <li>Tab 이동 · Enter 실행 · Esc 닫기 · 첫 Tab은 '본문 바로가기'</li>
             <li>KWCAG 2.2 기준: 대비 4.5:1, 키보드로 모든 기능, 색만으로 상태를 나타내지 않음</li>

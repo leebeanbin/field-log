@@ -370,7 +370,7 @@
             ${[{ id: "", name: "기본 용역 보고서" }, ...templates].map((x) => html`<button key=${x.id || "base"} type="button" aria-pressed=${tpl === x.id} onClick=${() => pickTpl(x.id)}
               className=${cn("hit inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm transition-colors", tpl === x.id ? CHOSEN : "bg-secondary font-semibold text-secondary-foreground hover:bg-accent")}>${tpl === x.id && html`<${Icon} n="check" size=${15} sw=${2.6} />`}${x.name}</button>`)}
           </div>
-          ${t && html`<details className="rounded-xl bg-background px-4 py-3 text-sm"><summary className="cursor-pointer font-semibold">양식 구성 보기</summary><pre className="mt-2 whitespace-pre-wrap font-sans text-xs text-muted-foreground">${outlineText(t.outline)}</pre></details>`}
+          ${t && html`<details className="group rounded-xl bg-background px-4 py-3 text-sm"><summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold">양식 구성 보기<${Icon} n="chevron" size=${16} className="shrink-0 transition-transform group-open:rotate-90" /></summary><pre className="mt-2 whitespace-pre-wrap font-sans text-xs text-muted-foreground">${outlineText(t.outline)}</pre></details>`}
           <div className="flex flex-wrap gap-2">
             <${FileButton} id="fmAdd" accept="application/pdf,.pdf,.txt,.md,text/plain,text/markdown,image/*" label="양식 문서 넣기" onFiles=${addTpl}>${busy === "tpl" ? html`<${Icon} n="loader" size=${16} className="spin" />` : html`<${Icon} n="file" size=${16} />`}양식 문서 넣기 (PDF·글·사진)<//>
             ${t && html`<${Button} id="fmDel" variant="ghost" size="sm" onClick=${delTpl}><${Icon} n="x" size=${16} />이 양식 지우기<//>`}

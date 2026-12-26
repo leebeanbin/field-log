@@ -1,11 +1,10 @@
   // 분석 탭: one place for the numbers behind the work — 핵심 지표, 누적 추이 (with 수집 범위 변경 markers), 목표 전망,
   // 일자별 수집·효율, 수집 범위, 이슈. Each section is numbered and opens with its one-line takeaway; definitions and
   // the time the numbers are as of close the page.
-  const ASection = ({ n, id, title, lead, action, children }) => html`
+  const ASection = ({ id, title, lead, action, children }) => html`
     <section aria-labelledby=${id} className="rounded-2xl bg-card">
       <header className="flex items-start justify-between gap-3 px-4 pb-3 pt-4">
         <div className="min-w-0">
-          <p className="text-[0.6875rem] font-bold tabular-nums tracking-[0.14em] text-muted-foreground">${n}</p>
           <h2 id=${id} className="text-base font-bold leading-snug tracking-tight">${title}</h2>
           ${lead && html`<p className="mt-1 text-sm text-muted-foreground">${lead}</p>`}
         </div>${action}
@@ -74,15 +73,15 @@
     const asOf = `${short(today)} ${nowHM()}`;
     const lead1 = goal ? `목표 ${hm(goal)} 중 ${Math.round(Math.min(1, total / goal) * 100)}% · 수집한 날 ${S.days}일` : `수집한 날 ${S.days}일`;
     const nowScope = scopeNow(changes).filter((s) => !s.out).map((s) => s.scenario);
-    // 목차: the six sections as chips that scroll to each one (the page is long on a phone).
+    // 목차 (no 01–06 numbers: the order carries nothing): the six sections as chips that scroll to each one (the page is long on a phone).
     const toc = [["anKpiT", "지표"], ["anCumT", "추이"], ["anGoalT", "전망"], ["anDaysT", "일자별"], ["anScopeT", "범위"], ["anIssueT", "이슈"]];
     const jump = (id) => { const el = document.getElementById(id); if (!el) return; window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 12, behavior: "smooth" }); };
     return html`<div id="tab-analysis" className="grid grid-cols-1 gap-3">
-      <nav id="anToc" aria-label="분석 목차" className="no-bar no-swipe -mx-1 overflow-x-auto px-1">
-        <ol className="flex w-max gap-2 py-1">${toc.map(([id, label], i) => html`<li key=${id}><button type="button" onClick=${() => jump(id)}
-          className="hit inline-flex h-8 items-center gap-1 rounded-full bg-card px-3 text-xs font-semibold hover:bg-accent"><span className="tabular-nums text-muted-foreground">0${i + 1}</span>${label}</button></li>`)}</ol>
+      <nav id="anToc" aria-label="분석 목차" className="no-bar no-swipe fade-x -mx-1 overflow-x-auto px-1 pr-6">
+        <ol className="flex w-max gap-2 py-1">${toc.map(([id, label]) => html`<li key=${id}><button type="button" onClick=${() => jump(id)}
+          className="hit inline-flex h-8 items-center gap-1 rounded-full bg-card px-3 text-xs font-semibold hover:bg-accent">${label}</button></li>`)}</ol>
       </nav>
-      <${ASection} n="01" id="anKpiT" title="핵심 지표" lead=${lead1}>
+      <${ASection} id="anKpiT" title="핵심 지표" lead=${lead1}>
         <dl className="grid grid-cols-2 gap-2">
           <${Kpi} id="anTotal" k="누적 수집" v=${hm(total)} sub=${goal ? `목표 ${hm(goal)} · ${Math.round(Math.min(1, total / goal) * 100)}%` : prior ? `이전 ${hm(prior)} 포함` : ""} />
           <${Kpi} id="anEff" k="평균 효율" v=${pctStr(S.eff)} tone=${effTone} sub="수집 ÷ 순수 업무" />
@@ -90,14 +89,14 @@
           <${Kpi} id="anIssue" k="이슈로 멈춘 시간" v=${hm(S.issue)} tone=${S.issue ? "text-foreground" : "text-muted-foreground"} sub=${S.work ? `근무의 ${Math.round((S.issue / S.work) * 100)}%` : "근무 기록 없음"} />
         </dl>
       <//>
-      <${ASection} n="02" id="anCumT" title="누적 수집 추이" lead=${changes.length ? `①~ 범위 변경 ${changes.length}건` : "목표 경로와 실제"}>
+      <${ASection} id="anCumT" title="누적 수집 추이" lead=${changes.length ? `①~ 범위 변경 ${changes.length}건` : "목표 경로와 실제"}>
         <${CumChart} series=${series} start=${start} prior=${prior} goal=${goal} deadline=${g?.deadline || trip.goalDate} changes=${changes} today=${today} />
       <//>
-      <${ASection} n="03" id="anGoalT" title="목표 달성 전망" lead=${!g ? "목표를 정하면 나옵니다" : g.remain === 0 ? "목표를 채웠습니다." : g.projected != null ? (g.onTrack ? "지금 속도면 마감 전에 달성" : `지금 속도면 ${hm(g.goal - g.projected)} 부족`) : "수집이 쌓이면 나옵니다."}>
+      <${ASection} id="anGoalT" title="목표 달성 전망" lead=${!g ? "목표를 정하면 나옵니다" : g.remain === 0 ? "목표를 채웠습니다." : g.projected != null ? (g.onTrack ? "지금 속도면 마감 전에 달성" : `지금 속도면 ${hm(g.goal - g.projected)} 부족`) : "수집이 쌓이면 나옵니다."}>
         ${g ? html`<${GoalBody} g=${g} today=${today} todaySt=${todaySt} tw=${tw} cRows=${cRows} onDay=${onDay} onCollect=${onCollect} onSettings=${onSettings} />`
           : html`<${Button} id="goalSetup2" variant="secondary" className="justify-self-start" onClick=${onSettings}>목표 정하기<//>`}
       <//>
-      <${ASection} n="04" id="anDaysT" title="일자별 수집·효율" lead=${past.length ? `${past.length}일 · 효율 ${pctStr(S.eff)} · 시간당 ${perHr(S.rate)}` : "기록이 쌓이면 나옵니다"}>
+      <${ASection} id="anDaysT" title="일자별 수집·효율" lead=${past.length ? `${past.length}일 · 효율 ${pctStr(S.eff)} · 시간당 ${perHr(S.rate)}` : "기록이 쌓이면 나옵니다"}>
         <${CollectChart} id="collectChart" rows=${cRows} sel=${day} onDay=${onDay} />
         ${slow.length > 0 && html`<div id="anSlow" className="grid gap-2 rounded-xl bg-warning-container px-4 py-3 text-warning-on">
           <h3 className="text-sm font-bold">효율 저하 요인 <span className="font-normal text-muted-foreground">· 작업은 계속됐지만 속도를 늦춘 이슈</span></h3>
@@ -110,10 +109,10 @@
           <${CheckpointPanel} cps=${daySt.cps} onAdd=${onCollect} />
         </div>
       <//>
-      <${ASection} n="05" id="anScopeT" title="수집 범위" lead=${changes.length ? `변경 ${changes.length}건 · 지금 수집: ${nowScope.join(", ") || "—"}` : "변경 없음"}>
+      <${ASection} id="anScopeT" title="수집 범위" lead=${changes.length ? `변경 ${changes.length}건 · 지금 수집: ${nowScope.join(", ") || "—"}` : "변경 없음"}>
         <${ScopePanel} changes=${changes} onOpen=${onChange} onAdd=${onAddChange} />
       <//>
-      <${ASection} n="06" id="anIssueT" title="이슈" lead=${issues.length ? `${issues.length}건 · 멈춘 시간 ${hm(S.issue)}` : "없음"}
+      <${ASection} id="anIssueT" title="이슈" lead=${issues.length ? `${issues.length}건 · 멈춘 시간 ${hm(S.issue)}` : "없음"}
         action=${issues.length > 0 && html`<${Button} variant="ghost" size="sm" className="-mr-2 shrink-0" onClick=${onIssues}>이슈 보기<//>`}>
         ${kinds.length > 0 && html`<ul id="anKinds" className="grid gap-2">${kinds.map(([k, n]) => html`<li key=${k} className="flex items-center gap-3 text-sm">
           <span className="w-20 shrink-0 truncate font-semibold">${k}</span>
@@ -121,7 +120,7 @@
           <span className="w-8 shrink-0 text-right tabular-nums">${n}건</span></li>`)}</ul>`}
       <//>
       <footer className="grid gap-1 px-1 pb-2 text-xs text-muted-foreground">
-        <details><summary className="cursor-pointer">계산 방식 · <span className="tabular-nums">${asOf}</span> 기준</summary><p className="mt-1">효율 = 수집 ÷ 순수 업무(근무 − 휴게 − 작업이 멈춘 이슈) · 시간당 = 수집 ÷ 근무 · 범위 변경은 이슈 시간에 넣지 않음</p></details>
+        <details className="group"><summary className="flex cursor-pointer list-none items-center gap-1">계산 방식 · <span className="tabular-nums">${asOf}</span> 기준<${Icon} n="chevron" size=${16} className="shrink-0 transition-transform group-open:rotate-90" /></summary><p className="mt-1">효율 = 수집 ÷ 순수 업무(근무 − 휴게 − 작업이 멈춘 이슈) · 시간당 = 수집 ÷ 근무 · 범위 변경은 이슈 시간에 넣지 않음</p></details>
       </footer>
     </div>`;
   }

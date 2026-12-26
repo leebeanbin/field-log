@@ -104,6 +104,9 @@ h1, h2, h3 { text-wrap: balance; }
 .d-left { display: contents; }
 .d-left > .d-short { order: 2; }
 .d-flow { order: 1; }
+summary.list-none::-webkit-details-marker { display: none; }
+/* A row that scrolls sideways fades at its right edge, so a cut-off chip reads as "more this way" (critique 2 F9, F27). */
+.fade-x { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); }
 /* Phone: every way to add a record is the dock's + (critique 2 F10). The shortcut grid and the timeline's + show only
    on wide screens, where the dock is a small card at the side. */
 @media (max-width: 1023.98px) { .wide-only { display: none !important; } }
