@@ -10,7 +10,7 @@
         <${CardContent} className="grid gap-3">
           <div>
             <p className="text-sm text-muted-foreground">${!lim ? "사용한 금액" : free > lim ? "한도 초과" : "남은 금액"}</p>
-            <p id="dLeft" className=${cn("text-3xl font-semibold tabular-nums tracking-tight", lim && free > lim && "text-destructive")}>${money(lim ? Math.abs(lim - free) : free)}</p>
+            <p id="dLeft" className=${cn("text-2xl font-bold tabular-nums tracking-tight", lim && free > lim && "text-destructive")}>${money(lim ? Math.abs(lim - free) : free)}</p>
           </div>
           ${lim > 0 && html`<${Progress} label="팀 하루 한도 사용률" value=${pct(free, lim)} tone=${tone} striped=${cls === "over"} />`}
           <div className="flex flex-wrap justify-between gap-2 text-sm text-muted-foreground">
@@ -57,8 +57,8 @@
             return html`
             <div key=${title} className="border-t">
               ${ride
-                ? html`<button type="button" id="rideToggle" aria-expanded=${!shut} onClick=${() => setRideOpen(shut)} className="flex min-h-11 w-full items-center justify-between bg-secondary/50 px-4 text-xs font-semibold text-muted-foreground hover:bg-accent">${head}</button>`
-                : html`<div className="flex min-h-11 items-center justify-between bg-secondary/50 px-4 text-xs font-semibold text-muted-foreground">${head}</div>`}
+                ? html`<button type="button" id="rideToggle" aria-expanded=${!shut} onClick=${() => setRideOpen(shut)} className="flex min-h-11 w-full items-center justify-between bg-secondary/50 px-4 text-xs font-medium text-muted-foreground hover:bg-accent">${head}</button>`
+                : html`<div className="flex min-h-11 items-center justify-between bg-secondary/50 px-4 text-xs font-medium text-muted-foreground">${head}</div>`}
               ${!shut && html`<${List}>${rows.map((r) => html`<li key=${r.id}><${ListRow} className=${cn("row", fresh.has(r.id) && "flash")} onClick=${() => onOpen(r)}
                 lead=${html`<${CatMark} cat=${r.category} />`} title=${r.vendor}
                 meta=${[purposeOf(r) || r.category, r.time, r.payer && "결제: " + r.payer, r.note, r.flag && "특이사항: " + r.flag].filter(Boolean).join(" · ") + (r.fileId ? " · 첨부" : "")} value=${money(r.cents)} /></li>`)}<//>`}

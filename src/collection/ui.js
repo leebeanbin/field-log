@@ -1,7 +1,7 @@
   // Number tiles (수집 확인 미리보기, 목표 시트): rows on a phone, three across from 640px.
   const TILES = "grid gap-2 sm:grid-cols-3";
   const TILE = "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl bg-card px-4 py-3 sm:block sm:px-3";
-  const TILE_V = "col-start-2 row-span-2 row-start-1 whitespace-nowrap text-lg font-bold tabular-nums sm:whitespace-normal";
+  const TILE_V = "col-start-2 row-span-2 row-start-1 whitespace-nowrap text-base font-bold tabular-nums sm:whitespace-normal";
 
   // 수집 확인: at any moment, note the collection time gathered so far. Each check gets its own efficiency
   // (so far, and since the previous check); the latest check is the day's 수집.
@@ -57,7 +57,7 @@
         <${SheetSection} id="cPrevT" title="이 시각 기준">
           ${preview && preview.pure != null ? html`<dl id="cPreview" className=${TILES}>
             ${[["순수 업무", hm(preview.pure)], ["누적 효율", pctStr(preview.eff)], [before?.t ? `${before.t} 이후` : "직전 확인 이후", preview.ieff != null ? pctStr(preview.ieff) : "—"]].map(([k, v]) => html`
-              <div key=${k} className=${TILE}><dt className="text-xs font-semibold text-muted-foreground">${k}</dt><dd className=${TILE_V}>${v}</dd></div>`)}
+              <div key=${k} className=${TILE}><dt className="text-xs font-medium text-muted-foreground">${k}</dt><dd className=${TILE_V}>${v}</dd></div>`)}
           </dl>
           `
             : html`<p className="text-sm text-muted-foreground">출근 시간이 필요합니다</p>`}
@@ -100,7 +100,7 @@
           <table className="w-full text-sm">
             <caption className="sr-only">수집 확인 시각별 누적 수집, 직전 확인 이후 시간당 수집, 누적 효율</caption>
             <thead><tr className="border-b text-xs text-muted-foreground">
-              ${["시각", "누적 수집", "그 사이 시간당", "효율"].map((h, i) => html`<th key=${h} scope="col" className=${cn("py-2 font-semibold", i ? "px-2 text-right" : "pr-2 text-left")}>${h}</th>`)}
+              ${["시각", "누적 수집", "그 사이 시간당", "효율"].map((h, i) => html`<th key=${h} scope="col" className=${cn("py-2 font-medium", i ? "px-2 text-right" : "pr-2 text-left")}>${h}</th>`)}
             </tr></thead>
             <tbody id="cpBody">${cps.map((c) => html`<tr key=${c.t} className="border-b last:border-0">
               <th scope="row" className="py-3 pr-2 text-left font-semibold tabular-nums">${c.t}</th>
@@ -214,7 +214,7 @@
             <table className="w-full text-sm">
               <caption className="sr-only">일자별 이슈, 순수 업무(근무 − 이슈), 수집 시간과 효율</caption>
               <thead><tr className="border-b text-xs text-muted-foreground">
-                ${["날짜", "이슈", "순수 업무", "수집", "효율"].map((h, i) => html`<th key=${h} scope="col" className=${cn("py-2 font-semibold", i ? "px-2 text-right" : "pr-2 text-left")}>${h}</th>`)}
+                ${["날짜", "이슈", "순수 업무", "수집", "효율"].map((h, i) => html`<th key=${h} scope="col" className=${cn("py-2 font-medium", i ? "px-2 text-right" : "pr-2 text-left")}>${h}</th>`)}
               </tr></thead>
               <tbody id="ccBody">
                 ${rows.map((r) => html`<tr key=${r.d} className="border-b last:border-0">
@@ -325,7 +325,7 @@
   function GoalBody({ g, today, todaySt, tw, cRows, onDay, onCollect, onSettings }) {
     // Phone: one row per number (name and note on the left, the value on the right) so "2시간 43분" never breaks across
     // lines; from 640px the three sit side by side as tiles (critique 2 F16).
-    const Tile = ({ k, v, sub, id }) => html`<div className=${TILE}><dt className="text-xs font-semibold text-muted-foreground">${k}</dt><dd id=${id} className=${TILE_V}>${v}</dd>${sub && html`<dd className="text-xs text-muted-foreground">${sub}</dd>`}</div>`;
+    const Tile = ({ k, v, sub, id }) => html`<div className=${TILE}><dt className="text-xs font-medium text-muted-foreground">${k}</dt><dd id=${id} className=${TILE_V}>${v}</dd>${sub && html`<dd className="text-xs text-muted-foreground">${sub}</dd>`}</div>`;
     const Verdict = ({ ok, id, children }) => html`<p id=${id} className=${cn("flex items-center gap-2 text-base font-bold", ok ? "text-success" : "text-warning")}><${Icon} n=${ok ? "check" : "alert"} size=${18} sw=${2.4} />${children}</p>`;
     const rules = [`${short(g.deadline)}${g.endTime ? ` ${g.endTime}` : ""}까지`, g.offDays.length && `${g.offDays.map(short).join(", ")} 제외`].filter(Boolean).join(" · ");
     // Today at the current pace: today's own 시간당 수집, else the usual one.
@@ -370,7 +370,7 @@
             <div className="no-swipe overflow-x-auto pb-2" tabIndex="0" aria-label="남은 날 수집 계획">
               <table className="w-full text-sm">
                 <caption className="sr-only">마감일까지 날짜별로 모아야 할 수집 시간과 그날까지의 누적</caption>
-                <thead><tr className="border-b text-xs text-muted-foreground"><th scope="col" className="py-2 pr-2 text-left font-semibold">날짜</th><th scope="col" className="px-2 text-right font-semibold">모을 시간</th><th scope="col" className="pl-2 text-right font-semibold">누적</th></tr></thead>
+                <thead><tr className="border-b text-xs text-muted-foreground"><th scope="col" className="py-2 pr-2 text-left font-medium">날짜</th><th scope="col" className="px-2 text-right font-medium">모을 시간</th><th scope="col" className="pl-2 text-right font-medium">누적</th></tr></thead>
                 <tbody id="gsPlan">${g.plan.map((p) => html`<tr key=${p.d} className=${cn("border-b last:border-0", p.off && "text-muted-foreground")}>
                   <th scope="row" className="py-2 pr-2 text-left font-semibold tabular-nums">${p.d === today ? "오늘" : short(p.d)}${p.last && g.endTime ? html`<span className="block text-xs font-normal text-muted-foreground">${g.endTime}까지</span>` : ""}</th>
                   <td className="px-2 text-right tabular-nums">${p.off ? p.off : html`<b>${hmShort(p.need)}</b>`}</td>
@@ -390,7 +390,7 @@
             <div className="no-swipe mt-2 overflow-x-auto" tabIndex="0" aria-label="날짜별 수집 기록">
               <table className="w-full text-sm">
                 <caption className="sr-only">날짜별로 모은 수집 시간, 시간당 수집, 효율과 합계</caption>
-                <thead><tr className="border-b text-xs text-muted-foreground"><th scope="col" className="py-2 pr-2 text-left font-semibold">날짜</th><th scope="col" className="px-2 text-left font-semibold">수집</th><th scope="col" className="px-2 text-right font-semibold">시간당</th><th scope="col" className="pl-2 text-right font-semibold">효율</th></tr></thead>
+                <thead><tr className="border-b text-xs text-muted-foreground"><th scope="col" className="py-2 pr-2 text-left font-medium">날짜</th><th scope="col" className="px-2 text-left font-medium">수집</th><th scope="col" className="px-2 text-right font-medium">시간당</th><th scope="col" className="pl-2 text-right font-medium">효율</th></tr></thead>
                 <tbody id="gsPast">
                   ${g.prior > 0 && html`<tr className="border-b text-muted-foreground"><th scope="row" className="py-2 pr-2 text-left font-semibold">이전${g.priorNote ? html`<span className="block text-xs font-normal">${g.priorNote}</span>` : ""}</th><td className="px-2 tabular-nums">${hmShort(g.prior)}</td><td className="px-2 text-right">—</td><td className="pl-2 text-right">—</td></tr>`}
                   ${rows.map((x) => html`<tr key=${x.d} className="border-b">

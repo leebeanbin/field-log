@@ -33,7 +33,7 @@
         <nav id="setJump" aria-label="설정 바로 가기" className="no-swipe no-bar fade-x -mx-4 -mt-2 mb-4 flex shrink-0 gap-2 overflow-x-auto px-4 py-1 pr-6">
           ${[["setSecBase", "기본"], ["setSecMoney", "경비"], ["setSecGoal", "수집 목표"], ["setSecWork", "근무"], ["setSecMail", "메일"], ["setSecReport", "보고서"], ["setSecIssue", "이슈"], ["setSecStore", "저장 공간"], ["setSecDisplay", "이 기기 화면"]].map(([to, label]) => html`
             <button key=${to} type="button" onClick=${() => document.getElementById(to)?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
-              className="hit inline-flex h-8 shrink-0 items-center rounded-full bg-secondary px-3 text-xs font-semibold text-secondary-foreground hover:bg-accent">${label}</button>`)}
+              className="hit inline-flex h-8 shrink-0 items-center rounded-full bg-secondary px-3 text-xs font-medium text-secondary-foreground hover:bg-accent">${label}</button>`)}
         </nav>
         <div className="grid grid-cols-2 gap-x-3 gap-y-6">
           <${Section} anchor="setSecBase" title="기본" desc="여기부터 팀 전체에 적용됩니다">

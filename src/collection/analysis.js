@@ -13,8 +13,8 @@
     </section>`;
 
   const Kpi = ({ id, k, v, sub, tone }) => html`<div className="lift min-w-0 rounded-2xl bg-background px-4 py-3">
-    <dt className="text-xs font-semibold text-muted-foreground">${k}</dt>
-    <dd id=${id} className=${cn("mt-1 text-[1.375rem] font-bold leading-none tabular-nums tracking-tight", tone)}><span key=${String(v)} className="num-in">${v}</span></dd>
+    <dt className="text-xs font-medium text-muted-foreground">${k}</dt>
+    <dd id=${id} className=${cn("mt-1 text-2xl font-bold leading-none tabular-nums tracking-tight", tone)}><span key=${String(v)} className="num-in">${v}</span></dd>
     ${sub && html`<dd className="mt-2 text-xs text-muted-foreground">${sub}</dd>`}</div>`;
 
   // Burn-up: 누적 수집 against the straight path to the goal, with each 수집 범위 변경 as a numbered line on its day.
@@ -86,7 +86,7 @@
     return html`<div id="tab-analysis" className="grid grid-cols-1 gap-3">
       <nav id="anToc" aria-label="분석 목차" className="no-bar no-swipe fade-x -mx-1 overflow-x-auto px-1 pr-6">
         <ol className="flex w-max gap-2 py-1">${toc.map(([id, label]) => html`<li key=${id}><button type="button" onClick=${() => jump(id)}
-          className="hit inline-flex h-8 items-center gap-1 rounded-full bg-card px-3 text-xs font-semibold hover:bg-accent">${label}</button></li>`)}</ol>
+          className="hit inline-flex h-8 items-center gap-1 rounded-full bg-card px-3 text-xs font-medium hover:bg-accent">${label}</button></li>`)}</ol>
       </nav>
       <${ASection} id="anKpiT" title="핵심 지표" lead=${lead1}>
         <dl className="grid grid-cols-2 gap-2">
@@ -114,12 +114,12 @@
               <span className="font-semibold tabular-nums">${short(x.date)}${open ? "~ 진행 중" : m.end !== x.date ? "~" + short(m.end) : ""}</span> · ${x.text}</button>
             ${m.during ? html`<dl className="grid grid-cols-3 gap-2 text-center">
               <div><dt className="text-xs text-muted-foreground">이슈 전${m.nB ? ` ${m.nB}일` : ""}</dt><dd className="text-base font-bold tabular-nums">${m.before ? pctStr(m.before.eff) : "—"}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">${open ? "지금까지" : "이슈 동안"} ${m.nD}일</dt><dd className="text-base font-bold tabular-nums">${pctStr(m.during.eff)}</dd>${m.drop != null && html`<dd className=${cn("whitespace-nowrap text-xs font-semibold tabular-nums", m.drop < 0 ? "text-destructive" : "text-success")}>${pp(m.drop)}</dd>`}</div>
+              <div><dt className="text-xs text-muted-foreground">${open ? "지금까지" : "이슈 동안"} ${m.nD}일</dt><dd className="text-base font-bold tabular-nums">${pctStr(m.during.eff)}</dd>${m.drop != null && html`<dd className=${cn("whitespace-nowrap text-xs font-medium tabular-nums", m.drop < 0 ? "text-destructive" : "text-success")}>${pp(m.drop)}</dd>`}</div>
               <div><dt className="text-xs text-muted-foreground">${open ? "끝난 뒤" : `끝난 뒤${m.after ? ` ${m.after.days}일` : ""}`}</dt><dd className="text-base font-bold tabular-nums">${m.after ? pctStr(m.after.eff) : "—"}</dd></div>
             </dl>
             <p className="text-xs text-muted-foreground">${[m.lost ? `이슈 전 효율이었다면 약 ${hm(m.lost)} 더 수집` : "", m.best ? `가장 좋았던 구간 ${ivLabel(m.best)} ${pctStr(m.best.ieff)} · 시간당 ${perHr(m.best.irate)}` : ""].filter(Boolean).join(" · ") || "수집 확인이 쌓이면 구간 수치가 나옵니다"}</p>`
               : html`<p className="text-xs text-muted-foreground">이 이슈 기간에 수집한 날이 아직 없습니다</p>`}
-            ${x.updates.length > 0 && html`<p className="text-xs"><span className="font-semibold">최근 조치</span> ${x.updates[x.updates.length - 1].date !== x.date ? short(x.updates[x.updates.length - 1].date) + " " : ""}${x.updates[x.updates.length - 1].time} · ${x.updates[x.updates.length - 1].text}</p>`}
+            ${x.updates.length > 0 && html`<p className="text-xs"><span className="font-bold">최근 조치</span> ${x.updates[x.updates.length - 1].date !== x.date ? short(x.updates[x.updates.length - 1].date) + " " : ""}${x.updates[x.updates.length - 1].time} · ${x.updates[x.updates.length - 1].text}</p>`}
           </li>`; })}</ul>
         </div>`}
         <div className="grid gap-2">
