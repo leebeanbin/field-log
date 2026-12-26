@@ -238,7 +238,7 @@
     ];
     return html`
       <section aria-labelledby="flowT" className="grid gap-2">
-        <h2 id="flowT" className="text-lg font-bold tracking-tight">${isToday ? "오늘 한눈에" : `${short(date)} 한눈에`}</h2>
+        <h2 id="flowT" className="text-xl font-semibold leading-7 tracking-tight">${isToday ? "오늘 한눈에" : `${short(date)} 한눈에`}</h2>
         <${Group}><ul id="flow" className="divide-y">${rows.map((r) => html`<li key=${r.k} className="flex items-stretch">
           <button id=${"flow-" + r.k} type="button" onClick=${() => (r.k === "mail" ? onMail() : onTab(r.k))} className=${cn(ROW, "min-w-0 flex-1")} aria-haspopup=${r.k === "mail" ? "dialog" : undefined}
             aria-label=${`${r.title}: ${r.meta}. ${r.say}. ${r.k === "mail" ? "메시지 흐름 열기" : r.k === "analysis" ? "분석 탭으로" : `기록 › ${r.title}으로`}`}>

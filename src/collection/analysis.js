@@ -26,7 +26,7 @@
     const x = (d, f = 1) => L + ((dayGap(start, d) + f) / span) * (W - L - R);   // f: share of the day passed (1 = its end)
     const top = Math.max(goal || 0, series[series.length - 1].cum) * 1.08 || 60;
     const y = (m) => T + (1 - m / top) * (H - T - B);
-    const step = top > 6000 ? 1200 : top > 3000 ? 600 : top > 1200 ? 300 : 120;
+    const step = top > 6000 ? 1200 : top > 2400 ? 600 : top > 1200 ? 300 : 120; // about 5–8 ticks, so 11px labels never touch
     const ticks = []; for (let m = 0; m <= top; m += step) ticks.push(m);
     const days = []; for (let i = 0; i < span; i++) { const d = new Date(Date.parse(start + "T12:00") + i * 864e5); days.push(todayStr(d)); }
     const every = span > 12 ? 3 : span > 7 ? 2 : 1;
@@ -37,15 +37,15 @@
       <svg id="cumChart" viewBox=${`0 0 ${W} ${H}`} className="w-full" role="img"
         aria-label=${`누적 수집 ${hm(last.cum)}${goal ? `, 목표 ${hm(goal)}의 ${Math.round((last.cum / goal) * 100)}%` : ""}. 수집 범위 변경 ${list.length}건 표시`}>
         ${ticks.map((m) => html`<g key=${"t" + m}><line x1=${L} x2=${W - R} y1=${y(m)} y2=${y(m)} className="stroke-border" strokeWidth="1" />
-          <text x=${L - 6} y=${y(m) + 3.5} textAnchor="end" className="fill-muted-foreground text-[0.625rem] tabular-nums">${Math.round(m / 60)}h</text></g>`)}
-        ${days.map((d, i) => i % every === 0 && html`<text key=${"d" + d} x=${x(d, 0.5)} y=${H - 9} textAnchor="middle" className=${cn("text-[0.625rem] tabular-nums", d === today ? "fill-foreground font-bold" : "fill-muted-foreground")}>${d === today ? "오늘" : `${+d.slice(5, 7)}/${+d.slice(8)}`}</text>`)}
+          <text x=${L - 6} y=${y(m) + 3.5} textAnchor="end" className="fill-muted-foreground text-[0.6875rem] tabular-nums">${Math.round(m / 60)}h</text></g>`)}
+        ${days.map((d, i) => i % every === 0 && html`<text key=${"d" + d} x=${x(d, 0.5)} y=${H - 9} textAnchor="middle" className=${cn("text-[0.6875rem] tabular-nums", d === today ? "fill-foreground font-bold" : "fill-muted-foreground")}>${d === today ? "오늘" : `${+d.slice(5, 7)}/${+d.slice(8)}`}</text>`)}
         ${goal > 0 && deadline && html`<line x1=${x(start, 0)} y1=${y(prior)} x2=${x(deadline)} y2=${y(goal)} className="stroke-muted-foreground" strokeWidth="1.5" strokeDasharray="3 3" />
           <line x1=${L} x2=${W - R} y1=${y(goal)} y2=${y(goal)} className="stroke-muted-foreground" strokeWidth="1" strokeDasharray="1 3" />
-          <text x=${W - R} y=${y(goal) - 4} textAnchor="end" className="fill-muted-foreground text-[0.625rem] font-semibold">목표 ${Math.round(goal / 60)}h</text>`}
+          <text x=${W - R} y=${y(goal) - 4} textAnchor="end" className="fill-muted-foreground text-[0.6875rem] font-semibold">목표 ${Math.round(goal / 60)}h</text>`}
         ${list.map((c, i) => c.date >= start && c.date <= end && html`<g key=${c.id} className="cmark">
           <line x1=${x(c.date, 0.5)} x2=${x(c.date, 0.5)} y1=${T - 4} y2=${H - B} className="stroke-[hsl(var(--scope))]" strokeWidth="1.25" strokeDasharray="2 2" />
           <circle cx=${x(c.date, 0.5) + (i % 2 ? 0 : 0)} cy=${T - 10 + 0} r="7" className="fill-[hsl(var(--scope))]" transform=${`translate(${(list.filter((o, j) => j < i && o.date === c.date).length) * 15},0)`} />
-          <text x=${x(c.date, 0.5)} y=${T - 7} textAnchor="middle" className="fill-white text-[0.625rem] font-bold" transform=${`translate(${(list.filter((o, j) => j < i && o.date === c.date).length) * 15},0)`}>${i + 1}</text></g>`)}
+          <text x=${x(c.date, 0.5)} y=${T - 7} textAnchor="middle" className="fill-white text-[0.6875rem] font-bold" transform=${`translate(${(list.filter((o, j) => j < i && o.date === c.date).length) * 15},0)`}>${i + 1}</text></g>`)}
         <polyline points=${pts.map(([a, b]) => `${a},${b}`).join(" ")} fill="none" className="stroke-foreground" strokeWidth="2.25" strokeLinejoin="round" />
         ${pts.slice(1).map(([a, b], i) => html`<circle key=${"p" + i} cx=${a} cy=${b} r="3" className="fill-foreground stroke-card" strokeWidth="1.5" />`)}
         <text x=${pts[pts.length - 1][0]} y=${pts[pts.length - 1][1] - 8} textAnchor="end" className="fill-foreground text-[0.6875rem] font-bold tabular-nums">${hmShort(last.cum)}</text>
@@ -53,7 +53,7 @@
       <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-2"><span className="h-0.5 w-4 rounded bg-foreground" />누적 수집</span>
         ${goal > 0 && html`<span className="inline-flex items-center gap-2"><span className="w-4 border-t-2 border-dashed border-muted-foreground" />목표 경로</span>`}
-        ${list.length > 0 && html`<span className="inline-flex items-center gap-2"><span className="grid h-3.5 w-3.5 place-items-center rounded-full bg-[hsl(var(--scope))] text-[0.5625rem] font-bold text-white">1</span>수집 범위 변경</span>`}
+        ${list.length > 0 && html`<span className="inline-flex items-center gap-2"><span className="grid h-3.5 w-3.5 place-items-center rounded-full bg-[hsl(var(--scope))] text-[0.6875rem] font-bold text-white">1</span>수집 범위 변경</span>`}
       </figcaption>
     </figure>`;
   }

@@ -90,7 +90,7 @@
       <div className="grid gap-3">
         <svg viewBox=${`0 0 ${W} ${H}`} className="w-full" role="img" aria-label=${`수집 확인 ${cps.length}번의 누적 효율: ` + cps.map((c) => `${c.t} ${pctStr(c.eff)}`).join(", ")}>
           ${[0, 1].map((g) => html`<g key=${g}><line x1="0" x2=${W} y1=${y(g)} y2=${y(g)} className="stroke-border" strokeDasharray=${g ? "3 3" : ""} />
-            <text x="2" y=${y(g) - 3} className="fill-muted-foreground text-[0.625rem]">${g * 100}%</text></g>`)}
+            <text x="2" y=${y(g) - 3} className="fill-muted-foreground text-[0.6875rem]">${g * 100}%</text></g>`)}
           ${line && html`<polyline points=${line} fill="none" className="stroke-foreground" strokeWidth="2.5" strokeLinejoin="round" />`}
           ${cps.map((c, i) => c.eff != null && html`<g key=${"p" + i}><circle cx=${x(i)} cy=${y(Math.min(c.eff, top))} r="4" className="fill-foreground stroke-background" strokeWidth="2" />
             <text x=${x(i)} y=${y(Math.min(c.eff, top)) - 8} textAnchor="middle" className="fill-foreground text-[0.6875rem] font-bold">${pctStr(c.eff)}</text></g>`)}
@@ -278,8 +278,8 @@
     return html`<svg viewBox=${`0 0 ${W} ${H}`} className="w-full" role="img"
         aria-label=${`오늘 목표 ${hm(g.todayTarget)} 중 ${hm(g.soFar)}. ${g.paceEta ? `지금 속도면 ${hhmmOf(Math.round(g.paceEta))}쯤 채움.` : g.paceShort ? `지금 속도면 ${hm(g.paceShort)} 부족.` : ""}`}>
       ${[0, g.todayTarget].map((v) => html`<g key=${v}><line x1=${L} x2=${W - R} y1=${y(v)} y2=${y(v)} className=${v ? "stroke-foreground" : "stroke-border"} strokeDasharray=${v ? "4 3" : ""} />
-        <text x=${L - 4} y=${y(v) + 3} textAnchor="end" className="fill-muted-foreground text-[0.625rem] font-semibold">${hmShort(v)}</text></g>`)}
-      ${ticks.map((t) => html`<text key=${t} x=${x(t)} y=${H - 6} textAnchor="middle" className="fill-muted-foreground text-[0.625rem] font-semibold">${(t / 60) % 24}시</text>`)}
+        <text x=${L - 4} y=${y(v) + 3} textAnchor="end" className="fill-muted-foreground text-[0.6875rem] font-semibold">${hmShort(v)}</text></g>`)}
+      ${ticks.map((t) => html`<text key=${t} x=${x(t)} y=${H - 6} textAnchor="middle" className="fill-muted-foreground text-[0.6875rem] font-semibold">${(t / 60) % 24}시</text>`)}
       <line x1=${x(s)} y1=${y(0)} x2=${x(g.end)} y2=${y(g.todayTarget)} className="stroke-muted-foreground" strokeWidth="1.5" strokeDasharray="2 3" />
       ${paceTo && html`<line x1=${x(last[0])} y1=${y(last[1])} x2=${x(paceTo[0])} y2=${y(paceTo[1])} className=${g.paceEta ? "stroke-success" : "stroke-warning"} strokeWidth="2" strokeDasharray="6 4" />`}
       <polyline points=${pts.map(([a, b]) => `${x(a)},${y(b)}`).join(" ")} fill="none" className="stroke-foreground" strokeWidth="2.5" strokeLinejoin="round" />
@@ -304,7 +304,7 @@
       <${Card} id="goalCard" aria-labelledby="goalT">
         <button type="button" onClick=${onOpen} aria-haspopup="dialog" className="block w-full px-4 pb-4 pt-4 text-left">
           <div className="flex items-baseline justify-between gap-2">
-            <h2 id="goalT" className="text-sm font-semibold text-muted-foreground">수집 목표 · ${short(g.deadline)}까지</h2>
+            <h2 id="goalT" className="text-xl font-semibold leading-7 tracking-tight">수집 목표 <span className="text-sm font-medium text-muted-foreground">· ${short(g.deadline)}까지</span></h2>
             <span className="shrink-0 text-sm font-semibold">분석<${Icon} n="chevron" size=${14} sw=${2.6} className="ml-1 inline" /></span>
           </div>
           <p className="mt-1 text-2xl font-bold tabular-nums"><span id="goalTotal">${hm(g.total)}</span><span className="text-base font-semibold text-muted-foreground"> / ${hm(g.goal)} · ${Math.round(pct * 100)}%</span></p>
