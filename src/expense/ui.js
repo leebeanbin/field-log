@@ -61,7 +61,7 @@
                 : html`<div className="flex min-h-11 items-center justify-between bg-secondary/50 px-4 text-xs font-semibold text-muted-foreground">${head}</div>`}
               ${!shut && html`<${List}>${rows.map((r) => html`<li key=${r.id}><${ListRow} className=${cn("row", fresh.has(r.id) && "flash")} onClick=${() => onOpen(r)}
                 lead=${html`<${CatMark} cat=${r.category} />`} title=${r.vendor}
-                meta=${[purposeOf(r) || r.category, r.time, r.payer, r.note, r.flag && "특이사항: " + r.flag].filter(Boolean).join(" · ") + (r.fileId ? " · 첨부" : "")} value=${money(r.cents)} /></li>`)}<//>`}
+                meta=${[purposeOf(r) || r.category, r.time, r.payer && "결제: " + r.payer, r.note, r.flag && "특이사항: " + r.flag].filter(Boolean).join(" · ") + (r.fileId ? " · 첨부" : "")} value=${money(r.cents)} /></li>`)}<//>`}
             </div>`; })}
       <//>`;
   }
@@ -193,7 +193,7 @@
           <${SheetSection} id="rsWhat" title="가게와 금액">
             <${Field} label="업체" req htmlFor="fVendor"><${Input} id="fVendor" ...${inv("fVendor")} aria-required="true" list="vendorList" autoFocus=${!viewable && (!editing || r.vendor === "업체 미확인")} maxLength="60" autoComplete="off" placeholder="예: Chili's" value=${vendor} onChange=${(e) => setVendor(e.target.value)} />
               <datalist id="vendorList">${ctx.vendors.map((v) => html`<option key=${v} value=${v} />`)}</datalist><//>
-            <${Field} label=${`금액 (${CFG.currency}, 팁·세금 포함)`} req htmlFor="fAmount"><${Input} id="fAmount" ...${inv("fAmount")} aria-required="true" autoFocus=${!viewable && editing && r.vendor !== "업체 미확인"} type="number" min="0" step=${CFG.dec ? "0.01" : "1"} inputMode="decimal" placeholder="0.00" value=${amount} onChange=${(e) => setAmount(e.target.value)} /><//>
+            <${Field} label=${`금액 (${CFG.currency}, 팁·세금 포함)`} req htmlFor="fAmount"><${Input} id="fAmount" ...${inv("fAmount")} aria-required="true" autoFocus=${!viewable && editing && r.vendor !== "업체 미확인" && !r.cents} type="number" min="0" step=${CFG.dec ? "0.01" : "1"} inputMode="decimal" placeholder="0.00" value=${amount} onChange=${(e) => setAmount(e.target.value)} /><//>
           <//>
           ${ctx.members.length > 0 && html`<${SheetSection} id="rsPayer" title="결제한 사람"><${Chips} id="payerSeg" label="결제한 사람" value=${payer} options=${ctx.members} onChange=${setPayer} /><//>`}
           <${SheetSection} id="rsMore" title="메모와 영수증" hint="(선택)">
