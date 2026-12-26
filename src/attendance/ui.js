@@ -344,7 +344,7 @@
     const secondary = cn(BTN_BASE, "h-12 rounded-xl bg-secondary px-4 text-secondary-foreground hover:bg-accent");
     return html`
       <section id="dock" aria-label="출퇴근 기록하기" className="border-b">
-        <div className="mx-auto flex max-w-xl items-center gap-2 py-2 pl-4 pr-3">
+        <div className="mx-auto flex max-w-xl items-center gap-2 px-4 py-2">
           <button id="heroMore" type="button" aria-haspopup="dialog" onClick=${onOpen} className="flex min-w-0 flex-1 flex-col items-start rounded-lg py-1 text-left">
             <span className="flex items-center gap-2">
               <span id="wHours" className="truncate text-lg font-bold leading-tight tabular-nums">${big}</span>

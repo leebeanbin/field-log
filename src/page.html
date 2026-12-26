@@ -104,8 +104,13 @@ h1, h2, h3 { text-wrap: balance; }
 .d-left { display: contents; }
 .d-left > .d-short { order: 2; }
 .d-flow { order: 1; }
+/* The app bar runs edge to edge: it pulls out by exactly the body's side gutter (px, so 크게 / 아주 크게 text never
+   pushes it 2–4px past the screen, critique 2 F5) and pads its contents back in by the same amount. */
+#appbar { margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 summary.list-none::-webkit-details-marker { display: none; }
 /* A row that scrolls sideways fades at its right edge, so a cut-off chip reads as "more this way" (critique 2 F9, F27). */
+.fade-xx { -webkit-mask-image: linear-gradient(to right, transparent, #000 1.25rem, #000 calc(100% - 1.25rem), transparent); mask-image: linear-gradient(to right, transparent, #000 1.25rem, #000 calc(100% - 1.25rem), transparent); }
 .fade-x { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); }
 /* Phone: every way to add a record is the dock's + (critique 2 F10). The shortcut grid and the timeline's + show only
    on wide screens, where the dock is a small card at the side. */
@@ -113,7 +118,7 @@ summary.list-none::-webkit-details-marker { display: none; }
 /* Desktop (≥1024px): like Gemini on the web — a navigation rail on the left, the work bar as a floating card at the
    bottom right, and the tabs laid out in two columns instead of one phone-width column in the middle. */
 @media (min-width: 1024px) {
-  body { padding-left: calc(6rem + 32px + env(safe-area-inset-left, 0px)); padding-right: 32px; padding-bottom: 9rem; }
+  body { padding-left: calc(6rem + 32px + env(safe-area-inset-left, 0px)); padding-right: 32px; padding-bottom: 1rem; }
   #shell { max-width: 60rem; } /* a comfortable column, centered beside the rail — not the full window */
   /* The bar's glass runs from the rail to the right edge, not just across the content column. */
   #appbar { margin-inline: 0; padding-inline: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
@@ -145,7 +150,7 @@ summary.list-none::-webkit-details-marker { display: none; }
   #tab-analysis { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; column-gap: 1.25rem; row-gap: 1.25rem; }
   #tab-analysis > nav, #tab-analysis > footer, #tab-analysis > :nth-child(2) { grid-column: 1 / -1; }
   #tab-analysis > :nth-child(2) dl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  #main { padding-bottom: 5rem; } /* room so the floating work card never hides the last row */
+  #main { padding-bottom: calc(var(--bar-h, 5rem) + 1rem); } /* room so the floating work card never hides the last row */
 }
 .tabular-nums { font-variant-numeric: tabular-nums; }
 
@@ -249,6 +254,12 @@ html[data-fs="xl"] #dock > div:first-child { flex-wrap: wrap; row-gap: .25rem; }
 html[data-fs="xl"] #heroMore { flex-basis: 100%; }
 html[data-fs="xl"] #dock > div:first-child > button:not(#heroMore) { flex: 1 1 0; }
 html[data-fs="xl"] #dock #addBtn { flex: 0 0 auto; }
+/* …and the number and its source share one line, the buttons and tabs are a little shorter, so the bottom chrome takes
+   about a fifth of the screen instead of 28% (critique 2 F4). Touch targets stay 44px or more. */
+html[data-fs="xl"] #heroMore { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: .5rem; padding-block: 0; }
+html[data-fs="xl"] #dock > div:first-child { padding-block: .375rem; }
+html[data-fs="xl"] #dock > div:first-child > button:not(#heroMore) { min-height: 2.75rem; height: auto; padding-block: .25rem; }
+html[data-fs="xl"] #tabs > div { height: 3.75rem; }
 /* 움직임 줄이기: nothing slides, scales, grows or loops; state changes still show as a short fade so a toast, a sheet
    or a new number is noticed (WCAG 2.3.3 without losing feedback). Loading indicators stop moving and stay visible. */
 @keyframes rm-fade { from { opacity: 0; } }

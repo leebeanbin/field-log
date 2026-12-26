@@ -782,20 +782,24 @@
     // keep the selected day chip in view
     const stripRef = useRef(null);
     // --bar-h: the bottom bar's live height (it grows with a 휴게 예약 line or larger text), for things that sit just
-    // above it — the report's send row and the snackbar. 0 where the bar is not fixed (desktop rail).
+    // above it — the report's send row, the snackbar and the page's last row. On wide screens the bar is only the
+    // floating work card (#dock, 20px above the edge), so it is that card plus its gap (critique 2 F3).
     useEffect(() => {
-      const bar = document.getElementById("bottomBar"); if (!bar || !window.ResizeObserver) return;
-      const put = () => document.documentElement.style.setProperty("--bar-h", (getComputedStyle(bar).position === "fixed" ? bar.offsetHeight : 0) + "px");
-      const ro = new ResizeObserver(put); ro.observe(bar); put(); addEventListener("resize", put);
+      const bar = document.getElementById("bottomBar"), dock = document.getElementById("dock"); if (!bar || !window.ResizeObserver) return;
+      const put = () => document.documentElement.style.setProperty("--bar-h", (getComputedStyle(bar).position === "fixed" ? bar.offsetHeight
+        : dock && getComputedStyle(dock).position === "fixed" ? dock.offsetHeight + 28 : 0) + "px");
+      const ro = new ResizeObserver(put); ro.observe(bar); if (dock) ro.observe(dock); put(); addEventListener("resize", put);
       return () => { ro.disconnect(); removeEventListener("resize", put); };
     }, []);
     // Keep the chosen date chip whole and centred in the strip (critique F23). Scroll the strip itself, not the page, and
     // again once the web fonts have loaded and the chips have their final widths.
     useEffect(() => {
       const fit = () => { const el = stripRef.current, c = el?.querySelector('[aria-pressed="true"]'); if (!el || !c) return;
-        el.scrollLeft = Math.max(0, c.offsetLeft - (el.clientWidth - c.offsetWidth) / 2); };
+        // Measured against the strip itself (offsetLeft counts from whatever ancestor is positioned).
+        el.scrollLeft = Math.max(0, el.scrollLeft + c.getBoundingClientRect().left - el.getBoundingClientRect().left - (el.clientWidth - c.offsetWidth) / 2); };
       fit(); document.fonts?.ready?.then(fit);
-    }, [day, dates.length]);
+      // The strip is drawn again on another tab (보고 shows it only for 일일 보고): centre again then (critique 2 F9).
+    }, [day, dates.length, tab, rMode]);
 
     // One tap on 해결: the issue ends now; the toast offers 되돌리기.
     const issueAct = {
@@ -958,7 +962,7 @@
       <a href="#main" className="skip" onClick=${(e) => { e.preventDefault(); const m = document.getElementById("main"); m?.focus(); m?.scrollIntoView(); }}>본문 바로가기</a>
       <div id="shell" className="mx-auto flex min-h-[70vh] max-w-xl flex-col gap-4 pt-2" onTouchStart=${swStart} onTouchMove=${swMove} onTouchEnd=${swEnd} onTouchCancel=${() => { sw.current = null; settle(); }}>
         <header className="grid grid-cols-1 gap-3">
-          <div id="appbar" className="appbar glass sticky z-30 -mx-4 -mt-2 flex items-center justify-between gap-2 px-4 py-2 transition-shadow" style=${{ top: "env(safe-area-inset-top, 0px)" }}>
+          <div id="appbar" className="appbar glass sticky z-30 -mt-2 flex items-center justify-between gap-2 py-2 transition-shadow" style=${{ top: "env(safe-area-inset-top, 0px)" }}>
             <button id="tripName" type="button" aria-haspopup="dialog" onClick=${() => setSheet({ type: "trips", key: Date.now() })}
               className="hit -ml-1 inline-flex h-9 min-w-0 max-w-[60%] items-center gap-1 rounded-full bg-card pl-4 pr-3 text-sm font-semibold hover:bg-accent">
               <span className="truncate">${trip.name}</span><${Icon} n="chevron" size=${15} sw=${2.6} className="rotate-90" /><span className="sr-only">(출장 바꾸기)</span>
@@ -978,7 +982,7 @@
           </div>
           ${tab !== "analysis" && !(tab === "report" && rMode !== "daily") && html`<div className="flex items-center gap-1">
             <${Button} id="prevDay" variant="ghost" size="icon-sm" className="shrink-0 rounded-full" aria-label="이전 날짜" disabled=${dates.indexOf(day) <= 0} onClick=${() => setSel(dates[dates.indexOf(day) - 1])}><${Icon} n="left" size=${18} sw=${2.4} /><//>
-            <div className="no-bar no-swipe min-w-0 flex-1 overflow-x-auto" ref=${stripRef}>
+            <div className="no-bar no-swipe fade-xx min-w-0 flex-1 overflow-x-auto" ref=${stripRef}>
               <div id="strip" role="group" aria-label="날짜 선택" className="relative flex w-max gap-2 px-1 py-1">
                 ${dates.map((d) => {
                   const dl = rDays.get(d) || [], { free } = sums(dl), [cls] = status(free, lim);
