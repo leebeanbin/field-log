@@ -71,13 +71,13 @@
   const Button = forwardRef(({ variant = "default", size = "default", className, children, ...p }, ref) =>
     html`<button ref=${ref} type="button" ...${p} className=${cn(BTN_BASE, variant === "ghost" && String(size).startsWith("icon") ? "text-foreground hover:bg-accent" : BTN_V[variant], BTN_S[size], className)}>${children}</button>`); // icon-only ghost buttons stay neutral (M3 standard icon button)
 
-  const Card = ({ className, children, ...p }) => html`<section ...${p} className=${cn("overflow-hidden rounded-[1.25rem] bg-card text-card-foreground", className)}>${children}</section>`;
+  const Card = ({ className, children, ...p }) => html`<section ...${p} className=${cn("overflow-hidden rounded-2xl bg-card text-card-foreground", className)}>${children}</section>`;
 
   const CardHeader = ({ title, desc, action, id }) => html`
     <div className="flex items-start justify-between gap-3 px-4 pb-3 pt-4">
       <div className="min-w-0">
         <h2 id=${id} className="text-base font-bold leading-snug tracking-tight">${title}</h2>
-        ${desc && html`<p className="mt-0.5 text-sm text-muted-foreground">${desc}</p>`}
+        ${desc && html`<p className="mt-1 text-sm text-muted-foreground">${desc}</p>`}
       </div>
       ${action && html`<div className="-my-1 shrink-0">${action}</div>`}
     </div>`;
@@ -102,17 +102,17 @@
   const BADGE_ICON = { success: "check", warning: "alert", destructive: "alert", brand: "clock" };
 
   const Badge = ({ variant = "secondary", dot, icon, className, children }) => html`
-    <span className=${cn("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap", BADGE_V[variant], className)}>
+    <span className=${cn("inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap", BADGE_V[variant], className)}>
       ${dot ? html`<span className="h-2 w-2 rounded-full" style=${{ background: dot }} />` : (icon !== false && (icon || BADGE_ICON[variant])) && html`<${Icon} n=${icon || BADGE_ICON[variant]} size=${13} sw=${2.4} />`}${children}
     </span>`;
 
-  const FIELD = "flex w-full min-w-0 rounded-lg border border-input bg-background px-3.5 text-base transition-colors placeholder:text-muted-foreground disabled:opacity-50 aria-[invalid=true]:border-2 aria-[invalid=true]:border-destructive";
+  const FIELD = "flex w-full min-w-0 rounded-lg border border-input bg-background px-4 text-base transition-colors placeholder:text-muted-foreground disabled:opacity-50 aria-[invalid=true]:border-2 aria-[invalid=true]:border-destructive";
 
   const Input = forwardRef(({ className, ...p }, ref) => html`<input ref=${ref} ...${p} className=${cn(FIELD, "h-11 py-1", className)} />`);
 
-  const Textarea = forwardRef(({ className, ...p }, ref) => html`<textarea ref=${ref} ...${p} className=${cn(FIELD, "min-h-[76px] py-2.5 leading-relaxed resize-none", className)} />`);
+  const Textarea = forwardRef(({ className, ...p }, ref) => html`<textarea ref=${ref} ...${p} className=${cn(FIELD, "min-h-[76px] py-3 leading-relaxed resize-none", className)} />`);
 
-  const Field = ({ label, htmlFor, className, children, req }) => html`<div className=${cn("grid min-w-0 gap-1.5", className)}><label htmlFor=${htmlFor} className="text-sm font-semibold">${label}${req && html` <span className="font-medium text-destructive">(필수)</span>`}</label>${children}</div>`;
+  const Field = ({ label, htmlFor, className, children, req }) => html`<div className=${cn("grid min-w-0 gap-2", className)}><label htmlFor=${htmlFor} className="text-sm font-semibold">${label}${req && html` <span className="font-medium text-destructive">(필수)</span>`}</label>${children}</div>`;
 
   const Progress = ({ value, tone = "bg-primary", striped, children, className, label = "진행률" }) => html`
     <div className=${cn("relative h-2.5 w-full overflow-hidden rounded-full bg-secondary", className)} role="progressbar" aria-label=${label} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${Math.round(value)}>
@@ -132,7 +132,7 @@
   const Chips = ({ id, label, value, options, onChange, color, multi }) => html`
     <div id=${id} role="group" aria-label=${label} className="flex flex-wrap gap-2">
       ${options.map((k) => { const on = multi ? value.includes(k) : value === k; return html`<button key=${k} type="button" aria-pressed=${on} data-v=${k} onClick=${() => onChange(multi ? k : on ? "" : k)}
-        className=${cn("hit inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm transition-colors", on ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent")}>
+        className=${cn("hit inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm transition-colors", on ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent")}>
         ${on ? html`<${Icon} n="check" size=${15} sw=${2.6} />` : color && html`<span className="h-2.5 w-2.5 rounded-full" style=${{ background: color(k) }} />`}${k}</button>`; })}
     </div>`;
 
@@ -158,7 +158,7 @@
     ${value != null && html`<span className="shrink-0 text-right"><span className="block text-sm font-semibold tabular-nums">${value}</span>${valueSub && html`<span className="block text-xs text-muted-foreground">${valueSub}</span>`}</span>`}
     ${chevron && html`<${Icon} n="chevron" size=${16} className="text-muted-foreground" />`}`;
 
-  const ROW = "flex min-h-[3.5rem] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-accent/70 active:bg-accent disabled:opacity-50";
+  const ROW = "flex min-h-[3.5rem] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/70 active:bg-accent disabled:opacity-50";
 
   const ListRow = ({ className, onClick, id, disabled, label, ...b }) => html`
     <button type="button" id=${id} disabled=${disabled} aria-label=${label} onClick=${onClick} className=${cn(ROW, className)}><${RowBody} ...${b} /></button>`;
@@ -186,9 +186,9 @@
   function FilterBar({ id, label, groups, flt, shown, total }) {
     const vis = groups.map((g) => ({ ...g, options: g.options.filter((o) => (o.all ?? o.n) > 0 || (flt.f[g.key] || []).includes(o.k)) })).filter((g) => g.options.length > 0);
     if (!vis.length) return null;
-    return html`<div id=${id} role="group" aria-label=${label} className="no-swipe no-bar -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-3">
+    return html`<div id=${id} role="group" aria-label=${label} className="no-swipe no-bar -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-3">
       <button type="button" aria-pressed=${!flt.on} onClick=${flt.clear} className=${cn("hit inline-flex h-8 shrink-0 items-center rounded-full px-3 text-xs transition-colors", !flt.on ? CHOSEN : "bg-secondary font-semibold text-secondary-foreground hover:bg-accent")}>전체${flt.on ? ` · ${shown}/${total}` : ""}</button>
-      ${vis.map((g, gi) => html`${gi > 0 && html`<span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-border" />`}${g.options.map((o) => { const on = (flt.f[g.key] || []).includes(o.k); return html`
+      ${vis.map((g, gi) => html`${gi > 0 && html`<span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-border" />`}${g.options.map((o) => { const on = (flt.f[g.key] || []).includes(o.k); return html`
         <button key=${g.key + o.k} type="button" aria-pressed=${on} data-f=${g.key + ":" + o.k} onClick=${() => flt.toggle(g.key, o.k)} aria-label=${`${g.label ? g.label + " " : ""}${o.k} ${o.n}건`}
           className=${cn("hit inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-xs transition-colors", on ? CHOSEN : "bg-secondary font-semibold text-secondary-foreground hover:bg-accent", !on && !o.n && "opacity-60")}>
           ${on && html`<${Icon} n="check" size=${13} sw=${2.8} />`}${o.k}<span className=${cn("tabular-nums", on ? "opacity-80" : "text-muted-foreground")}>${o.n}</span></button>`; })}`)}
@@ -196,7 +196,7 @@
   }
 
   // 중요 표시: a filled star before an issue's or a note's title; StarToggle marks one from its sheet.
-  const Star = () => html`<span className="sr-only">중요 </span><${Icon} n="star" size=${13} sw=${2} className="star mr-1 inline -mt-0.5 fill-current text-star" />`;
+  const Star = () => html`<span className="sr-only">중요 </span><${Icon} n="star" size=${13} sw=${2} className="star mr-1 inline -mt-1 fill-current text-star" />`;
   // In a sheet's title row: an outline star that fills in its own color when on (with a short pop), like Gmail's.
   const StarToggle = ({ id, on, onChange }) => html`<button id=${id} type="button" aria-pressed=${!!on} aria-label=${on ? "중요 표시 끄기" : "중요 표시"} title=${on ? "중요 표시됨" : "중요 표시"} onClick=${() => onChange(!on)}
     className=${cn("hit grid h-10 w-10 place-items-center rounded-xl transition-colors", on ? "text-star hover:bg-star/10" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
@@ -213,17 +213,17 @@
       <div className="flex items-start gap-2 px-4 pb-3 pt-4">
         <h2 className="min-w-0 flex-1 text-base font-bold leading-snug tracking-tight">
           <button type="button" aria-expanded=${open} aria-controls=${id + "B"} onClick=${() => onToggle(!open)}
-            className="group -m-1.5 flex min-h-11 w-[calc(100%+0.75rem)] items-start gap-2 rounded-lg p-1.5 text-left">
+            className="group -m-2 flex min-h-11 w-[calc(100%+0.75rem)] items-start gap-2 rounded-lg p-2 text-left">
             <span className="min-w-0 flex-1">
               <span id=${id + "T"} className="block">${title}</span>
-              ${desc && html`<span className="mt-0.5 block text-sm font-normal text-muted-foreground">${desc}</span>`}
+              ${desc && html`<span className="mt-1 block text-sm font-normal text-muted-foreground">${desc}</span>`}
             </span>
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-secondary text-secondary-foreground transition-colors group-hover:bg-accent">
               <${Icon} n="chevron" size=${16} sw=${2.4} className=${cn("transition-transform duration-200", open ? "-rotate-90" : "rotate-90")} />
             </span>
           </button>
         </h2>
-        ${action && html`<div className="-my-0.5 shrink-0">${action}</div>`}
+        ${action && html`<div className="-my-1 shrink-0">${action}</div>`}
       </div>
       ${summary}
       ${open && html`<div id=${id + "B"} className="fold-body">${children}</div>`}
@@ -296,16 +296,16 @@
     return html`
       <div className=${cn("scrim fixed inset-0 flex items-end justify-center bg-black/45 sm:items-center sm:p-4", leaving && "scrim-out")} style=${{ zIndex: z }} onMouseDown=${(e) => { if (e.target === e.currentTarget) close(); }}>
         <div ref=${boxRef} role="dialog" aria-modal="true" aria-labelledby=${id + "-t"} aria-describedby=${desc ? id + "-d" : undefined} id=${id} tabIndex="-1"
-          className=${cn("sheet relative flex max-h-[92dvh] w-full max-w-lg flex-col gap-6 overflow-y-auto overscroll-contain rounded-t-[1.5rem] bg-background px-5 pb-0 pt-5 shadow-2xl sm:rounded-[1.5rem]", leaving && "sheet-out")}>
-          <div className="-mx-5 -mt-5 -mb-3 flex cursor-grab touch-none justify-center pb-1 pt-2.5 sm:hidden" onTouchStart=${tStart} onTouchMove=${tMove} onTouchEnd=${tEnd}>
+          className=${cn("sheet relative flex max-h-[92dvh] w-full max-w-lg flex-col gap-6 overflow-y-auto overscroll-contain rounded-t-2xl bg-background px-5 pb-0 pt-5 shadow-2xl sm:rounded-2xl", leaving && "sheet-out")}>
+          <div className="-mx-5 -mt-5 -mb-3 flex cursor-grab touch-none justify-center pb-1 pt-3 sm:hidden" onTouchStart=${tStart} onTouchMove=${tMove} onTouchEnd=${tEnd}>
             <span className="h-1.5 w-10 rounded-full bg-border" />
           </div>
           <div className="flex items-start justify-between gap-3" onTouchStart=${tStart} onTouchMove=${tMove} onTouchEnd=${tEnd}>
             <div className="min-w-0">
               <h2 id=${id + "-t"} className="text-lg font-bold tracking-tight">${title}</h2>
-              ${desc && html`<p id=${id + "-d"} className="mt-0.5 text-sm text-muted-foreground">${desc}</p>`}
+              ${desc && html`<p id=${id + "-d"} className="mt-1 text-sm text-muted-foreground">${desc}</p>`}
             </div>
-            <div className="-mr-1 flex shrink-0 items-center gap-1.5">${tools}<${Button} variant="secondary" size="icon" className="rounded-full" aria-label="닫기" onClick=${close}><${Icon} n="x" size=${18} sw=${2.4} /><//></div>
+            <div className="-mr-1 flex shrink-0 items-center gap-2">${tools}<${Button} variant="secondary" size="icon" className="rounded-full" aria-label="닫기" onClick=${close}><${Icon} n="x" size=${18} sw=${2.4} /><//></div>
           </div>
           ${children}
           ${footer ? html`<div className="sheet-foot sticky bottom-0 z-10 -mx-5 mt-auto flex items-center gap-2 border-t bg-background px-5 pt-3">${footer}</div>` : html`<div className="sheet-foot" />`}
@@ -315,11 +315,16 @@
 
   // Sheet footer: optional danger action on the left, then 취소 · primary on the right. Same order in every sheet.
   // Base button dock on phones: buttons stacked, never side by side — destructive on top, primary, then 취소 closest to the thumb.
-  const SheetFoot = ({ danger, onCancel, primary }) => html`<div className="grid w-full gap-2 sm:flex sm:flex-row-reverse sm:justify-start [&>*]:w-full sm:[&>*]:w-auto">
-    ${primary}<${Button} variant="ghost" size="lg" onClick=${onCancel} className="sm:mr-auto">취소<//>${danger && html`<span className="order-first sm:order-last [&>button]:w-full">${danger}</span>`}</div>`;
+  // Sheet footer. Phone: the main action full width on top (where the thumb lands), then 삭제 and 취소 side by side
+  // below it, so a destructive button is never the first thing under the content. Wider: one row, main action right.
+  const SheetFoot = ({ danger, onCancel, primary }) => html`<div className="grid w-full gap-2 sm:flex sm:flex-row-reverse sm:items-center sm:justify-start">
+    <span className="grid [&>button]:w-full sm:[&>button]:w-auto">${primary}</span>
+    <span className="flex gap-2 sm:contents [&>*]:flex-1 sm:[&>*]:flex-none">
+      <${Button} variant="ghost" size="lg" onClick=${onCancel} className="sm:mr-auto">취소<//>
+      ${danger && html`<span className="grid sm:order-last [&>button]:w-full">${danger}</span>`}</span></div>`;
 
-  const Msg = ({ m, id }) => (m && m[0] ? html`<p id=${id} role=${m[1] === "err" ? "alert" : "status"} className=${cn("flex items-start gap-1.5 text-sm", m[1] === "err" ? "font-semibold text-destructive" : m[1] === "ok" ? "font-medium text-success" : "text-muted-foreground")}>
-    ${m[1] === "err" && html`<${Icon} n="alert" size=${16} className="mt-0.5" />`}${m[1] === "ok" && html`<${Icon} n="check" size=${16} className="mt-0.5" />`}<span>${m[0]}</span></p>` : null);
+  const Msg = ({ m, id }) => (m && m[0] ? html`<p id=${id} role=${m[1] === "err" ? "alert" : "status"} className=${cn("flex items-start gap-2 text-sm", m[1] === "err" ? "font-semibold text-destructive" : m[1] === "ok" ? "font-medium text-success" : "text-muted-foreground")}>
+    ${m[1] === "err" && html`<${Icon} n="alert" size=${16} className="mt-1" />`}${m[1] === "ok" && html`<${Icon} n="check" size=${16} className="mt-1" />`}<span>${m[0]}</span></p>` : null);
 
   const MicButton = ({ on, onClick, id }) => html`
     <${Button} id=${id} variant=${on ? "destructive" : "secondary"} size="icon-sm" className=${cn("absolute right-1 top-1 rounded-full", on && "mic-on")} aria-label=${on ? "말로 입력 멈추기" : "말로 입력"} aria-pressed=${!!on} onClick=${onClick}>
@@ -358,7 +363,7 @@
   function TimeUnit({ id, label, value, max, onType, onStep }) {
     const [draft, setDraft] = useState(null);
     return html`
-      <div className="grid w-[5.5rem] gap-1.5">
+      <div className="grid w-[5.5rem] gap-2">
         <${StepBtn} dir=${1} label=${label + " 올리기"} onStep=${() => { setDraft(null); onStep(1); }} />
         <label htmlFor=${id} className="sr-only">${label}</label>
         <input id=${id} inputMode="numeric" autoComplete="off" maxLength="2" value=${draft ?? value}
@@ -377,7 +382,7 @@
     const hh = pad2(Math.floor(t / 60)), mm = pad2(t % 60), cur = hh + ":" + mm;
     const nudge = (d) => setT((x) => wrap(x + d));
     const chip = (label, onClick, on, aria) => html`<button key=${aria || label} type="button" aria-label=${aria} aria-pressed=${on == null ? undefined : on} onClick=${onClick}
-      className=${cn("hit inline-flex h-9 items-center justify-center rounded-full px-3.5 text-sm tabular-nums transition-colors", on ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent")}>${label}</button>`;
+      className=${cn("hit inline-flex h-9 items-center justify-center rounded-full px-4 text-sm tabular-nums transition-colors", on ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent")}>${label}</button>`;
     const n = nowHM();
     return ReactDOM.createPortal(html`
       <${Sheet} id="timeSheet" onClose=${onClose} title=${title} desc=${desc}
@@ -392,7 +397,7 @@
         <p className="-mt-2 text-center text-xs text-muted-foreground">숫자를 누르거나 ▲▼</p>
         <div className="grid gap-2">
           <h3 className="text-base font-bold">조금씩 옮기기</h3>
-          <div className="grid grid-cols-6 gap-1.5">
+          <div className="grid grid-cols-6 gap-2">
             ${[-30, -15, -5, 5, 15, 30].map((d) => html`<button key=${d} type="button" aria-label=${`${Math.abs(d)}분 ${d < 0 ? "앞으로" : "뒤로"}`} onClick=${() => nudge(d)}
               className="hit h-10 rounded-lg bg-secondary text-sm font-semibold tabular-nums text-secondary-foreground hover:bg-accent">${d > 0 ? "+" : "−"}${Math.abs(d)}</button>`)}
           </div>
@@ -400,15 +405,15 @@
         <div className="grid gap-2 pb-1">
           <h3 className="text-base font-bold">빠른 선택</h3>
           <div className="flex flex-wrap gap-2">
-            ${chip(html`<span className="mr-1.5 font-sans">지금</span>${n}`, () => setT(toMin(n)), cur === n, "지금 시각 " + n)}
-            ${presets.map((p) => chip(p, () => setT(toMin(p)), cur === p))}
+            ${chip(html`<span className="mr-2 font-sans">지금</span>${n}`, () => setT(toMin(n)), cur === n, "지금 시각 " + n)}
+            ${[...new Set(presets)].filter((p) => p && p !== n).map((p) => chip(p, () => setT(toMin(p)), cur === p))}
           </div>
         </div>
       <//>`, document.body);
   }
 
   // A form field that shows the chosen time and opens the picker.
-  function TimeField({ id, label, value, onChange, presets, invalid, describedBy }) {
+  function TimeField({ id, label, value, onChange, presets, invalid, describedBy, allowClear = true }) {
     const [open, setOpen] = useState(false);
     return html`
       <button id=${id} type="button" aria-haspopup="dialog" aria-label=${`${label} ${value || "선택 안 함"}. 눌러서 바꾸기`} onClick=${() => setOpen(true)}
@@ -416,15 +421,15 @@
         className=${cn(FIELD, "h-11 items-center justify-between text-left tabular-nums hover:bg-accent/60")}>
         <span className=${value ? "" : "font-sans text-muted-foreground"}>${value || "시각 선택"}</span><${Icon} n="clock" size=${18} className="text-muted-foreground" />
       </button>
-      ${open && html`<${TimeSheet} title=${label} value=${value} presets=${presets} allowClear onSave=${(v) => onChange(v || "")} onClose=${() => setOpen(false)} />`}`;
+      ${open && html`<${TimeSheet} title=${label} value=${value} presets=${presets} allowClear=${allowClear} onSave=${(v) => onChange(v || "")} onClose=${() => setOpen(false)} />`}`;
   }
 
   const TimeTile = ({ id, label, time, auto, sub, onOpen }) => html`
     <button id=${id} type="button" aria-haspopup="dialog" aria-label=${`${label} 시간 ${time || "없음"}, ${sub}. 눌러서 바꾸기`} onClick=${onOpen}
-      className="flex min-w-0 flex-col items-start rounded-xl border border-input bg-background px-3.5 py-3 text-left transition-colors hover:bg-accent/60 active:bg-accent">
+      className="flex min-w-0 flex-col items-start rounded-xl border border-input bg-background px-4 py-3 text-left transition-colors hover:bg-accent/60 active:bg-accent">
       <span className="flex w-full items-center justify-between text-xs font-semibold text-muted-foreground">${label}<${Icon} n="pen" size=${14} /></span>
-      <span className=${cn("mt-0.5 text-[1.75rem] font-semibold leading-tight tabular-nums", !time && "text-muted-foreground")}>${time || "--:--"}</span>
-      <span className=${cn("mt-0.5 max-w-full truncate text-xs", auto ? "font-semibold text-brand" : "text-muted-foreground")}>${sub}</span>
+      <span className=${cn("mt-1 text-[1.75rem] font-semibold leading-tight tabular-nums", !time && "text-muted-foreground")}>${time || "--:--"}</span>
+      <span className=${cn("mt-1 max-w-full truncate text-xs", auto ? "font-semibold text-brand" : "text-muted-foreground")}>${sub}</span>
     </button>`;
 
   // A textarea that saves itself shortly after typing stops, and on blur / unmount.
@@ -444,7 +449,7 @@
     useEffect(() => () => flush(), []);
     const change = (v) => { setVal(v); valRef.current = v; dirty.current = true; setState("입력 중…"); clearTimeout(timer.current); timer.current = setTimeout(flush, 900); };
     return html`
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <div className="flex items-baseline justify-between gap-2">
           <label htmlFor=${id} className="text-sm font-medium">${label} ${hint && html`<span className="font-normal text-muted-foreground">${hint}</span>`}</label>
           <span id=${id + "Saved"} className="text-xs text-muted-foreground">${state}</span>
@@ -458,7 +463,7 @@
       </div>`;
   }
 
-  const Stat = ({ label, value, tone, id, sub }) => html`<div className="min-w-0"><${Eyebrow}>${label}<//><p id=${id} className=${cn("mt-0.5 text-xl font-bold tabular-nums tracking-tight", HANGUL.test(value) && "font-sans", tone)}>${value}</p>${sub && html`<p className="text-xs text-muted-foreground">${sub}</p>`}</div>`;
+  const Stat = ({ label, value, tone, id, sub }) => html`<div className="min-w-0"><${Eyebrow}>${label}<//><p id=${id} className=${cn("mt-1 text-xl font-bold tabular-nums tracking-tight", HANGUL.test(value) && "font-sans", tone)}>${value}</p>${sub && html`<p className="text-xs text-muted-foreground">${sub}</p>`}</div>`;
 
   let secN = 0;
 
@@ -472,12 +477,13 @@
     const run = () => { clearTimeout(timer.current); timer.current = setTimeout(onDone, t.action ? 10000 : 4000); };
     const hold = () => clearTimeout(timer.current);
     useEffect(() => { run(); return hold; }, [t.key]);
+    // M3 snackbar: 8px above the bottom bar, whatever its height is now (--bar-h, kept by the app).
     return html`
-      <div role="region" aria-label="알림" className="pointer-events-none fixed inset-x-0 z-[45] flex justify-center px-4" style=${{ bottom: "calc(8.75rem + env(safe-area-inset-bottom, 0px))" }}>
+      <div role="region" aria-label="알림" className="pointer-events-none fixed inset-x-0 z-[45] flex justify-center px-4" style=${{ bottom: "max(calc(var(--bar-h, 0px) + 0.5rem), calc(1rem + env(safe-area-inset-bottom, 0px)))" }}>
         <div id="toast" onMouseEnter=${hold} onMouseLeave=${run} onTouchStart=${hold} onFocus=${hold} onBlur=${run}
-          className="toast pointer-events-auto flex max-w-md items-center gap-3 rounded-xl bg-foreground py-1.5 pl-4 pr-1.5 text-sm text-background shadow-lg">
-          <span className="min-w-0 flex-1 py-1.5 [overflow-wrap:anywhere]">${t.text}</span>
-          ${t.action ? html`<button id="toastUndo" type="button" className="min-h-11 rounded-md px-3 font-semibold underline underline-offset-4 hover:bg-background/10" onClick=${() => { t.action(); onDone(); }}>되돌리기</button>` : html`<button type="button" aria-label="알림 닫기" className="grid h-11 w-11 place-items-center rounded-md hover:bg-background/10" onClick=${onDone}><${Icon} n="x" size=${16} /></button>`}
+          className="toast pointer-events-auto flex max-w-md items-center gap-3 rounded bg-foreground py-2 pl-4 pr-2 text-sm text-background shadow-lg">
+          <span className="min-w-0 flex-1 py-2 [overflow-wrap:anywhere]">${t.text}</span>
+          ${t.action ? html`<button id="toastUndo" type="button" className="min-h-11 rounded-full px-3 font-semibold text-[hsl(var(--inverse-primary))] hover:bg-background/10" onClick=${() => { t.action(); onDone(); }}>되돌리기</button>` : html`<button type="button" aria-label="알림 닫기" className="grid h-11 w-11 place-items-center rounded-md hover:bg-background/10" onClick=${onDone}><${Icon} n="x" size=${16} /></button>`}
         </div>
       </div>`;
   }
@@ -498,5 +504,5 @@
   const Hi = ({ text, terms }) => {
     if (!terms?.length || !text) return text;
     const re = new RegExp("(" + terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "ig");
-    return String(text).split(re).map((part, i) => (i % 2 ? html`<mark key=${i} className="rounded-sm bg-warning-container px-0.5 text-warning-on">${part}</mark>` : part));
+    return String(text).split(re).map((part, i) => (i % 2 ? html`<mark key=${i} className="rounded-sm bg-warning-container px-1 text-warning-on">${part}</mark>` : part));
   };

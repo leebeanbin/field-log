@@ -23,8 +23,9 @@ module.exports = {
         xs: ["0.8125rem", "1.15rem"], sm: ["0.9375rem", "1.4rem"], base: ["1.0625rem", "1.6rem"],
         lg: ["1.1875rem", "1.6rem"], xl: ["1.3125rem", "1.7rem"], "2xl": ["1.5rem", "1.9rem"], "3xl": ["1.875rem", "2.2rem"],
       },
-      borderRadius: { lg: "var(--radius)", md: "calc(var(--radius) - 2px)", sm: "calc(var(--radius) - 4px)", xl: "calc(var(--radius) + 2px)", "2xl": "calc(var(--radius) + 6px)" },
-      fontFamily: { sans: ["Figtree", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "system-ui", "sans-serif"] },
+      // M3 shape scale: xs 4 (DEFAULT) · sm 8 · md/lg 12 · xl 16 · 2xl 28 (cards, sheets) · full.
+      borderRadius: { DEFAULT: "4px", sm: "8px", md: "12px", lg: "12px", xl: "16px", "2xl": "28px" },
+      fontFamily: { sans: ["Roboto Flex", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "system-ui", "sans-serif"] },
     },
   },
 };

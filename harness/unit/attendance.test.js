@@ -54,8 +54,8 @@ test("출퇴근: 자정을 넘긴 근무는 시작한 날로 계속 (flex 방식
   assert.equal(c.openShift(D, day({ start: "09:00" })), false);
   assert.equal(c.openShift("2026-12-18", day({ start: "09:00" })), true);
   assert.equal(c.openShift(D, day({ start: "22:00", end: "06:00" })), false);
-  // 근무 중인 어제 근무는 지금까지 계산: 22:00 → 14:00 = 16:00
-  assert.equal(c.dayStats(D, day({ start: "22:00" }), [], null, []).work, 960);
+  // 근무 중인 어제 근무는 지금까지 계산: 22:00 → 14:00 = 16:00, 휴게를 안 넣었으니 근무 확정처럼 기본 휴게 1:00을 빼서 15:00
+  assert.equal(c.dayStats(D, day({ start: "22:00" }), [], null, []).work, 900);
 });
 
 test("출퇴근: 법정 휴게 (근로기준법 54조)", () => {
@@ -81,4 +81,22 @@ test("출퇴근: 퇴근 누락 때 넣어 둘 마지막 기록 시각", () => {
   // 자정 넘은 기록(00:20)이 더 늦음
   assert.deepEqual({ ...c.lastActivity(D, w, issues, [{ time: "00:20" }], []) }, { t: "00:20", why: "영수증" });
   assert.equal(c.lastActivity(D, day({}), [], [], []), null);
+});
+
+test("근무 중 표시: 휴게를 안 넣었으면 기본 휴게를 미리 빼서 퇴근 때 숫자가 줄지 않음 (critique F1)", () => {
+  const trip = { stdHours: 8, breakMin: 60 };
+  const w = c.workOf([], { start: "09:00" }, trip, "2026-12-01");
+  assert.equal(c.liveWork(w, 15 * 60), 360);
+  assert.equal(c.liveDefault(w, 15 * 60), 60);
+  assert.equal(c.liveNet(w, 15 * 60), 300);
+  assert.equal(c.workOf([], { start: "09:00", end: "15:00" }, trip, "2026-12-01").worked, 300); // 근무 확정과 같은 값
+  assert.equal(c.liveNet(w, 9 * 60 + 40), 0); // 40분째: 기본 휴게가 근무보다 길면 0
+  const wb = c.workOf([], { start: "09:00", breaks: [{ s: "12:00", e: "12:30" }] }, trip, "2026-12-01");
+  assert.equal(c.liveNet(wb, 15 * 60), 330); // 휴게를 넣었으면 그것만 뺌
+});
+
+test("근무 중 표시: 휴게 예약이 있으면 기본 휴게를 미리 빼지 않음 (예약 휴게가 그때그때 빠짐)", () => {
+  const trip = { stdHours: 8, breakMin: 60, breakPlans: [{ from: "2026-12-01", list: [{ s: "12:00", e: "13:00" }] }] };
+  const w = c.workOf([], { start: "09:00" }, trip, "2026-12-01");
+  assert.equal(c.liveDefault(w, 11 * 60), 0);
 });

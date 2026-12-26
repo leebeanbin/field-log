@@ -30,7 +30,8 @@
       <${Sheet} id="setSheet" onClose=${onClose} title="출장 설정"
         footer=${html`<${SheetFoot} onCancel=${onClose} primary=${html`<${Button} id="setSave" size="lg" className="min-w-[6rem]" onClick=${save}>저장<//>`} />`}>
         <div className="grid grid-cols-2 gap-x-3 gap-y-6">
-          <${Section} title="기본">
+          <${DisplayPrefs} />
+          <${Section} title="기본" desc="팀 전체에 적용, [저장]을 눌러야 바뀝니다">
             <${Field} className="col-span-2" label="출장 이름" htmlFor="setName"><${Input} id="setName" maxLength="40" value=${f.name} onChange=${set("name")} /><//>
             <${Field} label="인원" htmlFor="setPeople"><${Input} id="setPeople" ...${inv("setPeople")} type="number" min="1" step="1" inputMode="numeric" value=${f.people} onChange=${set("people")} /><//>
             <${Field} label="통화" htmlFor="setCur">
@@ -50,7 +51,7 @@
             <${Field} label="목표 수집 (시간)" htmlFor="setGoalH"><${Input} id="setGoalH" ...${inv("setGoalH")} type="number" min="0" step="1" inputMode="decimal" placeholder="예: 80" value=${f.goalH} onChange=${set("goalH")} /><//>
             <${Field} label="마감일" htmlFor="setGoalDate"><${Input} id="setGoalDate" type="date" value=${f.goalDate} onChange=${set("goalDate")} /><//>
             <${Field} label="마감 시각" htmlFor="setGoalEnd"><${TimeField} id="setGoalEnd" label="마감일 수집 마감 시각" value=${f.goalEnd} onChange=${(v) => setF({ ...f, goalEnd: v })} presets=${["12:00", "15:00", "17:00", "18:00", "20:00"]} /><//>
-            <div className="col-span-2 grid gap-1.5">
+            <div className="col-span-2 grid gap-2">
               <label htmlFor="setOffPick" className="text-sm font-semibold">수집 못 하는 날</label>
               <div className="flex gap-2">
                 <${Input} id="setOffPick" type="date" value=${f.offPick} onChange=${set("offPick")} />
@@ -58,26 +59,26 @@
               </div>
               ${f.goalOff.length > 0 && html`<ul id="setOffList" className="flex flex-wrap gap-2">${f.goalOff.map((d) => html`<li key=${d}>
                 <button type="button" aria-label=${`${dayLabel(d)} 빼기`} onClick=${() => setF({ ...f, goalOff: f.goalOff.filter((x) => x !== d) })}
-                  className="hit inline-flex h-9 items-center gap-1.5 rounded-full bg-secondary px-3.5 text-sm font-semibold hover:bg-accent">${short(d)}<${Icon} n="x" size=${14} /></button></li>`)}</ul>`}
+                  className="hit inline-flex h-9 items-center gap-2 rounded-full bg-secondary px-4 text-sm font-semibold hover:bg-accent">${short(d)}<${Icon} n="x" size=${14} /></button></li>`)}</ul>`}
             </div>
             <${Field} label="이전에 모은 시간" htmlFor="setPrior"><${Input} id="setPrior" ...${inv("setPrior")} inputMode="numeric" autoComplete="off" placeholder="예: 23:11" value=${f.prior} onChange=${set("prior")} /><//>
             <${Field} label="이전 기간 메모" htmlFor="setPriorNote"><${Input} id="setPriorNote" maxLength="40" autoComplete="off" placeholder="예: ~12/15" value=${f.priorNote} onChange=${set("priorNote")} /><//>
-            <label className="col-span-2 flex cursor-pointer items-start gap-3 rounded-xl border border-input p-3.5">
-              <input id="setGoalWeekends" type="checkbox" checked=${f.goalWeekends} onChange=${(e) => setF({ ...f, goalWeekends: e.target.checked })} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+            <label className="col-span-2 flex cursor-pointer items-start gap-3 rounded-xl border border-input p-4">
+              <input id="setGoalWeekends" type="checkbox" checked=${f.goalWeekends} onChange=${(e) => setF({ ...f, goalWeekends: e.target.checked })} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
               <span className="text-sm"><span className="block font-semibold">주말에도 수집</span></span>
             </label>
           <//>
           <${Section} title="근무">
             <${Field} label="기준 근무 (시간)" htmlFor="setStd"><${Input} id="setStd" ...${inv("setStd")} type="number" min="1" max="16" step="0.5" inputMode="decimal" value=${f.std} onChange=${set("std")} /><//>
             <${Field} label="휴게 시간 (분)" htmlFor="setBreak"><${Input} id="setBreak" ...${inv("setBreak")} type="number" min="0" max="240" step="5" inputMode="numeric" value=${f.brk} onChange=${set("brk")} /><//>
-            <label className="col-span-2 flex cursor-pointer items-start gap-3 rounded-xl border border-input p-3.5">
-              <input id="setAuto" type="checkbox" checked=${f.autoClock} onChange=${(e) => setF({ ...f, autoClock: e.target.checked })} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+            <label className="col-span-2 flex cursor-pointer items-start gap-3 rounded-xl border border-input p-4">
+              <input id="setAuto" type="checkbox" checked=${f.autoClock} onChange=${(e) => setF({ ...f, autoClock: e.target.checked })} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
               <span className="text-sm"><span className="block font-medium">교통 영수증으로 출퇴근 자동 기록</span><span className="text-muted-foreground">직접 넣은 시간이 우선</span></span>
             </label>
           <//>
           <${Section} title="영수증 메일">
-            <label className="col-span-2 flex cursor-pointer items-start gap-3 rounded-xl border border-input p-3.5">
-              <input id="setMailAuto" type="checkbox" checked=${f.mailAuto} onChange=${(e) => setF({ ...f, mailAuto: e.target.checked })} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+            <label className="col-span-2 flex cursor-pointer items-start gap-3 rounded-xl border border-input p-4">
+              <input id="setMailAuto" type="checkbox" checked=${f.mailAuto} onChange=${(e) => setF({ ...f, mailAuto: e.target.checked })} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
               <span className="text-sm"><span className="block font-medium">Uber 영수증 메일 자동 가져오기</span><span className="text-muted-foreground">5분마다 · 되돌릴 수 있음</span></span>
             </label>
             <${Field} className="col-span-2" label="믿는 보낸 사람 (쉼표로 구분)" htmlFor="setMailTrust"><${Input} id="setMailTrust" maxLength="300" autoComplete="off" value=${f.trust} onChange=${set("trust")} placeholder="uber.com" aria-describedby="setMailTrustHint" /><//>

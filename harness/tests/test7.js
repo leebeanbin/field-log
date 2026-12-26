@@ -60,10 +60,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.click("#toToday"); await sleep(200);
   log("after 오늘로:", await p.getAttribute('.dchip[aria-pressed="true"]', "data-date"));
 
-  // quick clock-out
-  await p.click("#addBtn"); await sleep(200);
-  log("clock row:", await txt("#qClock"));
-  await p.click("#qClock"); await sleep(250);
+  // quick clock from the dock (출근 / 휴게 live there; the + sheet no longer repeats them)
+  const qc = p.locator("#startNow, #breakNow").first();
+  log("clock row:", await qc.innerText());
+  await qc.click(); await sleep(250);
   log("toast:", await txt("#toast"), "| day doc:", await p.evaluate(() => JSON.stringify(window.__store.get("days/2026-12-17"))));
 
   // sheet drag-to-close

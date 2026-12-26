@@ -13,16 +13,16 @@
     const canResolve = s.open && act;
     const nNotes = act?.notes ? act.notes(x.id).length : 0;
     const tiny = !s.open && x.blocking !== false && s.mins != null && s.mins <= 1;
-    const chip = "inline-flex max-w-full items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground";
+    const chip = "inline-flex max-w-full items-center gap-1 rounded-full bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground";
     return html`<div className="relative">
       <button type="button" onClick=${() => onOpen(x)} className=${cn(ROW, "irow ti !items-start !py-3", canResolve && "pr-24")}>
         ${time && html`<span className="w-11 shrink-0 pt-2 text-xs font-semibold tabular-nums text-muted-foreground">${x.time || "—"}</span>`}
-        <span aria-hidden="true" className=${cn("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full", s.open ? "bg-warning-container text-warning-on" : "bg-success-container text-success-on")}>
+        <span aria-hidden="true" className=${cn("mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full", s.open ? "bg-warning-container text-warning-on" : "bg-success-container text-success-on")}>
           <${Icon} n=${s.open ? "flag" : "done"} size=${18} sw=${2.2} fill=${true} /></span>
         <span className="min-w-0 flex-1">
           <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">${x.star && html`<${Star} />`}${x.text || "(사진만)"}</span>
-          <span className="mt-0.5 block text-xs text-muted-foreground">${x.kind} · ${s.open ? issueRange(x, withDate).replace(" 진행 중", "") : issueRange(x, withDate)}${s.open ? html` · <span className="font-semibold text-warning">진행 중</span>` : html`<span className="sr-only"> · 해결</span>`}${x.blocking === false ? " · 속도만 늦춤" : ""}</span>
-          ${(nNotes > 0 || last || tiny || x.fileId) && html`<span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          <span className="mt-1 block text-xs text-muted-foreground">${x.kind} · ${s.open ? issueRange(x, withDate).replace(" 진행 중", "") : issueRange(x, withDate)}${s.open ? html` · <span className="font-semibold text-warning">진행 중</span>` : html`<span className="sr-only"> · 해결</span>`}${x.blocking === false ? " · 속도만 늦춤" : ""}</span>
+          ${(nNotes > 0 || last || tiny || x.fileId) && html`<span className="mt-2 flex flex-wrap items-center gap-2">
             ${tiny && html`<span className=${cn(chip, "bg-warning-container text-warning-on")}>${s.mins}분 · 시각 확인</span>`}
             ${nNotes > 0 && html`<span className=${cn(chip, "inote")}><${Icon} n="note" size=${13} />특이사항 ${nNotes}</span>`}
             ${last && html`<span className=${cn(chip, "min-w-0")}><${Icon} n="undo" size=${13} className="-scale-x-100" /><span className="truncate">${last.time} ${last.text}</span>${x.updates.length > 1 ? html`<span className="shrink-0 text-muted-foreground"> · 후속 ${x.updates.length}</span>` : ""}</span>`}
@@ -111,7 +111,7 @@
           primary=${html`<${Button} id="isSave" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${save}>${busy && html`<${Icon} n="loader" className="spin" />`}${editing ? "저장" : "남기기"}<//>`} />`}>
         <${SheetSection} id="isWhatT" title="무슨 일인가요">
           <div className="relative">
-            <label htmlFor="isText" className="sr-only">이슈 내용</label><${Textarea} id="isText" ...${inv("isText")} autoFocus rows="2" maxLength="200" value=${text} className=${ctx.hasDict ? "pr-14" : ""}
+            <label htmlFor="isText" className="sr-only">이슈 내용</label><${Textarea} id="isText" ...${inv("isText")} autoFocus=${!editing} rows="2" maxLength="200" value=${text} className=${ctx.hasDict ? "pr-14" : ""}
               placeholder="한 줄이면 충분합니다. 예: B동 밸브 2개 누락, 내일 수령" onChange=${(e) => setText(e.target.value)} />
             ${ctx.hasDict && html`<${MicButton} id="isMic" on=${ctx.micOn === "issue"} onClick=${() => ctx.mic("issue", textRef.current, (t) => setText(t))} />`}
           </div>
@@ -139,8 +139,8 @@
           </div>`}
         <//>
         <${SheetSection} id="isEffT" title="효율 계산">
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-input p-3.5">
-            <input id="isBlocking" type="checkbox" aria-labelledby="isBlockingL" aria-describedby="isBlockingD" checked=${blocking} onChange=${(e) => setBlocking(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-input p-4">
+            <input id="isBlocking" type="checkbox" aria-labelledby="isBlockingL" aria-describedby="isBlockingD" checked=${blocking} onChange=${(e) => setBlocking(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
             <span className="text-sm"><span id="isBlockingL" className="block font-semibold">이 이슈로 작업이 멈췄음</span><span id="isBlockingD" className="text-muted-foreground">켜면 효율에서 이 시간을 뺌</span></span>
           </label>
         <//>
@@ -158,7 +158,7 @@
           ${act.notes(x.id).length > 0 && html`<ol id="isNotes" className="divide-y border-y">${act.notes(x.id).map((e) => html`<li key=${e.key}>
             <button type="button" className="flex min-h-11 w-full items-start gap-3 py-2 text-left text-sm hover:bg-accent/60" onClick=${() => { onClose(); act.openNoteAt(e); }}>
               <span className="w-12 shrink-0 font-semibold leading-tight tabular-nums text-muted-foreground"><span className="block">${Number(e.date.slice(5, 7))}/${Number(e.date.slice(8))}</span>${e.t}</span>
-              <span className="min-w-0 flex-1"><span className="mr-1.5 rounded bg-secondary px-1.5 py-0.5 text-xs font-bold">${e.kind}</span><span className="[overflow-wrap:anywhere]">${e.text}</span></span>
+              <span className="min-w-0 flex-1"><span className="mr-2 rounded bg-secondary px-2 py-1 text-xs font-bold">${e.kind}</span><span className="[overflow-wrap:anywhere]">${e.text}</span></span>
             </button></li>`)}</ol>`}
           <${Button} id="isNoteAdd" variant="secondary" className="justify-self-start rounded-full" onClick=${() => { onClose(); act.addNote(x); }}><${Icon} n="pen" size=${16} />이 이슈에 특이사항 남기기<//>
         <//>`}

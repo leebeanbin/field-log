@@ -6,3 +6,6 @@ harness/imgs-*/
 .DS_Store
 harness/crosscheck/out/
 site/
+# impeccable working files (question rounds, review captures)
+.impeccable/questions/
+.impeccable/review/

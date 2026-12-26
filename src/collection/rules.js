@@ -44,7 +44,7 @@
     const closed = !!w.end && w.worked != null;
     const noEnd = !!w.start && !w.end && !live && w.type !== "휴무";
     const fromLast = noEnd && last && last.work != null;
-    const work = fromLast ? last.work : w.worked ?? (live ? liveWork(w) : null);
+    const work = fromLast ? last.work : w.worked ?? (live ? liveNet(w) : null);
     const issue = fromLast ? last.issue : work != null ? Math.min(work, issueMinutes(d, w, issues)) : 0;
     const pure = work != null ? Math.max(0, work - issue) : null;
     const c = last ? last.m : Number.isFinite(collect) ? collect : null;

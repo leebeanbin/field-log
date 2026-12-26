@@ -5,14 +5,14 @@
   function ChangeRow({ c, n, onOpen, time, withDate }) {
     return html`<button type="button" onClick=${() => onOpen(c)} aria-label=${`수집 범위 변경${n ? " " + n + "번" : ""}: ${changeTitle(c)}, ${c.status}. 눌러서 고치기`}
       className=${cn(ROW, "crow ti relative !items-start before:absolute before:inset-y-2 before:left-1.5 before:w-1 before:rounded-full before:bg-[hsl(var(--scope))]")}>
-      ${time && html`<span className="w-11 shrink-0 pt-0.5 text-xs font-semibold tabular-nums text-muted-foreground">${c.time || "—"}</span>`}
+      ${time && html`<span className="w-11 shrink-0 pt-1 text-xs font-semibold tabular-nums text-muted-foreground">${c.time || "—"}</span>`}
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[hsl(var(--scope)/0.14)] text-[hsl(var(--scope))]">${n ? html`<span className="text-base font-bold">${circled(n)}</span>` : html`<${Icon} n="layers" size=${18} />`}</span>
       <span className="min-w-0 flex-1">
         <span className="block text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-[hsl(var(--scope))]">수집 범위 변경 · ${c.from}${withDate ? ` · ${short(c.date)}` : ""}</span>
         <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">${changeTitle(c)}</span>
         ${c.text && html`<span className="block text-sm text-muted-foreground [overflow-wrap:anywhere]">${c.text}</span>`}
       </span>
-      <${Badge} variant=${STATE_TONE[c.status]} className="mt-0.5 shrink-0">${c.status}<//>
+      <${Badge} variant=${STATE_TONE[c.status]} className="mt-1 shrink-0">${c.status}<//>
     </button>`;
   }
 
@@ -78,12 +78,12 @@
     return html`<div className="grid gap-4">
       ${!log.length ? html`<p className="text-sm text-muted-foreground">시나리오 추가·제외·길이 변경을 남기면 그래프에 번호로</p>` : html`
         <div className="grid gap-2" id="scopeNow">
-          ${scope.map((s) => html`<div key=${s.scenario} className="rounded-xl border px-3.5 py-3">
+          ${scope.map((s) => html`<div key=${s.scenario} className="rounded-xl border px-4 py-3">
             <div className="flex items-center justify-between gap-2">
               <h4 className=${cn("font-bold", s.out && "text-muted-foreground line-through")}>${s.scenario}</h4>
               <${Badge} variant=${s.out ? "secondary" : s.added ? "brand" : "outline"} icon=${s.added && !s.out ? "plus" : false}>${s.ended ? `${short(s.ended)} 수집 종료` : s.out ? "수집 안 함" : s.added ? "추가됨" : "수집 중"}<//>
             </div>
-            <ul className="mt-1.5 grid gap-1 text-sm">${s.changes.map((c) => html`<li key=${c.id} className=${cn("flex gap-2", (c.status === "보류" || c.status === "거절") && "text-muted-foreground line-through")}>
+            <ul className="mt-2 grid gap-1 text-sm">${s.changes.map((c) => html`<li key=${c.id} className=${cn("flex gap-2", (c.status === "보류" || c.status === "거절") && "text-muted-foreground line-through")}>
               <span className="w-5 shrink-0 font-bold text-[hsl(var(--scope))]">${circled(c.n)}</span>
               <span className="min-w-0 flex-1">${c.item ? `${c.item} ${c.change}` : `시나리오 ${c.change}`}<span className="text-muted-foreground"> · ${short(c.date)} · ${c.status}</span></span></li>`)}</ul>
           </div>`)}
