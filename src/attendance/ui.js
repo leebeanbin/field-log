@@ -332,8 +332,8 @@
     else if (w.state === "before") { big = "출근 전"; small = `기준 ${hm(w.std)}`; }
     else if (w.state === "break") { big = `휴게 ${hm(breakFor)}`; small = `${w.onBreak.plan ? "예약 · " : ""}${w.onBreak.s}부터 · 근무 ${hm(worked)}에서 멈춤`; }
     else if (w.state === "working") {
-      // No break recorded or planned yet: 근무 확정 will take the default break (trip.breakMin) off at 퇴근, so say so
-      // here and count the net figure, so the number does not drop by an hour at clock-out (critique F1).
+      // No break recorded or planned yet: count the net figure with the break the law has made due so far (liveDefault),
+      // and say how much came off, so a full day does not drop by an hour at clock-out (critique F1, 재점검 F1).
       const def = liveDefault(w, nowM);
       big = html`<span id="wTimer">${hm(worked)}</span>`;
       small = def ? `${prevDay ? "어제 " : ""}${w.start}~ · 휴게 ${hm(def)} 뺌` : `근무 · ${prevDay ? "어제 " : ""}${w.start} 출근`;

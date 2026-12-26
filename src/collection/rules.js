@@ -1,7 +1,7 @@
   // Work, issue time and pure work from 출근 up to clock time t (capped at 퇴근). Recorded breaks inside the window are
   // subtracted. With none recorded, the default break comes off: on a finished day only once the whole day is inside
-  // the window; on a day still running (and no 휴게 예약) at once, as on the bottom bar (liveNet), never more than the
-  // time worked so far — so 오늘's 효율 and the bar's hours use the same 근무.
+  // the window; on a day still running (and no 휴게 예약) as the law makes it due, as on the bottom bar (liveDefault),
+  // so 오늘's 효율 and the bar's hours use the same 근무.
   function pureAt(d, w, issues, t) {
     if (!w.start || !t) return null;
     const S = at(d, w.start), fix = (x) => { const v = at(d, x); return v < S ? v + 864e5 : v; };
@@ -12,7 +12,7 @@
     for (const b of w.breaks) { const p = fix(b.s), q = b.e ? fix(b.e) : E; brk += Math.max(0, Math.min(q, E) - Math.max(p, S)); }
     brk /= 60000;
     if (!w.breaks.length && endAbs != null && E >= endAbs) brk = w.breakUsed || 0;
-    else if (!w.breaks.length && endAbs == null && !(w.breakPlan || []).length) brk = Math.min(Number(w.breakMin) || 0, (E - S) / 60000);
+    else if (!w.breaks.length && endAbs == null && !(w.breakPlan || []).length) brk = Math.min(Number(w.breakMin) || 0, legalBreak((E - S) / 60000));
     const work = Math.max(0, Math.round((E - S) / 60000 - brk));
     const issue = Math.min(work, issueMinutesIn(S, E, issues, d, breakIv(d, w, E)));
     return { work, issue, pure: Math.max(0, work - issue) };

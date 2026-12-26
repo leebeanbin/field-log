@@ -29,7 +29,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
 
   // 오늘: 5시간째 휴게 기록 없음, 어제부터 진행 중인 이슈
   let w = await warn(); console.log("   오늘:", w);
-  check(/휴게 안 넣음 · 근무·효율에서 기본 휴게 뺌/.test(w) && await p.locator("#kWarnBreakLive").count(), "근무 4시간 넘게 휴게 기록 없음 → 알림");
+  check(/휴게 안 넣음 · 법정 휴게만큼 빼고 셈/.test(w) && await p.locator("#kWarnBreakLive").count(), "근무 4시간 넘게 휴게 기록 없음 → 알림");
   check(/전날부터 진행 중 1건/.test(w), "전날부터 진행 중인 이슈 1건 → 끝나면 반영");
   const small = await p.$$eval("#kWarn button", (bs) => bs.filter((b) => b.getBoundingClientRect().height < 44).map((b) => b.id));
   check(!small.length, "알림 버튼 높이 44pt 이상 " + JSON.stringify(small)); // v35: iPhone 시뮬레이터에서 57×22로 찾음
@@ -40,7 +40,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   w = await warn(); console.log("   어제:", w);
   check(/휴게 시각 없음 · 이슈와 겹치면 두 번 빠짐/.test(w), "휴게 시각 없이 끝난 날 + 이슈 → 알림");
   check(/시각 없는 이슈 1건 · 효율에서 빠짐/.test(w), "효율에서 빠진 예전 기록 1건 (12:30은 다른 이슈 안이라 제외)");
-  check(!/휴게 안 넣음 · 근무·효율에서 기본 휴게 뺌/.test(w) && !/전날부터/.test(w), "근무 중·진행 중 알림은 오늘에만");
+  check(!/휴게 안 넣음 · 법정 휴게만큼 빼고 셈/.test(w) && !/전날부터/.test(w), "근무 중·진행 중 알림은 오늘에만");
 
   // 휴게 넣기 → 근무 창이 열림
   await p.click("#kWarnBreak"); await sleep(500);

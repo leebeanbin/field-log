@@ -146,36 +146,36 @@ test("시간당 수집 = 수집 ÷ 근무, 확인 사이 시간당과 오늘 필
   assert.equal(c.perHr(cps[0].rate), "42분");
   assert.equal(cps[1].dw, 90);
   assert.equal(c.perHr(cps[1].irate), "3분");
-  // 오늘(12/18 14:00): 09:00 출근, 휴게 기록 없음, 14:00 확인 2:00 → 근무 5:00 − 기본 휴게 1:00 = 4:00(아래 막대와 같음),
-  // 지금 시간당 30분. 오늘 목표 4:39 → 남은 2:39. 기본 휴게는 이미 뺐으니 남은 근무 14:00~18:00 = 4:00
-  // → 필요 시간당 159 ÷ 240 × 60 = 40분. 지금 속도면 4:00 × 0.5 = 2:00만 더 모음 → 0:39 부족
+  // 오늘(12/18 14:00): 09:00 출근, 휴게 기록 없음, 14:00 확인 2:00 → 근무 5:00 − 법정 휴게 0:30 = 4:30(아래 막대와 같음),
+  // 지금 시간당 27분. 오늘 목표 4:39 → 남은 2:39. 남은 기본 휴게 0:30만 빼서 남은 근무 14:00~18:00 − 0:30 = 3:30
+  // → 필요 시간당 159 ÷ 210 × 60 = 45분. 지금 속도면 3:30 × 0.44 = 1:33만 더 모음 → 1:06 부족
   const g = load(new Date(2026, 11, 18, 14, 0));
   const T = { ...TRIP, goalHours: 80, goalDate: "2026-12-30", goalEndTime: "18:00", goalOff: ["2026-12-25"], goalWeekends: true, goalPrior: 1391 };
   const w = g.workOf([], { start: "09:00" }, T);
   const todaySt = g.dayStats("2026-12-18", w, [], null, [{ t: "14:00", m: 120 }]);
   const p = g.goalPlan({ trip: T, cRows: [{ d: D, collect: 60, pure: 300, work: 400, issue: 100 }], todaySt, w, days: new Map(), today: "2026-12-18", nowM: 14 * 60 });
   assert.equal(p.todayTarget, 279);
-  assert.equal(c.perHr(p.todayRate), "30분");
-  assert.equal(p.workLeft, 240);
-  assert.equal(c.perHr(p.needRate), "40분");
-  assert.equal(p.paceShort, 39);
+  assert.equal(c.perHr(p.todayRate), "27분");
+  assert.equal(p.workLeft, 210);
+  assert.equal(c.perHr(p.needRate), "45분");
+  assert.equal(p.paceShort, 66);
   assert.equal(p.paceEta, null);
-  // 지금 속도가 충분하면 채우는 시각: 14:00 확인 4:00 → 시간당 60분, 남은 0:39 ÷ 1.0 = 39분(휴게는 이미 뺌) → 14:39
+  // 지금 속도가 충분하면 채우는 시각: 14:00 확인 4:00 → 시간당 53분, 남은 0:39 ÷ 0.89 = 44분 + 남은 휴게 0:30 → 15:14
   const fast = g.dayStats("2026-12-18", w, [], null, [{ t: "14:00", m: 240 }]);
   const q = g.goalPlan({ trip: T, cRows: [{ d: D, collect: 60, pure: 300, work: 400, issue: 100 }], todaySt: fast, w, days: new Map(), today: "2026-12-18", nowM: 14 * 60 });
   assert.equal(q.paceShort, 0);
-  assert.equal(g.hhmmOf(Math.round(q.paceEta)), "14:39");
+  assert.equal(g.hhmmOf(Math.round(q.paceEta)), "15:14");
 });
 
 test("평균은 오늘도 수집과 근무를 같은 시각(마지막 확인)으로 맞춤 (v33)", () => {
-  // 오늘(12/18 14:00): 09:00 출근, 휴게 기록 없음, 11:00 확인 1:30 → 그 시각 근무 2:00 − 기본 휴게 1:00 = 1:00
-  // (아래 막대와 같은 근무) → 효율 150%. 지금(14:00) 근무로 나누면 낮게 나옴 → 쓰지 않음
+  // 오늘(12/18 14:00): 09:00 출근, 휴게 기록 없음, 11:00 확인 1:30 → 그 시각 근무 2:00(4시간 전이라 휴게 안 뺌)
+  // → 효율 75%, 시간당 45분. 지금(14:00) 근무 5:00으로 나누면 30%로 낮게 나옴 → 쓰지 않음
   const st = c.dayStats("2026-12-18", day({ start: "09:00" }), [], null, [{ t: "11:00", m: 90 }]);
-  assert.equal(st.rWork, 60);
-  assert.equal(st.rPure, 60);
+  assert.equal(st.rWork, 120);
+  assert.equal(st.rPure, 120);
   const sum = c.sumStats([st, { collect: 60, pure: 120, work: 120 }]); // 어제 1:00 / 2:00
-  assert.equal(c.pctStr(sum.eff), "83%"); // 150 ÷ 180
-  assert.equal(c.perHr(sum.rate), "50분"); // 150 ÷ 180 × 60
+  assert.equal(c.pctStr(sum.eff), "63%"); // 150 ÷ 240
+  assert.equal(c.perHr(sum.rate), "38분"); // 150 ÷ 240 × 60 = 37.5 → 38
 });
 
 // 변이 테스트(mutate.js)에서 기존 테스트가 잡지 못한 규칙 세 가지.
@@ -187,9 +187,10 @@ test("수집 확인: 직전 이후 효율은 그 사이 늘어난 양끼리, 퇴
   // 09:00~12:00(기본 휴게 60분 → 근무 2:00)인데 13:00에 확인 → 근무는 퇴근까지 2:00
   const late = c.checkpoints(D, day({ start: "09:00", end: "12:00" }), [], [{ t: "13:00", m: 60 }])[0];
   assert.equal(late.work, 120);
-  // 오늘 09:00 출근, 11:00 확인 1:30, 지금 14:00 → 효율은 11:00 기준. 휴게를 넣지 않았으니 아래 막대처럼 기본 휴게를
-  // 먼저 빼서 90 ÷ (120 − 60) = 150% (지금 기준으로 나누지 않음)
-  assert.equal(c.pctStr(c.dayStats("2026-12-18", day({ start: "09:00" }), [], null, [{ t: "11:00", m: 90 }]).eff), "150%");
+  // 오늘 09:00 출근, 11:00 확인 1:30, 지금 14:00 → 효율은 11:00 기준 90 ÷ 120 = 75% (지금 기준 90 ÷ 300 = 30% 아님).
+  // 아직 4시간 전이라 휴게를 빼지 않음. 14:00(5시간째) 확인이면 아래 막대처럼 법정 휴게 30분을 빼서 90 ÷ 270 = 33%
+  assert.equal(c.pctStr(c.dayStats("2026-12-18", day({ start: "09:00" }), [], null, [{ t: "11:00", m: 90 }]).eff), "75%");
+  assert.equal(c.pctStr(c.dayStats("2026-12-18", day({ start: "09:00" }), [], null, [{ t: "14:00", m: 90 }]).eff), "33%");
   // 휴게를 넣으면 그 휴게만 뺌: 10:00~10:30 휴게 → 90 ÷ 90 = 100%
   assert.equal(c.pctStr(c.dayStats("2026-12-18", day({ start: "09:00", breaks: [{ s: "10:00", e: "10:30" }] }), [], null, [{ t: "11:00", m: 90 }]).eff), "100%");
 });
