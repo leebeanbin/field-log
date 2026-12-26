@@ -1052,7 +1052,8 @@
         own=${Array.isArray(days.get(sheet.date)?.breakPlan)} onSave=${(list, scope) => savePlan(sheet.date, list, scope)} onClose=${() => setSheet(null)} />`}
       ${sheet?.type === "end" && html`<${EndSheet} key=${sheet.key} date=${sheet.date} isToday=${sheet.date === shiftDay} doc=${days.get(sheet.date)} list=${rDays.get(sheet.date) || []} trip=${trip}
         weekOther=${weekOther(sheet.date)} suggest=${sheet.suggest} onClose=${closeSheet}
-        onSave=${async (patch) => { const ok = await saveDay(sheet.date, patch); if (ok) { setSel(sheet.date); say(`퇴근 ${patch.end} 기록했습니다 · 근무 확정`); } return ok; }} />`}
+        onCollect=${() => { setSel(sheet.date); setSheet({ type: "collect", key: Date.now() }); }}
+        onSave=${async (patch) => { const d = sheet.date, back = undoOf(d, patch), ok = await saveDay(d, patch); if (ok) { setSel(d); say(`퇴근 ${patch.end} 기록했습니다 · 근무 확정`, () => saveDay(d, back)); } return ok; }} />`}
       ${sheet?.type === "trips" && html`<${TripsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "settings" && html`<${SettingsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "help" && html`<${HelpSheet} key=${sheet.key} onClose=${closeSheet} />`}

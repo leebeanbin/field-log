@@ -365,23 +365,29 @@
   // 근무 확정 (flex: [지금 퇴근] → this sheet → [퇴근하기]). Shows what the day will be with this 퇴근 time — 근무, 휴게,
   // 연장, 야간, this week against 52 h — offers to fill a break that is short of the legal minimum, and asks why when
   // the time is entered late. Also used for a missed 퇴근 on a past day, with the day's last record as the suggestion.
-  function EndSheet({ date, isToday, doc, list, trip, weekOther, suggest, onSave, onClose }) {
+  function EndSheet({ date, isToday, doc, list, trip, weekOther, suggest, onSave, onClose, onCollect }) {
     const n = nowHM();
     const [end, setEnd] = useState(suggest?.t || n);
     const [fill, setFill] = useState(true);
     const [note, setNote] = useState("");
     const [busy, setBusy] = useState(false);
-    const base = workOf(list, doc, trip, date);
+    // 출근 and the breaks can be corrected here too (critique F2): null means "as recorded".
+    const [startEd, setStartEd] = useState(null), [brkEd, setBrkEd] = useState(null);
+    const [pick, setPick] = useState(false), [pickEnd, setPickEnd] = useState(false), [brk, setBrk] = useState(null);
+    const base0 = workOf(list, doc, trip, date);
+    const base = startEd || brkEd ? workOf(list, { ...doc, ...(startEd ? { start: startEd } : {}), ...(brkEd ? { breaks: brkEd, breakPlan: [] } : {}) }, trip, date) : base0;
     const s = toMin(base.start);
     // An open break ends at 퇴근.
-    const closed = base.breaks.map((b) => ({ s: b.s, e: b.e || end }));
-    const w0 = workOf(list, { ...doc, end, breaks: closed }, trip);
+    const closed = (brkEd || base.breaks).map((b) => ({ s: b.s, e: b.e || end }));
+    const w0 = workOf(list, { ...doc, ...(startEd ? { start: startEd } : {}), end, breaks: closed }, trip);
     const span = w0.start && end ? toMin(end) + (toMin(end) < s ? 1440 : 0) - s : 0;
     const need = legalBreak(span), used = w0.breakUsed || 0, lack = Math.max(0, need - used);
     // The missing minutes go right before 퇴근, as a break block that can be moved later.
-    const e1 = s + span, fillBlock = lack && fill ? { s: hhmmOf(e1 - lack), e: hhmmOf(e1) } : null;
+    const e1 = s + span, block = lack ? { s: hhmmOf(e1 - lack), e: hhmmOf(e1) } : null, fillBlock = fill ? block : null;
+    // 근무 with and without the filled break, so the choice shows what it changes (critique F28).
+    const wFill = block ? workOf(list, { ...doc, ...(startEd ? { start: startEd } : {}), end, breaks: [...closed, block] }, trip) : null;
     const breaks = fillBlock ? [...closed, fillBlock] : closed;
-    const w1 = workOf(list, { ...doc, end, breaks }, trip);
+    const w1 = workOf(list, { ...doc, ...(startEd ? { start: startEd } : {}), end, breaks }, trip);
     const night = nightMin(s, e1, w1.breaks);
     const week = (weekOther || 0) + (w1.worked || 0);
     const late = !isToday || Math.abs((toMin(end) - toMin(n) + 2160) % 1440 - 720) > 10;
@@ -390,9 +396,10 @@
     async function save() {
       if (bad) return;
       setBusy(true);
-      const what = `퇴근 ${end}${fillBlock ? ` · 휴게 ${lack}분 추가` : ""}`;
+      const what = [startEd && `출근 ${startEd}로 고침`, `퇴근 ${end}`, brkEd && "휴게 고침", fillBlock && `휴게 ${lack}분 추가`].filter(Boolean).join(" · ");
       const edits = [...(doc?.edits || []), { at: new Date().toISOString(), what, ...(note.trim() ? { reason: note.trim().slice(0, 200) } : {}), late }];
-      const ok = await onSave({ end, breaks, ...(late || fillBlock ? { edits } : {}) });
+      // Breaks corrected by hand are the day's breaks; the 휴게 예약 no longer adds to them (breakPlan [] for this day).
+      const ok = await onSave({ ...(startEd ? { start: startEd } : {}), end, breaks, ...(brkEd ? { breakPlan: [] } : {}), ...(late || fillBlock || startEd || brkEd ? { edits } : {}) });
       if (ok !== false) onClose(); else setBusy(false);
     }
     const row = (k, v, sub, tone) => html`<div className="flex items-baseline justify-between gap-3 py-3"><span className="text-sm text-muted-foreground">${k}</span>
@@ -401,12 +408,19 @@
       <${Sheet} id="endSheet" onClose=${onClose} title="근무 확정" desc=${isToday ? "퇴근하기 전에 오늘 근무를 확인하세요" : `${short(date)} 퇴근을 넣습니다`}
         footer=${html`<${SheetFoot} onCancel=${onClose} primary=${html`<${Button} id="endConfirm" size="lg" disabled=${!!bad || busy} onClick=${save}>${busy ? "저장 중…" : "퇴근하기"}<//>`} />`}>
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-xl border border-input bg-background px-4 py-3"><p className="text-xs font-semibold text-muted-foreground">출근</p><p className="mt-1 text-[1.75rem] font-semibold leading-tight tabular-nums">${base.start || "--:--"}</p><p className="text-xs text-muted-foreground">${short(date)}</p></div>
-          <div className="grid content-start gap-1"><span id="endTimeL" className="text-xs font-semibold text-muted-foreground">퇴근</span>
-            <${TimeField} id="endTime" label="퇴근" value=${end} presets=${[suggest?.t, n].filter(Boolean)} onChange=${(v) => setEnd(v || n)} />
-            <span className="text-xs text-muted-foreground">${toMin(end) < s ? "다음 날 " + end + " (자정 넘김)" : suggest?.t === end ? `마지막 기록(${suggest.why}) 시각` : end === n ? "지금" : ""}</span></div>
+          <${TimeTile} id="endStart" label="출근" time=${base.start} auto=${!startEd && base.startAuto} sub=${startEd ? "고침 · 퇴근하기 때 저장" : base.startAuto ? "자동 (Uber 도착)" : short(date)} onOpen=${() => setPick(true)} />
+          <${TimeTile} id="endTime" label="퇴근" time=${end} sub=${toMin(end) < s ? "다음 날 (자정 넘김)" : suggest?.t === end ? `마지막 기록(${suggest.why})` : end === n ? "지금" : "고침"} onOpen=${() => setPickEnd(true)} />
         </div>
         <${Msg} id="endMsg" m=${bad ? [bad, "err"] : warn ? [warn, "info"] : null} />
+        ${/* The day's 효율 is measured at the last 수집 확인; one from hours ago makes it look low (critique F6). */""}
+        ${(() => {
+          const log = doc?.collectLog || []; if (!onCollect || bad || !log.length) return null;
+          const S = toMin(base.start), key = (t) => { const m = toMin(t); return m < S ? m + 1440 : m; };
+          const last = log.map((c) => c.t).sort((a, b) => key(a) - key(b)).pop(), gap = key(end) - key(last);
+          return gap > 30 && html`<div id="endCollect" className="flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 py-3 text-sm">
+            <span className="min-w-0 flex-1">마지막 수집 확인이 <b className="tabular-nums">${last}</b>입니다. 퇴근 전에 한 번 더 넣으면 오늘 효율이 퇴근 시각 기준으로 맞춰집니다.</span>
+            <${Button} id="endCollectBtn" variant="secondary" size="sm" onClick=${onCollect}>수집 확인<//></div>`;
+        })()}
         ${!bad && html`<section aria-labelledby="endSumT" className="grid gap-1">
           <h3 id="endSumT" className="text-base font-bold">오늘 근무</h3>
           <div className="divide-y rounded-xl bg-card px-4">
@@ -416,13 +430,27 @@
             ${row("이번 주", hm(week), week > 52 * 60 ? "주 52시간을 넘습니다" : `52시간까지 ${hm(Math.max(0, 52 * 60 - week))}`, week > 52 * 60 ? "text-destructive" : "")}
           </div>
         </section>`}
+        ${!bad && html`<section aria-labelledby="endBrkT" className="grid gap-2">
+          <div className="flex items-center justify-between gap-3"><h3 id="endBrkT" className="text-base font-bold">휴게</h3>
+            <${Button} id="endBrkAdd" variant="ghost" size="sm" className="-mr-2" onClick=${() => setBrk({ i: -1 })}><${Icon} n="plus" size=${16} />휴게 추가<//></div>
+          ${closed.length ? html`<ul className="divide-y overflow-hidden rounded-xl bg-card">${closed.map((b, i) => html`<li key=${i}>
+            <button type="button" className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm hover:bg-accent" aria-haspopup="dialog" onClick=${() => setBrk({ ...b, i })}>
+              <span className="font-semibold tabular-nums">${b.s}–${b.e}</span><span className="flex items-center gap-2 text-muted-foreground">${hm(((toMin(b.e) - toMin(b.s)) + 1440) % 1440)}<${Icon} n="pen" size=${14} /></span></button></li>`)}</ul>`
+            : html`<p className="text-sm text-muted-foreground">${w0.breakDefault && w0.breakUsed ? `넣은 휴게가 없어 기본 휴게 ${hm(w0.breakUsed)}을 뺍니다.` : "넣은 휴게가 없습니다."}</p>`}
+        </section>`}
         ${!bad && lack > 0 && html`<label className="flex items-start gap-3 rounded-xl bg-warning-container px-4 py-3 text-sm text-warning-on">
           <input id="endFill" type="checkbox" checked=${fill} onChange=${(e) => setFill(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
-          <span><b className="font-semibold">휴게가 ${lack}분 부족합니다.</b> ${hm(span)} 일하면 휴게 ${need}분 이상이 필요합니다(근로기준법 54조). 켜 두면 퇴근 직전 ${lack}분(${fillBlock ? fillBlock.s + "–" + fillBlock.e : hhmmOf(e1 - lack) + "–" + end})을 휴게로 넣습니다. 나중에 시각을 고칠 수 있습니다.</span>
+          <span><b className="font-semibold">휴게가 ${lack}분 부족합니다.</b> ${hm(span)} 일하면 휴게 ${need}분 이상이 필요합니다(근로기준법 54조). 켜 두면 퇴근 직전 ${lack}분(${block.s}–${block.e})을 휴게로 넣습니다. 나중에 시각을 고칠 수 있습니다.
+            <span id="endFillDiff" className="mt-1 block font-semibold tabular-nums">근무 ${hm(w0.worked)} → 채우면 ${hm(wFill?.worked)}</span></span>
         </label>`}
         ${late && !bad && html`<${Field} label="늦게 넣는 이유 (선택)" htmlFor="endNote">
           <${Textarea} id="endNote" rows="2" value=${note} placeholder="예: 퇴근 버튼을 깜빡함" onInput=${(e) => setNote(e.target.value)} />
         <//>`}
+        ${pick && html`<${TimeSheet} title="출근 시간" desc=${dayLabel(date)} value=${base.start} presets=${[base0.start, ...START_PRESETS]} onSave=${(v) => v && setStartEd(v === base0.start ? null : v)} onClose=${() => setPick(false)} />`}
+        ${pickEnd && html`<${TimeSheet} title="퇴근 시간" desc=${dayLabel(date)} value=${end} presets=${[suggest?.t].filter(Boolean)} onSave=${(v) => v && setEnd(v)} onClose=${() => setPickEnd(false)} />`}
+        ${brk && html`<${BreakSheet} init=${brk} start=${base.start} end=${end} onClose=${() => setBrk(null)}
+          onSave=${(b) => setBrkEd(brk.i < 0 ? [...closed, b] : closed.map((x, j) => (j === brk.i ? b : x)))}
+          onDelete=${() => setBrkEd(closed.filter((_, j) => j !== brk.i))} />`}
       <//>`;
   }
 

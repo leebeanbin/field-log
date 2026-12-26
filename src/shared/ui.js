@@ -401,14 +401,14 @@
           <h3 className="text-base font-bold">빠른 선택</h3>
           <div className="flex flex-wrap gap-2">
             ${chip(html`<span className="mr-2 font-sans">지금</span>${n}`, () => setT(toMin(n)), cur === n, "지금 시각 " + n)}
-            ${presets.map((p) => chip(p, () => setT(toMin(p)), cur === p))}
+            ${[...new Set(presets)].filter((p) => p && p !== n).map((p) => chip(p, () => setT(toMin(p)), cur === p))}
           </div>
         </div>
       <//>`, document.body);
   }
 
   // A form field that shows the chosen time and opens the picker.
-  function TimeField({ id, label, value, onChange, presets, invalid, describedBy }) {
+  function TimeField({ id, label, value, onChange, presets, invalid, describedBy, allowClear = true }) {
     const [open, setOpen] = useState(false);
     return html`
       <button id=${id} type="button" aria-haspopup="dialog" aria-label=${`${label} ${value || "선택 안 함"}. 눌러서 바꾸기`} onClick=${() => setOpen(true)}
@@ -416,7 +416,7 @@
         className=${cn(FIELD, "h-11 items-center justify-between text-left tabular-nums hover:bg-accent/60")}>
         <span className=${value ? "" : "font-sans text-muted-foreground"}>${value || "시각 선택"}</span><${Icon} n="clock" size=${18} className="text-muted-foreground" />
       </button>
-      ${open && html`<${TimeSheet} title=${label} value=${value} presets=${presets} allowClear onSave=${(v) => onChange(v || "")} onClose=${() => setOpen(false)} />`}`;
+      ${open && html`<${TimeSheet} title=${label} value=${value} presets=${presets} allowClear=${allowClear} onSave=${(v) => onChange(v || "")} onClose=${() => setOpen(false)} />`}`;
   }
 
   const TimeTile = ({ id, label, time, auto, sub, onOpen }) => html`
