@@ -38,7 +38,7 @@
     tbl(["구분", "내용"], [["총 목표량", goal ? hrs(goal) : "(목표 없음)"], ["누적 수집", `${hrs(total)}${prior ? ` (이전 수집 ${hrs(prior)} 포함)` : ""}`],
       ["달성률", goal ? pct1(total / goal) : "—"], ["평균 효율", `${pct1(S.eff)} (수집 ÷ 순수 업무)`], ["시간당 수집", S.rate == null ? "—" : `${Math.round(S.rate * 60)}분 (수집 ÷ 근무)`]]);
     if (goal) L.push(`- 총 목표량은 ${trip.goalDate ? `${short(trip.goalDate)}${trip.goalEndTime ? " " + trip.goalEndTime : ""}까지 ` : ""}${hrs(goal)}로 정했으며${(trip.goalOff || []).length ? `, 수집 못 하는 날(${trip.goalOff.map(short).join(", ")})은 계획에서 뺌` : ""}. 표의 수치는 ${asOf}까지의 기록 기준임.`);
-    L.push("- 효율은 수집 시간을 순수 업무 시간(근무 − 휴게 − 작업이 멈춘 이슈)으로 나눈 값이며, 시간당 수집은 근무 시간으로 나눈 값임.");
+    L.push("- 효율은 수집 시간을 순수 업무 시간(휴게를 뺀 근무에서 작업이 멈춘 이슈 시간을 뺀 것)으로 나눈 값이며, 시간당 수집은 근무 시간으로 나눈 값임.");
     if (g && goal && g.remain > 0) L.push(`- 남은 목표는 ${hrs(g.remain)}이며, ${g.n ? `남은 ${g.n}일 동안 하루 평균 ${hrs(g.remain / g.n)}이 필요함` : "남은 수집일이 없음"}.`);
     if (days.length) {
       L.push("", "일자별 수집 실적");
@@ -62,7 +62,7 @@
     for (const [title, list] of groups) {
       L.push(`4-${++n}. ${title} (${list.length}건)`);
       const top = list.slice().sort((a, b) => mins(b) - mins(a) || (a.date + a.time).localeCompare(b.date + b.time));
-      top.slice(0, 5).forEach((x) => L.push(` ● ${short(x.date)} ${x.time || ""} ${one(x.text || "(사진)", 70)}${x.blocking === false ? " — 속도 저하(작업은 계속)" : mins(x) ? ` — ${hmShort(mins(x))} 중단` : ""}${issueSpan(x).open ? " · 진행 중" : ""}`));
+      top.slice(0, 5).forEach((x) => L.push(` ● ${short(x.date)} ${x.time || ""} ${one(x.text || "(사진)", 70)}${x.blocking === false ? " — 늦춘 이슈(작업은 계속)" : mins(x) ? ` — ${hmShort(mins(x))} 중단` : ""}${issueSpan(x).open ? " · 진행 중" : ""}`));
       if (top.length > 5) L.push(` ● 그 밖에 ${top.length - 5}건`);
     }
     const nts = notes.filter((x) => inR(x.date));

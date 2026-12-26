@@ -100,7 +100,7 @@
           <table className="w-full text-sm">
             <caption className="sr-only">수집 확인 시각별 누적 수집, 직전 확인 이후 시간당 수집, 누적 효율</caption>
             <thead><tr className="border-b text-xs text-muted-foreground">
-              ${["시각", "누적 수집", "그 사이 시간당", "효율"].map((h, i) => html`<th key=${h} scope="col" className=${cn("py-2 font-medium", i ? "px-2 text-right" : "pr-2 text-left")}>${h}</th>`)}
+              ${["시각", "누적 수집(시:분)", "그 사이 시간당(분)", "효율"].map((h, i) => html`<th key=${h} scope="col" className=${cn("py-2 font-medium", i ? "px-2 text-right" : "pr-2 text-left")}>${h}</th>`)}
             </tr></thead>
             <tbody id="cpBody">${cps.map((c) => html`<tr key=${c.t} className="border-b last:border-0">
               <th scope="row" className="py-3 pr-2 text-left font-semibold tabular-nums">${c.t}</th>
@@ -214,7 +214,7 @@
             <table className="w-full text-sm">
               <caption className="sr-only">일자별 이슈, 순수 업무(근무 − 이슈), 수집 시간과 효율</caption>
               <thead><tr className="border-b text-xs text-muted-foreground">
-                ${["날짜", "이슈", "순수 업무", "수집", "효율"].map((h, i) => html`<th key=${h} scope="col" className=${cn("py-2 font-medium", i ? "px-2 text-right" : "pr-2 text-left")}>${h}</th>`)}
+                ${["날짜", "이슈(시:분)", "순수 업무", "수집", "효율"].map((h, i) => html`<th key=${h} scope="col" className=${cn("py-2 font-medium", i ? "px-2 text-right" : "pr-2 text-left")}>${h}</th>`)}
               </tr></thead>
               <tbody id="ccBody">
                 ${rows.map((r) => html`<tr key=${r.d} className="border-b last:border-0">
@@ -249,7 +249,7 @@
     const W = [
       s.noEnd && ["kWarnEnd", `퇴근 기록 없음${s.asOf ? ` · ${s.asOf}까지로 계산` : ""}`, "퇴근 넣기", onWork],
       s.breakGuess && ["kWarnBreak", "휴게 시각 없음 · 이슈와 겹치면 두 번 빠짐", "휴게 넣기", onWork],
-      s.breakLive && ["kWarnBreakLive", "휴게 안 넣음 · 법정 휴게만큼 빼고 셈", "휴게 넣기", onWork],
+      s.breakLive && ["kWarnBreakLive", "휴게 안 넣음 · 지금은 법정 휴게만 빼고, 퇴근 때 기본 휴게를 뺌", "휴게 넣기", onWork],
       s.tiny > 0 && ["kWarnIssues", `1분 이하 이슈 ${s.tiny}건`, "이슈 보기", onIssues],
       s.untimed > 0 && ["kWarnUntimed", `시각 없는 이슈 ${s.untimed}건 · 효율에서 빠짐`, "이슈 보기", onIssues],
       s.carried > 0 && ["kWarnCarried", `전날부터 진행 중 ${s.carried}건 · 끝나면 반영`, "이슈 보기", onIssues],

@@ -15,7 +15,7 @@
       // "23:11" or "23" (hours) or "23.5"
       const pm = /^\s*(\d+)\s*[:시]\s*(\d{1,2})?\s*분?\s*$/.exec(f.prior || ""), prior = !f.prior.trim() ? 0 : pm ? Number(pm[1]) * 60 + Number(pm[2] || 0) : Math.round(parseFloat(f.prior) * 60);
       const miss = [!(people >= 1) && ["setPeople", "인원(1 이상)"], !(per >= 0) && ["setPer", "인당 하루 한도(0 이상)"], !(rate >= 0) && ["setRate", "원화 환율(0 이상)"],
-        !(std > 0) && ["setStd", "기준 근무(0보다 크게)"], !(brk >= 0) && ["setBreak", "휴게 시간(0 이상)"], !(goalH >= 0) && ["setGoalH", "목표 수집 시간(0 이상)"], !(prior >= 0) && ["setPrior", "이전에 모은 시간(예: 23:11)"]].filter(Boolean);
+        !(std > 0) && ["setStd", "기준 근무(0보다 크게)"], !(brk >= 0) && ["setBreak", "기본 휴게(0 이상)"], !(goalH >= 0) && ["setGoalH", "목표 수집 시간(0 이상)"], !(prior >= 0) && ["setPrior", "이전에 모은 시간(예: 23:11)"]].filter(Boolean);
       setBad(miss.map((m) => m[0]));
       if (miss.length) { setMsg([`${miss.map((m) => m[1]).join(", ")}을 숫자로 넣어 주세요.`, "err"]); document.getElementById(miss[0][0])?.focus(); return; }
       if (!ctx.db()) { setMsg(["저장소에 연결되지 않았습니다.", "err"]); return; }
@@ -66,13 +66,13 @@
                 <button type="button" aria-label=${`${dayLabel(d)} 빼기`} onClick=${() => setF({ ...f, goalOff: f.goalOff.filter((x) => x !== d) })}
                   className="hit inline-flex h-9 items-center gap-2 rounded-full bg-secondary px-4 text-sm font-semibold hover:bg-accent">${short(d)}<${Icon} n="x" size=${14} /></button></li>`)}</ul>`}
             </div>
-            <${Field} label="이전에 모은 시간" htmlFor="setPrior"><${Input} id="setPrior" ...${inv("setPrior")} inputMode="numeric" autoComplete="off" placeholder="예: 23:11" value=${f.prior} onChange=${set("prior")} /><//>
+            <${Field} label="이전 수집 (이 출장 전에 모은 시간)" htmlFor="setPrior"><${Input} id="setPrior" ...${inv("setPrior")} inputMode="numeric" autoComplete="off" placeholder="예: 23:11" value=${f.prior} onChange=${set("prior")} /><//>
             <${Field} label="이전 기간 메모" htmlFor="setPriorNote"><${Input} id="setPriorNote" maxLength="40" autoComplete="off" placeholder="예: ~12/15" value=${f.priorNote} onChange=${set("priorNote")} /><//>
             <${SwitchRow} className="col-span-2" id="setGoalWeekends" on=${f.goalWeekends} onChange=${(v) => setF({ ...f, goalWeekends: v })} title="주말에도 수집" />
           <//>
           <${Section} anchor="setSecWork" title="근무">
             <${Field} label="기준 근무 (시간)" htmlFor="setStd"><${Input} id="setStd" ...${inv("setStd")} type="number" min="1" max="16" step="0.5" inputMode="decimal" value=${f.std} onChange=${set("std")} /><//>
-            <${Field} label="휴게 시간 (분)" htmlFor="setBreak"><${Input} id="setBreak" ...${inv("setBreak")} type="number" min="0" max="240" step="5" inputMode="numeric" value=${f.brk} onChange=${set("brk")} /><//>
+            <${Field} label="기본 휴게 (분)" htmlFor="setBreak"><${Input} id="setBreak" ...${inv("setBreak")} type="number" min="0" max="240" step="5" inputMode="numeric" value=${f.brk} onChange=${set("brk")} /><//>
             <${SwitchRow} className="col-span-2" id="setAuto" on=${f.autoClock} onChange=${(v) => setF({ ...f, autoClock: v })} title="교통 영수증으로 출퇴근 자동 기록" sub="직접 넣은 시간이 우선" />
           <//>
           <${Section} anchor="setSecMail" title="영수증 메일">

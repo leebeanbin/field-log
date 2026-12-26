@@ -92,9 +92,9 @@
         <dl className="grid grid-cols-2 gap-2">
           <${Kpi} id="anTotal" k="누적 수집" v=${hm(total)} sub=${goal ? `목표 ${hm(goal)} · ${Math.round(Math.min(1, total / goal) * 100)}%` : prior ? `이전 ${hm(prior)} 포함` : ""} />
           <${Kpi} id="anEff" k="평균 효율" v=${pctStr(S.eff)} tone=${effTone} sub="수집 ÷ 순수 업무" />
-          <${Kpi} id="anRate" k="시간당 수집" v=${perHr(S.rate)} sub="수집 ÷ 근무" />
-          <${Kpi} id="anRecent" k="최근 3일 효율" v=${pctStr(recent.eff)} sub=${recentDiff == null ? "수집한 날이 쌓이면 나옵니다" : `전체 평균보다 ${recentDiff > 0 ? "+" : recentDiff < 0 ? "−" : "±"}${Math.abs(recentDiff)}%p`} />
-          <${Kpi} id="anBest" k="가장 좋았던 구간" v=${bestIv ? pctStr(bestIv.ieff) : "—"} sub=${bestIv ? `${ivLabel(bestIv)} · 시간당 ${perHr(bestIv.irate)}` : "수집 확인이 쌓이면 나옵니다"} />
+          <${Kpi} id="anRate" k="시간당 수집" v=${perHr(S.rate)} sub="근무 1시간에 모은 분 · 멈춘 시간 포함" />
+          <${Kpi} id="anRecent" k="최근 3일 효율" v=${pctStr(recent.eff)} sub=${recentDiff == null ? "수집한 날이 쌓이면 나옵니다" : recentDiff === 0 ? "전체 평균과 같음" : `전체 평균보다 ${Math.abs(recentDiff)}%p ${recentDiff > 0 ? "높음" : "낮음"}`} />
+          <${Kpi} id="anBest" k="가장 좋았던 구간" v=${bestIv ? pctStr(bestIv.ieff) : "—"} sub=${bestIv ? `수집 확인 사이 30분 이상 · ${ivLabel(bestIv)} · 시간당 ${perHr(bestIv.irate)}` : "수집 확인이 쌓이면 나옵니다"} />
           <${Kpi} id="anIssue" k="이슈로 멈춘 시간" v=${hm(S.issue)} tone=${S.issue ? "text-foreground" : "text-muted-foreground"} sub=${S.work ? `근무의 ${Math.round((S.issue / S.work) * 100)}%` : "근무 기록 없음"} />
         </dl>
       <//>
@@ -108,7 +108,7 @@
       <${ASection} id="anDaysT" title="일자별 수집·효율" lead=${past.length ? `${past.length}일 · 효율 ${pctStr(S.eff)} · 시간당 ${perHr(S.rate)}` : "기록이 쌓이면 나옵니다"}>
         <${CollectChart} id="collectChart" rows=${cRows} sel=${day} onDay=${onDay} />
         ${slow.length > 0 && html`<div id="anSlow" className="grid gap-3 rounded-xl bg-warning-container px-4 py-3 text-warning-on">
-          <div><h3 className="text-sm font-bold">효율 저하 요인</h3><p className="text-xs">작업은 계속됐지만 속도를 늦춘 이슈 · 이슈 전 3일과 비교</p></div>
+          <div><h3 className="text-sm font-bold">효율 저하 요인</h3><p className="text-xs">늦춘 이슈(작업은 계속) · 이슈 전 3일 효율과 비교</p></div>
           <ul className="grid gap-3 text-sm">${slow.map((x) => { const m = slowImpact(cRows, x, today), open = issueSpan(x).open; return html`<li key=${x.id} className="anSlowItem grid gap-2 rounded-lg bg-background/70 px-3 py-3 text-foreground">
             <button type="button" onClick=${() => onIssue(x)} className="hit -mx-1 rounded px-1 text-left">
               <span className="font-semibold tabular-nums">${short(x.date)}${open ? "~ 진행 중" : m.end !== x.date ? "~" + short(m.end) : ""}</span> · ${x.text}</button>
@@ -139,7 +139,7 @@
           <span className="w-8 shrink-0 text-right tabular-nums">${n}건</span></li>`)}</ul>`}
       <//>
       <footer className="grid gap-1 px-1 pb-2 text-xs text-muted-foreground">
-        <details className="group"><summary className="flex cursor-pointer list-none items-center gap-1">계산 방식 · <span className="tabular-nums">${asOf}</span> 기준<${Icon} n="chevron" size=${16} className="shrink-0 transition-transform group-open:rotate-90" /></summary><p className="mt-1">효율 = 수집 ÷ 순수 업무(근무 − 휴게 − 작업이 멈춘 이슈) · 시간당 = 수집 ÷ 근무 · 범위 변경은 이슈 시간에 넣지 않음</p></details>
+        <details className="group"><summary className="flex cursor-pointer list-none items-center gap-1">계산 방식 · <span className="tabular-nums">${asOf}</span> 기준<${Icon} n="chevron" size=${16} className="shrink-0 transition-transform group-open:rotate-90" /></summary><p className="mt-1">효율 = 수집 ÷ 순수 업무(근무 − 이슈로 멈춘 시간, 근무는 휴게를 뺀 시간) · 시간당 = 수집 ÷ 근무 · 범위 변경은 이슈 시간에 넣지 않음</p></details>
       </footer>
     </div>`;
   }

@@ -21,7 +21,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   // 1. 09:00 출근, 15:00, 휴게 없음 → 근무 중에는 법정 휴게(6시간이면 30분)만 빼서 5시간 30분.
   //    기본 휴게 1시간은 8시간 30분을 넘기거나 퇴근(근무 확정)할 때 다 빠집니다.
   check(/^5시간 30분/.test(await txt("#wTimer")), "독: 법정 휴게 30분을 뺀 5시간 30분 (" + (await txt("#wTimer")) + ")");
-  check(/휴게 30분 뺌/.test(await txt("#wSub")), "독: 뺀 휴게를 표시 (30분)");
+  check(/휴게 30분 미리 뺌 · 퇴근 때 1시간/.test(await txt("#wSub")), "독: 미리 뺀 휴게와 퇴근 때 뺄 기본 휴게를 함께 표시");
   await p.click("#endNow"); await sleep(400);
   check(/근무 5시간 09:00–15:00 · 휴게 1시간 \(기본\)/.test((await txt("#endSheet")).replace(/\s+/g, " ")), "근무 확정은 기본 휴게 1시간을 빼서 5시간");
   await p.keyboard.press("Escape"); await sleep(400);

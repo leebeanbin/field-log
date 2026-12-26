@@ -199,7 +199,7 @@
       sub = w.state === "break" && w.onBreak.plan ? `예약 휴게 ${w.onBreak.s}부터 ${hm(Math.max(0, (nowM - toMin(w.onBreak.s) + 1440) % 1440))}째 · 예약 끝에 근무로 돌아갑니다`
         : w.state === "break" ? `${w.onBreak.s}부터 휴게 ${hm(Math.max(0, (nowM - toMin(w.onBreak.s) + 1440) % 1440))}째 · 근무 시간은 멈춰 있습니다`
         : w.type !== "근무" ? `${w.start} 출근 · ${w.type}일`
-        : (left > 0 ? `${w.start} 출근 · 기준 ${hm(w.std)}까지 ${hm(left)} 남음` : `${w.start} 출근 · 연장 ${hm(-left)}째`) + (sofarDef ? ` · 기본 휴게 ${hm(sofarDef)} 뺌` : "");
+        : (left > 0 ? `${w.start} 출근 · 기준 ${hm(w.std)}까지 ${hm(left)} 남음` : `${w.start} 출근 · 연장 ${hm(-left)}째`) + (sofarDef ? ` · 휴게 ${hm(sofarDef)} 미리 뺌${sofarDef < (w.breakMin || 0) ? ` · 퇴근 때 ${hm(w.breakMin)}` : ""}` : "");
     } else if (w.worked != null) {
       big = hm(w.worked);
       sub = `${w.start}–${w.end}${w.overnight ? "(다음날)" : ""} · 휴게 ${hm(w.breakUsed)}${w.breakDefault && w.breakUsed ? " (기본)" : ""} 제외`;
@@ -336,7 +336,7 @@
       // and say how much came off, so a full day does not drop by an hour at clock-out (critique F1, 재점검 F1).
       const def = liveDefault(w, nowM);
       big = html`<span id="wTimer">${hm(worked)}</span>`;
-      small = def ? `${prevDay ? "어제 " : ""}${w.start}~ · 휴게 ${hm(def)} 뺌` : `근무 · ${prevDay ? "어제 " : ""}${w.start} 출근`;
+      small = def ? `${prevDay ? "어제 " : ""}${w.start}~ · 휴게 ${hm(def)} 미리 뺌${def < (w.breakMin || 0) ? ` · 퇴근 때 ${hm(w.breakMin)}` : ""}` : `근무 · ${prevDay ? "어제 " : ""}${w.start} 출근`;
     }
     else { big = hm(worked); small = `근무 완료 · ${w.start}–${w.end}`; }
     const two = (label, time) => html`<span className="flex flex-col items-center leading-tight"><span className="text-xs font-medium opacity-80">${label}</span><span className="text-[0.9375rem] font-bold tabular-nums">${time}</span></span>`;
@@ -437,7 +437,7 @@
           ${closed.length ? html`<ul className="divide-y overflow-hidden rounded-xl bg-card">${closed.map((b, i) => html`<li key=${i}>
             <button type="button" className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm hover:bg-accent" aria-haspopup="dialog" onClick=${() => setBrk({ ...b, i })}>
               <span className="font-semibold tabular-nums">${b.s}–${b.e}</span><span className="flex items-center gap-2 text-muted-foreground">${hm(((toMin(b.e) - toMin(b.s)) + 1440) % 1440)}<${Icon} n="pen" size=${14} /></span></button></li>`)}</ul>`
-            : html`<p className="text-sm text-muted-foreground">${w0.breakDefault && w0.breakUsed ? `넣은 휴게가 없어 기본 휴게 ${hm(w0.breakUsed)}을 뺍니다.` : "넣은 휴게가 없습니다."}</p>`}
+            : html`<p className="text-sm text-muted-foreground">${w0.breakDefault && w0.breakUsed ? `넣은 휴게가 없어 기본 휴게 ${hm(w0.breakUsed)}을 뺍니다. 근무 중에는 법정 휴게만 미리 빼서, 근무 시간이 그만큼 줄 수 있습니다. 실제로 쉰 시간이 다르면 [휴게 추가]로 넣으세요.` : "넣은 휴게가 없습니다."}</p>`}
         </section>`}
         ${!bad && lack > 0 && html`<label className="flex items-start gap-3 rounded-xl bg-warning-container px-4 py-3 text-sm text-warning-on">
           <input id="endFill" type="checkbox" checked=${fill} onChange=${(e) => setFill(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
