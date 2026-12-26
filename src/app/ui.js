@@ -134,7 +134,7 @@
           <h3 id="hUse" className="text-base font-bold">빠르게</h3>
           ${/* Plain rows in one list: the gesture on the left, what it does on the right (critique F26: no icons that only half fit). */""}
           <dl className="divide-y overflow-hidden rounded-xl bg-card">
-            ${[["＋ (아래 막대)", "영수증·이슈·특이사항·수집 확인·중간 보고"], ["본문 밀기", "다음 화면"], ["날짜 줄 밀기", "다른 날"], ["⌘K · /", "검색 (초성도)"], ["칩", "원하는 것만 보기"], ["되돌리기", "지운 기록 살리기"]].map(([k, v]) => html`
+            ${[["＋ (아래 막대)", "영수증·이슈·특이사항·수집 확인·중간 보고"], ["본문 밀기", "다음 화면"], ["날짜 줄 밀기", "다른 날"], ["⌘K · /", "검색 (초성도)"], ["C · I", "수집 확인 · 이슈 (키보드)"], ["칩", "원하는 것만 보기"], ["되돌리기", "지운 기록 살리기"]].map(([k, v]) => html`
               <div key=${k} className="flex min-h-12 items-center gap-3 px-4 py-3"><dt className="w-28 shrink-0 font-semibold">${k}</dt><dd className="min-w-0 text-muted-foreground">${v}</dd></div>`)}
           </dl>
         </section>
@@ -236,6 +236,8 @@
             <${RowBody} lead=${html`<${Mark} icon=${r.icon} tone="text-foreground" />`} title=${r.title} meta=${r.meta} extra=${r.extra}
               value=${html`<span className="flex items-center gap-1"><span className="text-right"><span key=${String(r.say)} className="num-in block text-base font-bold tabular-nums">${r.value}</span>${r.sub && html`<span className="block text-xs font-medium text-muted-foreground">${r.sub}</span>`}</span>${html`<${Icon} n="chevron" size=${16} className="text-muted-foreground" />`}</span>`} />
           </button>
+          ${r.k === "analysis" && isToday && onCollect && html`<button id="flowCollect" type="button" onClick=${onCollect} aria-haspopup="dialog" aria-label="수집 확인 넣기"
+            className="flex w-16 shrink-0 flex-col items-center justify-center gap-1 border-l text-xs font-medium text-primary hover:bg-tonal focus-visible:bg-tonal"><${Icon} n="plus" size=${18} />수집</button>`}
         </li>`)}</ul><//>
         <${NumberWarn} s=${s} onWork=${onWork} onIssues=${() => onTab("act")} />
       </section>`;
@@ -520,6 +522,7 @@
     const iDays = useMemo(() => groupByDate(issues), [issues]);
     const dates = useMemo(() => [...new Set([...rDays.keys(), ...days.keys(), ...iDays.keys(), t])].filter(Boolean).sort(), [rDays, days, iDays, t]);
     const day = dates.includes(sel) ? sel : t;
+    R.day = day;
     // A receipt that a 특이사항 explains carries its text (flag) wherever it is listed.
     const dayNotes = normNotes(days.get(day)?.notes);
     const list = useMemo(() => { const m = noteOf(dayNotes); return (rDays.get(day) || []).map((r) => (m.has(r.id) ? { ...r, flag: m.get(r.id) } : r)); }, [rDays, day, days]);
@@ -909,6 +912,10 @@
       const onKey = (e) => {
         const typing = e.target instanceof Element && e.target.closest("input,textarea,select,[contenteditable=true]");
         const hit = ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === "k" || e.key === "K" || (e.metaKey && e.code === "Space"))) || (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey);
+        // C 수집 확인 · I 이슈 (not while typing or with a sheet open; 출퇴근 has no key, a slip there costs too much).
+        const plain = !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !e.isComposing && !document.querySelector("[role=dialog]");
+        if (plain && (e.key === "c" || e.key === "C")) { e.preventDefault(); setSheet((cur) => cur || { type: "collect", key: Date.now() }); return; }
+        if (plain && (e.key === "i" || e.key === "I")) { e.preventDefault(); setSheet((cur) => cur || { type: "issue", key: Date.now(), x: null, date: R.day }); return; }
         if (!hit || e.isComposing) return;
         e.preventDefault();
         setSheet((cur) => (cur?.type === "search" ? cur : { type: "search", key: Date.now() }));
