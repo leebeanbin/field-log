@@ -26,9 +26,11 @@
   function dailyText(date, w, list, di, trip, cs, ch = [], issuesAll = null) {
     const { free, trans } = sums(list);
     const L = [`[일일 보고] ${dayLabel(date)} · ${trip.name || "출장"} · ${trip.people}명`];
+    // 근무 is the usual kind, so only 이동 and the like are named ("■ 근무: 08:40–17:30", not "근무: 근무 08:40…").
+    const kind = w.type && w.type !== "근무" ? w.type + " " : "";
     if (w.type === "휴무") L.push("■ 근무: 휴무");
-    else if (w.worked != null) L.push(`■ 근무: ${w.type} ${w.start}–${w.end}${w.overnight ? "(다음날)" : ""} · ${hm(w.worked)} (휴게 ${hm(w.breakUsed)}${w.breakDefault ? " 기본" : w.breaks.length ? " · " + w.breaks.filter((b) => b.e).map((b) => `${b.s}–${b.e}`).join(", ") : ""}${w.over ? `, 연장 ${hm(w.over)}` : ""})`);
-    else L.push(`■ 근무: ${w.type}${w.start ? ` ${w.start}–${w.end || "진행 중"}` : ""}`);
+    else if (w.worked != null) L.push(`■ 근무: ${kind}${w.start}–${w.end}${w.overnight ? "(다음날)" : ""} · ${hm(w.worked)} (휴게 ${hm(w.breakUsed)}${w.breakDefault ? " 기본" : w.breaks.length ? " · " + w.breaks.filter((b) => b.e).map((b) => `${b.s}–${b.e}`).join(", ") : ""}${w.over ? `, 연장 ${hm(w.over)}` : ""})`);
+    else L.push(`■ 근무: ${w.start ? `${kind}${w.start}–${w.end || "진행 중"}` : w.type}`);
     const done = lines(w.log), plan = lines(w.plan);
     L.push("", "■ 오늘 한 일", ...(done.length ? done.map((x) => "- " + x) : ["- (기록 없음)"]));
     if (cs && cs.work != null) {
