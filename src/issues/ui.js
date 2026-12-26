@@ -21,7 +21,7 @@
           <${Icon} n=${s.open ? "flag" : "done"} size=${18} sw=${2.2} fill=${true} /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-base font-semibold leading-snug [overflow-wrap:anywhere]">${x.star && html`<${Star} />`}${x.text || "(사진만)"}</span>
-          <span className="mt-1 block text-xs text-muted-foreground">${x.kind} · ${s.open ? issueRange(x, withDate).replace(" 진행 중", "") : issueRange(x, withDate)}${s.open ? html` · <span className="whitespace-nowrap font-bold text-warning">진행 중</span>` : html`<span className="sr-only"> · 해결</span>`}${x.blocking === false ? " · 속도만 늦춤" : ""}</span>
+          <span className="mt-1 block text-xs text-muted-foreground">${x.kind} · ${s.open ? issueRange(x, withDate).replace(" 진행 중", "") : issueRange(x, withDate)}${s.open ? html` · <span className="whitespace-nowrap font-bold text-warning">진행 중</span>` : html`<span className="sr-only"> · 해결</span>`}${x.blocking === false ? " · 늦춘 이슈(작업 계속)" : ""}</span>
           ${(nNotes > 0 || last || tiny || x.fileId) && html`<span className="mt-2 flex flex-wrap items-center gap-2">
             ${tiny && html`<span className=${cn(chip, "bg-warning-container text-warning-on")}>${s.mins}분 · 시각 확인</span>`}
             ${nNotes > 0 && html`<span className=${cn(chip, "inote")}><${Icon} n="note" size=${13} />특이사항 ${nNotes}</span>`}
@@ -113,7 +113,7 @@
         <${SheetSection} id="isWhatT" title="무슨 일인가요">
           <div className="relative">
             <label htmlFor="isText" className="sr-only">이슈 내용</label><${Textarea} id="isText" ...${inv("isText")} autoFocus=${!editing} rows="2" maxLength="200" value=${text} className=${ctx.hasDict ? "pr-14" : ""}
-              placeholder="한 줄이면 충분합니다. 예: B동 밸브 2개 누락, 내일 수령" onChange=${(e) => setText(e.target.value)} />
+              placeholder="한 줄이면 충분합니다. 예: 로봇 B 배터리 교체, 내일 오전 도착" onChange=${(e) => setText(e.target.value)} />
             ${ctx.hasDict && html`<${MicButton} id="isMic" on=${ctx.micOn === "issue"} onClick=${() => ctx.mic("issue", textRef.current, (t) => setText(t))} />`}
           </div>
         <//>
@@ -142,7 +142,7 @@
         <${SheetSection} id="isEffT" title="효율 계산">
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-input p-4">
             <input id="isBlocking" type="checkbox" aria-labelledby="isBlockingL" aria-describedby="isBlockingD" checked=${blocking} onChange=${(e) => setBlocking(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
-            <span className="text-sm"><span id="isBlockingL" className="block font-semibold">이 이슈로 작업이 멈췄음</span><span id="isBlockingD" className="text-muted-foreground">켜면 효율에서 이 시간을 뺌</span></span>
+            <span className="text-sm"><span id="isBlockingL" className="block font-semibold">이 이슈로 작업이 멈췄음</span><${Term} t="멈춘 이슈" className="block" /><span id="isBlockingD" className="text-muted-foreground">켜면 이 시간을 순수 업무에서 빼서 효율이 깎이지 않음 · 끄면 늦춘 이슈로 효율 저하 요인에서 비교</span></span>
           </label>
         <//>
         ${editing && html`<${SheetSection} id="isUpdT" title="진행 기록" hint="(어떻게 됐는지 이어 적기)">

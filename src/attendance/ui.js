@@ -199,7 +199,7 @@
       sub = w.state === "break" && w.onBreak.plan ? `예약 휴게 ${w.onBreak.s}부터 ${hm(Math.max(0, (nowM - toMin(w.onBreak.s) + 1440) % 1440))}째 · 예약 끝에 근무로 돌아갑니다`
         : w.state === "break" ? `${w.onBreak.s}부터 휴게 ${hm(Math.max(0, (nowM - toMin(w.onBreak.s) + 1440) % 1440))}째 · 근무 시간은 멈춰 있습니다`
         : w.type !== "근무" ? `${w.start} 출근 · ${w.type}일`
-        : (left > 0 ? `${w.start} 출근 · 기준 ${hm(w.std)}까지 ${hm(left)} 남음` : `${w.start} 출근 · 연장 ${hm(-left)}째`) + (sofarDef ? ` · 기본 휴게 ${hm(sofarDef)} 뺌` : "");
+        : (left > 0 ? `${w.start} 출근 · 기준 ${hm(w.std)}까지 ${hm(left)} 남음` : `${w.start} 출근 · 연장 ${hm(-left)}째`) + (sofarDef ? ` · 휴게 ${hm(sofarDef)} 미리 뺌${sofarDef < (w.breakMin || 0) ? ` · 퇴근 때 ${hm(w.breakMin)}` : ""}` : "");
     } else if (w.worked != null) {
       big = hm(w.worked);
       sub = `${w.start}–${w.end}${w.overnight ? "(다음날)" : ""} · 휴게 ${hm(w.breakUsed)}${w.breakDefault && w.breakUsed ? " (기본)" : ""} 제외`;
@@ -327,7 +327,7 @@
     const now = new Date(), n = nowHM(), nowM = now.getHours() * 60 + now.getMinutes();
     const worked = live ? liveNet(w, nowM) : w.worked;
     const breakFor = w.onBreak ? Math.max(0, (nowM - toMin(w.onBreak.s) + 1440) % 1440) : 0;
-    let big, small;
+    let big, small, tip = "";
     if (w.state === "휴무") { big = "휴무"; small = "오늘은 쉬는 날"; }
     else if (w.state === "before") { big = "출근 전"; small = `기준 ${hm(w.std)}`; }
     else if (w.state === "break") { big = `휴게 ${hm(breakFor)}`; small = `${w.onBreak.plan ? "예약 · " : ""}${w.onBreak.s}부터 · 근무 ${hm(worked)}에서 멈춤`; }
@@ -335,6 +335,7 @@
       // No break recorded or planned yet: count the net figure with the break the law has made due so far (liveDefault),
       // and say how much came off, so a full day does not drop by an hour at clock-out (critique F1, 재점검 F1).
       const def = liveDefault(w, nowM);
+      if (def && def < (w.breakMin || 0)) tip = `휴게 ${hm(def)}을 미리 뺐고, 퇴근 때 기본 휴게 ${hm(w.breakMin)}을 뺍니다`;
       big = html`<span id="wTimer">${hm(worked)}</span>`;
       small = def ? `${prevDay ? "어제 " : ""}${w.start}~ · 휴게 ${hm(def)} 뺌` : `근무 · ${prevDay ? "어제 " : ""}${w.start} 출근`;
     }
@@ -351,7 +352,7 @@
               ${w.state === "working" && html`<${Icon} n="clock" size=${16} sw=${2.4} className="text-[hsl(var(--success))]" />`}
               ${w.state === "break" && html`<${Icon} n="pause" size=${16} sw=${2.4} className="text-primary" />`}
             </span>
-            <span id="wSub" className="truncate text-xs text-muted-foreground">${small}</span>
+            <span id="wSub" className="truncate text-xs text-muted-foreground" title=${tip || undefined}>${small}</span>
             <span id="wState" className="sr-only">${STATE[w.state][0]}</span>
           </button>
           ${w.state === "before" && html`<button id="startNow" type="button" onClick=${() => onAct("start")} className=${primary}>${two("지금 출근", n)}</button>`}
@@ -378,11 +379,18 @@
   // 연장, 야간, this week against 52 h — offers to fill a break that is short of the legal minimum, and asks why when
   // the time is entered late. Also used for a missed 퇴근 on a past day, with the day's last record as the suggestion.
   function EndSheet({ date, isToday, doc, list, trip, weekOther, suggest, onSave, onClose, onCollect }) {
+    // Until a time is picked, 퇴근 follows the clock while the sheet is open, so [퇴근하기] saves the moment it is
+    // pressed, never the earlier moment the sheet was opened (원칙: 퇴근은 자동으로 앞당겨지지 않음).
+    const [, setTick] = useState(0);
     const n = nowHM();
-    const [end, setEnd] = useState(suggest?.t || n);
+    const [picked, setEnd] = useState(null);
+    const follows = picked == null && !suggest?.t && isToday;
+    const end = picked ?? (suggest?.t || n);
+    useEffect(() => { if (!follows) return; const id = setInterval(() => setTick((x) => x + 1), 5000); return () => clearInterval(id); }, [follows]);
     const [fill, setFill] = useState(true);
     const [note, setNote] = useState("");
     const [busy, setBusy] = useState(false);
+    const [saveFail, setSaveFail] = useState(false);
     // 출근 and the breaks can be corrected here too (critique F2): null means "as recorded".
     const [startEd, setStartEd] = useState(null), [brkEd, setBrkEd] = useState(null);
     const [pick, setPick] = useState(false), [pickEnd, setPickEnd] = useState(false), [brk, setBrk] = useState(null);
@@ -407,21 +415,22 @@
     const warn = !bad && span <= 0 ? "출근과 같은 시각입니다. 맞는지 확인해 주세요." : "";
     async function save() {
       if (bad) return;
-      setBusy(true);
-      const what = [startEd && `출근 ${startEd}로 고침`, `퇴근 ${end}`, brkEd && "휴게 고침", fillBlock && `휴게 ${lack}분 추가`].filter(Boolean).join(" · ");
+      setBusy(true); setSaveFail(false);
+      const endAt = follows && (toMin(nowHM()) - toMin(end) + 1440) % 1440 > 0 && (toMin(nowHM()) - toMin(end) + 1440) % 1440 < 60 ? nowHM() : end; // the minute may have turned since the last tick: only ever later
+      const what = [startEd && `출근 ${startEd}로 고침`, `퇴근 ${endAt}`, brkEd && "휴게 고침", fillBlock && `휴게 ${lack}분 추가`].filter(Boolean).join(" · ");
       const edits = [...(doc?.edits || []), { at: new Date().toISOString(), what, ...(note.trim() ? { reason: note.trim().slice(0, 200) } : {}), late }];
       // Breaks corrected by hand are the day's breaks; the 휴게 예약 no longer adds to them (breakPlan [] for this day).
-      const ok = await onSave({ ...(startEd ? { start: startEd } : {}), end, breaks, ...(brkEd ? { breakPlan: [] } : {}), ...(late || fillBlock || startEd || brkEd ? { edits } : {}) });
-      if (ok !== false) onClose(); else setBusy(false);
+      const ok = await onSave({ ...(startEd ? { start: startEd } : {}), end: endAt, breaks, ...(brkEd ? { breakPlan: [] } : {}), ...(late || fillBlock || startEd || brkEd ? { edits } : {}) });
+      if (ok !== false) onClose(); else { setBusy(false); setSaveFail(true); }
     }
     const row = (k, v, sub, tone) => html`<div className="flex items-baseline justify-between gap-3 py-3"><span className="text-sm text-muted-foreground">${k}</span>
       <span className="text-right"><span className=${cn("font-semibold tabular-nums", tone)}>${v}</span>${sub && html`<span className="block text-xs text-muted-foreground">${sub}</span>`}</span></div>`;
     return html`
       <${Sheet} id="endSheet" onClose=${onClose} title="근무 확정" desc=${isToday ? "퇴근하기 전에 오늘 근무를 확인하세요" : `${short(date)} 퇴근을 넣습니다`}
-        footer=${html`<${SheetFoot} onCancel=${onClose} primary=${html`<${Button} id="endConfirm" size="lg" disabled=${!!bad || busy} onClick=${save}>${busy ? "저장 중…" : "퇴근하기"}<//>`} />`}>
+        footer=${html`${saveFail && html`<div className="pb-2"><${Msg} id="endFail" m=${["퇴근을 저장하지 못했습니다. 연결을 확인하고 [다시 저장]을 눌러 주세요. 고친 출근·휴게·퇴근은 그대로 있습니다.", "err"]} /></div>`}<${SheetFoot} onCancel=${onClose} primary=${html`<${Button} id="endConfirm" size="lg" disabled=${!!bad || busy} onClick=${save}>${busy ? "저장 중…" : saveFail ? "다시 저장" : "퇴근하기"}<//>`} />`}>
         <div className="grid grid-cols-2 gap-3">
           <${TimeTile} id="endStart" label="출근" time=${base.start} auto=${!startEd && base.startAuto} sub=${startEd ? "고침 · 퇴근하기 때 저장" : base.startAuto ? "자동 (Uber 도착)" : short(date)} onOpen=${() => setPick(true)} />
-          <${TimeTile} id="endTime" label="퇴근" time=${end} sub=${toMin(end) < s ? "다음 날 (자정 넘김)" : suggest?.t === end ? `마지막 기록(${suggest.why})` : end === n ? "지금" : "고침"} onOpen=${() => setPickEnd(true)} />
+          <${TimeTile} id="endTime" label="퇴근" time=${end} sub=${toMin(end) < s ? "다음 날 (자정 넘김)" : suggest?.t === end ? `마지막 기록(${suggest.why})` : follows ? "누르는 시각으로" : end === n ? "지금" : "고침"} onOpen=${() => setPickEnd(true)} />
         </div>
         <${Msg} id="endMsg" m=${bad ? [bad, "err"] : warn ? [warn, "info"] : null} />
         ${!bad && html`<section aria-labelledby="endBrkT" className="grid gap-2">
@@ -430,7 +439,7 @@
           ${closed.length ? html`<ul className="divide-y overflow-hidden rounded-xl bg-card">${closed.map((b, i) => html`<li key=${i}>
             <button type="button" className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm hover:bg-accent" aria-haspopup="dialog" onClick=${() => setBrk({ ...b, i })}>
               <span className="font-semibold tabular-nums">${b.s}–${b.e}</span><span className="flex items-center gap-2 text-muted-foreground">${hm(((toMin(b.e) - toMin(b.s)) + 1440) % 1440)}<${Icon} n="pen" size=${14} /></span></button></li>`)}</ul>`
-            : html`<p className="text-sm text-muted-foreground">${w0.breakDefault && w0.breakUsed ? `넣은 휴게가 없어 기본 휴게 ${hm(w0.breakUsed)}을 뺍니다.` : "넣은 휴게가 없습니다."}</p>`}
+            : html`<p className="text-sm text-muted-foreground">${w0.breakDefault && w0.breakUsed ? `넣은 휴게가 없어 기본 휴게 ${hm(w0.breakUsed)}을 뺍니다.` : "넣은 휴게가 없습니다."}${w0.breakDefault && w0.breakUsed ? html`<${Term} t="기본 휴게" />` : ""}</p>`}
         </section>`}
         ${!bad && lack > 0 && html`<label className="flex items-start gap-3 rounded-xl bg-warning-container px-4 py-3 text-sm text-warning-on">
           <input id="endFill" type="checkbox" checked=${fill} onChange=${(e) => setFill(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
@@ -440,7 +449,9 @@
         ${!bad && html`<section aria-labelledby="endSumT" className="grid gap-1">
           <h3 id="endSumT" className="text-base font-bold">오늘 근무</h3>
           <div className="divide-y rounded-xl bg-card px-4">
-            ${row("근무", hm(w1.worked), `${base.start}–${end} · 휴게 ${hm(w1.breakUsed || 0)}${w1.breakDefault ? " (기본)" : ""}`)}
+            ${/* Say why the number is lower than the dock showed: while working only the legal break came off. */""}
+            ${(() => { const pre = isToday && w1.breakDefault ? liveDefault(base, toMin(end)) : 0, more = (w1.breakUsed || 0) - pre;
+              return row("근무", hm(w1.worked), `${base.start}–${end} · 휴게 ${hm(w1.breakUsed || 0)}${w1.breakDefault ? " (기본)" : ""}${pre && more > 0 ? ` · 근무 중 뺀 ${hm(pre)}에 ${hm(more)} 더` : ""}`); })()}
             ${row("연장", w1.over ? hm(w1.over) : "없음", `기준 ${hm(w1.std)}`, "")}
             ${row("야간 (22:00~06:00)", night ? hm(night) : "없음", "", "")}
             ${row("이번 주", hm(week), week > 52 * 60 ? "주 52시간을 넘습니다" : `52시간까지 ${hm(Math.max(0, 52 * 60 - week))}`, week > 52 * 60 ? "text-destructive" : "")}

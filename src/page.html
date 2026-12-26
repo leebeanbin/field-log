@@ -157,7 +157,7 @@ input.switch:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset
   #tab-analysis { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; column-gap: 1.25rem; row-gap: 1.25rem; }
   #tab-analysis > nav, #tab-analysis > footer, #tab-analysis > :nth-child(2), #tab-analysis > :has(#anCumT), #tab-analysis > :has(#anGoalT), #tab-analysis > :has(#anDaysT) { grid-column: 1 / -1; } /* the long sections full width; only 범위 and 이슈 (both short) share a row */
   #tab-analysis #cumChart { max-height: 20rem; }
-  #tab-analysis > :nth-child(2) dl { grid-template-columns: repeat(3, minmax(0, 1fr)); } /* six tiles, two even rows */
+  #tab-analysis > :nth-child(2) dl { grid-template-columns: repeat(4, minmax(0, 1fr)); } /* four tiles, one row */
   #main { padding-bottom: calc(var(--bar-h, 5rem) + 1rem); } /* room so the floating work card never hides the last row */
 }
 .tabular-nums { font-variant-numeric: tabular-nums; }

@@ -127,16 +127,6 @@
   }
 
   // 도움말: how to move around, and what the numbers mean.
-  const GLOSSARY = [
-    ["근무", "출근부터 퇴근까지에서 휴게를 뺀 시간. 휴게를 넣지 않은 날은 기본 휴게(설정)를 뺍니다. 근무 중에도 같은 방식으로 셉니다."],
-    ["근무 확정", "[지금 퇴근]을 누르면 열리는 확인 화면. 출근·휴게·퇴근을 고치고 법정 휴게(54조)가 모자라면 채웁니다."],
-    ["연장 · 야간", "기준 근무를 넘긴 시간 · 22:00~06:00에 일한 시간 (휴게 제외)."],
-    ["수집", "그날 모인 데이터 시간. [수집 확인]으로 지금까지의 합계를 넣습니다."],
-    ["순수 업무", "근무에서 이슈로 멈춘 시간을 뺀 시간."],
-    ["효율", "수집 ÷ 순수 업무. 100%면 일한 만큼 모였다는 뜻."],
-    ["시간당 수집", "근무 1시간에 모인 수집 (분). 수집 ÷ 근무."],
-    ["이슈로 멈춘 시간", "이슈의 시작~끝 중 근무 시간에 걸친 부분. 겹치는 이슈는 한 번만 셉니다."],
-  ];
   function HelpSheet({ onClose }) {
     return html`
       <${Sheet} id="helpSheet" onClose=${onClose} title="도움말" desc="글자 크기·고대비는 출장 설정(톱니바퀴) 맨 아래에 있습니다">
@@ -144,7 +134,7 @@
           <h3 id="hUse" className="text-base font-bold">빠르게</h3>
           ${/* Plain rows in one list: the gesture on the left, what it does on the right (critique F26: no icons that only half fit). */""}
           <dl className="divide-y overflow-hidden rounded-xl bg-card">
-            ${[["＋ (아래 막대)", "영수증·이슈·특이사항·수집 확인·중간 보고"], ["본문 밀기", "다음 화면"], ["날짜 줄 밀기", "다른 날"], ["⌘K · /", "검색 (초성도)"], ["칩", "원하는 것만 보기"], ["되돌리기", "지운 기록 살리기"]].map(([k, v]) => html`
+            ${[["＋ (아래 막대)", "영수증·이슈·특이사항·수집 확인·중간 보고"], ["본문 밀기", "다음 화면"], ["날짜 줄 밀기", "다른 날"], ["⌘K · /", "검색 (초성도)"], ["C · I", "수집 확인 · 이슈 (키보드)"], ["칩", "원하는 것만 보기"], ["되돌리기", "지운 기록 살리기"]].map(([k, v]) => html`
               <div key=${k} className="flex min-h-12 items-center gap-3 px-4 py-3"><dt className="w-28 shrink-0 font-semibold">${k}</dt><dd className="min-w-0 text-muted-foreground">${v}</dd></div>`)}
           </dl>
         </section>
@@ -158,6 +148,7 @@
         </details>
         <section className="grid gap-2 text-sm" aria-labelledby="hTerms">
           <h3 id="hTerms" className="text-base font-bold">숫자 읽는 법</h3>
+          <p className="text-muted-foreground">근무에서 이슈로 멈춘 시간을 빼면 순수 업무, 수집 ÷ 순수 업무가 효율입니다. 화면의 <span className="font-semibold">뜻</span>을 누르면 그 자리에서 볼 수 있습니다.</p>
           <dl className="divide-y overflow-hidden rounded-xl bg-card">${GLOSSARY.map(([k, v]) => html`<div key=${k} className="grid gap-1 px-4 py-3"><dt className="font-semibold">${k}</dt><dd className="text-muted-foreground">${v}</dd></div>`)}</dl>
         </section>
       <//>`;
@@ -245,6 +236,8 @@
             <${RowBody} lead=${html`<${Mark} icon=${r.icon} tone="text-foreground" />`} title=${r.title} meta=${r.meta} extra=${r.extra}
               value=${html`<span className="flex items-center gap-1"><span className="text-right"><span key=${String(r.say)} className="num-in block text-base font-bold tabular-nums">${r.value}</span>${r.sub && html`<span className="block text-xs font-medium text-muted-foreground">${r.sub}</span>`}</span>${html`<${Icon} n="chevron" size=${16} className="text-muted-foreground" />`}</span>`} />
           </button>
+          ${r.k === "analysis" && isToday && onCollect && html`<button id="flowCollect" type="button" onClick=${onCollect} aria-haspopup="dialog" aria-label="수집 확인 넣기" aria-keyshortcuts="C" title="수집 확인 (C)"
+            className="flex w-16 shrink-0 flex-col items-center justify-center gap-1 border-l text-xs font-medium text-primary hover:bg-tonal focus-visible:bg-tonal"><${Icon} n="plus" size=${18} />수집</button>`}
         </li>`)}</ul><//>
         <${NumberWarn} s=${s} onWork=${onWork} onIssues=${() => onTab("act")} />
       </section>`;
@@ -299,7 +292,7 @@
             <label htmlFor="searchQ" className="sr-only">검색어</label>
             <${Icon} n="search" size=${19} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <${Input} id="searchQ" type="search" autoFocus enterKeyHint="search" autoComplete="off" value=${q} onChange=${(e) => { setQ(e.target.value); setMore({}); }}
-              placeholder="예: 밸브, 12/16, Uber, ㅂㄹㅂ" className="pl-11 pr-12" aria-describedby="searchCount" />
+              placeholder="예: 배터리, 12/16, Uber, ㅂㅌㄹ" className="pl-11 pr-12" aria-describedby="searchCount" />
             ${q && html`<button type="button" aria-label="검색어 지우기" onClick=${() => { setQ(""); document.getElementById("searchQ")?.focus(); }}
               className="absolute right-0.5 top-0.5 grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:bg-accent"><${Icon} n="x" size=${17} /></button>`}
           </div>
@@ -344,6 +337,7 @@
     applyCfg(trip);
     const [loaded, setLoaded] = useState(false);
     const [banner, setBanner] = useState("");
+    const [retry, setRetry] = useState(null);
     // No receipt reading in this view: said where receipts are added, not as a banner over every tab (critique F11).
     const [noRead, setNoRead] = useState(false);
     const [team, setTeam] = useState([]);
@@ -372,7 +366,22 @@
     // Long-lived handles that async callbacks read without re-subscribing.
     const R = useRef({ db: null, assets: null, sample: null, img: null, dict: null, dictTarget: null, chain: Promise.resolve(), saveChain: Promise.resolve(), qid: 0 }).current;
     R.receipts = receipts; R.issues = issues; R.days = days; R.trip = trip; R.lastPayer = lastPayer;
-    const say = (text, action) => { setToast({ text, action, key: Date.now() }); buzz(); };
+    // One toast at a time. A toast with 되돌리기 keeps its 10 seconds: a plain notice that arrives meanwhile (a teammate's
+    // receipt) waits for it instead of covering the button. 되돌리기 says how it went (되돌렸습니다 / 다시 시도).
+    const undoOf2 = (action) => async () => {
+      try { const r = await action(); if (r !== false) say("되돌렸습니다", null, null, true); }
+      catch { say("되돌리지 못했습니다. 연결을 확인해 주세요.", action, "다시 시도"); }
+    };
+    const say = (text, action, label, result) => {
+      if (!action && !result && (R.toast?.action || R.toast?.result)) { R.toastNext = text; return; }
+      const t = { text, action: action && undoOf2(action), label, result, key: Date.now() };
+      R.toast = t; setToast(t); buzz();
+    };
+    const toastDone = () => {
+      R.toast = null; setToast(null);
+      const next = R.toastNext; R.toastNext = null;
+      if (next) setTimeout(() => say(next), 300);
+    };
 
     // "money" is 기록's 경비 view; "act" with a view picks that view, plain "act" keeps the last one.
     const setTab = (k, view) => { if (k === "money") { k = "act"; view = "money"; } if (view) setRecView(view); setTabState(k); try { localStorage.setItem("tab", k); } catch {} };
@@ -500,7 +509,7 @@
 
     useEffect(() => { const id = setInterval(() => { if (document.visibilityState === "visible") setTick((x) => x + 1); }, 60000); return () => clearInterval(id); }, []);
     useEffect(() => {
-      const on = () => setOnline(true), off = () => setOnline(false);
+      const on = () => { setOnline(true); R.retry?.(); }, off = () => setOnline(false);
       // Coming back to the tab after a while: refresh "now"-based values (live hours, today chip).
       const vis = () => { if (document.visibilityState === "visible") setTick((x) => x + 1); };
       window.addEventListener("online", on); window.addEventListener("offline", off); document.addEventListener("visibilitychange", vis);
@@ -513,6 +522,7 @@
     const iDays = useMemo(() => groupByDate(issues), [issues]);
     const dates = useMemo(() => [...new Set([...rDays.keys(), ...days.keys(), ...iDays.keys(), t])].filter(Boolean).sort(), [rDays, days, iDays, t]);
     const day = dates.includes(sel) ? sel : t;
+    R.day = day;
     // A receipt that a 특이사항 explains carries its text (flag) wherever it is listed.
     const dayNotes = normNotes(days.get(day)?.notes);
     const list = useMemo(() => { const m = noteOf(dayNotes); return (rDays.get(day) || []).map((r) => (m.has(r.id) ? { ...r, flag: m.get(r.id) } : r)); }, [rDays, day, days]);
@@ -568,12 +578,21 @@
       // keep each other's fields — a whole-doc set() from one phone's cached copy used to erase what the other had
       // just saved (a lost 출근 time). A day nobody has saved yet is created with set().
       const at = new Date().toISOString(), known = R.days.has(date);
+      const prevDoc = R.days.get(date);
       const next = { ...(R.days.get(date) || {}), ...patch, updatedAt: at };
       R.days = new Map(R.days).set(date, next);
       setDays(R.days);
       const ref = R.col("days").doc(date);
-      R.saveChain = R.saveChain.then(() => known ? ref.update({ ...patch, updatedAt: at }).catch((e) => { if (e?.code === "not_found") return ref.set(next); throw e; }) : ref.set(next)).then(() => true)
-        .catch((e) => { setBanner("저장하지 못했습니다: " + (e?.message || "")); return false; });
+      R.saveChain = R.saveChain.then(() => known ? ref.update({ ...patch, updatedAt: at }).catch((e) => { if (e?.code === "not_found") return ref.set(next); throw e; }) : ref.set(next)).then(() => { setRetry(null); R.retry = null; return true; })
+        .catch((e) => {
+          // The screen must not show what the server does not have: put the day back (unless something newer came in).
+          if (R.days.get(date) === next) { const m = new Map(R.days); if (prevDoc) m.set(date, prevDoc); else m.delete(date); R.days = m; setDays(m); }
+          console.warn("saveDay", date, e);
+          setBanner(`${dayLabel(date)} 기록이 저장되지 않아 화면을 되돌렸습니다. 연결을 확인하고 [다시 저장]을 눌러 주세요.`);
+          const again = () => { setBanner(""); setRetry(null); R.retry = null; return saveDay(date, patch); };
+          R.retry = again; setRetry(() => again);
+          return false;
+        });
       return R.saveChain;
     };
     // Save a change to a day and offer 되돌리기 in the toast: the undo puts back exactly the fields the change touched.
@@ -895,6 +914,10 @@
       const onKey = (e) => {
         const typing = e.target instanceof Element && e.target.closest("input,textarea,select,[contenteditable=true]");
         const hit = ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === "k" || e.key === "K" || (e.metaKey && e.code === "Space"))) || (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey);
+        // C 수집 확인 · I 이슈 (not while typing or with a sheet open; 출퇴근 has no key, a slip there costs too much).
+        const plain = !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !e.isComposing && !document.querySelector("[role=dialog]");
+        if (plain && (e.key === "c" || e.key === "C")) { e.preventDefault(); setSheet((cur) => cur || { type: "collect", key: Date.now() }); return; }
+        if (plain && (e.key === "i" || e.key === "I")) { e.preventDefault(); setSheet((cur) => cur || { type: "issue", key: Date.now(), x: null, date: R.day }); return; }
         if (!hit || e.isComposing) return;
         e.preventDefault();
         setSheet((cur) => (cur?.type === "search" ? cur : { type: "search", key: Date.now() }));
@@ -999,8 +1022,10 @@
           </div>`}
         </header>
         <main id="main" tabIndex="-1" className="grid grid-cols-1 gap-5 outline-none">
-        ${!online && html`<div id="offline" role="status" className="flex items-center gap-3 rounded-2xl bg-card px-4 py-3 text-sm font-medium"><${Icon} n="alert" size=${16} />오프라인입니다. 연결되면 다시 저장해 주세요.</div>`}
-        ${banner && html`<div id="banner" role="status" className="flex items-start gap-3 rounded-2xl bg-warning-container px-4 py-3 text-sm font-medium text-warning-on"><${Icon} n="alert" size=${16} className="mt-1" />${banner}</div>`}
+        ${!online && html`<div id="offline" role="status" className="flex items-center gap-3 rounded-2xl bg-card px-4 py-3 text-sm font-medium"><${Icon} n="alert" size=${16} />오프라인입니다. 이 사이 저장하지 못한 기록은 연결되면 저절로 다시 저장합니다.</div>`}
+        ${banner && html`<div id="banner" role=${retry ? "alert" : "status"} className="grid gap-2 rounded-2xl bg-warning-container px-4 py-3 text-sm font-medium text-warning-on">
+          <p className="flex items-start gap-3"><${Icon} n="alert" size=${16} className="mt-1 shrink-0" /><span className="min-w-0">${banner}</span></p>
+          ${retry && html`<div className="flex justify-end gap-2"><${Button} id="bannerClose" variant="ghost" size="sm" onClick=${() => { setBanner(""); setRetry(null); R.retry = null; }}>닫기<//><${Button} id="bannerRetry" size="sm" onClick=${() => retry()}>다시 저장<//></div>`}</div>`}
         ${team.length > 0 && html`<p id="teamLive" role="status" className="flex items-center gap-2 rounded-xl bg-secondary px-4 py-3 text-sm"><${Icon} n="loader" size=${16} className="spin" />다른 기기에서 처리 중: ${team.map((t) => `${t.who} ${t.n}장`).join(" · ")}</p>`}
         <div id="queue" aria-live="polite" className=${queue.length ? "grid gap-2" : "absolute h-0 w-0 overflow-hidden"}>${[...queue.filter((q) => q.pin), ...queue.filter((q) => !q.pin)].map((q) => html`<${QueueItem} key=${q.id} q=${q} />`)}</div>
 
@@ -1071,7 +1096,7 @@
       </nav>
       </div>
 
-      ${toast && html`<${Toast} t=${toast} onDone=${() => setToast(null)} />`}
+      ${toast && html`<${Toast} t=${toast} onDone=${toastDone} />`}
 
       ${drag && html`<div id="dropOverlay" className="pointer-events-none fixed inset-0 z-[60] grid place-content-center gap-1 border-2 border-dashed border-brand bg-brand/10 text-center text-base font-semibold text-brand"><span>${typeof drag === "number" && drag > 1 ? `${drag}개를 놓으면` : "놓으면"} 영수증을 분석합니다</span><span className="text-sm font-medium">이미 올린 파일은 건너뜁니다</span></div>`}
 

@@ -329,6 +329,34 @@
       <${Button} variant="ghost" size="lg" onClick=${onCancel} className="sm:mr-auto">취소<//>
       ${danger && html`<span className="grid sm:order-last [&>button]:w-full">${danger}</span>`}</span></div>`;
 
+  // 도움말 용어집. The help sheet lists all of it; <Term> shows one entry in place (no sheet swap, so nothing typed is lost).
+  const GLOSSARY = [
+    ["근무", "출근부터 퇴근까지에서 휴게를 뺀 시간. 휴게를 넣지 않은 날은 퇴근 때 기본 휴게를 뺍니다. 근무 중에는 법정 휴게만큼만 미리 뺍니다."],
+    ["법정 휴게", "근로기준법 54조. 4시간 일하면 30분, 8시간이면 1시간 이상. 근무 중에는 이만큼만 미리 빼고, 근무 확정에서 모자라면 채울지 묻습니다."],
+    ["기본 휴게", "출장 설정에서 정한 휴게. 휴게를 넣지 않은 날 퇴근 때 이만큼 뺍니다."],
+    ["근무 확정", "[지금 퇴근]을 누르면 열리는 확인 화면. 출근·휴게·퇴근을 고치고 법정 휴게(54조)가 모자라면 채웁니다."],
+    ["연장 · 야간", "기준 근무를 넘긴 시간 · 22:00~06:00에 일한 시간 (휴게 제외)."],
+    ["수집", "그날 모인 데이터 시간."],
+    ["수집 확인", "지금까지 모은 시간 합계를 적는 것. 하루에 여러 번 넣을수록 효율 흐름이 정확해집니다."],
+    ["순수 업무", "근무(휴게를 뺀 시간)에서 이슈로 멈춘 시간을 뺀 시간."],
+    ["효율", "수집 ÷ 순수 업무. 100%면 일한 시간만큼 모였고, 넘으면 일한 시간보다 많이 모였다는 뜻."],
+    ["%p", "효율끼리의 차이. 60%에서 70%가 되면 +10%p."],
+    ["시간당 수집", "근무 1시간에 몇 분을 모았나. 이슈로 멈춘 시간도 근무에 넣어서, 이슈가 많은 날은 효율보다 낮게 나옵니다."],
+    ["멈춘 이슈 · 늦춘 이슈", "멈춘 이슈는 작업이 멈춘 것(효율 계산에서 그 시간을 뺌), 늦춘 이슈는 작업은 계속됐지만 느려진 것(분석의 효율 저하 요인에서 비교)."],
+    ["이슈로 멈춘 시간", "멈춘 이슈의 시작~끝 중 근무 시간에 걸친 부분. 겹치는 이슈는 한 번만 셉니다."],
+    ["효율 저하 요인 · 가장 좋았던 구간", "늦춘 이슈마다 이슈 전 3일과 이슈 동안의 효율을 비교. 가장 좋았던 구간은 수집 확인 사이 30분 이상 구간 중 효율이 가장 높았던 곳."],
+    ["범위 변경", "시나리오 추가·제외·길이 변경. 효율과 이슈 시간에는 넣지 않습니다."],
+  ];
+  const termOf = (t) => (GLOSSARY.find(([k]) => k === t || k.split(" · ").includes(t)) || [])[1] || "";
+  // label: the button carries that text too (a KPI label), so the target is wide enough without a separate chip.
+  function Term({ t, className, label }) {
+    const [open, setOpen] = useState(false);
+    const id = useMemo(() => "term" + Math.random().toString(36).slice(2, 8), []);
+    const text = termOf(t);
+    if (!text) return null;
+    return html`<span className=${cn("inline", className)}><button type="button" className=${cn("term-btn -my-2.5 inline-flex h-11 min-w-11 items-center rounded-full align-middle text-xs font-medium hover:bg-tonal", label ? "-ml-2 px-2 text-left" : "ml-1 justify-center px-2")} aria-expanded=${open} aria-controls=${id} aria-label=${label ? `${label}, 뜻 보기` : `${t} 뜻`} onClick=${(e) => { e.stopPropagation(); e.preventDefault(); setOpen(!open); }}>${label ? html`<span className="text-muted-foreground">${label}</span><span className="ml-1 text-primary underline decoration-dotted underline-offset-2">뜻</span>` : html`<span className="text-primary underline decoration-dotted underline-offset-2">뜻</span>`}</button>${open && html`<span id=${id} role="note" className="mt-1 block rounded-lg bg-tonal px-3 py-2 text-xs font-normal leading-5 text-tonal-foreground"><b className="font-bold">${t}</b> · ${text}</span>`}</span>`;
+  }
+
   const Msg = ({ m, id }) => (m && m[0] ? html`<p id=${id} role=${m[1] === "err" ? "alert" : "status"} className=${cn("flex items-start gap-2 text-sm", m[1] === "err" ? "font-semibold text-destructive" : m[1] === "ok" ? "font-medium text-success" : "text-muted-foreground")}>
     ${m[1] === "err" && html`<${Icon} n="alert" size=${16} className="mt-1" />`}${m[1] === "ok" && html`<${Icon} n="check" size=${16} className="mt-1" />`}<span>${m[0]}</span></p>` : null);
 

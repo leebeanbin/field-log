@@ -9,6 +9,8 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   const p = await (await b.newContext({ viewport: { width: 393, height: 852 } })).newPage();
   const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   await p.clock.install({ time: new Date(2026, 11, 21, 15, 0, 0) });
+  // 분석 구역은 휴대폰에서 접혀 시작합니다(test33). 여기서는 내용을 보므로 모두 펼쳐 둔 기기로.
+  await p.addInitScript(() => { try { localStorage.setItem("anOpen", JSON.stringify({ anGoalT: true, anDaysT: true, anScopeT: true, anIssueT: true })); } catch {} });
   await p.goto(BASE); await p.waitForSelector("#tabs");
   await p.evaluate(() => {
     const S = (k, v) => window.__db.seed(k, v);
