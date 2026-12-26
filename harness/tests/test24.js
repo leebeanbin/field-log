@@ -23,7 +23,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   const txt = (s) => p.locator(s).first().innerText().catch(() => "");
 
   // 1. 오늘 한눈에: 활동·경비·분석이 한 줄씩, 누르면 그 탭으로
-  check(/이슈 1건 · 모두 해결/.test(await txt("#flow-act")) && /영수증 2건 · 모두 \$32\.63/.test(await txt("#flow-money")) && /수집 3:30/.test(await txt("#flow-analysis")) && /0:40/.test(await txt("#flow-act")), "오늘 한눈에: 타임라인·경비·수집 줄마다 대표 숫자");
+  check(/이슈 1건 · 모두 해결/.test(await txt("#flow-act")) && /영수증 2건 · 모두 \$32\.63/.test(await txt("#flow-money")) && /수집 3시간 30분/.test(await txt("#flow-analysis")) && /40분/.test(await txt("#flow-act")), "오늘 한눈에: 타임라인·경비·수집 줄마다 대표 숫자");
   await p.click("#flow-money"); await sleep(300);
   check(await p.locator("#tab-money").count() === 1 && await p.getAttribute('[data-tab="act"]', "aria-current") === "page", "경비 줄 → 기록 탭의 경비 보기");
   await p.click('[data-tab="day"]'); await sleep(200);
@@ -62,10 +62,10 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   check(await p.locator("#tab-analysis section").count() >= 6, "분석: 01~06 섹션");
   check(await p.locator("#cumChart .cmark").count() === 1, "누적 그래프에 범위 변경 표시 ①");
   check(/박스/.test(await txt("#scopeNow")) && /영상 제외/.test(await txt("#scopeNow")), "지금 수집 범위: 박스 · 영상 제외");
-  check(/0:40/.test(await txt("#anIssue")), "이슈 시간 0:40 (범위 변경은 안 들어감)");
+  check(/40분/.test(await txt("#anIssue")), "이슈 시간 0:40 (범위 변경은 안 들어감)");
   await p.evaluate(() => window.__db.seed("issues/slow", { date: "2026-12-21", time: "09:00", endTime: "", blocking: false, kind: "자재·장비", text: "컨베이어 고장으로 셋업 시간 2배", updates: [] }));
   await sleep(400);
-  check(/효율 저하 요인/.test(await txt("#anSlow")) && /컨베이어 고장/.test(await txt("#anSlow")) && /0:40/.test(await txt("#anIssue")), "멈추지 않은 이슈는 '효율 저하 요인'으로, 이슈 시간은 그대로");
+  check(/효율 저하 요인/.test(await txt("#anSlow")) && /컨베이어 고장/.test(await txt("#anSlow")) && /40분/.test(await txt("#anIssue")), "멈추지 않은 이슈는 '효율 저하 요인'으로, 이슈 시간은 그대로");
   await p.locator("#scopeLog .crow").first().click(); await p.waitForSelector("#changeSheet");
   await p.click('#chStatus button[data-v="수용"]'); await p.click("#chSave"); await sleep(500);
   check(/수용/.test(await txt("#scopeLog")), "이력에서 눌러 상태를 수용으로");

@@ -84,16 +84,16 @@
       </nav>
       <${ASection} n="01" id="anKpiT" title="핵심 지표" lead=${lead1}>
         <dl className="grid grid-cols-2 gap-2">
-          <${Kpi} id="anTotal" k="누적 수집" v=${hmShort(total)} sub=${goal ? `목표 ${hmShort(goal)} · ${Math.round(Math.min(1, total / goal) * 100)}%` : prior ? `이전 ${hmShort(prior)} 포함` : ""} />
+          <${Kpi} id="anTotal" k="누적 수집" v=${hm(total)} sub=${goal ? `목표 ${hm(goal)} · ${Math.round(Math.min(1, total / goal) * 100)}%` : prior ? `이전 ${hm(prior)} 포함` : ""} />
           <${Kpi} id="anEff" k="평균 효율" v=${pctStr(S.eff)} tone=${effTone} sub="수집 ÷ 순수 업무" />
           <${Kpi} id="anRate" k="시간당 수집" v=${perHr(S.rate)} sub="수집 ÷ 근무" />
-          <${Kpi} id="anIssue" k="이슈로 멈춘 시간" v=${hmShort(S.issue)} tone=${S.issue ? "text-foreground" : "text-muted-foreground"} sub=${S.work ? `근무의 ${Math.round((S.issue / S.work) * 100)}%` : "근무 기록 없음"} />
+          <${Kpi} id="anIssue" k="이슈로 멈춘 시간" v=${hm(S.issue)} tone=${S.issue ? "text-foreground" : "text-muted-foreground"} sub=${S.work ? `근무의 ${Math.round((S.issue / S.work) * 100)}%` : "근무 기록 없음"} />
         </dl>
       <//>
       <${ASection} n="02" id="anCumT" title="누적 수집 추이" lead=${changes.length ? `①~ 범위 변경 ${changes.length}건` : "목표 경로와 실제"}>
         <${CumChart} series=${series} start=${start} prior=${prior} goal=${goal} deadline=${g?.deadline || trip.goalDate} changes=${changes} today=${today} />
       <//>
-      <${ASection} n="03" id="anGoalT" title="목표 달성 전망" lead=${!g ? "목표를 정하면 나옵니다" : g.remain === 0 ? "목표를 채웠습니다." : g.projected != null ? (g.onTrack ? "지금 속도면 마감 전에 달성" : `지금 속도면 ${hmShort(g.goal - g.projected)} 부족`) : "수집이 쌓이면 나옵니다이 나옵니다."}>
+      <${ASection} n="03" id="anGoalT" title="목표 달성 전망" lead=${!g ? "목표를 정하면 나옵니다" : g.remain === 0 ? "목표를 채웠습니다." : g.projected != null ? (g.onTrack ? "지금 속도면 마감 전에 달성" : `지금 속도면 ${hm(g.goal - g.projected)} 부족`) : "수집이 쌓이면 나옵니다이 나옵니다."}>
         ${g ? html`<${GoalBody} g=${g} today=${today} todaySt=${todaySt} tw=${tw} cRows=${cRows} onDay=${onDay} onCollect=${onCollect} onSettings=${onSettings} />`
           : html`<${Button} id="goalSetup2" variant="secondary" className="justify-self-start" onClick=${onSettings}>목표 정하기<//>`}
       <//>
@@ -113,7 +113,7 @@
       <${ASection} n="05" id="anScopeT" title="수집 범위" lead=${changes.length ? `변경 ${changes.length}건 · 지금 수집: ${nowScope.join(", ") || "—"}` : "변경 없음"}>
         <${ScopePanel} changes=${changes} onOpen=${onChange} onAdd=${onAddChange} />
       <//>
-      <${ASection} n="06" id="anIssueT" title="이슈" lead=${issues.length ? `${issues.length}건 · 멈춘 시간 ${hmShort(S.issue)}` : "없음"}
+      <${ASection} n="06" id="anIssueT" title="이슈" lead=${issues.length ? `${issues.length}건 · 멈춘 시간 ${hm(S.issue)}` : "없음"}
         action=${issues.length > 0 && html`<${Button} variant="ghost" size="sm" className="-mr-2 shrink-0" onClick=${onIssues}>이슈 보기<//>`}>
         ${kinds.length > 0 && html`<ul id="anKinds" className="grid gap-2">${kinds.map(([k, n]) => html`<li key=${k} className="flex items-center gap-3 text-sm">
           <span className="w-20 shrink-0 truncate font-semibold">${k}</span>

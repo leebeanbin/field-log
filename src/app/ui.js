@@ -70,7 +70,7 @@
     const desc = [changes.length && `범위 변경 ${changes.length}`, notes.length && `특이사항 ${notes.length}`, receipts.length && `영수증 ${receipts.length}`, issues.length && `이슈 ${issues.length}`, carried.length && `이어지는 이슈 ${carried.length}`].filter(Boolean).join(" · ");
     const hourOf = (e) => (e.k === "c" && !e.x.time ? "day" : e.t ? e.t.slice(0, 2) : "none");
     const groups = []; for (const e of all) { const h = hourOf(e), g = groups[groups.length - 1]; if (g && g.h === h) g.items.push(e); else groups.push({ h, items: [e] }); }
-    const head = (h) => h === "day" ? "하루 전체" : h === "none" ? "시각 없음" : (() => { const n = Number(h); return `${n < 12 ? "오전" : "오후"} ${n % 12 || 12}시`; })();
+    const head = (h) => h === "day" ? "하루 전체" : h === "none" ? "시각 없음" : (() => { const n = Number(h); return `${n}시`; })();
     const row = ({ k, x }) => k === "n" ? html`<li key=${"n" + x.i} className="tl-in"><${NoteRow} n=${x} receipts=${receipts} issueMap=${issueMap} onOpen=${() => onNote(x.i)} /></li>` : k === "c" ? html`<li key=${"c" + x.id} className="tl-in"><${ChangeRow} c=${x} onOpen=${onChange} time /></li>` : k === "r"
       ? html`<li key=${"r" + x.id} className="tl-in"><${ListRow} className=${cn("ti", fresh.has(x.id) && "flash")} onClick=${() => onReceipt(x)}
           lead=${html`<span className="w-11 shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">${x.time || "—"}</span><${CatMark} cat=${x.category} small />`}
@@ -222,11 +222,11 @@
     const bar = (v, tone) => html`<span aria-hidden="true" className="mt-2 block h-1 w-full max-w-[12rem] overflow-hidden rounded-full bg-secondary"><span className=${cn("block h-full rounded-full", tone)} style=${{ width: Math.min(100, v * 100) + "%" }} /></span>`;
     const rows = [
       { k: "act", icon: "list", title: "타임라인", meta: [issues.length + carried.length ? `이슈 ${issues.length + carried.length}건${open ? ` · 진행 중 ${open}` : " · 모두 해결"}` : "이슈 없음", notes.length && `특이사항 ${notes.length}건`, changes.length && `범위 변경 ${changes.length}건`].filter(Boolean).join(" · "),
-        value: html`<span id="kIssue" className=${s.issue ? "text-foreground" : "text-muted-foreground"}>${hmShort(s.issue)}</span>`, sub: "이슈로 멈춤", say: `이슈로 멈춘 시간 ${hm(s.issue)}` },
+        value: html`<span id="kIssue" className=${s.issue ? "text-foreground" : "text-muted-foreground"}>${hm(s.issue)}</span>`, sub: "이슈로 멈춤", say: `이슈로 멈춘 시간 ${hm(s.issue)}` },
       { k: "money", icon: "wallet", title: "경비", meta: receipts.length ? `영수증 ${receipts.length}건 · 모두 ${money(total)}` : "영수증 없음",
         value: html`<span id="kMoney" className=${lim && free > lim ? "text-destructive" : ""}>${money(free)}</span>`, sub: lim ? `한도 ${money(lim)}` : "한도 없음",
         extra: lim ? bar(free / lim, free > lim ? "bg-destructive stripes" : free >= lim * 0.8 ? "bg-warning" : "bg-success") : null, say: `한도 경비 ${money(free)}${lim ? ` / ${money(lim)}` : ""}` },
-      { k: "analysis", icon: "chart", title: "수집·효율", meta: s.collect != null ? `수집 ${hmShort(s.collect)}${s.rate != null ? ` · 시간당 ${perHr(s.rate)}` : ""}${s.asOf ? ` · ${s.asOf} 기준` : ""}` : "수집 입력 전",
+      { k: "analysis", icon: "chart", title: "수집·효율", meta: s.collect != null ? `수집 ${hm(s.collect)}${s.asOf ? ` · ${s.asOf} 기준` : ""}${s.rate != null ? ` · 근무 1시간에 ${perHr(s.rate)}` : ""}` : "수집 입력 전",
         value: html`<span id="kEff" className=${effTone}>${pctStr(s.eff)}</span>`, sub: "효율", extra: s.eff != null ? bar(s.eff, "g-fill") : null,
         say: `수집 ${s.collect != null ? hm(s.collect) : "입력 안 함"}, 효율 ${pctStr(s.eff)}`, add: true },
       ...(mail ? [{ k: "mail", icon: "mail", title: "메일 가져오기", meta: mail.issues ? [mail.counts.dead && `실패 ${mail.counts.dead}건`, mail.counts.stuck && `멈춤 ${mail.counts.stuck}건`, mail.producer.level === "err" && "메일함 확인 실패"].filter(Boolean).join(" · ") : mail.producer.text,

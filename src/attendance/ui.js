@@ -536,7 +536,7 @@
         <div className="px-4 pt-2"><${DayAxis} w=${w} isToday=${isToday} /></div>
         <div className="mx-4 mb-4 mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
           ${facts.length > 0 && html`<span className="text-muted-foreground">${facts.join(" · ")}</span>`}
-          <span className="ml-auto font-semibold">이번 주 <span id="kWeekV" className="tabular-nums">${hmShort(weekTotal)}</span><span className="font-normal text-muted-foreground"> / 52h</span></span>
+          <span className="ml-auto font-semibold">이번 주 <span id="kWeekV" className="tabular-nums">${hm(weekTotal)}</span><span className="font-normal text-muted-foreground"> / 52시간</span></span>
           ${weekTotal > target && html`<span className="text-xs font-semibold text-warning">초과 ${hm(weekTotal - target)}</span>`}
           ${weekTotal > cap && html`<span className="text-xs font-semibold text-destructive">52시간 넘음</span>`}
         </div>
