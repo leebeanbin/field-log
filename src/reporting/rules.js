@@ -33,7 +33,7 @@
     L.push("", "■ 오늘 한 일", ...(done.length ? done.map((x) => "- " + x) : ["- (기록 없음)"]));
     if (cs && cs.work != null) {
       L.push("", `■ 수집: ${cs.collect != null ? hm(cs.collect) : "(입력 안 함)"} · 순수 업무 ${hm(cs.pure)} (근무 ${hm(cs.work)} − 이슈 ${hm(cs.issue)}) · 효율 ${pctStr(cs.eff)} · 시간당 ${perHr(cs.rate)}${cs.asOf ? ` (${cs.asOf} 기준)` : ""}`);
-      for (const c of cs.cps || []) L.push(`- ${c.t} 누적 ${hm(c.m)} · 효율 ${pctStr(c.eff)}${c.ieff != null ? ` · 직전 이후 ${pctStr(c.ieff)}` : ""}`);
+      (cs.cps || []).forEach((c, i) => L.push(`- ${c.t} 누적 ${hm(c.m)} · 효율 ${pctStr(c.eff)}${i && c.ieff != null ? ` · ${cs.cps[i - 1].t} 이후 ${pctStr(c.ieff)}` : ""}`));
     }
     L.push("", `■ 이슈 ${di.length ? di.length + "건" : "없음"}`, ...di.flatMap((x) => issueLines(x, false)));
     if ((w.notes || []).length) L.push("", "■ 특이사항", ...w.notes.map((n) => {

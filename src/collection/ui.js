@@ -50,7 +50,7 @@
         <//>
         <${SheetSection} id="cPrevT" title="이 시각 기준">
           ${preview && preview.pure != null ? html`<dl id="cPreview" className="grid grid-cols-3 gap-2">
-            ${[["순수 업무", hm(preview.pure)], ["누적 효율", pctStr(preview.eff)], ["직전 이후", preview.ieff != null ? pctStr(preview.ieff) : "—"]].map(([k, v]) => html`
+            ${[["순수 업무", hm(preview.pure)], ["누적 효율", pctStr(preview.eff)], [before?.t ? `${before.t} 이후` : "직전 확인 이후", preview.ieff != null ? pctStr(preview.ieff) : "—"]].map(([k, v]) => html`
               <div key=${k} className="rounded-xl bg-card px-3 py-3"><dt className="text-xs font-semibold text-muted-foreground">${k}</dt><dd className="text-lg font-bold tabular-nums">${v}</dd></div>`)}
           </dl>
           `
