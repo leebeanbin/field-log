@@ -8,6 +8,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: ORIGIN });
   const p = await ctx.newPage();
   const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+  // 분석 구역은 휴대폰에서 접혀 시작합니다(test33). 여기서는 내용을 보므로 모두 펼쳐 둔 기기로.
+  await p.addInitScript(() => { try { localStorage.setItem("anOpen", JSON.stringify({ anGoalT: true, anDaysT: true, anScopeT: true, anIssueT: true })); } catch {} });
   await p.goto(BASE); await p.waitForSelector("#tabs");
   const T = await p.evaluate(() => {
     const t = new Date(); const d = (o) => { const x = new Date(t); x.setDate(x.getDate() + o); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
