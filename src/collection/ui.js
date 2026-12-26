@@ -312,7 +312,7 @@
           ${g.todayCounts && g.todayTarget > 0 && html`<p id="goalToday" className="mt-3 flex items-baseline justify-between gap-2 rounded-xl bg-background px-3 py-3 text-sm">
             <span>오늘 <b className="tabular-nums">${hm(g.soFar)}</b><span className="text-muted-foreground"> / ${hm(g.todayTarget)}</span></span>
             ${g.todayLeft > 0
-              ? g.paceEta != null ? html`<span className="text-muted-foreground">${hhmmOf(Math.round(g.paceEta))}쯤 채움</span>` : g.paceShort ? html`<b className="text-warning">${hm(g.paceShort)} 부족</b>` : ""
+              ? g.dayDone ? html`<span className="text-muted-foreground">남은 양 ${hm(g.todayLeft)} · 내일로</span>` : g.paceEta != null ? html`<span className="text-muted-foreground">${hhmmOf(Math.round(g.paceEta))}쯤 채움</span>` : g.paceShort ? html`<b className="text-warning">${hm(g.paceShort)} 부족</b>` : ""
               : html`<b className="text-success">달성</b>`}</p>`}
           ${g.remain === 0 && html`<p className="mt-3 text-sm font-bold text-success">목표를 채웠습니다.</p>`}
         </button>

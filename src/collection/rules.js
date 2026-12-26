@@ -169,7 +169,7 @@
       if (finish == null && pace > 0) { let q = p; d = addDays(trip.goalDate, 1); for (let i = 0; i < 400 && q < goal; i++, d = addDays(d, 1)) { if (!offWhy(d)) { q += pace; if (q >= goal) { finish = d; break; } } } }
     }
     return { goal, before, soFar, total, remain, n, plan, todayCounts, perDay, todayTarget, todayLeft, eff, rate, todayRate, cur, workLeft, needRate, paceShort, paceEta, issueShare, pace, needPure, needWork,
-      from, end, needEff, eta: eta != null && eta < 24 * 60 ? eta : null, etaLate: eta != null && eta >= 24 * 60, slots, projected, finish,
+      dayDone: !!w.end, from, end, needEff, eta: eta != null && eta < 24 * 60 ? eta : null, etaLate: eta != null && eta >= 24 * 60, slots, projected, finish,
       deadline: trip.goalDate, endTime: trip.goalEndTime || "", offDays: trip.goalOff || [], prior, priorNote: trip.goalPriorNote, histDays: hist.length, withToday: todayRow.length > 0,
       onTrack: projected != null ? projected >= goal : null };
   }

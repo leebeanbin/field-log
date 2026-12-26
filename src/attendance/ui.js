@@ -424,24 +424,6 @@
           <${TimeTile} id="endTime" label="퇴근" time=${end} sub=${toMin(end) < s ? "다음 날 (자정 넘김)" : suggest?.t === end ? `마지막 기록(${suggest.why})` : end === n ? "지금" : "고침"} onOpen=${() => setPickEnd(true)} />
         </div>
         <${Msg} id="endMsg" m=${bad ? [bad, "err"] : warn ? [warn, "info"] : null} />
-        ${/* The day's 효율 is measured at the last 수집 확인; one from hours ago makes it look low (critique F6). */""}
-        ${(() => {
-          const log = doc?.collectLog || []; if (!onCollect || bad || !log.length) return null;
-          const S = toMin(base.start), key = (t) => { const m = toMin(t); return m < S ? m + 1440 : m; };
-          const last = log.map((c) => c.t).sort((a, b) => key(a) - key(b)).pop(), gap = key(end) - key(last);
-          return gap > 30 && html`<div id="endCollect" className="flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 py-3 text-sm">
-            <span className="min-w-0 flex-1">마지막 수집 확인이 <b className="tabular-nums">${last}</b>입니다. 퇴근 전에 한 번 더 넣으면 오늘 효율이 퇴근 시각 기준으로 맞춰집니다.</span>
-            <${Button} id="endCollectBtn" variant="secondary" size="sm" onClick=${onCollect}>수집 확인<//></div>`;
-        })()}
-        ${!bad && html`<section aria-labelledby="endSumT" className="grid gap-1">
-          <h3 id="endSumT" className="text-base font-bold">오늘 근무</h3>
-          <div className="divide-y rounded-xl bg-card px-4">
-            ${row("근무", hm(w1.worked), `${base.start}–${end} · 휴게 ${hm(w1.breakUsed || 0)}${w1.breakDefault ? " (기본)" : ""}`)}
-            ${row("연장", w1.over ? hm(w1.over) : "없음", `기준 ${hm(w1.std)}`, "")}
-            ${row("야간 (22:00~06:00)", night ? hm(night) : "없음", "", "")}
-            ${row("이번 주", hm(week), week > 52 * 60 ? "주 52시간을 넘습니다" : `52시간까지 ${hm(Math.max(0, 52 * 60 - week))}`, week > 52 * 60 ? "text-destructive" : "")}
-          </div>
-        </section>`}
         ${!bad && html`<section aria-labelledby="endBrkT" className="grid gap-2">
           <div className="flex items-center justify-between gap-3"><h3 id="endBrkT" className="text-base font-bold">휴게</h3>
             <${Button} id="endBrkAdd" variant="ghost" size="sm" className="-mr-2" onClick=${() => setBrk({ i: -1 })}><${Icon} n="plus" size=${16} />휴게 추가<//></div>
@@ -455,6 +437,24 @@
           <span><b className="font-semibold">휴게가 ${lack}분 부족합니다.</b> ${hm(span)} 일하면 휴게 ${need}분 이상이 필요합니다(근로기준법 54조). 켜 두면 퇴근 직전 ${lack}분(${block.s}–${block.e})을 휴게로 넣습니다. 나중에 시각을 고칠 수 있습니다.
             <span id="endFillDiff" className="mt-1 block font-semibold tabular-nums">근무 ${hm(w0.worked)} → 채우면 ${hm(wFill?.worked)}</span></span>
         </label>`}
+        ${!bad && html`<section aria-labelledby="endSumT" className="grid gap-1">
+          <h3 id="endSumT" className="text-base font-bold">오늘 근무</h3>
+          <div className="divide-y rounded-xl bg-card px-4">
+            ${row("근무", hm(w1.worked), `${base.start}–${end} · 휴게 ${hm(w1.breakUsed || 0)}${w1.breakDefault ? " (기본)" : ""}`)}
+            ${row("연장", w1.over ? hm(w1.over) : "없음", `기준 ${hm(w1.std)}`, "")}
+            ${row("야간 (22:00~06:00)", night ? hm(night) : "없음", "", "")}
+            ${row("이번 주", hm(week), week > 52 * 60 ? "주 52시간을 넘습니다" : `52시간까지 ${hm(Math.max(0, 52 * 60 - week))}`, week > 52 * 60 ? "text-destructive" : "")}
+          </div>
+        </section>`}
+        ${/* The day's 효율 is measured at the last 수집 확인; one from hours ago makes it look low (critique F6). */""}
+        ${(() => {
+          const log = doc?.collectLog || []; if (!onCollect || bad || !log.length) return null;
+          const S = toMin(base.start), key = (t) => { const m = toMin(t); return m < S ? m + 1440 : m; };
+          const last = log.map((c) => c.t).sort((a, b) => key(a) - key(b)).pop(), gap = key(end) - key(last);
+          return gap > 30 && html`<div id="endCollect" className="flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 py-3 text-sm">
+            <span className="min-w-0 flex-1">마지막 수집 확인이 <b className="tabular-nums">${last}</b>입니다. 퇴근 전에 한 번 더 넣으면 오늘 효율이 퇴근 시각 기준으로 맞춰집니다.</span>
+            <${Button} id="endCollectBtn" variant="secondary" size="sm" onClick=${onCollect}>수집 확인<//></div>`;
+        })()}
         ${late && !bad && html`<${Field} label="늦게 넣는 이유 (선택)" htmlFor="endNote">
           <${Textarea} id="endNote" rows="2" value=${note} placeholder="예: 퇴근 버튼을 깜빡함" onInput=${(e) => setNote(e.target.value)} />
         <//>`}
