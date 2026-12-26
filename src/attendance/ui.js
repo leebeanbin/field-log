@@ -378,8 +378,14 @@
   // 연장, 야간, this week against 52 h — offers to fill a break that is short of the legal minimum, and asks why when
   // the time is entered late. Also used for a missed 퇴근 on a past day, with the day's last record as the suggestion.
   function EndSheet({ date, isToday, doc, list, trip, weekOther, suggest, onSave, onClose, onCollect }) {
+    // Until a time is picked, 퇴근 follows the clock while the sheet is open, so [퇴근하기] saves the moment it is
+    // pressed, never the earlier moment the sheet was opened (원칙: 퇴근은 자동으로 앞당겨지지 않음).
+    const [, setTick] = useState(0);
     const n = nowHM();
-    const [end, setEnd] = useState(suggest?.t || n);
+    const [picked, setEnd] = useState(null);
+    const follows = picked == null && !suggest?.t && isToday;
+    const end = picked ?? (suggest?.t || n);
+    useEffect(() => { if (!follows) return; const id = setInterval(() => setTick((x) => x + 1), 5000); return () => clearInterval(id); }, [follows]);
     const [fill, setFill] = useState(true);
     const [note, setNote] = useState("");
     const [busy, setBusy] = useState(false);
@@ -408,10 +414,11 @@
     async function save() {
       if (bad) return;
       setBusy(true);
-      const what = [startEd && `출근 ${startEd}로 고침`, `퇴근 ${end}`, brkEd && "휴게 고침", fillBlock && `휴게 ${lack}분 추가`].filter(Boolean).join(" · ");
+      const endAt = follows && (toMin(nowHM()) - toMin(end) + 1440) % 1440 > 0 && (toMin(nowHM()) - toMin(end) + 1440) % 1440 < 60 ? nowHM() : end; // the minute may have turned since the last tick: only ever later
+      const what = [startEd && `출근 ${startEd}로 고침`, `퇴근 ${endAt}`, brkEd && "휴게 고침", fillBlock && `휴게 ${lack}분 추가`].filter(Boolean).join(" · ");
       const edits = [...(doc?.edits || []), { at: new Date().toISOString(), what, ...(note.trim() ? { reason: note.trim().slice(0, 200) } : {}), late }];
       // Breaks corrected by hand are the day's breaks; the 휴게 예약 no longer adds to them (breakPlan [] for this day).
-      const ok = await onSave({ ...(startEd ? { start: startEd } : {}), end, breaks, ...(brkEd ? { breakPlan: [] } : {}), ...(late || fillBlock || startEd || brkEd ? { edits } : {}) });
+      const ok = await onSave({ ...(startEd ? { start: startEd } : {}), end: endAt, breaks, ...(brkEd ? { breakPlan: [] } : {}), ...(late || fillBlock || startEd || brkEd ? { edits } : {}) });
       if (ok !== false) onClose(); else setBusy(false);
     }
     const row = (k, v, sub, tone) => html`<div className="flex items-baseline justify-between gap-3 py-3"><span className="text-sm text-muted-foreground">${k}</span>
@@ -421,7 +428,7 @@
         footer=${html`<${SheetFoot} onCancel=${onClose} primary=${html`<${Button} id="endConfirm" size="lg" disabled=${!!bad || busy} onClick=${save}>${busy ? "저장 중…" : "퇴근하기"}<//>`} />`}>
         <div className="grid grid-cols-2 gap-3">
           <${TimeTile} id="endStart" label="출근" time=${base.start} auto=${!startEd && base.startAuto} sub=${startEd ? "고침 · 퇴근하기 때 저장" : base.startAuto ? "자동 (Uber 도착)" : short(date)} onOpen=${() => setPick(true)} />
-          <${TimeTile} id="endTime" label="퇴근" time=${end} sub=${toMin(end) < s ? "다음 날 (자정 넘김)" : suggest?.t === end ? `마지막 기록(${suggest.why})` : end === n ? "지금" : "고침"} onOpen=${() => setPickEnd(true)} />
+          <${TimeTile} id="endTime" label="퇴근" time=${end} sub=${toMin(end) < s ? "다음 날 (자정 넘김)" : suggest?.t === end ? `마지막 기록(${suggest.why})` : follows ? "지금 · 누르는 시각으로 저장" : end === n ? "지금" : "고침"} onOpen=${() => setPickEnd(true)} />
         </div>
         <${Msg} id="endMsg" m=${bad ? [bad, "err"] : warn ? [warn, "info"] : null} />
         ${!bad && html`<section aria-labelledby="endBrkT" className="grid gap-2">

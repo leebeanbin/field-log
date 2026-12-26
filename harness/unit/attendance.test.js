@@ -104,3 +104,15 @@ test("근무 중 표시: 휴게 예약이 있으면 기본 휴게를 미리 빼�
   const w = c.workOf([], { start: "09:00" }, trip, "2026-12-01");
   assert.equal(c.liveDefault(w, 11 * 60), 0);
 });
+
+test("출퇴근 자동: 나중에 넣은 휴게가 마지막 교통을 '식사 이동'으로 바꿔도 퇴근은 앞당겨지지 않음 (원칙)", () => {
+  const rides = [{ date: "2026-12-10", category: "교통", time: "08:10" }, { date: "2026-12-10", category: "교통", time: "17:00" }, { date: "2026-12-10", category: "교통", time: "18:30" }];
+  const before = c.workOf(rides, {}, TRIP);
+  assert.equal(before.end, "18:30");
+  // 18:00–19:00 휴게를 넣으면 18:30 승차는 식사 이동으로 짐작되지만, 퇴근 후보에서는 빠지지 않음
+  const after = c.workOf(rides, { breaks: [{ s: "18:00", e: "19:00" }] }, TRIP);
+  assert.equal(after.end, "18:30");
+  // 사용자가 직접 '식사 이동'이라고 정하면 그때는 빠짐 (사용자가 바꾼 것)
+  const marked = c.workOf([rides[0], rides[1], { ...rides[2], purpose: "식사 이동" }], {}, TRIP);
+  assert.equal(marked.end, "17:00");
+});

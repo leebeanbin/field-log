@@ -80,7 +80,10 @@
     // receipt time (a misread) is ignored and the receipt time is used.
     const rideAt = (r) => { const t = toMin(r.time), a = toMin(r.arrive); if (t == null || a == null) return r.time; const d = (a - t + 1440) % 1440; return d >= 1 && d <= 180 ? r.arrive : r.time; };
     const sugStart = rideAt(rides.find((r) => toMin(r.time) < 12 * 60) || {}) || "";
-    const sugEnd = rideAt([...rides].reverse().find((r) => toMin(r.time) >= 15 * 60 && (!live || purposeOf(r) === "출퇴근")) || {}) || "";
+    // 퇴근 candidates ignore the "taken during a break → 식사 이동" guess: adding a break later must never pull an
+    // automatic 퇴근 earlier (원칙). Only a purpose the user set (식사 이동 etc.) takes a ride out.
+    const endRides = (list || []).filter((r) => r.category === "교통" && r.time && ["", "출퇴근"].includes(purposeOf(r))).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    const sugEnd = rideAt([...endRides].reverse().find((r) => toMin(r.time) >= 15 * 60 && (!live || purposeOf(r) === "출퇴근")) || {}) || "";
     const useAuto = type === "근무" && CFG.autoClock;
     const hs = hasStr(d.start), he = hasStr(d.end);
     const start = hs ? d.start : useAuto ? sugStart : "";
