@@ -86,7 +86,7 @@
         const now = new Date().toISOString();
         const ups = follow.trim() ? [...updates, { date: todayStr(), time: nowHM(), text: follow.trim() }] : updates;
         const keepLegacy = done && x.legacyDone && !endTime; // still no end time: leave the fields out so it stays 해결
-        const data = { date, time: time || "", ...(keepLegacy ? {} : { endDate: done ? endDate : "", endTime: done ? endTime : "" }), blocking, star, kind: kind || "기타", text: text.trim(), updates: ups, updatedAt: now };
+        const data = { date, time: time || "", ...(keepLegacy ? {} : { endDate: done ? endDate : "", endTime: done ? endTime : "" }), blocking, star, kind: kind || "기타", text: text.trim(), updates: ups, ...(x.docs?.length ? { docs: x.docs } : {}), updatedAt: now };
         if (file) {
           setMsg(["사진 올리는 중…", ""]);
           const blob = await imageToJpeg(file);
@@ -154,6 +154,12 @@
             </li>`)}
           </ol>`}
           <label htmlFor="isFollow" className="sr-only">진행 기록 추가</label><${Input} id="isFollow" value=${follow} maxLength="160" onChange=${(e) => setFollow(e.target.value)} placeholder="예: 14시 조립 완료, 오후부터 사용" />
+        <//>`}
+        ${/* 관련 문서: write-ups kept outside the ledger (a troubleshooting doc, a report). Only https links are shown. */""}
+        ${editing && (x.docs || []).some((d) => /^https:\/\//.test(d.url || "")) && html`<${SheetSection} id="isDocsT" title="관련 문서">
+          <ul id="isDocs" className="divide-y border-y">${x.docs.filter((d) => /^https:\/\//.test(d.url || "")).map((d) => html`<li key=${d.url}>
+            <a href=${d.url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center gap-3 py-2 text-sm font-semibold text-primary hover:bg-accent/60">
+              <${Icon} n="file" size=${16} className="shrink-0" /><span className="min-w-0 flex-1 [overflow-wrap:anywhere]">${String(d.title || "문서").slice(0, 80)}</span><span className="sr-only">(새 창)</span></a></li>`)}</ul>
         <//>`}
         ${editing && act?.notes && html`<${SheetSection} id="isNotesT" title=${`특이사항 ${act.notes(x.id).length}건`}>
           ${act.notes(x.id).length > 0 && html`<ol id="isNotes" className="divide-y border-y">${act.notes(x.id).map((e) => html`<li key=${e.key}>
