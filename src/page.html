@@ -155,8 +155,9 @@ input.switch:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset
   #tab-money > * { grid-column: 2; }
   #tab-money > :first-child { grid-column: 1; grid-row: 1 / span 3; position: sticky; top: 4.5rem; }
   #tab-analysis { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; column-gap: 1.25rem; row-gap: 1.25rem; }
-  #tab-analysis > nav, #tab-analysis > footer, #tab-analysis > :nth-child(2) { grid-column: 1 / -1; }
-  #tab-analysis > :nth-child(2) dl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #tab-analysis > nav, #tab-analysis > footer, #tab-analysis > :nth-child(2), #tab-analysis > :has(#anCumT), #tab-analysis > :has(#anGoalT), #tab-analysis > :has(#anDaysT) { grid-column: 1 / -1; } /* the long sections full width; only 범위 and 이슈 (both short) share a row */
+  #tab-analysis #cumChart { max-height: 20rem; }
+  #tab-analysis > :nth-child(2) dl { grid-template-columns: repeat(3, minmax(0, 1fr)); } /* six tiles, two even rows */
   #main { padding-bottom: calc(var(--bar-h, 5rem) + 1rem); } /* room so the floating work card never hides the last row */
 }
 .tabular-nums { font-variant-numeric: tabular-nums; }
@@ -176,9 +177,10 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
 @media (hover: hover) and (pointer: fine) { .desk-only { display: grid; } }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 /* 반복 영역 건너뛰기 */
-.skip:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
-.skip:focus { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); z-index: 100;
-  background: hsl(var(--foreground)); color: hsl(var(--background)); padding: .75rem 1rem; border-radius: 8px; font-weight: 600; }
+/* Skip link: one size in every state, parked above the screen until focused (no layout shift on focus). */
+.skip { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); z-index: 100;
+  background: hsl(var(--foreground)); color: hsl(var(--background)); padding: .75rem 1rem; border-radius: 8px; font-weight: 600; white-space: nowrap; transform: translateY(calc(-100% - 24px - env(safe-area-inset-top, 0px))); }
+.skip:focus { transform: none; }
 
 html, body { overscroll-behavior-x: none; } /* the app's own left/right swipe, not the browser's back/forward */
 /* Icons: Material Symbols Rounded. The name is drawn from data-i by ::before, so it is never part of the text (search,

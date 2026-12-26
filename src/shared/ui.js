@@ -76,7 +76,7 @@
   const CardHeader = ({ title, desc, action, id }) => html`
     <div className="flex items-start justify-between gap-3 px-4 pb-3 pt-4">
       <div className="min-w-0">
-        <h2 id=${id} className="text-xl font-semibold leading-7 tracking-tight">${title}</h2>
+        <h2 id=${id} className="text-[1.375rem] font-semibold leading-7 tracking-tight">${title}</h2>
         ${desc && html`<p className="mt-1 text-sm text-muted-foreground">${desc}</p>`}
       </div>
       ${action && html`<div className="-my-1 shrink-0">${action}</div>`}
@@ -211,7 +211,7 @@
   const Fold = ({ id, title, desc, action, open, onToggle, summary, children }) => html`
     <${Card} aria-labelledby=${id + "T"} id=${id}>
       <div className="flex items-start gap-2 px-4 pb-3 pt-4">
-        <h2 className="min-w-0 flex-1 text-xl font-semibold leading-7 tracking-tight">
+        <h2 className="min-w-0 flex-1 text-[1.375rem] font-semibold leading-7 tracking-tight">
           <button type="button" aria-expanded=${open} aria-controls=${id + "B"} onClick=${() => onToggle(!open)}
             className="group -m-2 flex min-h-11 w-[calc(100%+0.75rem)] items-start gap-2 rounded-lg p-2 text-left">
             <span className="min-w-0 flex-1">

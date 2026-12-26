@@ -5,7 +5,7 @@
     <section aria-labelledby=${id} className="rounded-2xl bg-card">
       <header className="flex items-start justify-between gap-3 px-4 pb-3 pt-4">
         <div className="min-w-0">
-          <h2 id=${id} className="text-xl font-semibold leading-7 tracking-tight">${title}</h2>
+          <h2 id=${id} className="text-[1.375rem] font-semibold leading-7 tracking-tight">${title}</h2>
           ${lead && html`<p className="mt-1 text-sm text-muted-foreground">${lead}</p>`}
         </div>${action}
       </header>

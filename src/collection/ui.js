@@ -304,7 +304,7 @@
       <${Card} id="goalCard" aria-labelledby="goalT">
         <button type="button" onClick=${onOpen} aria-haspopup="dialog" className="block w-full px-4 pb-4 pt-4 text-left">
           <div className="flex items-baseline justify-between gap-2">
-            <h2 id="goalT" className="text-xl font-semibold leading-7 tracking-tight">수집 목표 <span className="text-sm font-medium text-muted-foreground">· ${short(g.deadline)}까지</span></h2>
+            <h2 id="goalT" className="text-[1.375rem] font-semibold leading-7 tracking-tight">수집 목표 <span className="text-sm font-medium text-muted-foreground">· ${short(g.deadline)}까지</span></h2>
             <span className="shrink-0 text-sm font-semibold">분석<${Icon} n="chevron" size=${14} sw=${2.6} className="ml-1 inline" /></span>
           </div>
           <p className="mt-1 text-2xl font-bold tabular-nums"><span id="goalTotal">${hm(g.total)}</span><span className="text-base font-semibold text-muted-foreground"> / ${hm(g.goal)} · ${Math.round(pct * 100)}%</span></p>
