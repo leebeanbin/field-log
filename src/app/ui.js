@@ -991,8 +991,8 @@
                     aria-label=${`${dayLabel(d)}${d === t ? " 오늘" : ""}${cls === "over" ? ", 한도 초과" : ""}${ni ? `, 이슈 ${ni}건` : ""}`}
                     className=${cn("dchip hit inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm tabular-nums transition-colors", on ? CHOSEN : "bg-card font-semibold hover:bg-accent")}>
                     ${d === t ? "오늘" : `${p.m}/${p.dd} ${p.wd}`}
-                    ${cls === "over" && html`<span aria-hidden="true" className=${cn("h-1.5 w-1.5 rounded-full", on ? "bg-primary-foreground" : "bg-destructive")} />`}
-                    ${ni > 0 && html`<span aria-hidden="true" className=${cn("flag", on ? "text-primary-foreground" : "text-warning")}><${Icon} n="flag" size=${12} sw=${2.6} /></span>`}
+                    ${cls === "over" && html`<span aria-hidden="true" className=${cn("h-1.5 w-1.5 rounded-full", on ? "bg-tonal-foreground" : "bg-destructive")} />`}
+                    ${ni > 0 && html`<span aria-hidden="true" className=${cn("flag", on ? "text-tonal-foreground" : "text-warning")}><${Icon} n="flag" size=${12} sw=${2.6} /></span>`}
                   </button>`;
                 })}
               </div>
@@ -1027,8 +1027,8 @@
             <div id="recView" role="group" aria-label="기록 보기" className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1">
               ${[["timeline", "viewTimeline", "타임라인", "list", list.length + dayIssues.length + dayNotes.length + dayChanges.length], ["money", "viewMoney", "경비", "wallet", list.length]].map(([v, id, label, icon, n]) => html`
                 <button key=${v} id=${id} type="button" aria-pressed=${recView === v} onClick=${() => { if (recView !== v) { slideIn.current = v === "money" ? 1 : -1; setRecView(v); } }}
-                  className=${cn("inline-flex h-11 items-center justify-center gap-2 rounded-lg text-sm transition-colors", recView === v ? "bg-background font-bold shadow-sm" : "font-medium text-muted-foreground hover:text-foreground")}>
-                  <${Icon} n=${icon} size=${16} sw=${recView === v ? 2.4 : 1.9} />${label}${n > 0 && html`<span className="text-xs tabular-nums text-muted-foreground">${n}</span>`}</button>`)}
+                  className=${cn("inline-flex h-11 items-center justify-center gap-2 rounded-lg text-sm transition-colors", recView === v ? "bg-tonal font-bold text-tonal-foreground" : "font-medium text-muted-foreground hover:text-foreground")}>
+                  <${Icon} n=${icon} size=${16} sw=${recView === v ? 2.4 : 1.9} />${label}${n > 0 && html`<span className=${cn("text-xs tabular-nums", recView === v ? "text-tonal-foreground" : "text-muted-foreground")}>${n}</span>`}</button>`)}
             </div>
             ${recView === "timeline" ? html`
               <${DayTimeline} date=${day} w=${w} isToday=${day === t} receipts=${list} issues=${dayIssues} changes=${dayChanges} onChange=${openChange} notes=${dayNotes} issueMap=${issueMap} onNote=${openNote} carried=${carried} fresh=${fresh} onReceipt=${(r) => openReceipt(r)} onIssue=${openIssue} onAddIssue=${() => openIssue(null)} onAddMore=${() => setSheet({ type: "quick", key: Date.now() })} />
