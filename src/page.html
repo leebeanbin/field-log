@@ -4,7 +4,7 @@
 <link rel="artifact-thumbnail" href="thumb.jpg"><!-- gallery cover: app/thumb.jpg, made from demo (made-up) data only -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap">
 <!-- Material Symbols Rounded, only the icons this app uses (icon_names keeps the file small; block = no icon-name text flashing). -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&icon_names=account_balance_wallet,add,auto_awesome,bar_chart,check,check_circle,chevron_left,chevron_right,close,content_copy,description,download,edit,error,flag,help,home,hotel,image,ios_share,layers,local_taxi,mail,mic,more_horiz,pause,photo_camera,progress_activity,radio_button_unchecked,receipt_long,restaurant,schedule,search,settings,star,sticky_note_2,undo,view_timeline&display=block">
 <script>
@@ -21,12 +21,15 @@
 <!-- Tailwind CSS, built from src/ by tools/build.js (tools/tailwind.config.js): no runtime script, nothing to fetch. -->
 <style id="tw">/*@@TAILWIND@@*/</style>
 <style>
-/* Visual language: Material 3, the way Google's AI apps wear it — white (or #131314) page, cool blue-gray surface
-   containers (#F0F4F9 · #E9EEF6) instead of borders, Google-blue primary (#0B57D0 / #A8C7FA), light-blue tonal
-   selection (#D3E3FD), pill buttons and chips, round icon buttons, Material Symbols Rounded icons that fill when
-   active, a navigation bar with a pill indicator, 20px cards, and one soft blue→violet→rose gradient kept for AI.
+/* Visual language: Google Material 3 done properly (craft bar: Gemini, Google Calendar, Google Wallet) — white (or
+   #131314) page, cool blue-gray surface containers (#F0F4F9 · #E9EEF6) instead of borders, Google-blue primary
+   (#0B57D0 / #A8C7FA), light-blue tonal selection (#D3E3FD), Material Symbols Rounded icons that fill when active.
+   Shape scale (M3): full pill for buttons, chips and icon buttons · 4 xs · 8 sm · 12 md · 16 lg · 28 xl (cards and
+   sheets); a shape inside a padded shape takes the outer radius minus the padding. Spacing on a 4px grid.
+   The blue→violet→rose gradient means "Claude is doing this" and is used only there (receipt and mail reading,
+   report drafts, the sparkles icon); nothing else is decorated with it.
    Layout: phone-first single column; the 오늘 screen is the table of contents of the other tabs, detail in sheets.
-   Type: Figtree (Latin, figures tabular) with Noto Sans KR; titles semibold, not heavy.
+   Type: Roboto Flex (Latin, figures tabular) with Noto Sans KR; titles medium/semibold, not heavy.
    Color: every text pair ≥ 4.5:1, controls and borders ≥ 3:1 (KWCAG 2.2 · WCAG 2.2 AA). */
 :root {
   /* Google Material 3 values (as in Gemini): surfaces F0F4F9 · E9EEF6, text 1F1F1F · 444746, outline 747775 · C4C7C5, primary 0B57D0, tonal D3E3FD. */
@@ -87,10 +90,8 @@ html[data-fs="xl"] { font-size: 125%; }
 
 * { border-color: hsl(var(--border)); }
 html, body { background: hsl(var(--page)); color: hsl(var(--foreground)); }
-/* The page glows faintly from the top corners (blue → violet, a touch of rose), like Google's AI home screens. */
-body { background-image: radial-gradient(40rem 22rem at 0% -4rem, hsl(var(--glow-a) / .22), transparent 70%), radial-gradient(34rem 20rem at 100% -2rem, hsl(var(--glow-b) / .2), transparent 70%), radial-gradient(26rem 14rem at 55% 4rem, hsl(var(--glow-c) / .1), transparent 70%); background-repeat: no-repeat; }
 body {
-  font-family: Figtree, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; font-size: 1rem; line-height: 1.55; font-feature-settings: "tnum" 0, "cv11" 1;
+  font-family: "Roboto Flex", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; font-size: 1rem; line-height: 1.55; font-feature-settings: "tnum" 0, "cv11" 1;
   word-break: keep-all; overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
@@ -110,15 +111,15 @@ h1, h2, h3 { text-wrap: balance; }
   /* The bar's glass runs from the rail to the right edge, not just across the content column. */
   #appbar { margin-inline: 0; padding-inline: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
   #appbar::before { content: ""; position: fixed; z-index: -1; left: calc(6rem + env(safe-area-inset-left, 0px)); right: 0; top: 0; height: calc(3.5rem + env(safe-area-inset-top, 0px));
-    background: hsl(var(--glass) / .72); -webkit-backdrop-filter: saturate(1.8) blur(20px); backdrop-filter: saturate(1.8) blur(20px); border-bottom: 1px solid hsl(var(--border) / .5); }
+    background: hsl(var(--glass)); border-bottom: 1px solid hsl(var(--border) / .5); }
   #bottomBar { display: contents; }
   #tabs { position: fixed; z-index: 40; left: 0; top: 0; bottom: 0; width: 6rem; padding-left: env(safe-area-inset-left, 0px);
-    background: hsl(var(--glass) / .72); -webkit-backdrop-filter: saturate(1.8) blur(20px); backdrop-filter: saturate(1.8) blur(20px); border-right: 1px solid hsl(var(--border) / .6); }
+    background: hsl(var(--glass)); border-right: 1px solid hsl(var(--border) / .6); }
   #tabs > div { display: flex; flex-direction: column; justify-content: flex-start; gap: .75rem; height: auto; max-width: none; padding: 5.5rem 0 0; }
   #tabs button { height: auto; padding-block: .25rem; }
   #tabs .tab-pill { width: 3.5rem; }
   #dock { position: fixed; z-index: 40; bottom: 20px; left: calc(6rem + (100vw - 6rem) / 2); transform: translateX(-50%); width: min(34rem, calc(100vw - 6rem - 48px)); border: 0; border-radius: 1.5rem;
-    background: hsl(var(--glass) / .85); -webkit-backdrop-filter: saturate(1.8) blur(20px); backdrop-filter: saturate(1.8) blur(20px);
+    background: hsl(var(--glass));
     box-shadow: 0 1px 0 hsl(var(--glass-edge) / .3) inset, 0 18px 48px -20px rgb(0 0 0 / .35); }
   #dock > div { max-width: none; padding: .625rem .75rem .625rem 1.25rem; }
   #tab-day { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
@@ -166,15 +167,16 @@ html, body { overscroll-behavior-x: none; } /* the app's own left/right swipe, n
 .msr { font-family: "Material Symbols Rounded"; font-weight: normal; font-style: normal; line-height: 1; letter-spacing: normal; text-transform: none;
   display: inline-block; white-space: nowrap; direction: ltr; -webkit-font-smoothing: antialiased; font-feature-settings: "liga"; overflow: hidden; user-select: none; }
 .msr::before { content: attr(data-i); }
-/* Glass: translucent surface with a blur of what is behind and a hairline light edge. */
-.glass { background: hsl(var(--glass) / .72); -webkit-backdrop-filter: saturate(1.8) blur(20px); backdrop-filter: saturate(1.8) blur(20px); box-shadow: inset 0 1px 0 hsl(var(--glass-edge) / .35); }
+/* App bar and bottom dock: a solid surface container (M3), no blur; the bar gets a hairline once content scrolls under it. */
+.glass { background: hsl(var(--glass)); }
 .appbar.scrolled { box-shadow: inset 0 -1px 0 hsl(var(--border) / .7), 0 6px 24px -12px rgb(0 0 0 / .18); }
-/* The AI gradient: text, bars, and a gradient ring on AI buttons. */
-.g-text { background: linear-gradient(100deg, hsl(var(--glow-a)) 0%, hsl(var(--glow-b)) 55%, hsl(var(--glow-c)) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.g-fill { background: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--glow-b)) 85%, hsl(var(--glow-c))); }
+/* The AI gradient, only on things Claude does: a gradient ring on AI buttons, the sparkles icon, the reading shimmer.
+   Progress bars are solid primary (.g-fill kept as the class name). */
+.g-fill { background: hsl(var(--primary)); }
 .ai-btn { position: relative; background: linear-gradient(hsl(var(--background)), hsl(var(--background))) padding-box, linear-gradient(115deg, hsl(var(--glow-a)), hsl(var(--glow-b)), hsl(var(--glow-c))) border-box !important; border: 1.5px solid transparent; color: hsl(var(--foreground)) !important; box-shadow: 0 4px 18px -6px hsl(var(--glow-b) / .45); }
 .ai-btn:hover { box-shadow: 0 6px 24px -6px hsl(var(--glow-b) / .6); }
-.fab { background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--glow-b))); box-shadow: 0 6px 18px -6px hsl(var(--glow-b) / .7); }
+/* + (기록하기): an M3 FAB in the primary container, in the bottom dock where a thumb reaches it. */
+.fab { background: hsl(var(--tonal)); color: hsl(var(--tonal-foreground)); box-shadow: 0 1px 3px rgb(0 0 0 / .15), 0 4px 8px -2px rgb(0 0 0 / .12); }
 /* Working… : a light sweep across the text (Google's loading shimmer). */
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 .shimmer { background: linear-gradient(90deg, currentColor 35%, hsl(var(--glow-a)) 50%, currentColor 65%) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: shimmer 1.8s linear infinite; }
@@ -185,7 +187,7 @@ html, body { overscroll-behavior-x: none; } /* the app's own left/right swipe, n
 /* Cards rise in when a page opens. */
 #pager > * > * { animation: rise .35s cubic-bezier(.2,.8,.2,1) both; }
 #pager > * > *:nth-child(2) { animation-delay: .04s; } #pager > * > *:nth-child(3) { animation-delay: .08s; } #pager > * > *:nth-child(n+4) { animation-delay: .12s; }
-.scrim { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); animation: fade-in .2s ease both; }
+.scrim { animation: fade-in .2s ease both; }
 .ai-grad { background: linear-gradient(115deg, hsl(var(--glow-a)) 10%, hsl(var(--glow-b)) 55%, hsl(var(--glow-c)) 95%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .pager { touch-action: pan-y pinch-zoom; }
 #main { overflow-x: clip; } /* a tab sliding in must not widen the page (phones would zoom out and everything shifts) */ /* no will-change: a transform would trap fixed sheets inside */
@@ -235,8 +237,15 @@ button:not(:disabled):active, label:active { transition: transform .08s; }
 .spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pulse-ring { 50% { box-shadow: 0 0 0 5px hsl(var(--destructive) / .25); } }
 .mic-on { animation: pulse-ring 1.4s ease infinite; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
-html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+/* 움직임 줄이기: nothing slides, scales, grows or loops; state changes still show as a short fade so a toast, a sheet
+   or a new number is noticed (WCAG 2.3.3 without losing feedback). Loading indicators stop moving and stay visible. */
+@keyframes rm-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-name: rm-fade !important; animation-duration: .15s !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .spin, .shimmer, .skel, .mic-on, .rp, .animate-ping { animation: none !important; }
+}
+html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after { animation-name: rm-fade !important; animation-duration: .15s !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+html[data-motion="reduce"] :is(.spin, .shimmer, .skel, .mic-on, .rp, .animate-ping) { animation: none !important; }
 #root:empty::before { content: "불러오는 중…"; display: block; padding: 40px 0; text-align: center; color: hsl(var(--muted-foreground)); }
 </style>
 
