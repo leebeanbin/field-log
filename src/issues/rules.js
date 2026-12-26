@@ -1,8 +1,10 @@
   const ISSUES_DEFAULT = ["일정 변경", "고객 요청", "자재·장비", "안전", "기타"];
 
-  const PALETTE = ["#4285F4", "#A142F4", "#FA7B17", "#EA4335", "#34A853", "#FBBC04", "#80868B"]; // Google chart colors
+  // Google chart colors without red: red on this app means "something is wrong" (over limit, failed save), and an issue
+  // category is a label, not an alarm (critique F25).
+  const PALETTE = ["#4285F4", "#A142F4", "#FA7B17", "#12B5CB", "#34A853", "#FBBC04", "#80868B"];
 
-  const KIND_FIXED = { "일정 변경": "#4285F4", "고객 요청": "#A142F4", "자재·장비": "#FA7B17", "안전": "#EA4335", "기타": "#80868B" };
+  const KIND_FIXED = { "일정 변경": "#4285F4", "고객 요청": "#A142F4", "자재·장비": "#FA7B17", "안전": "#12B5CB", "기타": "#80868B" };
 
   const kindColor = (k) => KIND_FIXED[k] || PALETTE[Math.abs([...String(k)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) | 0, 7)) % PALETTE.length];
 

@@ -59,11 +59,13 @@
     const withCarried = [...every, ...carried.map((x) => ({ k: "i", t: "", x, carried: true }))];
     // counts on each chip: what that chip would add given the other groups' choices
     const cnt = (g, pred) => withCarried.filter((e) => fits(e, g) && pred(e)).length;
+    // 이슈 상태 · 분류 chips only once 이슈 is picked: one row reads as one question at a time (critique F26).
+    const issueOn = (flt.f.type || []).includes("이슈") || (flt.f.st || []).length > 0 || (flt.f.kind || []).length > 0;
     const fgroups = [
       { key: "mark", label: "표시", options: [{ k: "중요", n: cnt("mark", (e) => !!e.x.star), all: withCarried.filter((e) => e.x.star).length }] },
       { key: "type", label: "종류", options: ["영수증", "이슈", "특이사항", "범위 변경"].map((k) => ({ k, n: cnt("type", (e) => TYPE[e.k] === k), all: withCarried.filter((e) => TYPE[e.k] === k).length })) },
-      { key: "st", label: "이슈 상태", options: ["진행 중", "해결"].map((k) => ({ k, n: cnt("st", (e) => stOf(e) === k), all: withCarried.filter((e) => stOf(e) === k).length })) },
-      { key: "kind", label: "이슈 분류", options: [...new Set(withCarried.filter((e) => e.k === "i").map((e) => e.x.kind))].map((k) => ({ k, n: cnt("kind", (e) => e.k === "i" && e.x.kind === k) })) },
+      { key: "st", label: "이슈 상태", options: !issueOn ? [] : ["진행 중", "해결"].map((k) => ({ k, n: cnt("st", (e) => stOf(e) === k), all: withCarried.filter((e) => stOf(e) === k).length })) },
+      { key: "kind", label: "이슈 분류", options: !issueOn ? [] : [...new Set(withCarried.filter((e) => e.k === "i").map((e) => e.x.kind))].map((k) => ({ k, n: cnt("kind", (e) => e.k === "i" && e.x.kind === k) })) },
     ];
     const all = every.filter((e) => fits(e));
     const carriedShown = carried.filter((x) => fits({ k: "i", x }));
