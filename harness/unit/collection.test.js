@@ -194,3 +194,25 @@ test("수집 확인: 직전 이후 효율은 그 사이 늘어난 양끼리, 퇴
   // 휴게를 넣으면 그 휴게만 뺌: 10:00~10:30 휴게 → 90 ÷ 90 = 100%
   assert.equal(c.pctStr(c.dayStats("2026-12-18", day({ start: "09:00", breaks: [{ s: "10:00", e: "10:30" }] }), [], null, [{ t: "11:00", m: 90 }]).eff), "100%");
 });
+
+test("효율 저하 요인: 이슈 전 3일 · 이슈 동안 · 끝난 뒤, 놓친 수집, 가장 좋았던 구간", () => {
+  const row = (d, collect, pure, cps = []) => ({ d, collect, pure, rPure: pure, work: pure + 60, rWork: pure + 60, cps });
+  const rows = [
+    row("2026-12-16", 100, 400), // 이슈 전이지만 3일보다 앞 → 빠짐
+    row("2026-12-17", 150, 400), row("2026-12-18", 150, 400), row("2026-12-19", 150, 400), // 37.5%
+    row("2026-12-20", 100, 400, [{ t: "12:00", ieff: 0.2, dp: 200, irate: 0.15 }, { t: "13:00", ieff: 0.9, dp: 20, irate: 0.8 }, { t: "18:00", ieff: 0.4, dp: 180, irate: 0.3 }]),
+    row("2026-12-21", 100, 400), // 25%
+    row("2026-12-22", 160, 400), // 끝난 뒤
+  ];
+  const x = { date: "2026-12-20", time: "09:00", endDate: "2026-12-21", endTime: "18:00", blocking: false };
+  const s = c.slowImpact(rows, x, "2026-12-22");
+  assert.equal(s.nB, 3); assert.equal(s.nD, 2);
+  assert.equal(c.pctStr(s.before.eff), "38%"); assert.equal(c.pctStr(s.during.eff), "25%"); assert.equal(c.pctStr(s.after.eff), "40%");
+  assert.equal(s.lost, 100); // (0.375 − 0.25) × 800분
+  assert.deepEqual([s.best.d, s.best.from, s.best.t, s.best.ieff], ["2026-12-20", "13:00", "18:00", 0.4]); // 13:00~18:00 · 20분짜리 90% 구간은 짧아서 뺌
+  // 아직 진행 중이면 오늘까지가 '동안', 끝난 뒤는 없음
+  const open = c.slowImpact(rows, { ...x, endDate: "", endTime: "" }, "2026-12-22");
+  assert.equal(open.nD, 3); assert.equal(open.after, null);
+  // 이슈 전 기록이 없으면 비교하지 않음
+  assert.equal(c.slowImpact(rows, { ...x, date: "2026-12-16" }, "2026-12-22").lost, null);
+});

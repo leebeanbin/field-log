@@ -79,6 +79,24 @@
     return { ...t, eff: t.cPure ? t.collect / t.cPure : null, rate: t.cWork ? t.collect / t.cWork : null };
   };
 
+  // 효율 저하 요인 (an issue that slowed the work without stopping it): how far it pulled 효율 down, in numbers.
+  // before = the last 3 collecting days before it began, during = its days (to its end, or today while open), after = the
+  // days since it ended. lost = what 'during' would have collected at the 'before' 효율 (minutes), never below 0.
+  // best = the strongest 수집 확인 interval inside it (30 min or more of 순수 업무, so a short burst does not read as a trend).
+  function slowImpact(rows, x, today) {
+    const end = issueSpan(x).endDate || today;
+    const ok = rows.filter((r) => r.d <= today && r.collect != null && (r.rPure ?? r.pure) > 0);
+    const pick = (f) => ok.filter(f);
+    const bRows = pick((r) => r.d < x.date).slice(-3), dRows = pick((r) => r.d >= x.date && r.d <= end), aRows = pick((r) => r.d > end);
+    const B = sumStats(bRows), D = sumStats(dRows), A = aRows.length ? sumStats(aRows) : null;
+    const lost = B.eff != null && D.eff != null && D.cPure ? Math.max(0, Math.round((B.eff - D.eff) * D.cPure)) : null;
+    let best = null;
+    for (const r of dRows) { let prev = null;
+      for (const c of r.cps || []) { if (c.ieff != null && c.dp >= 30 && (!best || c.ieff > best.ieff)) best = { d: r.d, from: prev ? prev.t : "", t: c.t, ieff: c.ieff, irate: c.irate }; prev = c; } }
+    return { end, before: bRows.length ? B : null, during: dRows.length ? D : null, after: A, nB: bRows.length, nD: dRows.length, lost, best,
+      drop: B.eff != null && D.eff != null ? D.eff - B.eff : null };
+  }
+
   function goalPlan({ trip, cRows, todaySt, w, days, today, nowM }) {
     const goal = Math.round((trip.goalHours || 0) * 60);
     if (!goal || !trip.goalDate) return null;

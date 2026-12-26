@@ -68,6 +68,13 @@
     const total = series.length ? series[series.length - 1].cum : prior;
     const goal = g ? g.goal : 0;
     const start = [series[0]?.d, ...changes.map((c) => c.date)].filter(Boolean).sort()[0] || today;
+    // 최근 3일 against the whole trip, and the best 수집 확인 interval so far (30 min+ of 순수 업무): the two numbers that
+    // show whether a fix is working before the daily averages catch up.
+    const recent = sumStats(past.filter((r) => r.collect != null && (r.rPure ?? r.pure) > 0).slice(-3));
+    const recentDiff = recent.eff != null && S.eff != null ? Math.round((recent.eff - S.eff) * 100) : null;
+    let bestIv = null; for (const r of past) { let prev = null; for (const cp of r.cps || []) { if (cp.ieff != null && cp.dp >= 30 && (!bestIv || cp.ieff > bestIv.ieff)) bestIv = { d: r.d, from: prev ? prev.t : "", t: cp.t, ieff: cp.ieff, irate: cp.irate }; prev = cp; } }
+    const ivLabel = (b) => `${short(b.d)} ${b.from || "출근"}~${b.t}`;
+    const pp = (v) => (v == null ? "" : `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(Math.round(v * 100))}%p`);
     const effTone = S.eff == null ? "text-muted-foreground" : "text-foreground"; // a metric, not a problem
     const kinds = [...issues.reduce((m, x) => m.set(x.kind, (m.get(x.kind) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]);
     const asOf = `${short(today)} ${nowHM()}`;
@@ -86,6 +93,8 @@
           <${Kpi} id="anTotal" k="누적 수집" v=${hm(total)} sub=${goal ? `목표 ${hm(goal)} · ${Math.round(Math.min(1, total / goal) * 100)}%` : prior ? `이전 ${hm(prior)} 포함` : ""} />
           <${Kpi} id="anEff" k="평균 효율" v=${pctStr(S.eff)} tone=${effTone} sub="수집 ÷ 순수 업무" />
           <${Kpi} id="anRate" k="시간당 수집" v=${perHr(S.rate)} sub="수집 ÷ 근무" />
+          <${Kpi} id="anRecent" k="최근 3일 효율" v=${pctStr(recent.eff)} sub=${recentDiff == null ? "수집한 날이 쌓이면 나옵니다" : `전체 평균보다 ${recentDiff > 0 ? "+" : recentDiff < 0 ? "−" : "±"}${Math.abs(recentDiff)}%p`} />
+          <${Kpi} id="anBest" k="가장 좋았던 구간" v=${bestIv ? pctStr(bestIv.ieff) : "—"} sub=${bestIv ? `${ivLabel(bestIv)} · 시간당 ${perHr(bestIv.irate)}` : "수집 확인이 쌓이면 나옵니다"} />
           <${Kpi} id="anIssue" k="이슈로 멈춘 시간" v=${hm(S.issue)} tone=${S.issue ? "text-foreground" : "text-muted-foreground"} sub=${S.work ? `근무의 ${Math.round((S.issue / S.work) * 100)}%` : "근무 기록 없음"} />
         </dl>
       <//>
@@ -98,10 +107,20 @@
       <//>
       <${ASection} id="anDaysT" title="일자별 수집·효율" lead=${past.length ? `${past.length}일 · 효율 ${pctStr(S.eff)} · 시간당 ${perHr(S.rate)}` : "기록이 쌓이면 나옵니다"}>
         <${CollectChart} id="collectChart" rows=${cRows} sel=${day} onDay=${onDay} />
-        ${slow.length > 0 && html`<div id="anSlow" className="grid gap-2 rounded-xl bg-warning-container px-4 py-3 text-warning-on">
-          <h3 className="text-sm font-bold">효율 저하 요인 <span className="font-normal text-muted-foreground">· 작업은 계속됐지만 속도를 늦춘 이슈</span></h3>
-          <ul className="grid gap-2 text-sm">${slow.map((x) => html`<li key=${x.id}><button type="button" onClick=${() => onIssue(x)} className="hit -mx-1 rounded px-1 text-left">
-            <span className="font-semibold tabular-nums">${short(x.date)}${issueSpan(x).open ? "~ 진행 중" : ""}</span> · ${x.text}${x.updates.length ? html`<span className="text-muted-foreground"> → ${x.updates[x.updates.length - 1].text}</span>` : ""}</button></li>`)}</ul>
+        ${slow.length > 0 && html`<div id="anSlow" className="grid gap-3 rounded-xl bg-warning-container px-4 py-3 text-warning-on">
+          <div><h3 className="text-sm font-bold">효율 저하 요인</h3><p className="text-xs">작업은 계속됐지만 속도를 늦춘 이슈 · 이슈 전 3일과 비교</p></div>
+          <ul className="grid gap-3 text-sm">${slow.map((x) => { const m = slowImpact(cRows, x, today), open = issueSpan(x).open; return html`<li key=${x.id} className="anSlowItem grid gap-2 rounded-lg bg-background/70 px-3 py-3 text-foreground">
+            <button type="button" onClick=${() => onIssue(x)} className="hit -mx-1 rounded px-1 text-left">
+              <span className="font-semibold tabular-nums">${short(x.date)}${open ? "~ 진행 중" : m.end !== x.date ? "~" + short(m.end) : ""}</span> · ${x.text}</button>
+            ${m.during ? html`<dl className="grid grid-cols-3 gap-2 text-center">
+              <div><dt className="text-xs text-muted-foreground">이슈 전${m.nB ? ` ${m.nB}일` : ""}</dt><dd className="text-base font-bold tabular-nums">${m.before ? pctStr(m.before.eff) : "—"}</dd></div>
+              <div><dt className="text-xs text-muted-foreground">${open ? "지금까지" : "이슈 동안"} ${m.nD}일</dt><dd className="text-base font-bold tabular-nums">${pctStr(m.during.eff)}</dd>${m.drop != null && html`<dd className=${cn("whitespace-nowrap text-xs font-semibold tabular-nums", m.drop < 0 ? "text-destructive" : "text-success")}>${pp(m.drop)}</dd>`}</div>
+              <div><dt className="text-xs text-muted-foreground">${open ? "끝난 뒤" : `끝난 뒤${m.after ? ` ${m.after.days}일` : ""}`}</dt><dd className="text-base font-bold tabular-nums">${m.after ? pctStr(m.after.eff) : "—"}</dd></div>
+            </dl>
+            <p className="text-xs text-muted-foreground">${[m.lost ? `이슈 전 효율이었다면 약 ${hm(m.lost)} 더 수집` : "", m.best ? `가장 좋았던 구간 ${ivLabel(m.best)} ${pctStr(m.best.ieff)} · 시간당 ${perHr(m.best.irate)}` : ""].filter(Boolean).join(" · ") || "수집 확인이 쌓이면 구간 수치가 나옵니다"}</p>`
+              : html`<p className="text-xs text-muted-foreground">이 이슈 기간에 수집한 날이 아직 없습니다</p>`}
+            ${x.updates.length > 0 && html`<p className="text-xs"><span className="font-semibold">최근 조치</span> ${x.updates[x.updates.length - 1].date !== x.date ? short(x.updates[x.updates.length - 1].date) + " " : ""}${x.updates[x.updates.length - 1].time} · ${x.updates[x.updates.length - 1].text}</p>`}
+          </li>`; })}</ul>
         </div>`}
         <div className="grid gap-2">
           <h3 className="text-sm font-bold">${day === today ? "오늘" : short(day)} 효율 흐름</h3>
