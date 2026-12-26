@@ -483,7 +483,7 @@
         <div id="toast" onMouseEnter=${hold} onMouseLeave=${run} onTouchStart=${hold} onFocus=${hold} onBlur=${run}
           className="toast pointer-events-auto flex max-w-md items-center gap-3 rounded bg-foreground py-2 pl-4 pr-2 text-sm text-background shadow-lg">
           <span className="min-w-0 flex-1 py-2 [overflow-wrap:anywhere]">${t.text}</span>
-          ${t.action ? html`<button id="toastUndo" type="button" className="min-h-11 rounded-full px-3 font-semibold text-[hsl(var(--inverse-primary))] hover:bg-background/10" onClick=${() => { t.action(); onDone(); }}>되돌리기</button>` : html`<button type="button" aria-label="알림 닫기" className="grid h-11 w-11 place-items-center rounded-md hover:bg-background/10" onClick=${onDone}><${Icon} n="x" size=${16} /></button>`}
+          ${t.action ? html`<button id="toastUndo" type="button" className="min-h-11 rounded-full px-3 font-semibold text-[hsl(var(--inverse-primary))] hover:bg-background/10" onClick=${() => { t.action(); onDone(); }}>${t.label || "되돌리기"}</button>` : html`<button type="button" aria-label="알림 닫기" className="grid h-11 w-11 place-items-center rounded-md hover:bg-background/10" onClick=${onDone}><${Icon} n="x" size=${16} /></button>`}
         </div>
       </div>`;
   }

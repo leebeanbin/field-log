@@ -252,6 +252,8 @@ html[data-fs="xl"] #dock #addBtn { flex: 0 0 auto; }
 }
 html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after { animation-name: rm-fade !important; animation-duration: .15s !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 html[data-motion="reduce"] :is(.spin, .shimmer, .skel, .mic-on, .rp, .animate-ping) { animation: none !important; }
+.clamp3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; } /* the sheet has its own ✕ */
 #root:empty::before { content: "불러오는 중…"; display: block; padding: 40px 0; text-align: center; color: hsl(var(--muted-foreground)); }
 </style>
 
