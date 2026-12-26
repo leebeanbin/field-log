@@ -1008,7 +1008,8 @@
             ${!(day === shiftDay && openShift(day, w)) && html`<${WorkSummary} w=${w} isToday=${day === t} date=${day} weekTotal=${week.reduce((a, x) => a + (x.m || 0), 0)} onOpen=${openWork} />`}
             <div className="d-left min-w-0">
             <div className="d-goal grid min-w-0"><${GoalCard} g=${goal} onOpen=${() => goTab("analysis")} onSetup=${() => setSheet({ type: "settings", key: Date.now() })} /></div>
-              ${day === t && html`<div className="d-short grid min-w-0"><${Shortcuts} onFiles=${enqueue} onIssue=${() => openIssue(null)} onCollect=${() => setSheet({ type: "collect", key: Date.now() })} onInterim=${() => setSheet({ type: "interim", key: Date.now() })} /></div>`}
+              ${day === t ? html`<div className="d-short grid min-w-0"><${Shortcuts} onFiles=${enqueue} onIssue=${() => openIssue(null)} onCollect=${() => setSheet({ type: "collect", key: Date.now() })} onInterim=${() => setSheet({ type: "interim", key: Date.now() })} /></div>`
+                : html`<div className="d-short grid min-w-0"><${Button} id="pastIssue" variant="secondary" size="lg" className="w-full" aria-haspopup="dialog" onClick=${() => openIssue(null)}><${Icon} n="flag" size=${18} />${short(day)} 이슈 남기기<//></div>`}
             </div>
             <div className="d-flow grid min-w-0"><${FlowCard} date=${day} isToday=${day === t} receipts=${list} issues=${dayIssues} carried=${carried} changes=${dayChanges} notes=${dayNotes} lim=${lim} free=${sums(list).free}
               total=${list.reduce((a, r) => a + r.cents, 0)} s=${daySt} onTab=${goTab} onCollect=${() => setSheet({ type: "collect", key: Date.now() })} onWork=${openWork}
