@@ -1,15 +1,19 @@
   // 분석 탭: one place for the numbers behind the work — 핵심 지표, 누적 추이 (with 수집 범위 변경 markers), 목표 전망,
   // 일자별 수집·효율, 수집 범위, 이슈. Each section is numbered and opens with its one-line takeaway; definitions and
   // the time the numbers are as of close the page.
-  const ASection = ({ id, title, lead, action, children }) => html`
-    <section aria-labelledby=${id} className="rounded-2xl bg-card">
+  // A section folds to its header (title + the one-line lead, which carries its key number). The open/closed state is
+  // remembered per section on this device; the 목차 chips open a folded section before scrolling to it.
+  const ASection = ({ id, title, lead, action, children, open = true, onToggle }) => html`
+    <section aria-labelledby=${id} className="an-sec scroll-mt-14 rounded-2xl bg-card" data-sec=${id}>
       <header className="flex items-start justify-between gap-3 px-4 pb-3 pt-4">
-        <div className="min-w-0">
-          <h2 id=${id} className="text-[1.375rem] font-semibold leading-7 tracking-tight">${title}</h2>
+        <div className="min-w-0 flex-1">
+          <h2 id=${id} className="text-[1.375rem] font-semibold leading-7 tracking-tight">${onToggle
+            ? html`<button type="button" className="hit flex w-full items-center justify-between gap-2 text-left" aria-expanded=${open} aria-controls=${id + "B"} onClick=${onToggle}>${title}<${Icon} n="chevron" size=${18} className=${cn("shrink-0 text-muted-foreground transition-transform", open ? "-rotate-90" : "rotate-90")} /></button>`
+            : title}</h2>
           ${lead && html`<p className="mt-1 text-sm text-muted-foreground">${lead}</p>`}
-        </div>${action}
+        </div>${open && action}
       </header>
-      <div className="grid gap-4 border-t px-4 pb-4 pt-4">${children}</div>
+      ${open && html`<div id=${id + "B"} className="grid gap-4 border-t px-4 pb-4 pt-4">${children}</div>`}
     </section>`;
 
   const Kpi = ({ id, k, v, sub, tone, term }) => html`<div className="lift min-w-0 rounded-2xl bg-background px-4 py-3">
@@ -82,11 +86,28 @@
     const nowScope = scopeNow(changes).filter((s) => !s.out).map((s) => s.scenario);
     // 목차 (no 01–06 numbers: the order carries nothing): the six sections as chips that scroll to each one (the page is long on a phone).
     const toc = [["anKpiT", "지표"], ["anCumT", "추이"], ["anGoalT", "전망"], ["anDaysT", "일자별"], ["anScopeT", "범위"], ["anIssueT", "이슈"]];
-    const jump = (id) => { const el = document.getElementById(id); if (!el) return; window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 12, behavior: "smooth" }); };
+    // Phone: the long sections (전망 · 일자별 · 범위 · 이슈) start folded; wide screens show everything. Remembered per device.
+    const wide = typeof matchMedia === "function" && matchMedia("(min-width: 1024px)").matches;
+    const [openMap, setOpenMap] = useState(() => { try { const v = JSON.parse(localStorage.getItem("anOpen") || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } });
+    const DEF = { anKpiT: true, anCumT: true, anGoalT: wide, anDaysT: wide, anScopeT: wide, anIssueT: wide };
+    const isOpen = (id) => openMap[id] ?? DEF[id];
+    const setOpen = (id, v) => setOpenMap((m) => { const n = { ...m, [id]: v }; try { localStorage.setItem("anOpen", JSON.stringify(n)); } catch {} return n; });
+    const fold = (id) => ({ open: isOpen(id), onToggle: () => setOpen(id, !isOpen(id)) });
+    const [cur, setCur] = useState("anKpiT");
+    useEffect(() => {
+      if (typeof IntersectionObserver !== "function") return;
+      const io = new IntersectionObserver((es) => { const v = es.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]; if (v) setCur(v.target.dataset.sec); }, { rootMargin: "-56px 0px -60% 0px" });
+      document.querySelectorAll("#tab-analysis .an-sec").forEach((el) => io.observe(el));
+      return () => io.disconnect();
+    }, []);
+    const jump = (id) => {
+      if (!isOpen(id)) setOpen(id, true);
+      requestAnimationFrame(() => { const el = document.getElementById(id); if (!el) return; window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 64, behavior: "smooth" }); setCur(id); });
+    };
     return html`<div id="tab-analysis" className="grid grid-cols-1 gap-3">
-      <nav id="anToc" aria-label="분석 목차" className="no-bar no-swipe fade-x -mx-1 overflow-x-auto px-1 pr-6">
-        <ol className="flex w-max gap-2 py-1">${toc.map(([id, label]) => html`<li key=${id}><button type="button" onClick=${() => jump(id)}
-          className="hit inline-flex h-8 items-center gap-1 rounded-full bg-card px-3 text-xs font-medium hover:bg-accent">${label}</button></li>`)}</ol>
+      <nav id="anToc" aria-label="분석 목차" className="no-bar no-swipe fade-x sticky z-20 -mx-4 overflow-x-auto bg-background/95 px-4 pr-6 backdrop-blur" style=${{ top: "env(safe-area-inset-top, 0px)" }}>
+        <ol className="flex w-max gap-2 py-2">${toc.map(([id, label]) => html`<li key=${id}><button type="button" onClick=${() => jump(id)} aria-current=${cur === id ? "location" : undefined}
+          className=${cn("hit inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs", cur === id ? "bg-tonal font-bold text-tonal-foreground" : "bg-card font-medium hover:bg-accent")}>${label}</button></li>`)}</ol>
       </nav>
       <${ASection} id="anKpiT" title="핵심 지표" lead=${lead1}>
         <dl className="grid grid-cols-2 gap-2">
@@ -101,11 +122,11 @@
       <${ASection} id="anCumT" title="누적 수집 추이" lead=${changes.length ? `①~ 범위 변경 ${changes.length}건` : "목표 경로와 실제"}>
         <${CumChart} series=${series} start=${start} prior=${prior} goal=${goal} deadline=${g?.deadline || trip.goalDate} changes=${changes} today=${today} />
       <//>
-      <${ASection} id="anGoalT" title="목표 달성 전망" lead=${!g ? "목표를 정하면 나옵니다" : g.remain === 0 ? "목표를 채웠습니다." : g.projected != null ? (g.onTrack ? "지금 속도면 마감 전에 달성" : `지금 속도면 ${hm(g.goal - g.projected)} 부족`) : "수집이 쌓이면 나옵니다."}>
+      <${ASection} id="anGoalT" ...${fold("anGoalT")} title="목표 달성 전망" lead=${!g ? "목표를 정하면 나옵니다" : g.remain === 0 ? "목표를 채웠습니다." : g.projected != null ? (g.onTrack ? "지금 속도면 마감 전에 달성" : `지금 속도면 ${hm(g.goal - g.projected)} 부족`) : "수집이 쌓이면 나옵니다."}>
         ${g ? html`<${GoalBody} g=${g} today=${today} todaySt=${todaySt} tw=${tw} cRows=${cRows} onDay=${onDay} onCollect=${onCollect} onSettings=${onSettings} />`
           : html`<${Button} id="goalSetup2" variant="secondary" className="justify-self-start" onClick=${onSettings}>목표 정하기<//>`}
       <//>
-      <${ASection} id="anDaysT" title="일자별 수집·효율" lead=${past.length ? `${past.length}일 · 효율 ${pctStr(S.eff)} · 시간당 ${perHr(S.rate)}` : "기록이 쌓이면 나옵니다"}>
+      <${ASection} id="anDaysT" ...${fold("anDaysT")} title="일자별 수집·효율" lead=${past.length ? `${past.length}일 · 효율 ${pctStr(S.eff)} · 시간당 ${perHr(S.rate)}` : "기록이 쌓이면 나옵니다"}>
         <${CollectChart} id="collectChart" rows=${cRows} sel=${day} onDay=${onDay} />
         ${slow.length > 0 && html`<div id="anSlow" className="grid gap-3 rounded-xl bg-warning-container px-4 py-3 text-warning-on">
           <div><h3 className="text-sm font-bold">효율 저하 요인<${Term} t="효율 저하 요인" /></h3><p className="text-xs">늦춘 이슈(작업은 계속) · 이슈 전 3일 효율과 비교</p></div>
@@ -123,15 +144,23 @@
           </li>`; })}</ul>
         </div>`}
         <div className="grid gap-2">
-          <h3 className="text-sm font-bold">${day === today ? "오늘" : short(day)} 효율 흐름</h3>
+          ${/* The day shown here is said and changed here, so nobody has to remember a date picked on another tab. */""}
+          <div className="flex items-center justify-between gap-2">
+            <h3 id="anFlowT" className="text-sm font-bold">${day === today ? "오늘" : short(day)} 효율 흐름</h3>
+            <div className="flex items-center gap-1" role="group" aria-label="효율 흐름 날짜">
+              <${Button} id="anFlowPrev" variant="ghost" size="icon" className="h-9 w-9 rounded-full" aria-label="전날" disabled=${!past.length || day <= past[0].d} onClick=${() => onDay(addDays(day, -1))}><${Icon} n="chevron" size=${16} className="rotate-180" /><//>
+              ${day !== today && html`<${Button} id="anFlowToday" variant="secondary" size="sm" className="h-9 rounded-full" onClick=${() => onDay(today)}>오늘<//>`}
+              <${Button} id="anFlowNext" variant="ghost" size="icon" className="h-9 w-9 rounded-full" aria-label="다음날" disabled=${day >= today} onClick=${() => onDay(addDays(day, 1))}><${Icon} n="chevron" size=${16} /><//>
+            </div>
+          </div>
           <${Formula} s=${daySt} />
           <${CheckpointPanel} cps=${daySt.cps} onAdd=${onCollect} />
         </div>
       <//>
-      <${ASection} id="anScopeT" title="수집 범위" lead=${changes.length ? `변경 ${changes.length}건 · 지금 수집: ${nowScope.join(", ") || "—"}` : "변경 없음"}>
+      <${ASection} id="anScopeT" ...${fold("anScopeT")} title="수집 범위" lead=${changes.length ? `변경 ${changes.length}건 · 지금 수집: ${nowScope.join(", ") || "—"}` : "변경 없음"}>
         <${ScopePanel} changes=${changes} onOpen=${onChange} onAdd=${onAddChange} />
       <//>
-      <${ASection} id="anIssueT" title="이슈" lead=${issues.length ? `${issues.length}건 · 멈춘 시간 ${hm(S.issue)}` : "없음"}
+      <${ASection} id="anIssueT" ...${fold("anIssueT")} title="이슈" lead=${issues.length ? `${issues.length}건 · 멈춘 시간 ${hm(S.issue)}` : "없음"}
         action=${issues.length > 0 && html`<${Button} variant="ghost" size="sm" className="-mr-2 shrink-0" onClick=${onIssues}>이슈 보기<//>`}>
         ${kinds.length > 0 && html`<ul id="anKinds" className="grid gap-2">${kinds.map(([k, n]) => html`<li key=${k} className="flex items-center gap-3 text-sm">
           <span className="w-20 shrink-0 truncate font-semibold">${k}</span>
