@@ -35,7 +35,7 @@
         <div className="relative h-3.5 overflow-hidden rounded-full bg-secondary">
           ${segs.map(([k, a, b], i) => html`<span key=${i} className=${cn("absolute inset-y-0", tone[k])} style=${{ left: at(a) + "%", width: Math.max(0.6, at(b) - at(a)) + "%" }} />`)}
         </div>
-        <div className="flex justify-between text-xs font-semibold tabular-nums text-muted-foreground"><span>${w.start}</span><span>${w.end || "지금 " + fmt(E)}</span></div>
+        <div className="flex justify-between text-xs font-medium tabular-nums text-muted-foreground"><span>${w.start}</span><span>${w.end || "지금 " + fmt(E)}</span></div>
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-brand" />근무</span>
           ${brk.length > 0 && html`<span className="inline-flex items-center gap-2"><span className="stripes h-2.5 w-2.5 rounded-sm bg-muted-foreground/40" />휴게</span>`}
@@ -54,7 +54,7 @@
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h3 id="weekT" className="text-base font-bold">이번 주 <span id="weekTotal" className="font-sans tabular-nums">${hm(total)}</span>
             <span className="font-normal text-muted-foreground"> / 기준 ${hm(target)}</span></h3>
-          <span className=${cn("text-xs font-semibold", total > cap ? "text-destructive" : total > cap - 8 * 60 ? "text-warning" : "text-muted-foreground")}>
+          <span className=${cn("text-xs font-medium", total > cap ? "text-destructive" : total > cap - 8 * 60 ? "text-warning" : "text-muted-foreground")}>
             ${total > cap ? `주 52시간 ${hm(total - cap)} 초과` : `52시간까지 ${hm(cap - total)}`}</span>
         </div>
         <ol className="grid grid-cols-7 gap-2">
@@ -339,7 +339,7 @@
       small = def ? `${prevDay ? "어제 " : ""}${w.start}~ · 휴게 ${hm(def)} 뺌` : `근무 · ${prevDay ? "어제 " : ""}${w.start} 출근`;
     }
     else { big = hm(worked); small = `근무 완료 · ${w.start}–${w.end}`; }
-    const two = (label, time) => html`<span className="flex flex-col items-center leading-tight"><span className="text-xs font-semibold opacity-80">${label}</span><span className="text-[0.9375rem] font-bold tabular-nums">${time}</span></span>`;
+    const two = (label, time) => html`<span className="flex flex-col items-center leading-tight"><span className="text-xs font-medium opacity-80">${label}</span><span className="text-[0.9375rem] font-bold tabular-nums">${time}</span></span>`;
     const primary = cn(BTN_BASE, "h-12 rounded-xl bg-primary px-4 text-primary-foreground hover:bg-primary/90");
     const secondary = cn(BTN_BASE, "h-12 rounded-xl bg-secondary px-4 text-secondary-foreground hover:bg-accent");
     return html`
@@ -347,7 +347,7 @@
         <div className="mx-auto flex max-w-xl items-center gap-2 px-4 py-2">
           <button id="heroMore" type="button" aria-haspopup="dialog" onClick=${onOpen} className="flex min-w-0 flex-1 flex-col items-start rounded-lg py-1 text-left">
             <span className="flex items-center gap-2">
-              <span id="wHours" className="truncate text-lg font-bold leading-tight tabular-nums">${big}</span>
+              <span id="wHours" className="truncate text-base font-bold leading-tight tabular-nums">${big}</span>
               ${w.state === "working" && html`<${Icon} n="clock" size=${16} sw=${2.4} className="text-[hsl(var(--success))]" />`}
               ${w.state === "break" && html`<${Icon} n="pause" size=${16} sw=${2.4} className="text-primary" />`}
             </span>
@@ -537,8 +537,8 @@
         <div className="mx-4 mb-4 mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
           ${facts.length > 0 && html`<span className="text-muted-foreground">${facts.join(" · ")}</span>`}
           <span className="ml-auto font-semibold">이번 주 <span id="kWeekV" className="tabular-nums">${hm(weekTotal)}</span><span className="font-normal text-muted-foreground"> / 52시간</span></span>
-          ${weekTotal > target && html`<span className="text-xs font-semibold text-warning">초과 ${hm(weekTotal - target)}</span>`}
-          ${weekTotal > cap && html`<span className="text-xs font-semibold text-destructive">52시간 넘음</span>`}
+          ${weekTotal > target && html`<span className="text-xs font-medium text-warning">초과 ${hm(weekTotal - target)}</span>`}
+          ${weekTotal > cap && html`<span className="text-xs font-medium text-destructive">52시간 넘음</span>`}
         </div>
       <//>`;
   }
@@ -552,11 +552,11 @@
     const chip = "inline-flex max-w-full items-center gap-1 rounded-full bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground";
     return html`<button type="button" onClick=${onOpen} aria-label=${`특이사항${n.kind && n.kind !== "메모" ? " · " + n.kind : ""}: ${plain}${iss.length ? `. 관련 이슈: ${iss.map((x) => x.text || x.kind).join(", ")}` : ""}. 눌러서 고치기`}
       className=${cn(ROW, "nrow ti !items-start !py-3")}>
-      <span className="w-11 shrink-0 pt-2 text-xs font-semibold tabular-nums text-muted-foreground">${withDate ? html`<span className="block">${short(n.date)}</span>` : ""}${n.t || "—"}</span>
+      <span className="w-11 shrink-0 pt-2 text-xs font-medium tabular-nums text-muted-foreground">${withDate ? html`<span className="block">${short(n.date)}</span>` : ""}${n.t || "—"}</span>
       <span aria-hidden="true" className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-tonal text-tonal-foreground"><${Icon} n="note" size=${18} fill=${true} /></span>
       <span className="min-w-0 flex-1">
-        <span className="block text-xs font-semibold text-muted-foreground">특이사항${n.kind && n.kind !== "메모" ? ` · ${n.kind}` : ""}</span>
-        <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">${n.star && html`<${Star} />`}${n.text}</span>
+        <span className="block text-xs font-medium text-muted-foreground">특이사항${n.kind && n.kind !== "메모" ? ` · ${n.kind}` : ""}</span>
+        <span className="block text-base font-semibold leading-snug [overflow-wrap:anywhere]">${n.star && html`<${Star} />`}${n.text}</span>
         ${(iss.length > 0 || rel.length > 0) && html`<span className="mt-2 flex flex-wrap gap-2">
           ${iss.map((x) => html`<span key=${x.id} className=${chip}><${Icon} n="flag" size=${13} fill=${true} className=${issueSpan(x).open ? "text-warning" : "text-success"} /><span className="truncate">${x.text || x.kind}</span></span>`)}
           ${rel.map((r) => html`<span key=${r.id} className=${chip}><${Icon} n="receipt" size=${13} /><span className="truncate">${r.time ? r.time + " " : ""}${r.vendor} ${money(r.cents)}</span></span>`)}

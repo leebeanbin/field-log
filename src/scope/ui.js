@@ -5,11 +5,11 @@
   function ChangeRow({ c, n, onOpen, time, withDate }) {
     return html`<button type="button" onClick=${() => onOpen(c)} aria-label=${`수집 범위 변경${n ? " " + n + "번" : ""}: ${changeTitle(c)}, ${c.status}. 눌러서 고치기`}
       className=${cn(ROW, "crow ti relative !items-start before:absolute before:inset-y-2 before:left-1.5 before:w-1 before:rounded-full before:bg-[hsl(var(--scope))]")}>
-      ${time && html`<span className="w-11 shrink-0 pt-1 text-xs font-semibold tabular-nums text-muted-foreground">${c.time || "—"}</span>`}
+      ${time && html`<span className="w-11 shrink-0 pt-1 text-xs font-medium tabular-nums text-muted-foreground">${c.time || "—"}</span>`}
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[hsl(var(--scope)/0.14)] text-[hsl(var(--scope))]">${n ? html`<span className="text-base font-bold">${circled(n)}</span>` : html`<${Icon} n="layers" size=${18} />`}</span>
       <span className="min-w-0 flex-1">
         <span className="block text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-[hsl(var(--scope))]">수집 범위 변경 · ${c.from}${withDate ? ` · ${short(c.date)}` : ""}</span>
-        <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">${changeTitle(c)}</span>
+        <span className="block text-base font-semibold leading-snug [overflow-wrap:anywhere]">${changeTitle(c)}</span>
         ${c.text && html`<span className="block text-sm text-muted-foreground [overflow-wrap:anywhere]">${c.text}</span>`}
       </span>
       <${Badge} variant=${STATE_TONE[c.status]} className="mt-1 shrink-0">${c.status}<//>

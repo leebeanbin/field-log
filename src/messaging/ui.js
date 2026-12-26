@@ -16,7 +16,7 @@
       <div className="grid min-w-0 gap-2">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2">
           <p className="text-sm font-semibold">${title}<span className="ml-2 text-xs font-medium text-muted-foreground">${sub}</span></p>
-          <span className="text-xs font-semibold text-muted-foreground"><span className="sr-only">상태: </span>${word}</span>
+          <span className="text-xs font-medium text-muted-foreground"><span className="sr-only">상태: </span>${word}</span>
         </div>
         <p className="stage-text text-sm text-muted-foreground">${detail}</p>
         ${children}

@@ -75,7 +75,7 @@
     const head = (h) => h === "day" ? "하루 전체" : h === "none" ? "시각 없음" : (() => { const n = Number(h); return `${n}시`; })();
     const row = ({ k, x }) => k === "n" ? html`<li key=${"n" + x.i} className="tl-in"><${NoteRow} n=${x} receipts=${receipts} issueMap=${issueMap} onOpen=${() => onNote(x.i)} /></li>` : k === "c" ? html`<li key=${"c" + x.id} className="tl-in"><${ChangeRow} c=${x} onOpen=${onChange} time /></li>` : k === "r"
       ? html`<li key=${"r" + x.id} className="tl-in"><${ListRow} className=${cn("ti", fresh.has(x.id) && "flash")} onClick=${() => onReceipt(x)}
-          lead=${html`<span className="w-11 shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">${x.time || "—"}</span><${CatMark} cat=${x.category} small />`}
+          lead=${html`<span className="w-11 shrink-0 text-xs font-medium tabular-nums text-muted-foreground">${x.time || "—"}</span><${CatMark} cat=${x.category} small />`}
           title=${x.vendor} meta=${[isFree(x) ? x.category : x.category + " 실비", x.arrive && `${x.arrive} 도착`, x.note, x.flag && "특이사항 있음"].filter(Boolean).join(" · ")} value=${money(x.cents)} /></li>`
       : html`<li key=${"i" + x.id} className="tl-in"><${IssueRow} x=${x} onOpen=${onIssue} time /></li>`;
     return html`
@@ -92,7 +92,7 @@
         ${!all.length
           ? (!carriedShown.length && (flt.on && withCarried.length ? html`<p id="tlNone" className="mx-4 mb-4 flex items-center justify-between gap-2 rounded-xl bg-background px-4 py-3 text-sm text-muted-foreground">고른 조건에 맞는 기록이 없습니다<button type="button" className="min-h-11 font-semibold text-foreground underline underline-offset-4" onClick=${flt.clear}>필터 지우기</button></p>` : html`<${Empty}>기록 없음${onAddIssue ? html`<span className="mt-1 block text-xs">위의 ‘이슈’나 아래 ＋로 이 날 기록을 남길 수 있습니다</span>` : ""}<//>`))
           : html`<div id="timeline" className="border-t">${groups.map((g, gi) => html`<section key=${g.h + gi} aria-label=${`${head(g.h)} · ${g.items.length}건`} className="tl-group">
-              ${(g.items.length > 1 || !/^\d/.test(g.h)) && html`<h3 className="flex items-center gap-2 bg-background/60 px-4 py-2 text-xs font-semibold text-muted-foreground"><span>${head(g.h)}</span><span className="h-px flex-1 bg-border" /><span className="tabular-nums">${g.items.length}</span></h3>`}
+              ${(g.items.length > 1 || !/^\d/.test(g.h)) && html`<h3 className="flex items-center gap-2 bg-background/60 px-4 py-2 text-xs font-medium text-muted-foreground"><span>${head(g.h)}</span><span className="h-px flex-1 bg-border" /><span className="tabular-nums">${g.items.length}</span></h3>`}
               <ul className="divide-y">${g.items.map(row)}</ul>
             </section>`)}</div>`}
       <//>`;
@@ -199,7 +199,7 @@
 
   // Four big targets for what people add during the day.
   function Shortcuts({ onFiles, onIssue, onCollect, onInterim }) {
-    const tile = "lift relative flex min-h-[3.75rem] flex-col items-center justify-center gap-1 rounded-2xl bg-card px-1 py-3 text-center text-xs font-semibold transition-colors hover:bg-accent active:bg-accent";
+    const tile = "lift relative flex min-h-[3.75rem] flex-col items-center justify-center gap-1 rounded-2xl bg-card px-1 py-3 text-center text-xs font-medium transition-colors hover:bg-accent active:bg-accent";
     const file = (id, label, icon, props) => html`<li><label className=${cn(tile, "cursor-pointer focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-[hsl(var(--ring))]")}>
       <${Icon} n=${icon} size=${20} sw=${1.9} /><span aria-hidden="true">${label}</span>
       <input id=${id} type="file" ...${props} className="absolute inset-0 cursor-pointer opacity-0" onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) onFiles(fs); }} /></label></li>`;

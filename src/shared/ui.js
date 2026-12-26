@@ -88,7 +88,7 @@
   const SheetSection = ({ title, hint, id, children, className }) => html`<section aria-labelledby=${id} className=${cn("grid gap-3", className)}>
     <h3 id=${id} className="text-base font-bold">${title}${hint && html` <span className="text-sm font-normal text-muted-foreground">${hint}</span>`}</h3>${children}</section>`;
 
-  const Eyebrow = ({ children, id, className }) => html`<p id=${id} className=${cn("text-xs font-semibold tracking-wide text-muted-foreground", className)}>${children}</p>`;
+  const Eyebrow = ({ children, id, className }) => html`<p id=${id} className=${cn("text-xs font-medium tracking-wide text-muted-foreground", className)}>${children}</p>`;
 
   const BADGE_V = {
     secondary: "bg-secondary text-secondary-foreground",
@@ -102,7 +102,7 @@
   const BADGE_ICON = { success: "check", warning: "alert", destructive: "alert", brand: "clock" };
 
   const Badge = ({ variant = "secondary", dot, icon, className, children }) => html`
-    <span className=${cn("inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap", BADGE_V[variant], className)}>
+    <span className=${cn("inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap", BADGE_V[variant], className)}>
       ${dot ? html`<span className="h-2 w-2 rounded-full" style=${{ background: dot }} />` : (icon !== false && (icon || BADGE_ICON[variant])) && html`<${Icon} n=${icon || BADGE_ICON[variant]} size=${13} sw=${2.4} />`}${children}
     </span>`;
 
@@ -151,7 +151,7 @@
   const RowBody = ({ lead, title, meta, value, valueSub, chevron, wrap, extra }) => html`
     ${lead}
     <span className="min-w-0 flex-1">
-      <span className=${cn("block font-semibold", wrap ? "[overflow-wrap:anywhere]" : "truncate")}>${title}</span>
+      <span className=${cn("block text-base font-semibold leading-snug", wrap ? "[overflow-wrap:anywhere]" : "truncate")}>${title}</span>
       ${meta && html`<span className=${cn("block text-xs text-muted-foreground", wrap ? "[overflow-wrap:anywhere]" : "truncate")}>${meta}</span>`}
       ${extra}
     </span>
@@ -187,10 +187,10 @@
     const vis = groups.map((g) => ({ ...g, options: g.options.filter((o) => (o.all ?? o.n) > 0 || (flt.f[g.key] || []).includes(o.k)) })).filter((g) => g.options.length > 0);
     if (!vis.length) return null;
     return html`<div id=${id} role="group" aria-label=${label} className="no-swipe no-bar -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-3">
-      <button type="button" aria-pressed=${!flt.on} onClick=${flt.clear} className=${cn("hit inline-flex h-8 shrink-0 items-center rounded-full px-3 text-xs transition-colors", !flt.on ? CHOSEN : "bg-secondary font-semibold text-secondary-foreground hover:bg-accent")}>전체${flt.on ? ` · ${shown}/${total}` : ""}</button>
+      <button type="button" aria-pressed=${!flt.on} onClick=${flt.clear} className=${cn("hit inline-flex h-8 shrink-0 items-center rounded-full px-3 text-xs transition-colors", !flt.on ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent")}>전체${flt.on ? ` · ${shown}/${total}` : ""}</button>
       ${vis.map((g, gi) => html`${gi > 0 && html`<span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-border" />`}${g.options.map((o) => { const on = (flt.f[g.key] || []).includes(o.k); return html`
         <button key=${g.key + o.k} type="button" aria-pressed=${on} data-f=${g.key + ":" + o.k} onClick=${() => flt.toggle(g.key, o.k)} aria-label=${`${g.label ? g.label + " " : ""}${o.k} ${o.n}건`}
-          className=${cn("hit inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-xs transition-colors", on ? CHOSEN : "bg-secondary font-semibold text-secondary-foreground hover:bg-accent", !on && !o.n && "opacity-60")}>
+          className=${cn("hit inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-xs transition-colors", on ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent", !on && !o.n && "opacity-60")}>
           ${on && html`<${Icon} n="check" size=${13} sw=${2.8} />`}${o.k}<span className=${cn("tabular-nums", on ? "opacity-80" : "text-muted-foreground")}>${o.n}</span></button>`; })}`)}
     </div>`;
   }
@@ -302,7 +302,7 @@
           </div>
           <div className="flex items-start justify-between gap-3" onTouchStart=${tStart} onTouchMove=${tMove} onTouchEnd=${tEnd}>
             <div className="min-w-0">
-              <h2 id=${id + "-t"} className="text-lg font-bold tracking-tight">${title}</h2>
+              <h2 id=${id + "-t"} className="text-[1.375rem] font-semibold leading-7 tracking-tight">${title}</h2>
               ${desc && html`<p id=${id + "-d"} className="mt-1 text-sm text-muted-foreground">${desc}</p>`}
             </div>
             <div className="-mr-1 flex shrink-0 items-center gap-2">${tools}<${Button} variant="secondary" size="icon" className="rounded-full" aria-label="닫기" onClick=${close}><${Icon} n="x" size=${18} sw=${2.4} /><//></div>
@@ -433,7 +433,7 @@
   const TimeTile = ({ id, label, time, auto, sub, onOpen }) => html`
     <button id=${id} type="button" aria-haspopup="dialog" aria-label=${`${label} 시간 ${time || "없음"}, ${sub}. 눌러서 바꾸기`} onClick=${onOpen}
       className="flex min-w-0 flex-col items-start rounded-xl border border-input bg-background px-4 py-3 text-left transition-colors hover:bg-accent/60 active:bg-accent">
-      <span className="flex w-full items-center justify-between text-xs font-semibold text-muted-foreground">${label}<${Icon} n="pen" size=${14} /></span>
+      <span className="flex w-full items-center justify-between text-xs font-medium text-muted-foreground">${label}<${Icon} n="pen" size=${14} /></span>
       <span className=${cn("mt-1 text-[1.75rem] font-semibold leading-tight tabular-nums", !time && "text-muted-foreground")}>${time || "--:--"}</span>
       <span className=${cn("mt-1 max-w-full truncate text-xs", auto ? "font-semibold text-brand" : "text-muted-foreground")}>${sub}</span>
     </button>`;
