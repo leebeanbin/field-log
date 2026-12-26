@@ -317,6 +317,12 @@
   // Base button dock on phones: buttons stacked, never side by side — destructive on top, primary, then 취소 closest to the thumb.
   // Sheet footer. Phone: the main action full width on top (where the thumb lands), then 삭제 and 취소 side by side
   // below it, so a destructive button is never the first thing under the content. Wider: one row, main action right.
+  // A setting that is on or off: the words on the left, an M3 switch on the right (one row, the whole row toggles).
+  const SwitchRow = ({ id, on, onChange, title, sub, className }) => html`
+    <label className=${cn("flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-xl border border-input px-4 py-3", className)}>
+      <span className="min-w-0 text-sm"><span className="block font-semibold">${title}</span>${sub && html`<span className="text-muted-foreground">${sub}</span>`}</span>
+      <input id=${id} type="checkbox" role="switch" className="switch" checked=${!!on} onChange=${(e) => onChange(e.target.checked)} />
+    </label>`;
   const SheetFoot = ({ danger, onCancel, primary }) => html`<div className="grid w-full gap-2 sm:flex sm:flex-row-reverse sm:items-center sm:justify-start">
     <span className="grid [&>button]:w-full sm:[&>button]:w-auto">${primary}</span>
     <span className="flex gap-2 sm:contents [&>*]:flex-1 sm:[&>*]:flex-none">
@@ -467,7 +473,7 @@
 
   let secN = 0;
 
-  const Section = ({ title, desc, children }) => { const id = useMemo(() => "sec" + ++secN, []); return html`<div role="group" aria-labelledby=${id} className="col-span-2 grid min-w-0 grid-cols-2 gap-3"><h3 id=${id} className="col-span-2 text-base font-bold">${title}</h3>${desc && html`<p className="col-span-2 -mt-2 text-sm text-muted-foreground">${desc}</p>`}${children}</div>`; };
+  const Section = ({ title, desc, children, anchor }) => { const id = useMemo(() => "sec" + ++secN, []); return html`<div id=${anchor} role="group" aria-labelledby=${id} className="col-span-2 grid min-w-0 scroll-mt-4 grid-cols-2 gap-3"><h3 id=${id} className="col-span-2 text-base font-bold">${title}</h3>${desc && html`<p className="col-span-2 -mt-2 text-sm text-muted-foreground">${desc}</p>`}${children}</div>`; };
 
   // Small bottom toast; an action (e.g. 되돌리기) keeps it up a little longer.
   // KWCAG 응답시간 조절: the toast waits while a finger, pointer or keyboard focus is on it, and an undo toast stays 10 s.

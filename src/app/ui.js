@@ -116,18 +116,13 @@
   function DisplayPrefs() {
     const [p, setP] = useState(readPrefs);
     const upd = (patch) => { const n = { ...p, ...patch }; setP(n); applyPrefs(n); try { localStorage.setItem("a11y", JSON.stringify(n)); } catch {} };
-    const Check = ({ id, on, onChange, title, sub }) => html`
-      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-input p-4">
-        <input id=${id} type="checkbox" checked=${!!on} onChange=${(e) => onChange(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
-        <span className="text-sm"><span className="block font-semibold">${title}</span><span className="text-muted-foreground">${sub}</span></span>
-      </label>`;
     return html`
-        <section className="col-span-2 grid gap-3" aria-labelledby="hFs">
-          <h3 id="hFs" className="text-base font-bold">이 기기 화면 <span className="text-sm font-normal text-muted-foreground">· 바로 적용, 이 휴대폰에만</span></h3>
+        <section id="setSecDisplay" className="col-span-2 grid scroll-mt-4 gap-3" aria-labelledby="hFs">
+          <div><h3 id="hFs" className="text-base font-bold">이 기기 화면</h3><p className="text-sm text-muted-foreground">이 휴대폰에만 · 누르면 바로 바뀌고 [저장]과 상관없습니다</p></div>
           <${Segmented} id="fsSeg" className="flex" label="글자 크기" value=${(FS.find(([k]) => k === (p.fs || "")) || FS[0])[1]} options=${FS.map(([, l]) => l)}
             onChange=${(l) => upd({ fs: FS.find(([, x]) => x === l)[0] })} />
-          <${Check} id="prefContrast" on=${p.contrast} onChange=${(v) => upd({ contrast: v })} title="고대비" sub="글자와 테두리를 진하게" />
-          <${Check} id="prefMotion" on=${p.motion} onChange=${(v) => upd({ motion: v })} title="움직임 줄이기" sub="밀려 들어오는 효과 대신 짧게 나타나기" />
+          <${SwitchRow} id="prefContrast" on=${p.contrast} onChange=${(v) => upd({ contrast: v })} title="고대비" sub="글자와 테두리를 진하게" />
+          <${SwitchRow} id="prefMotion" on=${p.motion} onChange=${(v) => upd({ motion: v })} title="움직임 줄이기" sub="밀려 들어오는 효과 대신 짧게 나타나기" />
         </section>`;
   }
 
@@ -144,13 +139,14 @@
   ];
   function HelpSheet({ onClose }) {
     return html`
-      <${Sheet} id="helpSheet" onClose=${onClose} title="도움말" desc="글자 크기·고대비는 설정(톱니바퀴)에 있습니다">
+      <${Sheet} id="helpSheet" onClose=${onClose} title="도움말" desc="글자 크기·고대비는 출장 설정(톱니바퀴) 맨 아래에 있습니다">
         <section className="grid gap-2 text-sm" aria-labelledby="hUse">
           <h3 id="hUse" className="text-base font-bold">빠르게</h3>
-          <ul className="grid gap-2">
-            ${[["plus", "＋ (아래 막대)", "영수증·이슈·특이사항 기록"], ["left", "본문 밀기", "다음 화면"], ["clock", "날짜 줄 밀기", "다른 날"], ["search", "⌘K · /", "검색 (초성도)"], ["list", "칩", "원하는 것만 보기"], ["undo", "되돌리기", "지운 기록 살리기"]].map(([icon, k, v]) => html`
-              <li key=${k} className="flex items-center gap-3 rounded-xl bg-card px-4 py-3"><${Icon} n=${icon} size=${18} className="text-primary" /><b className="w-24 shrink-0">${k}</b><span className="text-muted-foreground">${v}</span></li>`)}
-          </ul>
+          ${/* Plain rows in one list: the gesture on the left, what it does on the right (critique F26: no icons that only half fit). */""}
+          <dl className="divide-y overflow-hidden rounded-xl bg-card">
+            ${[["＋ (아래 막대)", "영수증·이슈·특이사항·수집 확인·중간 보고"], ["본문 밀기", "다음 화면"], ["날짜 줄 밀기", "다른 날"], ["⌘K · /", "검색 (초성도)"], ["칩", "원하는 것만 보기"], ["되돌리기", "지운 기록 살리기"]].map(([k, v]) => html`
+              <div key=${k} className="flex min-h-12 items-center gap-3 px-4 py-3"><dt className="w-28 shrink-0 font-semibold">${k}</dt><dd className="min-w-0 text-muted-foreground">${v}</dd></div>`)}
+          </dl>
         </section>
         <details className="group rounded-xl bg-card px-4 py-3 text-sm">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold">키보드 · 접근성<${Icon} n="chevron" size=${16} className="shrink-0 transition-transform group-open:rotate-90" /></summary>
@@ -969,7 +965,7 @@
             </button>
             <div className="-mr-1 flex shrink-0 items-center gap-2">
               <${Button} id="searchBtn" variant="ghost" size="icon" className="rounded-full" aria-label="검색: 이슈·영수증·업무 일지 (⌘K)" aria-keyshortcuts="Meta+K Control+K /" title="검색 (⌘K)" aria-haspopup="dialog" onClick=${() => setSheet({ type: "search", key: Date.now() })}><${Icon} n="search" size=${21} /><//>
-              <${Button} id="helpBtn" variant="ghost" size="icon" className="rounded-full" aria-label="도움말과 화면 설정 (글자 크기·고대비)" aria-haspopup="dialog" onClick=${() => setSheet({ type: "help", key: Date.now() })}><${Icon} n="help" size=${21} /><//>
+              <${Button} id="helpBtn" variant="ghost" size="icon" className="rounded-full" aria-label="도움말" aria-haspopup="dialog" onClick=${() => setSheet({ type: "help", key: Date.now() })}><${Icon} n="help" size=${21} /><//>
               <${Button} id="settingsBtn" variant="ghost" size="icon" className="rounded-full" aria-label="출장 설정" aria-haspopup="dialog" onClick=${() => setSheet({ type: "settings", key: Date.now() })}><${Icon} n="settings" size=${21} /><//>
             </div>
           </div>
