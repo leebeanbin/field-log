@@ -35,6 +35,6 @@ const scheme = process.argv[2] || "light";
   await p.locator('.row').first().click(); await sleep(350); await view("receipt-edit"); await p.keyboard.press("Escape"); await sleep(250);
   await p.locator('[data-tab=\"act\"]').click().then(() => p.click('#viewTimeline')); await sleep(200); await p.locator('.irow').first().click(); await sleep(350); await full("issue-edit"); await p.keyboard.press("Escape"); await sleep(250);
   await p.locator('[data-tab="day"]').click(); await sleep(200); await p.click("#heroMore"); await sleep(300); await p.click("#inStart"); await sleep(300); await view("time"); await p.keyboard.press("Escape"); await sleep(250); await p.keyboard.press("Escape"); await sleep(250);
-  await p.click("#kCollect"); await sleep(300); await view("collect"); await p.keyboard.press("Escape");
+  await p.click("#addBtn"); await sleep(300); await p.click("#collectQuick"); await sleep(300); await view("collect"); await p.keyboard.press("Escape");
   await b.close();
 })().catch((e) => { console.error("CRASH", e.message.slice(0, 300)); process.exit(1); });

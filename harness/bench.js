@@ -41,11 +41,11 @@ const APP = path.join(__dirname, "..", "app", "expense-app.html");
     await task("휴게 시작", () => tap("#breakNow"), async () => (await doc(D))?.breaks?.length === 1);
     await p.clock.fastForward("01:00:00");
     await task("휴게 끝", () => tap("#breakEndNow"), async () => !!(await doc(D))?.breaks?.[0]?.e);
-    await task("수집 확인", async () => { await tap("#scCollect"); await type("#cHour", "02"); await type("#cMin", "30"); await tap("#cOk"); },
+    await task("수집 확인", async () => { await tap("#addBtn"); await tap("#collectQuick"); await type("#cHour", "02"); await type("#cMin", "30"); await tap("#cOk"); },
       async () => (await doc(D))?.collectLog?.some((c) => c.m === 150));
-    await task("이슈 기록 (지금 시작)", async () => { await tap("#issueTab"); await type("#isText", "장비 점검"); await tap("#isSave"); },
+    await task("이슈 기록 (지금 시작)", async () => { await tap("#addBtn"); await tap("#issueBtn"); await type("#isText", "장비 점검"); await tap("#isSave"); },
       async () => p.evaluate(() => [...window.__store.entries()].some(([k, v]) => k.startsWith("issues/") && v.text === "장비 점검")));
-    await task("중간 보고 복사", async () => { await ctx.grantPermissions(["clipboard-read", "clipboard-write"]); await tap("#toInterim"); await tap("#imCopy"); },
+    await task("중간 보고 복사", async () => { await ctx.grantPermissions(["clipboard-read", "clipboard-write"]); await tap("#addBtn"); await tap("#interimQuick"); await tap("#imCopy"); },
       async () => /\[중간 보고\]/.test(await p.evaluate(() => navigator.clipboard.readText())));
     await p.keyboard.press("Escape"); await sleep(250);
     await p.clock.fastForward("05:00:00");

@@ -37,7 +37,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   for (const id of ["gsTodayT", "gsProjT"]) { const sec = p.locator(`section[aria-labelledby="${id}"]`); await sec.scrollIntoViewIfNeeded(); await sec.screenshot({ path: `shots/T-${id}.png` }); }
   await p.screenshot({ path: "shots/T-goal-full.png", fullPage: true });
   await p.locator('[data-tab="day"]').click(); await sleep(200);
-  await p.click("#toInterim"); await sleep(400);
+  await p.click("#addBtn"); await sleep(300); await p.click("#interimQuick"); await sleep(400);
   console.log("interim:\n" + (await p.locator('[id$="Preview"]').first().textContent()));
   await p.screenshot({ path: "shots/T-interim-sheet.png" });
   await axe("interim-sheet"); await p.keyboard.press("Escape"); await sleep(200); await axe("home-with-goal");

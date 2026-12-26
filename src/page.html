@@ -104,6 +104,9 @@ h1, h2, h3 { text-wrap: balance; }
 .d-left { display: contents; }
 .d-left > .d-short { order: 2; }
 .d-flow { order: 1; }
+/* Phone: every way to add a record is the dock's + (critique 2 F10). The shortcut grid and the timeline's + show only
+   on wide screens, where the dock is a small card at the side. */
+@media (max-width: 1023.98px) { .wide-only { display: none !important; } }
 /* Desktop (≥1024px): like Gemini on the web — a navigation rail on the left, the work bar as a floating card at the
    bottom right, and the tabs laid out in two columns instead of one phone-width column in the middle. */
 @media (min-width: 1024px) {

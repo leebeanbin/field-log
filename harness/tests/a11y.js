@@ -31,7 +31,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     };
     const shot = (n) => p.screenshot({ path: `shots/A-${scheme}-${n}.png`, fullPage: true });
     await run("day"); await shot("day");
-    for (const [sel, name] of [["#heroMore", "work-sheet"], ["#kCollect", "collect-sheet"]]) { await p.click(sel); await sleep(300); await run(name); await p.screenshot({ path: `shots/A-${scheme}-${name}.png` }); await p.keyboard.press("Escape"); await sleep(200); }
+    for (const [sel, name] of [["#heroMore", "work-sheet"], ["#addBtn #collectQuick", "collect-sheet"]]) { for (const s of sel.split(" ")) { await p.click(s); await sleep(300); } await run(name); await p.screenshot({ path: `shots/A-${scheme}-${name}.png` }); await p.keyboard.press("Escape"); await sleep(200); }
     await p.evaluate(() => document.querySelector('[data-tab=\"act\"]').click()).then(() => p.evaluate(() => document.querySelector('#viewTimeline').click())); await sleep(200); await run("act"); await shot("act");
     await p.evaluate(() => document.querySelector('[data-tab=\"analysis\"]').click()); await sleep(300); await run("analysis"); await shot("analysis");
     await p.evaluate(() => document.querySelector('[data-tab=\"day\"]').click()); await sleep(200);
