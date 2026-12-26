@@ -782,8 +782,9 @@
     // floating work card (#dock, 20px above the edge), so it is that card plus its gap (critique 2 F3).
     useEffect(() => {
       const bar = document.getElementById("bottomBar"), dock = document.getElementById("dock"); if (!bar || !window.ResizeObserver) return;
-      const put = () => document.documentElement.style.setProperty("--bar-h", (getComputedStyle(bar).position === "fixed" ? bar.offsetHeight
-        : dock && getComputedStyle(dock).position === "fixed" ? dock.offsetHeight + 28 : 0) + "px");
+      // Both can be fixed at once (wide: the bar is a 0-high fixed shell around the floating card), so take the taller.
+      const put = () => document.documentElement.style.setProperty("--bar-h", Math.max(getComputedStyle(bar).position === "fixed" ? bar.offsetHeight : 0,
+        dock && getComputedStyle(dock).position === "fixed" ? dock.offsetHeight + 28 : 0) + "px");
       const ro = new ResizeObserver(put); ro.observe(bar); if (dock) ro.observe(dock); put(); addEventListener("resize", put);
       return () => { ro.disconnect(); removeEventListener("resize", put); };
     }, []);
