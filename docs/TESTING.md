@@ -8,7 +8,7 @@
 
 | 단계 | 명령 | 무엇과 무엇을 대조하나 | 잡는 것 |
 |---|---|---|---|
-| 1. 손계산 | `npm run test:unit` | 계산 함수 ↔ 사람이 손으로 낸 값(84가지) | 규칙을 잘못 옮긴 계산 |
+| 1. 손계산 | `npm run test:unit` | 계산 함수 ↔ 사람이 손으로 낸 값(85가지) | 규칙을 잘못 옮긴 계산 |
 | 2. 테스트 검증 | `npm run test:mutate` | 일부러 심은 실수 73개 ↔ 단위 테스트 | 테스트가 지키지 않는 규칙 |
 | 3. 교차검증 | `npm run crosscheck` | 1분 단위 독립 계산(`crosscheck/oracle.js`) ↔ 크롬·iPhone Safari·Mac Safari에 그려진 날짜별 표, 엔진끼리 서로, 그리고 VoiceOver가 읽는 접근성 트리 | 데이터 읽기·날짜 규칙·표시 형식 오류, 한 엔진에서만 깨지는 화면, 화면 낭독 문제 |
 | 4. 사용 흐름 | `npm run test:browser` | 실제 조작 순서 ↔ 저장된 값 | 버튼·창·저장 흐름 |
@@ -45,7 +45,7 @@ harness/
   calc.js         앱 HTML에서 계산 함수를 그대로 꺼내 시계를 고정한 채 불러옵니다(단위 테스트용)
   mutate.js       변이 테스트: 계산 규칙마다 그럴듯한 실수 하나씩 73개를 앱 사본에 심고 단위 테스트가 잡는지 봅니다(npm run test:mutate, CI에서도 실행)
   bench.js        측정: 매일 하는 작업의 탭 수(저장된 값으로 확인), 파일 크기, 첫 화면까지 시간(5회 중앙값)(npm run bench)
-  unit/           계산 규칙 84가지, 영역별(src/<영역>/rules.js와 짝)
+  unit/           계산 규칙 85가지, 영역별(src/<영역>/rules.js와 짝)
     setup.js        빌드된 앱에서 규칙 함수를 꺼내 시계를 고정한 공통 준비
     expense.test.js     한도, 교통 용도, 중복 판정
     attendance.test.js  근무, 휴게, 자정 넘김, 법정 휴게, 야간, 퇴근 누락

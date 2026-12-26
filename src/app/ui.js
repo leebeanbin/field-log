@@ -44,7 +44,7 @@
 
   // 타임라인: the day's records in time order, grouped by hour under quiet headers (오전 8시 · 3건), with the day strip
   // on top and issues still open from earlier days first.
-  function DayTimeline({ w, isToday, receipts, issues, changes = [], notes = [], carried = [], issueMap, onReceipt, onIssue, onChange, onNote, fresh }) {
+  function DayTimeline({ w, isToday, receipts, issues, changes = [], notes = [], carried = [], issueMap, onReceipt, onIssue, onChange, onNote, fresh, onAddIssue, onAddMore }) {
     // Folded = header only (counts); unfolded = the whole day in time order.
     const [open, setOpen] = useOpen("timeline2", true);
     // 수집 범위 변경 without a time lead the day (they are about the whole day's work); the rest go in time order.
@@ -79,7 +79,10 @@
           title=${x.vendor} meta=${[isFree(x) ? x.category : x.category + " 실비", x.arrive && `${x.arrive} 도착`, x.note, x.flag && "특이사항 있음"].filter(Boolean).join(" · ")} value=${money(x.cents)} /></li>`
       : html`<li key=${"i" + x.id} className="tl-in"><${IssueRow} x=${x} onOpen=${onIssue} time /></li>`;
     return html`
-      <${Fold} id="tlCard" title="타임라인" desc=${desc || "영수증과 이슈가 시간순으로 쌓입니다"} open=${open} onToggle=${setOpen}>
+      <${Fold} id="tlCard" title="타임라인" desc=${desc || "영수증과 이슈가 시간순으로 쌓입니다"} open=${open} onToggle=${setOpen}
+        action=${(onAddIssue || onAddMore) && html`<div className="flex items-center gap-1">
+          ${onAddIssue && html`<${Button} id="tlAddIssue" variant="secondary" size="sm" aria-haspopup="dialog" onClick=${onAddIssue}><${Icon} n="flag" size=${16} />이슈<//>`}
+          ${onAddMore && html`<${Button} id="tlAddMore" variant="ghost" size="icon-sm" aria-haspopup="dialog" aria-label="이 날 기록 더하기: 특이사항·범위 변경·영수증" title="특이사항·범위 변경·영수증" onClick=${onAddMore}><${Icon} n="plus" size=${20} /><//>`}</div>`}>
         <${DayStrip} w=${w} receipts=${receipts} issues=${issues} notes=${notes} changes=${changes} isToday=${isToday} />
         ${withCarried.length > 1 && html`<div className="px-4"><${FilterBar} id="tlFilter" label="타임라인 보기 필터" groups=${fgroups} flt=${flt} shown=${all.length + carriedShown.length} total=${withCarried.length} /></div>`}
         ${carriedShown.length > 0 && html`<div className="border-t bg-warning-container/50">
@@ -87,7 +90,7 @@
           <ul>${carriedShown.map((x) => html`<li key=${"c" + x.id}><${IssueRow} x=${x} withDate onOpen=${onIssue} /></li>`)}</ul>
         </div>`}
         ${!all.length
-          ? (!carriedShown.length && (flt.on && withCarried.length ? html`<p id="tlNone" className="mx-4 mb-4 flex items-center justify-between gap-2 rounded-xl bg-background px-4 py-3 text-sm text-muted-foreground">고른 조건에 맞는 기록이 없습니다<button type="button" className="min-h-11 font-semibold text-foreground underline underline-offset-4" onClick=${flt.clear}>필터 지우기</button></p>` : html`<${Empty}>기록 없음<//>`))
+          ? (!carriedShown.length && (flt.on && withCarried.length ? html`<p id="tlNone" className="mx-4 mb-4 flex items-center justify-between gap-2 rounded-xl bg-background px-4 py-3 text-sm text-muted-foreground">고른 조건에 맞는 기록이 없습니다<button type="button" className="min-h-11 font-semibold text-foreground underline underline-offset-4" onClick=${flt.clear}>필터 지우기</button></p>` : html`<${Empty}>기록 없음${onAddIssue ? html`<span className="mt-1 block text-xs">위의 ‘이슈’나 ＋로 이 날 기록을 남길 수 있습니다</span>` : ""}<//>`))
           : html`<div id="timeline" className="border-t">${groups.map((g, gi) => html`<section key=${g.h + gi} aria-label=${`${head(g.h)} · ${g.items.length}건`} className="tl-group">
               <h3 className="flex items-center gap-2 bg-background/60 px-4 py-2 text-xs font-semibold text-muted-foreground"><span>${head(g.h)}</span><span className="h-px flex-1 bg-border" /><span className="tabular-nums">${g.items.length}</span></h3>
               <ul className="divide-y">${g.items.map(row)}</ul>
@@ -968,10 +971,10 @@
             ${/* The tab's name is already in the bottom bar (and 기록's views in its switch), so the visible headline is
                  the day; the h1 keeps the tab name for screen readers and the document outline. */""}
             <h1 className="sr-only">${TITLES[tab]}</h1>
-            <p id="dayHead" className="text-[1.625rem] font-medium leading-tight tracking-tight">${tab === "analysis" ? "출장 전체" : dayLabel(day)}</p>
-            <p id="tripSub" className="text-sm text-muted-foreground">${[tab !== "analysis" && day === t && "오늘", dayN ? `${dayN}일차` : ""].filter(Boolean).join(" · ")}</p>
+            <p id="dayHead" className="text-[1.625rem] font-medium leading-tight tracking-tight">${tab === "analysis" ? "출장 전체" : tab === "report" && rMode !== "daily" ? (rMode === "formal" ? "용역 보고서" : "기간 보고") : dayLabel(day)}</p>
+            <p id="tripSub" className="text-sm text-muted-foreground">${tab === "report" && rMode !== "daily" ? "보고 기간은 아래에서 고릅니다" : [tab !== "analysis" && day === t && "오늘", dayN ? `${dayN}일차` : ""].filter(Boolean).join(" · ")}</p>
           </div>
-          ${tab !== "report" && tab !== "analysis" && html`<div className="flex items-center gap-1">
+          ${tab !== "analysis" && !(tab === "report" && rMode !== "daily") && html`<div className="flex items-center gap-1">
             <${Button} id="prevDay" variant="ghost" size="icon-sm" className="shrink-0 rounded-full" aria-label="이전 날짜" disabled=${dates.indexOf(day) <= 0} onClick=${() => setSel(dates[dates.indexOf(day) - 1])}><${Icon} n="left" size=${18} sw=${2.4} /><//>
             <div className="no-bar no-swipe min-w-0 flex-1 overflow-x-auto" ref=${stripRef}>
               <div id="strip" role="group" aria-label="날짜 선택" className="relative flex w-max gap-2 px-1 py-1">
@@ -1005,7 +1008,8 @@
             ${!(day === shiftDay && openShift(day, w)) && html`<${WorkSummary} w=${w} isToday=${day === t} date=${day} weekTotal=${week.reduce((a, x) => a + (x.m || 0), 0)} onOpen=${openWork} />`}
             <div className="d-left min-w-0">
             <div className="d-goal grid min-w-0"><${GoalCard} g=${goal} onOpen=${() => goTab("analysis")} onSetup=${() => setSheet({ type: "settings", key: Date.now() })} /></div>
-              ${day === t && html`<div className="d-short grid min-w-0"><${Shortcuts} onFiles=${enqueue} onIssue=${() => openIssue(null)} onCollect=${() => setSheet({ type: "collect", key: Date.now() })} onInterim=${() => setSheet({ type: "interim", key: Date.now() })} /></div>`}
+              ${day === t ? html`<div className="d-short grid min-w-0"><${Shortcuts} onFiles=${enqueue} onIssue=${() => openIssue(null)} onCollect=${() => setSheet({ type: "collect", key: Date.now() })} onInterim=${() => setSheet({ type: "interim", key: Date.now() })} /></div>`
+                : html`<div className="d-short grid min-w-0"><${Button} id="pastIssue" variant="secondary" size="lg" className="w-full" aria-haspopup="dialog" onClick=${() => openIssue(null)}><${Icon} n="flag" size=${18} />${short(day)} 이슈 남기기<//></div>`}
             </div>
             <div className="d-flow grid min-w-0"><${FlowCard} date=${day} isToday=${day === t} receipts=${list} issues=${dayIssues} carried=${carried} changes=${dayChanges} notes=${dayNotes} lim=${lim} free=${sums(list).free}
               total=${list.reduce((a, r) => a + r.cents, 0)} s=${daySt} onTab=${goTab} onCollect=${() => setSheet({ type: "collect", key: Date.now() })} onWork=${openWork}
@@ -1021,7 +1025,7 @@
                   <${Icon} n=${icon} size=${16} sw=${recView === v ? 2.4 : 1.9} />${label}${n > 0 && html`<span className="text-xs tabular-nums text-muted-foreground">${n}</span>`}</button>`)}
             </div>
             ${recView === "timeline" ? html`
-              <${DayTimeline} date=${day} w=${w} isToday=${day === t} receipts=${list} issues=${dayIssues} changes=${dayChanges} onChange=${openChange} notes=${dayNotes} issueMap=${issueMap} onNote=${openNote} carried=${carried} fresh=${fresh} onReceipt=${(r) => openReceipt(r)} onIssue=${openIssue} />
+              <${DayTimeline} date=${day} w=${w} isToday=${day === t} receipts=${list} issues=${dayIssues} changes=${dayChanges} onChange=${openChange} notes=${dayNotes} issueMap=${issueMap} onNote=${openNote} carried=${carried} fresh=${fresh} onReceipt=${(r) => openReceipt(r)} onIssue=${openIssue} onAddIssue=${() => openIssue(null)} onAddMore=${() => setSheet({ type: "quick", key: Date.now() })} />
               <${WorkLog} key=${day} w=${w} onSave=${(patch) => saveDay(day, patch)} mic=${caps.dict ? mic : null} micOn=${micOn} open=${logOpen} setOpen=${setLogOpen}
                 onReport=${() => { setRMode("daily"); goTab("report"); }} />` : html`
               <div id="tab-money" className="grid grid-cols-1 gap-3">
