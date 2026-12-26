@@ -86,16 +86,25 @@
     const x = (i) => (cps.length === 1 ? W / 2 : P + (i * (W - P * 2)) / (cps.length - 1));
     const y = (v) => H - 18 - (v / top) * (H - 34);
     const line = cps.map((c, i) => (c.eff != null ? `${x(i)},${y(Math.min(c.eff, top))}` : null)).filter(Boolean).join(" ");
+    // Point at the chart (mouse, finger, ← →): the nearest 수집 확인 and what happened since the one before it.
+    const sc = useScrub(0, W, cps.length > 1 ? (W - P * 2) / (cps.length - 1) : W);
+    const ci = sc.at == null ? null : cps.reduce((b, _, i) => (Math.abs(x(i) - sc.at) < Math.abs(x(b) - sc.at) ? i : b), 0);
+    const cc = ci == null ? null : cps[ci], pc = ci ? cps[ci - 1] : null;
     return html`
       <div className="grid gap-3">
-        <svg viewBox=${`0 0 ${W} ${H}`} className="w-full max-w-lg" role="img" aria-label=${`수집 확인 ${cps.length}번의 누적 효율: ` + cps.map((c) => `${c.t} ${pctStr(c.eff)}`).join(", ")}>
+        <div ...${sc.props} className="no-swipe relative max-w-lg cursor-crosshair touch-pan-y rounded" aria-label="효율 흐름 그래프. 좌우 화살표로 확인 시각별 보기" aria-describedby=${cc ? "cpTip" : undefined}>
+        <${ScrubTip} id="cpTip" pct=${cc ? (x(ci) / W) * 100 : null} head=${cc ? `${cc.t} 수집 확인` : ""}
+          rows=${cc ? [["누적 수집", hm(cc.m)], ["누적 효율", pctStr(cc.eff)], pc && ["그 사이", `${pc.t}~${cc.t} +${hm(cc.m - pc.m)}${cc.ieff != null ? ` · 효율 ${pctStr(cc.ieff)}` : ""}${cc.irate != null ? ` · 시간당 ${perHr(cc.irate)}` : ""}`]] : []} />
+        <svg viewBox=${`0 0 ${W} ${H}`} className="block w-full" role="img" aria-label=${`수집 확인 ${cps.length}번의 누적 효율: ` + cps.map((c) => `${c.t} ${pctStr(c.eff)}`).join(", ")}>
           ${[0, 1].map((g) => html`<g key=${g}><line x1="0" x2=${W} y1=${y(g)} y2=${y(g)} className="stroke-border" strokeDasharray=${g ? "3 3" : ""} />
             <text x="2" y=${y(g) - 3} className="fill-muted-foreground text-[0.6875rem]">${g * 100}%</text></g>`)}
           ${line && html`<polyline points=${line} fill="none" className="stroke-foreground" strokeWidth="2.5" strokeLinejoin="round" />`}
           ${cps.map((c, i) => c.eff != null && html`<g key=${"p" + i}><circle cx=${x(i)} cy=${y(Math.min(c.eff, top))} r="4" className="fill-foreground stroke-background" strokeWidth="2" />
             <text x=${x(i)} y=${y(Math.min(c.eff, top)) - 8} textAnchor="middle" className="fill-foreground text-[0.6875rem] font-bold">${pctStr(c.eff)}</text></g>`)}
           ${cps.map((c, i) => html`<text key=${"t" + i} x=${x(i)} y=${H - 3} textAnchor="middle" className="fill-muted-foreground text-[0.6875rem] font-semibold">${c.t}</text>`)}
+          ${cc && html`<line x1=${x(ci)} x2=${x(ci)} y1="4" y2=${H - 16} className="stroke-foreground" strokeWidth="1" pointerEvents="none" />`}
         </svg>
+        </div>
         <div className="no-swipe overflow-x-auto" tabIndex="0" aria-label="수집 확인 표">
           <table className="w-full text-sm">
             <caption className="sr-only">수집 확인 시각별 누적 수집, 직전 확인 이후 시간당 수집, 누적 효율</caption>
@@ -267,7 +276,18 @@
     const last = pts[pts.length - 1];
     const nowM = new Date().getHours() * 60 + new Date().getMinutes();
     const ticks = []; for (let h = Math.ceil(s / 120) * 2; h * 60 <= end; h += 2) ticks.push(h * 60);
-    return html`<svg viewBox=${`0 0 ${W} ${H}`} className="w-full max-w-lg" role="img"
+    // Point at a moment: the goal path there, the last 수집 확인 before it, and how far apart they are.
+    const sc = useScrub(L, W - R, ((W - L - R) / Math.max(1, end - s)) * 15);
+    const am = sc.at == null ? null : Math.round(s + ((sc.at - L) / (W - L - R)) * (end - s));
+    const tip = am == null ? null : (() => {
+      const path = Math.round(g.todayTarget * Math.min(1, Math.max(0, (am - s) / Math.max(1, g.end - s))));
+      const got = [...pts].reverse().find(([a]) => a <= am);
+      const future = am > fix(nowM);
+      return { head: hhmmOf(am % 1440), rows: [["목표 경로", `${hm(path)}까지`], future ? "아직 오지 않은 시각" : got && got[0] > s ? ["수집 확인", `${hhmmOf(got[0] % 1440)} 누적 ${hm(got[1])} · 경로보다 ${got[1] >= path ? `${hm(got[1] - path)} 앞섬` : `${hm(path - got[1])} 뒤처짐`}`] : "이때까지 수집 확인 없음"] };
+    })();
+    return html`<div ...${sc.props} className="no-swipe relative max-w-lg cursor-crosshair touch-pan-y rounded" aria-label="오늘 목표 그래프. 좌우 화살표로 시각별 보기" aria-describedby=${tip ? "todayTip" : undefined}>
+      <${ScrubTip} id="todayTip" pct=${am == null ? null : (x(am) / W) * 100} head=${tip?.head} rows=${tip?.rows || []} />
+      <svg viewBox=${`0 0 ${W} ${H}`} className="block w-full" role="img"
         aria-label=${`오늘 목표 ${hm(g.todayTarget)} 중 ${hm(g.soFar)}. ${g.paceEta ? `지금 속도면 ${hhmmOf(Math.round(g.paceEta))}쯤 채움.` : g.paceShort ? `지금 속도면 ${hm(g.paceShort)} 부족.` : ""}`}>
       ${[0, g.todayTarget].map((v) => html`<g key=${v}><line x1=${L} x2=${W - R} y1=${y(v)} y2=${y(v)} className=${v ? "stroke-foreground" : "stroke-border"} strokeDasharray=${v ? "4 3" : ""} />
         <text x=${L - 4} y=${y(v) + 3} textAnchor="end" className="fill-muted-foreground text-[0.6875rem] font-semibold">${hmShort(v)}</text></g>`)}
@@ -277,7 +297,8 @@
       <polyline points=${pts.map(([a, b]) => `${x(a)},${y(b)}`).join(" ")} fill="none" className="stroke-foreground" strokeWidth="2.5" strokeLinejoin="round" />
       ${pts.slice(1).map(([a, b], i) => html`<circle key=${i} cx=${x(a)} cy=${y(b)} r="3.5" className="fill-foreground stroke-background" strokeWidth="1.5" />`)}
       ${fix(nowM) <= end && html`<line x1=${x(fix(nowM))} x2=${x(fix(nowM))} y1=${T} y2=${H - B} className="stroke-destructive" strokeWidth="1.5" />`}
-    </svg>
+      ${am != null && html`<line x1=${x(am)} x2=${x(am)} y1=${T} y2=${H - B} className="stroke-foreground" strokeWidth="1" pointerEvents="none" />`}
+    </svg></div>
     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-hidden="true">
       <span className="inline-flex items-center gap-2"><span className="h-0.5 w-4 rounded bg-foreground" />수집 확인</span>
       <span className="inline-flex items-center gap-2"><span className="w-4 border-t-2 border-dotted border-muted-foreground" />목표 경로</span>

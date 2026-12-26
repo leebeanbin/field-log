@@ -61,6 +61,29 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   check(await p.locator("#anDayTB").count() && await p.locator('#anToc button[aria-current="location"]').count(), "목차 칩이 펼치고 지금 구역 표시");
   check(JSON.parse(await p.evaluate(() => localStorage.getItem("anOpen"))).anDayT === true, "펼친 상태를 기억");
 
+  // 자세히 보기: 그래프에 마우스를 올리거나 키보드 ← →로 그 시점의 내용
+  check(!(await p.locator("#anVerdict").count()) || /달성|부족|채웠/.test(await p.textContent("#anVerdict")), "요약에 마감 판정");
+  if (!(await p.locator("#cumChart").count())) { await p.evaluate(() => { const D = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); }; window.__db.seed("days/" + D(1), { start: "09:00", end: "18:00", collect: 240 }); window.__db.seed("days/" + D(2), { start: "09:00", end: "18:00", collect: 200 }); }); await sleep(600); }
+  const cum = p.locator("#cumChart").locator("xpath=..");
+  await cum.scrollIntoViewIfNeeded(); const cb = await cum.boundingBox();
+  await p.mouse.move(cb.x + cb.width * 0.3, cb.y + cb.height / 2); await sleep(250);
+  const ct = (await p.locator("#cumTip").textContent().catch(() => "")) || "";
+  check(/누적|아직 오지 않은 날/.test(ct) && /\d+월 \d+일/.test(ct), "누적 그래프 위에 날짜별 내용: " + ct.slice(0, 40));
+  await p.mouse.move(5, 5); await sleep(150);
+  check(!(await p.locator("#cumTip").count()), "마우스가 나가면 닫힘");
+  await cum.focus(); await p.keyboard.press("ArrowRight"); await sleep(200);
+  check(await p.locator("#cumTip").count() === 1, "키보드 →로도 열림");
+  await p.keyboard.press("Escape"); await sleep(150);
+  check(!(await p.locator("#cumTip").count()), "Esc로 닫힘");
+  await p.click('[data-tab="act"]'); await sleep(600);
+  const strip = p.locator("#dayStrip > div").first();
+  if (await strip.count()) {
+    await strip.scrollIntoViewIfNeeded(); const sb = await strip.boundingBox();
+    await p.mouse.move(sb.x + sb.width * 0.5, sb.y + 6); await sleep(250);
+    const dt = (await p.locator("#dayTip").textContent().catch(() => "")) || "";
+    check(/\d\d:\d\d/.test(dt), "하루 막대 위에 그 시각의 상태: " + dt.slice(0, 40));
+  }
+
   console.log("errors:", errs.length ? errs : "none");
   await b.close();
 })().catch((e) => { console.error("CRASH", e.message.slice(0, 400)); process.exit(1); });

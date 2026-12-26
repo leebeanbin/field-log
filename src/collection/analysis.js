@@ -35,8 +35,27 @@
     const pts = [[x(start, 0), y(prior)], ...series.map((p) => [x(p.d), y(p.cum)])];
     const list = changeOrder(changes);
     const last = series[series.length - 1];
+    // Point at a day (mouse, finger, ← →) to read it: 누적, that day's 수집 and 효율, the goal path, 범위 변경 that day.
+    const dw = (W - L - R) / span, sc = useScrub(L, W - R, dw);
+    const di = sc.at == null ? null : Math.min(span - 1, Math.max(0, Math.floor((sc.at - L) / dw)));
+    const dd = di == null ? null : days[di];
+    const tip = (() => {
+      if (dd == null) return null;
+      const p = series.find((q) => q.d === dd), before = [...series].reverse().find((q) => q.d <= dd);
+      const path = goal > 0 && deadline ? prior + (goal - prior) * Math.min(1, (dayGap(start, dd) + 1) / Math.max(1, dayGap(start, deadline) + 1)) : null;
+      if (dd > today) return { head: dayLabel(dd), rows: ["아직 오지 않은 날", path != null && ["목표 경로", `${hm(Math.round(path))}까지`], ...list.filter((c) => c.date === dd).map((c) => ["범위", `${list.indexOf(c) + 1} ${changeTitle(c)} (${c.status})`])] };
+      const rows = [
+        ["누적", before ? hm(before.cum) : hm(prior)],
+        p ? ["그날 수집", `${hm(p.add ?? 0)}`] : "수집 기록 없음",
+        path != null && ["목표 경로", `${hm(Math.round(path))}${before ? ` · ${before.cum >= path ? `${hm(Math.round(before.cum - path))} 앞섬` : `${hm(Math.round(path - before.cum))} 뒤처짐`}` : ""}`],
+        ...list.filter((c) => c.date === dd).map((c) => ["범위", `${list.indexOf(c) + 1} ${changeTitle(c)} (${c.status})`]),
+      ];
+      return { head: dayLabel(dd), rows };
+    })();
     return html`<figure className="grid gap-2">
-      <svg id="cumChart" viewBox=${`0 0 ${W} ${H}`} className="w-full max-w-2xl" role="img"
+      <div ...${sc.props} className="no-swipe relative max-w-2xl cursor-crosshair touch-pan-y rounded" aria-label="누적 수집 그래프. 좌우 화살표로 날짜별 보기" aria-describedby=${tip ? "cumTip" : undefined}>
+      <${ScrubTip} id="cumTip" pct=${di == null ? null : ((x(dd, 0.5) / W) * 100)} head=${tip?.head} rows=${tip?.rows || []} />
+      <svg id="cumChart" viewBox=${`0 0 ${W} ${H}`} className="block w-full" role="img"
         aria-label=${`누적 수집 ${hm(last.cum)}${goal ? `, 목표 ${hm(goal)}의 ${Math.round((last.cum / goal) * 100)}%` : ""}. 수집 범위 변경 ${list.length}건 표시`}>
         ${ticks.map((m) => html`<g key=${"t" + m}><line x1=${L} x2=${W - R} y1=${y(m)} y2=${y(m)} className="stroke-border" strokeWidth="1" />
           <text x=${L - 6} y=${y(m) + 3.5} textAnchor="end" className="fill-muted-foreground text-[0.6875rem] tabular-nums">${Math.round(m / 60)}h</text></g>`)}
@@ -51,7 +70,9 @@
         <polyline points=${pts.map(([a, b]) => `${a},${b}`).join(" ")} fill="none" className="stroke-foreground" strokeWidth="2.25" strokeLinejoin="round" />
         ${pts.slice(1).map(([a, b], i) => html`<circle key=${"p" + i} cx=${a} cy=${b} r="3" className="fill-foreground stroke-card" strokeWidth="1.5" />`)}
         <text x=${pts[pts.length - 1][0]} y=${pts[pts.length - 1][1] - 8} textAnchor="end" className="fill-foreground text-[0.6875rem] font-bold tabular-nums">${hmShort(last.cum)}</text>
+        ${dd != null && html`<line x1=${x(dd, 0.5)} x2=${x(dd, 0.5)} y1=${T - 4} y2=${H - B} className="stroke-foreground" strokeWidth="1" pointerEvents="none" />`}
       </svg>
+      </div>
       <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-2"><span className="h-0.5 w-4 rounded bg-foreground" />누적 수집</span>
         ${goal > 0 && html`<span className="inline-flex items-center gap-2"><span className="w-4 border-t-2 border-dashed border-muted-foreground" />목표 경로</span>`}

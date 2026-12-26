@@ -15,8 +15,30 @@
     const blk = issues.filter((i) => i.blocking !== false).map(span).filter(Boolean), slow = issues.filter((i) => i.blocking === false).map(span).filter(Boolean);
     const lane = "relative h-3 overflow-hidden rounded-full bg-secondary";
     const label = `${w.start ? `근무 ${w.start}~${w.end || (isToday ? "지금" : "")}` : "근무 기록 없음"}, 휴게 ${(w.breaks || []).length}번, 멈춘 이슈 ${blk.length}건, 늦춘 이슈 ${slow.length}건, 영수증 ${receipts.length}건`;
-    return html`<div id="dayStrip" role="img" aria-label=${"하루 막대: " + label} className="grid gap-2 border-t px-4 pb-3 pt-4">
-      <div className="relative grid gap-2">
+    // Point at any moment (mouse, finger, ← →) to read what was going on then: work state, breaks, issues, and
+    // receipts · 특이사항 · 범위 변경 within 15 minutes.
+    const sc = useScrub(lo, hi, 15);
+    const hhmm = (m) => `${pad2(Math.floor(((m % 1440) + 1440) % 1440 / 60))}:${pad2(((m % 60) + 60) % 60)}`;
+    const tip = (() => {
+      const m = sc.at; if (m == null) return null;
+      const near = (t) => { const v = toMin(t); return v != null && Math.abs(v - m) <= 15; };
+      const rows = [];
+      const brk = (w.breaks || []).find((b) => { const a = toMin(b.s), e = b.e ? toMin(b.e) : isToday ? nowM : null; return a != null && e != null && m >= a && m <= e; });
+      if (S == null) rows.push("근무 기록 없음");
+      else if (m < S) rows.push(`출근 전 · ${w.start} 출근`);
+      else if (E != null && m > E) rows.push(w.end ? `퇴근 후 · ${w.end} 퇴근` : "지금 이후");
+      else if (brk) rows.push(["휴게", `${brk.s}–${brk.e || "지금"}${brk.plan ? " (예약)" : ""}`]);
+      else rows.push(["근무 중", `${w.start} 출근부터 ${hm(m - S)}`]);
+      issues.forEach((it) => { const sp = span(it); if (sp && m >= sp[0] && m <= sp[1]) rows.push([it.blocking === false ? "늦춘 이슈" : "멈춘 이슈", `${it.time}–${it.endTime || "진행 중"} · ${one(it.text || it.kind || "", 60)}`]); });
+      receipts.filter((r) => near(r.time)).forEach((r) => rows.push(["영수증", `${r.time} · ${r.vendor || r.category} · ${money(r.cents)}`]));
+      notes.filter((n) => near(n.t)).forEach((n) => rows.push(["특이사항", `${n.t} · ${one(n.text, 60)}`]));
+      changes.filter((c) => near(c.time)).forEach((c) => rows.push(["범위", `${c.time} · ${changeTitle(c)} (${c.status})`]));
+      return { head: hhmm(m), rows };
+    })();
+    return html`<div id="dayStrip" role="group" aria-label=${"하루 막대: " + label + ". 좌우 화살표로 시각별 내용 보기"} aria-describedby=${tip ? "dayTip" : undefined} className="grid gap-2 border-t px-4 pb-3 pt-4">
+      <div ...${sc.props} className="no-swipe relative grid cursor-crosshair touch-pan-y gap-2 rounded focus-visible:outline-offset-4">
+        <${ScrubTip} id="dayTip" pct=${sc.pct} head=${tip?.head} rows=${tip?.rows || []} />
+        ${sc.pct != null && html`<span aria-hidden="true" className="pointer-events-none absolute -bottom-1 -top-1 z-10 w-px bg-foreground" style=${{ left: sc.pct + "%" }} />`}
         <div className=${lane}>
           ${S != null && E != null && html`<span className="tl-bar absolute inset-y-0 rounded-full bg-primary/85" style=${{ left: x(S), width: wd(S, E) }} />`}
           ${(w.breaks || []).map((b, i) => { const a = toMin(b.s), e = b.e ? toMin(b.e) : isToday ? nowM : null; return a != null && e != null && html`<span key=${i} className=${cn("absolute inset-y-0 bg-background/85", b.plan && "opacity-70")} style=${{ left: x(a), width: wd(a, e) }} />`; })}
