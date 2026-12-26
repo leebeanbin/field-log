@@ -41,7 +41,7 @@ const [Y, M, D] = nd.split("-").map(Number);
 const CLOCK = `<script>(()=>{const R=Date,off=new R(${Y},${M - 1},${D},${+nt.slice(0, 2)},${+nt.slice(3, 5)},0)-R.now();class X extends R{constructor(...a){super(...(a.length?a:[R.now()+off]))}static now(){return R.now()+off}}window.Date=X;})();</script>`;
 const DRIVER = `<script>(async()=>{
 const e=new URLSearchParams(location.search).get("e")||"?",sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
-try{localStorage.clear()}catch{}
+try{localStorage.clear();localStorage.setItem("anOpen",JSON.stringify({anGoalT:true,anDaysT:true,anScopeT:true,anIssueT:true}))}catch{} // 분석 구역을 펼친 기기로 (휴대폰은 접혀 시작)
 while(!document.querySelector("#tabs")||!window.__db) await sleep(50);
 for(const w of ${JSON.stringify(seed).replace(/</g, "\\u003c")}) window.__db.seed(w.collection+"/"+w.doc_id,w.data);
 await sleep(1200);

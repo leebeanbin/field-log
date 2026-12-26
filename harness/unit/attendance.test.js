@@ -116,3 +116,8 @@ test("출퇴근 자동: 나중에 넣은 휴게가 마지막 교통을 '식사 �
   const marked = c.workOf([rides[0], rides[1], { ...rides[2], purpose: "식사 이동" }], {}, TRIP);
   assert.equal(marked.end, "17:00");
 });
+
+test("출퇴근 자동: 식사 이동으로 정한 아침 승차는 출근이 아님", () => {
+  const rides = [{ date: "2026-12-10", category: "교통", time: "07:30", purpose: "식사 이동" }, { date: "2026-12-10", category: "교통", time: "08:10" }, { date: "2026-12-10", category: "교통", time: "18:00" }];
+  assert.equal(c.workOf(rides, {}, TRIP).start, "08:10");
+});
