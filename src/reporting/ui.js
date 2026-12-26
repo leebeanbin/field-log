@@ -71,16 +71,6 @@
 
           <ol className="grid gap-4">
             <li className="grid gap-2">
-              <${AutoText} key=${id + "n"} id=${id + "Notes"} label="덧붙일 말 (선택)" rows=${2}
-                initial=${saved?.notes || ""} onSave=${(v) => { notesRef.current = v; return write({ notes: v }); }}
-                placeholder="예: 로봇 B 배터리 교체는 제조사 일정" />
-              <div className="flex flex-wrap gap-2">
-                ${sampleOk && html`<${Button} id=${id + "Draft"} className="ai-btn" disabled=${busy} onClick=${() => { const el = document.getElementById(id + "Notes"); if (el) notesRef.current = el.value; draftWithClaude(); }}>
-                  <${Icon} n=${busy ? "loader" : "sparkles"} size=${17} className=${busy ? "spin" : ""} />${busy ? "초안 쓰는 중…" : draft ? "Claude로 다시 쓰기" : "Claude로 초안 만들기"}<//>`}
-                ${!draft && html`<${Button} id=${id + "Plain"} variant="secondary" disabled=${busy || !base} onClick=${fromRecords}><${Icon} n="file" size=${17} />기록 그대로 시작<//>`}
-              </div>
-            </li>
-            <li className="grid gap-2">
               <h3 className="text-base font-bold">보고서</h3>
               ${stale && html`<p className="flex flex-wrap items-center gap-2 rounded-xl bg-brand/10 px-4 py-3 text-sm font-medium text-brand"><${Icon} n="alert" size=${16} />초안을 만든 뒤 기록이 바뀌었습니다.
                 ${sampleOk ? html`<${Button} variant="link" size="none" className="text-sm" onClick=${draftWithClaude}>다시 쓰기<//>` : html`<${Button} variant="link" size="none" className="text-sm" onClick=${fromRecords}>기록으로 다시 만들기<//>`}</p>`}
@@ -89,6 +79,17 @@
                     onSave=${(v) => write({ text: v, source: saved?.claudeText === v ? "claude" : saved?.source === "record" && v === base ? "record" : "edited" })} />`
                 : html`<div className="grid gap-2"><p className="sr-only">미리보기</p>
                     <${MdPreview} id=${id + "Preview"} text=${base} /></div>`}
+            </li>
+            <li className="grid gap-2">
+              <h3 className="text-base font-bold">고쳐 쓰기</h3>
+              <${AutoText} key=${id + "n"} id=${id + "Notes"} label="덧붙일 말 (선택)" rows=${2}
+                initial=${saved?.notes || ""} onSave=${(v) => { notesRef.current = v; return write({ notes: v }); }}
+                placeholder="예: 로봇 B 배터리 교체는 제조사 일정" />
+              <div className="flex flex-wrap gap-2">
+                ${sampleOk && html`<${Button} id=${id + "Draft"} className="ai-btn" disabled=${busy} onClick=${() => { const el = document.getElementById(id + "Notes"); if (el) notesRef.current = el.value; draftWithClaude(); }}>
+                  <${Icon} n=${busy ? "loader" : "sparkles"} size=${17} className=${busy ? "spin" : ""} />${busy ? "초안 쓰는 중…" : draft ? "Claude로 다시 쓰기" : "Claude로 초안 만들기"}<//>`}
+                ${!draft && html`<${Button} id=${id + "Plain"} variant="secondary" disabled=${busy || !base} onClick=${fromRecords}><${Icon} n="file" size=${17} />기록 그대로 시작<//>`}
+              </div>
             </li>
             <li className="send-dock sticky z-10 -mx-4 grid gap-2 bg-card px-4 py-3 shadow-[0_-1px_0_hsl(var(--border))]" style=${{ bottom: "var(--bar-h, 0px)" }}>
               <h3 className="sr-only">보내기</h3>
@@ -107,7 +108,6 @@
       <//>`;
   }
 
-  function DailyReport({ date, text, w, onEdit, sampleOk, sample, ctx, saved }) {
   // 현장 문서: write-ups kept inside the ledger (트러블슈팅 글 and the like), stored as reports/doc-* with
   // { kind: "doc", title, date, text, url, issues }. The text is plain lines read as a small outline — "## " heading,
   // "- " bullet, "1. " numbered, **bold** — and drawn as elements, never as HTML.
@@ -149,10 +149,11 @@
     })}</div>`;
   }
 
+  function DailyReport({ date, text, w, onEdit, sampleOk, sample, ctx, saved }) {
     // While the shift is still on, the missing 근무 시간 is not a gap: it arrives at 퇴근 (critique F19).
     const working = w.state === "working" || w.state === "break";
     const gaps = [!lines(w.log).length && "오늘 한 일", w.type === "근무" && w.worked == null && !working && "근무 시간"].filter(Boolean);
-    return html`<${ReportEditor} key=${date} id=${"d-" + date} kind="daily" title=${dayLabel(date)} desc=${null}
+    return html`<${ReportEditor} key=${date} id=${"d-" + date} kind="daily" title="일일 보고" desc=${null}
       base=${text} saved=${saved} ctx=${ctx} sampleOk=${sampleOk} sample=${sample} gaps=${gaps} onFill=${onEdit}
       note=${working ? "근무 중 · 퇴근하면 근무 시간이 들어갑니다" : null}
       copyId="dailyCopy" shareId="dailyShare" shareTitle="일일 보고" />`;
