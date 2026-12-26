@@ -241,7 +241,7 @@
                 <span className=${cn("text-xs", st.overDays ? "text-destructive" : "text-muted-foreground")}>${!st.limTotal ? "하루 한도 없음" : st.overDays ? `하루 한도 초과 ${st.overDays}일` : `${Math.round(pct(st.free, st.limTotal))}% 사용 · 초과한 날 없음`}</span>
               </div>
               <p id="rFree" className=${cn("text-lg font-semibold tabular-nums tracking-tight", st.limTotal && st.free > st.limTotal && "text-destructive")}>${money(st.free)}${st.limTotal > 0 && html` <span className="text-sm font-normal text-muted-foreground">/ ${money(st.limTotal)}</span>`}</p>
-              ${st.limTotal > 0 && html`<${Progress} label="누적 한도 사용률" striped=${fc === "over"} value=${pct(st.free, st.limTotal)} tone=${fc === "over" ? "bg-destructive" : fc === "warn" ? "bg-warning" : "bg-success"} className="h-1.5" />`}
+              ${st.limTotal > 0 && html`<${Progress} label="누적 한도 사용률" striped=${fc === "over"} value=${pct(st.free, st.limTotal)} tone=${fc === "over" ? "bg-destructive" : fc === "warn" ? "bg-warning" : "bg-primary"} className="h-1.5" />`}
             </div>
             <div className="flex justify-between text-sm"><span className="text-muted-foreground">전체 지출 (한도 경비 + 실비)</span><span id="rAll" className="text-right font-semibold tabular-nums">${money(st.free + st.trans)}${homeOf(trip, st.free + st.trans) && html`<span className="block text-xs font-normal text-muted-foreground">≈ ${homeOf(trip, st.free + st.trans)}</span>`}</span></div>
             ${st.payers.length > 0 && html`<div id="rPayers" className="grid gap-2 border-t pt-3">

@@ -33,7 +33,7 @@
         ${!plan ? html`<p className="text-sm text-muted-foreground">${msg[0] || "저장 공간을 읽는 중…"}</p>` : html`
           ${u && html`<div className="grid gap-2">
             <div className="flex justify-between text-sm"><span className="text-muted-foreground">영수증·사진 파일</span><span id="stUsage" className="font-medium tabular-nums">${u.files}개 · ${bytesStr(u.bytes)} / ${bytesStr(u.maxBytes)}</span></div>
-            <${Progress} label="저장 공간 사용률" value=${Math.round((plan.fill || 0) * 100)} tone=${plan.full ? "bg-warning" : "bg-success"} className="h-1.5" />
+            <${Progress} label="저장 공간 사용률" value=${Math.round((plan.fill || 0) * 100)} tone=${plan.full ? "bg-warning" : "bg-primary"} className="h-1.5" />
             ${plan.full && html`<p className="text-xs font-medium text-warning">저장 공간이 ${Math.round(plan.fill * 100)}% 찼습니다. 안 쓰는 파일을 정리하세요.</p>`}
           </div>`}
           <ul id="stPlan" className="grid gap-1 text-sm">

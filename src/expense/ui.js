@@ -2,7 +2,7 @@
     const { free, trans } = sums(list);
     const lim = limitOf(trip);
     const [cls, txt] = status(free, lim);
-    const tone = cls === "over" ? "bg-destructive" : cls === "warn" ? "bg-warning" : "bg-success";
+    const tone = cls === "over" ? "bg-destructive" : cls === "warn" ? "bg-warning" : "bg-primary";
     return html`
       <${Card} aria-labelledby="moneyTitle">
         <${CardHeader} id="moneyTitle" title="한도 경비" desc=${dayLabel(date) + " · " + limitLabel()}
