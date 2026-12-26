@@ -4,7 +4,7 @@
 
   // One issue as a row: time · status icon (open = amber flag, resolved = green check) · title with meta · photo.
   // Status is the icon and the colored word in the meta line, not a separate badge; notes and follow-ups are small
-  // chips; an open issue keeps a "해결" pill on the right (outside the row button, so it is its own control).
+  // chips; an open issue keeps a "해결" pill under the row (outside the row button, so it is its own control).
   function IssueRow({ x, onOpen, withDate, time }) {
     const act = React.useContext(IssueCtx);
     const s = issueSpan(x);
@@ -15,13 +15,13 @@
     const tiny = !s.open && x.blocking !== false && s.mins != null && s.mins <= 1;
     const chip = "inline-flex max-w-full items-center gap-1 rounded-full bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground";
     return html`<div className="relative">
-      <button type="button" onClick=${() => onOpen(x)} className=${cn(ROW, "irow ti !items-start !py-3", canResolve && "pr-24")}>
+      <button type="button" onClick=${() => onOpen(x)} className=${cn(ROW, "irow ti !items-start !py-3", canResolve && "!pb-1")}>
         ${time && html`<span className="w-11 shrink-0 pt-2 text-xs font-semibold tabular-nums text-muted-foreground">${x.time || "—"}</span>`}
         <span aria-hidden="true" className=${cn("mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full", s.open ? "bg-warning-container text-warning-on" : "bg-success-container text-success-on")}>
           <${Icon} n=${s.open ? "flag" : "done"} size=${18} sw=${2.2} fill=${true} /></span>
         <span className="min-w-0 flex-1">
           <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">${x.star && html`<${Star} />`}${x.text || "(사진만)"}</span>
-          <span className="mt-1 block text-xs text-muted-foreground">${x.kind} · ${s.open ? issueRange(x, withDate).replace(" 진행 중", "") : issueRange(x, withDate)}${s.open ? html` · <span className="font-semibold text-warning">진행 중</span>` : html`<span className="sr-only"> · 해결</span>`}${x.blocking === false ? " · 속도만 늦춤" : ""}</span>
+          <span className="mt-1 block text-xs text-muted-foreground">${x.kind} · ${s.open ? issueRange(x, withDate).replace(" 진행 중", "") : issueRange(x, withDate)}${s.open ? html` · <span className="whitespace-nowrap font-semibold text-warning">진행 중</span>` : html`<span className="sr-only"> · 해결</span>`}${x.blocking === false ? " · 속도만 늦춤" : ""}</span>
           ${(nNotes > 0 || last || tiny || x.fileId) && html`<span className="mt-2 flex flex-wrap items-center gap-2">
             ${tiny && html`<span className=${cn(chip, "bg-warning-container text-warning-on")}>${s.mins}분 · 시각 확인</span>`}
             ${nNotes > 0 && html`<span className=${cn(chip, "inote")}><${Icon} n="note" size=${13} />특이사항 ${nNotes}</span>`}
@@ -30,7 +30,8 @@
           </span>`}
         </span>
       </button>
-      ${canResolve && html`<div className="absolute right-3 top-3">
+      ${/* Under the meta line, not beside the title: the title keeps the full width (critique F29). */""}
+      ${canResolve && html`<div className="flex justify-end px-4 pb-3">
         <${Button} variant="outline" size="sm" className="resolve" aria-label=${`‘${plain || "사진 이슈"}’ 지금 해결로 표시`} onClick=${() => act.resolve(x)}><${Icon} n="check" size=${16} sw=${2.4} />해결<//>
       </div>`}
     </div>`;

@@ -33,7 +33,7 @@
       <div className="relative h-4 text-[0.6875rem] tabular-nums text-muted-foreground">${ticks.map((m) => html`<span key=${m} className="absolute -translate-x-1/2" style=${{ left: x(m) }}>${(m / 60) % 24}시</span>`)}</div>
       <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded-full bg-primary/85" />근무</span>
-        <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded-full border bg-background" />휴게</span>
+        ${(w.breaks || []).length > 0 && html`<span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded-full border bg-background" />휴게</span>`}
         ${blk.length > 0 && html`<span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded-full bg-warning" />멈춘 이슈</span>`}
         ${slow.length > 0 && html`<span className="inline-flex items-center gap-1"><span className="stripes h-2 w-3 rounded-full bg-warning/40" />늦춘 이슈</span>`}
         ${receipts.length > 0 && html`<span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-brand" />영수증</span>`}
@@ -92,7 +92,7 @@
         ${!all.length
           ? (!carriedShown.length && (flt.on && withCarried.length ? html`<p id="tlNone" className="mx-4 mb-4 flex items-center justify-between gap-2 rounded-xl bg-background px-4 py-3 text-sm text-muted-foreground">고른 조건에 맞는 기록이 없습니다<button type="button" className="min-h-11 font-semibold text-foreground underline underline-offset-4" onClick=${flt.clear}>필터 지우기</button></p>` : html`<${Empty}>기록 없음${onAddIssue ? html`<span className="mt-1 block text-xs">위의 ‘이슈’나 아래 ＋로 이 날 기록을 남길 수 있습니다</span>` : ""}<//>`))
           : html`<div id="timeline" className="border-t">${groups.map((g, gi) => html`<section key=${g.h + gi} aria-label=${`${head(g.h)} · ${g.items.length}건`} className="tl-group">
-              <h3 className="flex items-center gap-2 bg-background/60 px-4 py-2 text-xs font-semibold text-muted-foreground"><span>${head(g.h)}</span><span className="h-px flex-1 bg-border" /><span className="tabular-nums">${g.items.length}</span></h3>
+              ${(g.items.length > 1 || !/^\d/.test(g.h)) && html`<h3 className="flex items-center gap-2 bg-background/60 px-4 py-2 text-xs font-semibold text-muted-foreground"><span>${head(g.h)}</span><span className="h-px flex-1 bg-border" /><span className="tabular-nums">${g.items.length}</span></h3>`}
               <ul className="divide-y">${g.items.map(row)}</ul>
             </section>`)}</div>`}
       <//>`;
