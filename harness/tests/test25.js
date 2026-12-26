@@ -45,7 +45,9 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   check(await cur() === "act" && await p.locator("#tab-act").count() === 1, "왼쪽으로 밀기 → 기록 탭(타임라인)");
   check(await sel() === "2026-12-21", "본문을 밀어도 날짜는 그대로");
   check(await p.locator("#dayStrip").count() === 1 && /근무 08:00~지금/.test(await p.getAttribute("#dayStrip", "aria-label")), "타임라인 위 하루 막대(근무·휴게·이슈·영수증·지금)");
-  check(/(^|\D)8시/.test(await p.locator("#timeline").innerText()) && /10시/.test(await p.locator("#timeline").innerText()), "타임라인은 시간대별 묶음");
+  // Groups stay by the hour; a group of one shows no "N시" header (its row already starts with the time), so read the labels.
+  { const gl = await p.$$eval("#timeline .tl-group", (els) => els.map((e) => e.getAttribute("aria-label")).join(" | "));
+    check(/(^|\D)8시/.test(gl) && /10시/.test(gl), "타임라인은 시간대별 묶음 — " + gl); }
   await touch("#tab-act", 160); await sleep(400);
   check(await cur() === "day", "오른쪽으로 밀기 → 오늘 탭");
   await touch("#tab-day", 160); await sleep(400);

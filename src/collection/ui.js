@@ -1,5 +1,11 @@
+  // Number tiles (수집 확인 미리보기, 목표 시트): rows on a phone, three across from 640px.
+  const TILES = "grid gap-2 sm:grid-cols-3";
+  const TILE = "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl bg-card px-4 py-3 sm:block sm:px-3";
+  const TILE_V = "col-start-2 row-span-2 row-start-1 whitespace-nowrap text-lg font-bold tabular-nums sm:whitespace-normal";
+
   // 수집 확인: at any moment, note the collection time gathered so far. Each check gets its own efficiency
   // (so far, and since the previous check); the latest check is the day's 수집.
+
   function CollectSheet({ date, w, issues, log, legacy, onSave, onClose }) {
     const isToday = date === todayStr();
     // A day total saved before checks existed is only the starting value; the first check replaces it.
@@ -49,9 +55,9 @@
           </div>
         <//>
         <${SheetSection} id="cPrevT" title="이 시각 기준">
-          ${preview && preview.pure != null ? html`<dl id="cPreview" className="grid grid-cols-3 gap-2">
-            ${[["순수 업무", hm(preview.pure)], ["누적 효율", pctStr(preview.eff)], ["직전 이후", preview.ieff != null ? pctStr(preview.ieff) : "—"]].map(([k, v]) => html`
-              <div key=${k} className="rounded-xl bg-card px-3 py-3"><dt className="text-xs font-semibold text-muted-foreground">${k}</dt><dd className="text-lg font-bold tabular-nums">${v}</dd></div>`)}
+          ${preview && preview.pure != null ? html`<dl id="cPreview" className=${TILES}>
+            ${[["순수 업무", hm(preview.pure)], ["누적 효율", pctStr(preview.eff)], [before?.t ? `${before.t} 이후` : "직전 확인 이후", preview.ieff != null ? pctStr(preview.ieff) : "—"]].map(([k, v]) => html`
+              <div key=${k} className=${TILE}><dt className="text-xs font-semibold text-muted-foreground">${k}</dt><dd className=${TILE_V}>${v}</dd></div>`)}
           </dl>
           `
             : html`<p className="text-sm text-muted-foreground">출근 시간이 필요합니다</p>`}
@@ -84,7 +90,7 @@
       <div className="grid gap-3">
         <svg viewBox=${`0 0 ${W} ${H}`} className="w-full" role="img" aria-label=${`수집 확인 ${cps.length}번의 누적 효율: ` + cps.map((c) => `${c.t} ${pctStr(c.eff)}`).join(", ")}>
           ${[0, 1].map((g) => html`<g key=${g}><line x1="0" x2=${W} y1=${y(g)} y2=${y(g)} className="stroke-border" strokeDasharray=${g ? "3 3" : ""} />
-            <text x="2" y=${y(g) - 3} className="fill-muted-foreground text-[0.625rem]">${g * 100}%</text></g>`)}
+            <text x="2" y=${y(g) - 3} className="fill-muted-foreground text-[0.6875rem]">${g * 100}%</text></g>`)}
           ${line && html`<polyline points=${line} fill="none" className="stroke-foreground" strokeWidth="2.5" strokeLinejoin="round" />`}
           ${cps.map((c, i) => c.eff != null && html`<g key=${"p" + i}><circle cx=${x(i)} cy=${y(Math.min(c.eff, top))} r="4" className="fill-foreground stroke-background" strokeWidth="2" />
             <text x=${x(i)} y=${y(Math.min(c.eff, top)) - 8} textAnchor="middle" className="fill-foreground text-[0.6875rem] font-bold">${pctStr(c.eff)}</text></g>`)}
@@ -140,6 +146,8 @@
 
   // Day-by-day bars: each bar is the day's work — 수집 (solid), the rest of 순수 업무 (light), 이슈 (hatched amber) —
   // with the day's efficiency on top. Drawn to one scale; the axis marks every 2 or 4 hours.
+  // The axis column and the grid lines start 4px down, where each bar's area starts (the day button's pt-1), so 0h sits
+  // on the bars' baseline (critique 2 F28).
   function CollectChart({ rows, sel, onDay, id = "collectChart" }) {
     if (!rows.length) return html`<${Empty}>근무나 수집 시간을 기록하면 일자별 그래프가 나옵니다.<//>`;
     const top = Math.max(8 * 60, ...rows.map((r) => Math.max(r.work || 0, r.collect || 0)));
@@ -149,11 +157,11 @@
     return html`
       <div className="grid gap-3">
         <div className="no-swipe flex overflow-x-auto pb-1" id=${id}>
-          <div className="relative w-9 shrink-0" style=${{ height: H + "px" }} aria-hidden="true">
-            ${ticks.map((t) => html`<span key=${t} className="absolute right-1.5 -translate-y-1/2 text-[0.6875rem] tabular-nums text-muted-foreground" style=${{ bottom: `calc(${y(t)}% - 0.5em)` }}>${t / 60}h</span>`)}
+          <div className="relative mt-1 w-9 shrink-0" style=${{ height: H + "px" }} aria-hidden="true">
+            ${ticks.map((t) => html`<span key=${t} className="absolute right-1.5 text-[0.6875rem] leading-none tabular-nums text-muted-foreground" style=${{ bottom: `calc(${y(t)}% - 0.5em)` }}>${t / 60}h</span>`)}
           </div>
           <ol className="relative flex min-w-0 flex-1 gap-2" aria-label="일자별 수집 시간과 효율">
-            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0" style=${{ height: H + "px" }}>
+            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1" style=${{ height: H + "px" }}>
               ${ticks.map((t) => html`<span key=${t} className=${cn("absolute inset-x-0 border-t", t ? "border-dashed border-border" : "border-input")} style=${{ bottom: y(t) + "%" }} />`)}
             </span>
             ${rows.map((r) => {
@@ -241,7 +249,7 @@
     const W = [
       s.noEnd && ["kWarnEnd", `퇴근 기록 없음${s.asOf ? ` · ${s.asOf}까지로 계산` : ""}`, "퇴근 넣기", onWork],
       s.breakGuess && ["kWarnBreak", "휴게 시각 없음 · 이슈와 겹치면 두 번 빠짐", "휴게 넣기", onWork],
-      s.breakLive && ["kWarnBreakLive", "휴게 기록 없음 · 효율에 미반영", "휴게 넣기", onWork],
+      s.breakLive && ["kWarnBreakLive", "휴게 안 넣음 · 법정 휴게만큼 빼고 셈", "휴게 넣기", onWork],
       s.tiny > 0 && ["kWarnIssues", `1분 이하 이슈 ${s.tiny}건`, "이슈 보기", onIssues],
       s.untimed > 0 && ["kWarnUntimed", `시각 없는 이슈 ${s.untimed}건 · 효율에서 빠짐`, "이슈 보기", onIssues],
       s.carried > 0 && ["kWarnCarried", `전날부터 진행 중 ${s.carried}건 · 끝나면 반영`, "이슈 보기", onIssues],
@@ -270,8 +278,8 @@
     return html`<svg viewBox=${`0 0 ${W} ${H}`} className="w-full" role="img"
         aria-label=${`오늘 목표 ${hm(g.todayTarget)} 중 ${hm(g.soFar)}. ${g.paceEta ? `지금 속도면 ${hhmmOf(Math.round(g.paceEta))}쯤 채움.` : g.paceShort ? `지금 속도면 ${hm(g.paceShort)} 부족.` : ""}`}>
       ${[0, g.todayTarget].map((v) => html`<g key=${v}><line x1=${L} x2=${W - R} y1=${y(v)} y2=${y(v)} className=${v ? "stroke-foreground" : "stroke-border"} strokeDasharray=${v ? "4 3" : ""} />
-        <text x=${L - 4} y=${y(v) + 3} textAnchor="end" className="fill-muted-foreground text-[0.625rem] font-semibold">${hmShort(v)}</text></g>`)}
-      ${ticks.map((t) => html`<text key=${t} x=${x(t)} y=${H - 6} textAnchor="middle" className="fill-muted-foreground text-[0.625rem] font-semibold">${(t / 60) % 24}시</text>`)}
+        <text x=${L - 4} y=${y(v) + 3} textAnchor="end" className="fill-muted-foreground text-[0.6875rem] font-semibold">${hmShort(v)}</text></g>`)}
+      ${ticks.map((t) => html`<text key=${t} x=${x(t)} y=${H - 6} textAnchor="middle" className="fill-muted-foreground text-[0.6875rem] font-semibold">${(t / 60) % 24}시</text>`)}
       <line x1=${x(s)} y1=${y(0)} x2=${x(g.end)} y2=${y(g.todayTarget)} className="stroke-muted-foreground" strokeWidth="1.5" strokeDasharray="2 3" />
       ${paceTo && html`<line x1=${x(last[0])} y1=${y(last[1])} x2=${x(paceTo[0])} y2=${y(paceTo[1])} className=${g.paceEta ? "stroke-success" : "stroke-warning"} strokeWidth="2" strokeDasharray="6 4" />`}
       <polyline points=${pts.map(([a, b]) => `${x(a)},${y(b)}`).join(" ")} fill="none" className="stroke-foreground" strokeWidth="2.5" strokeLinejoin="round" />
@@ -281,7 +289,7 @@
     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-hidden="true">
       <span className="inline-flex items-center gap-2"><span className="h-0.5 w-4 rounded bg-foreground" />수집 확인</span>
       <span className="inline-flex items-center gap-2"><span className="w-4 border-t-2 border-dotted border-muted-foreground" />목표 경로</span>
-      <span className="inline-flex items-center gap-2"><span className="w-4 border-t-2 border-dashed border-success" />지금 속도</span>
+      <span className="inline-flex items-center gap-2"><span className=${cn("w-4 border-t-2 border-dashed", g.paceEta ? "border-success" : "border-warning")} />지금 속도</span>
       <span className="inline-flex items-center gap-2"><span className="h-3 w-0.5 bg-destructive" />지금</span>
     </div>`;
   }
@@ -296,7 +304,7 @@
       <${Card} id="goalCard" aria-labelledby="goalT">
         <button type="button" onClick=${onOpen} aria-haspopup="dialog" className="block w-full px-4 pb-4 pt-4 text-left">
           <div className="flex items-baseline justify-between gap-2">
-            <h2 id="goalT" className="text-sm font-semibold text-muted-foreground">수집 목표 · ${short(g.deadline)}까지</h2>
+            <h2 id="goalT" className="text-[1.375rem] font-semibold leading-7 tracking-tight">수집 목표 <span className="text-sm font-medium text-muted-foreground">· ${short(g.deadline)}까지</span></h2>
             <span className="shrink-0 text-sm font-semibold">분석<${Icon} n="chevron" size=${14} sw=${2.6} className="ml-1 inline" /></span>
           </div>
           <p className="mt-1 text-2xl font-bold tabular-nums"><span id="goalTotal">${hm(g.total)}</span><span className="text-base font-semibold text-muted-foreground"> / ${hm(g.goal)} · ${Math.round(pct * 100)}%</span></p>
@@ -304,7 +312,7 @@
           ${g.todayCounts && g.todayTarget > 0 && html`<p id="goalToday" className="mt-3 flex items-baseline justify-between gap-2 rounded-xl bg-background px-3 py-3 text-sm">
             <span>오늘 <b className="tabular-nums">${hm(g.soFar)}</b><span className="text-muted-foreground"> / ${hm(g.todayTarget)}</span></span>
             ${g.todayLeft > 0
-              ? g.paceEta != null ? html`<span className="text-muted-foreground">${hhmmOf(Math.round(g.paceEta))}쯤 채움</span>` : g.paceShort ? html`<b className="text-warning">${hm(g.paceShort)} 부족</b>` : ""
+              ? g.dayDone ? html`<span className="text-muted-foreground">남은 양 ${hm(g.todayLeft)} · 내일로</span>` : g.paceEta != null ? html`<span className="text-muted-foreground">${hhmmOf(Math.round(g.paceEta))}쯤 채움</span>` : g.paceShort ? html`<b className="text-warning">${hm(g.paceShort)} 부족</b>` : ""
               : html`<b className="text-success">달성</b>`}</p>`}
           ${g.remain === 0 && html`<p className="mt-3 text-sm font-bold text-success">목표를 채웠습니다.</p>`}
         </button>
@@ -315,7 +323,9 @@
   // reached at the current pace (시간당 수집 now vs. what the rest of today needs), and will the deadline be met.
   // The day-by-day plan stays one tap away.
   function GoalBody({ g, today, todaySt, tw, cRows, onDay, onCollect, onSettings }) {
-    const Tile = ({ k, v, sub, id }) => html`<div className="min-w-0 rounded-xl bg-card px-3 py-3"><dt className="text-xs font-semibold text-muted-foreground">${k}</dt><dd id=${id} className="text-lg font-bold tabular-nums">${v}</dd>${sub && html`<dd className="text-xs text-muted-foreground">${sub}</dd>`}</div>`;
+    // Phone: one row per number (name and note on the left, the value on the right) so "2시간 43분" never breaks across
+    // lines; from 640px the three sit side by side as tiles (critique 2 F16).
+    const Tile = ({ k, v, sub, id }) => html`<div className=${TILE}><dt className="text-xs font-semibold text-muted-foreground">${k}</dt><dd id=${id} className=${TILE_V}>${v}</dd>${sub && html`<dd className="text-xs text-muted-foreground">${sub}</dd>`}</div>`;
     const Verdict = ({ ok, id, children }) => html`<p id=${id} className=${cn("flex items-center gap-2 text-base font-bold", ok ? "text-success" : "text-warning")}><${Icon} n=${ok ? "check" : "alert"} size=${18} sw=${2.4} />${children}</p>`;
     const rules = [`${short(g.deadline)}${g.endTime ? ` ${g.endTime}` : ""}까지`, g.offDays.length && `${g.offDays.map(short).join(", ")} 제외`].filter(Boolean).join(" · ");
     // Today at the current pace: today's own 시간당 수집, else the usual one.
@@ -333,7 +343,7 @@
         <p className="text-sm text-muted-foreground">목표 ${hm(g.goal)} · ${rules}</p>
         ${today_ && html`<${SheetSection} id="gsTodayT" title="오늘">
           <${Verdict} id="gsTodayV" ok=${today_[0]}>${today_[1]}<//>
-          <dl className="grid grid-cols-3 gap-2">
+          <dl className=${TILES}>
             <${Tile} id="gsTodayTarget" k="남은 양" v=${hm(g.todayLeft || 0)} sub=${`목표 ${hm(g.todayTarget)}`} />
             <${Tile} id="gsRate" k="지금 속도 (근무 1시간에)" v=${perHr(cur)} sub=${g.todayRate != null && g.rate != null ? `평소 ${perHr(g.rate)}` : g.todayRate == null ? "평소 값" : ""} />
             <${Tile} id="gsNeedRate" k="필요한 속도" v=${g.todayLeft ? perHr(g.needRate) : "—"} sub=${g.todayLeft && g.workLeft ? `${hhmmOf(g.end)}까지` : ""} />
@@ -350,7 +360,7 @@
           ${today_ && g.remain > 0 && g.projected != null && today_[0] !== g.onTrack && html`<p id="gsWhy" className="text-sm text-muted-foreground">${g.onTrack
             ? "오늘 몫은 못 채워도, 지난 날들의 하루 평균만큼 모으면 마감 전에 채웁니다. 오늘 모자란 만큼은 남은 날의 하루 몫에 더해집니다."
             : "오늘 몫은 채워도, 지난 날들의 하루 평균으로는 마감까지 모자랍니다. 남은 날에 평소보다 더 모아야 합니다."}</p>`}
-          <dl className="grid grid-cols-3 gap-2">
+          <dl className=${TILES}>
             <${Tile} k="누적" v=${hm(g.total)} sub=${`${Math.round(Math.min(1, g.total / g.goal) * 100)}%`} />
             <${Tile} k="남은 양" v=${hm(g.remain)} sub=${`${g.n}일`} />
             <${Tile} k="하루 필요" v=${g.perDay != null ? hm(Math.round(g.perDay)) : "—"} sub=${g.pace != null ? `최근 ${hm(Math.round(g.pace))}` : ""} />
@@ -374,9 +384,9 @@
           const rows = (cRows || []).filter((x) => x.d <= today && (x.collect != null || x.work != null));
           if (!rows.length && !g.prior) return "";
           const top = Math.max(1, ...rows.map((x) => x.collect || 0));
-          // Folded by default: 04 일자별 수집·효율 already shows the days; this table is the detail with 합계.
-          return html`<details id="gsPastT" className="rounded-xl bg-background px-4 py-3">
-            <summary className="cursor-pointer text-sm font-semibold">지금까지 날짜별 · 합계 ${hm(g.total)}</summary>
+          // Folded by default: 일자별 수집·효율 already shows the days; this table is the detail with 합계.
+          return html`<details id="gsPastT" className="group rounded-xl bg-background px-4 py-3">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold">지금까지 날짜별 · 합계 ${hm(g.total)}<${Icon} n="chevron" size=${16} className="shrink-0 transition-transform group-open:rotate-90" /></summary>
             <div className="no-swipe mt-2 overflow-x-auto" tabIndex="0" aria-label="날짜별 수집 기록">
               <table className="w-full text-sm">
                 <caption className="sr-only">날짜별로 모은 수집 시간, 시간당 수집, 효율과 합계</caption>

@@ -19,7 +19,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     window.__db.seed("issues/e", { date: d(-1), time: "09:00", endDate: d(-1), endTime: "10:00", kind: "안전", text: "안전교육 추가", updates: [] });
   });
   await sleep(700);
-  await p.click("#toInterim"); await sleep(400);
+  await p.click("#addBtn"); await sleep(300); await p.click("#interimQuick"); await sleep(400);
   const pv = await p.textContent('[id="i-' + (await p.evaluate(() => { const x = new Date(); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; })) + 'Preview"]');
   console.log("---- interim preview ----\n" + pv);
   await p.click('#imScope button[data-v="모두"]'); await sleep(200);

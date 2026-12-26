@@ -1,5 +1,7 @@
   // Work, issue time and pure work from 출근 up to clock time t (capped at 퇴근). Recorded breaks inside the window are
-  // subtracted; the default break only once the whole finished day is inside the window.
+  // subtracted. With none recorded, the default break comes off: on a finished day only once the whole day is inside
+  // the window; on a day still running (and no 휴게 예약) as the law makes it due, as on the bottom bar (liveDefault),
+  // so 오늘's 효율 and the bar's hours use the same 근무.
   function pureAt(d, w, issues, t) {
     if (!w.start || !t) return null;
     const S = at(d, w.start), fix = (x) => { const v = at(d, x); return v < S ? v + 864e5 : v; };
@@ -10,6 +12,7 @@
     for (const b of w.breaks) { const p = fix(b.s), q = b.e ? fix(b.e) : E; brk += Math.max(0, Math.min(q, E) - Math.max(p, S)); }
     brk /= 60000;
     if (!w.breaks.length && endAbs != null && E >= endAbs) brk = w.breakUsed || 0;
+    else if (!w.breaks.length && endAbs == null && !(w.breakPlan || []).length) brk = Math.min(Number(w.breakMin) || 0, legalBreak((E - S) / 60000));
     const work = Math.max(0, Math.round((E - S) / 60000 - brk));
     const issue = Math.min(work, issueMinutesIn(S, E, issues, d, breakIv(d, w, E)));
     return { work, issue, pure: Math.max(0, work - issue) };
@@ -56,7 +59,8 @@
     // Numbers that may be off, so the screen can say so. untimed: work-stopping issues left out for lack of a start or
     // end time. carried: issues open since an earlier day, which count today only once they are closed (D11).
     // breakGuess: a closed day with only the default break and some issue time — where the break fell is unknown, so
-    // an issue over lunch may be taken out twice. breakLive: 4 h+ worked today with no break recorded yet.
+    // an issue over lunch may be taken out twice. breakLive: 4 h+ worked today with no break recorded yet (the default
+    // break is already taken off, so the screen says so and offers to record the real one).
     const blk = issues.filter((x) => x.blocking !== false);
     // An old record without an end time that falls inside another issue's span adds nothing, so it is not flagged.
     const spans = blk.filter((x) => x.time && x.endTime).map((x) => [at(x.date, x.time), at(x.endDate || x.date, x.endTime)]);
@@ -74,6 +78,24 @@
       { work: 0, issue: 0, pure: 0, collect: 0, cPure: 0, cWork: 0, days: 0 });
     return { ...t, eff: t.cPure ? t.collect / t.cPure : null, rate: t.cWork ? t.collect / t.cWork : null };
   };
+
+  // 효율 저하 요인 (an issue that slowed the work without stopping it): how far it pulled 효율 down, in numbers.
+  // before = the last 3 collecting days before it began, during = its days (to its end, or today while open), after = the
+  // days since it ended. lost = what 'during' would have collected at the 'before' 효율 (minutes), never below 0.
+  // best = the strongest 수집 확인 interval inside it (30 min or more of 순수 업무, so a short burst does not read as a trend).
+  function slowImpact(rows, x, today) {
+    const end = issueSpan(x).endDate || today;
+    const ok = rows.filter((r) => r.d <= today && r.collect != null && (r.rPure ?? r.pure) > 0);
+    const pick = (f) => ok.filter(f);
+    const bRows = pick((r) => r.d < x.date).slice(-3), dRows = pick((r) => r.d >= x.date && r.d <= end), aRows = pick((r) => r.d > end);
+    const B = sumStats(bRows), D = sumStats(dRows), A = aRows.length ? sumStats(aRows) : null;
+    const lost = B.eff != null && D.eff != null && D.cPure ? Math.max(0, Math.round((B.eff - D.eff) * D.cPure)) : null;
+    let best = null;
+    for (const r of dRows) { let prev = null;
+      for (const c of r.cps || []) { if (c.ieff != null && c.dp >= 30 && (!best || c.ieff > best.ieff)) best = { d: r.d, from: prev ? prev.t : "", t: c.t, ieff: c.ieff, irate: c.irate }; prev = c; } }
+    return { end, before: bRows.length ? B : null, during: dRows.length ? D : null, after: A, nB: bRows.length, nD: dRows.length, lost, best,
+      drop: B.eff != null && D.eff != null ? D.eff - B.eff : null };
+  }
 
   function goalPlan({ trip, cRows, todaySt, w, days, today, nowM }) {
     const goal = Math.round((trip.goalHours || 0) * 60);
@@ -135,7 +157,8 @@
     let end = w.end ? toMin(w.end) + (w.overnight ? 1440 : 0) : (s != null ? s : from) + std + brk;
     if (today === trip.goalDate && endT != null) end = Math.min(end, endT);
     const span = Math.max(0, end - from);
-    const breakLeft = !w.breaks.length && !w.end ? Math.min(brk, span) : 0;
+    // The default break not yet taken off: what the bottom bar has already taken (liveDefault) is not counted again.
+    const breakLeft = !w.breaks.length && !w.end ? Math.min(Math.max(0, brk - (s != null ? liveDefault(w, nowM) : 0)), span) : 0;
     const pureLeft = Math.max(0, (span - breakLeft) * (1 - issueShare));
     const needEff = pureLeft > 0 && todayLeft > 0 ? todayLeft / pureLeft : null;
     const workLeft = Math.max(0, span - breakLeft), needRate = workLeft > 0 && todayLeft > 0 ? todayLeft / workLeft : null;
@@ -164,7 +187,7 @@
       if (finish == null && pace > 0) { let q = p; d = addDays(trip.goalDate, 1); for (let i = 0; i < 400 && q < goal; i++, d = addDays(d, 1)) { if (!offWhy(d)) { q += pace; if (q >= goal) { finish = d; break; } } } }
     }
     return { goal, before, soFar, total, remain, n, plan, todayCounts, perDay, todayTarget, todayLeft, eff, rate, todayRate, cur, workLeft, needRate, paceShort, paceEta, issueShare, pace, needPure, needWork,
-      from, end, needEff, eta: eta != null && eta < 24 * 60 ? eta : null, etaLate: eta != null && eta >= 24 * 60, slots, projected, finish,
+      dayDone: !!w.end, from, end, needEff, eta: eta != null && eta < 24 * 60 ? eta : null, etaLate: eta != null && eta >= 24 * 60, slots, projected, finish,
       deadline: trip.goalDate, endTime: trip.goalEndTime || "", offDays: trip.goalOff || [], prior, priorNote: trip.goalPriorNote, histDays: hist.length, withToday: todayRow.length > 0,
       onTrack: projected != null ? projected >= goal : null };
   }

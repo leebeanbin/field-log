@@ -241,7 +241,7 @@
                 <span className=${cn("text-xs", st.overDays ? "text-destructive" : "text-muted-foreground")}>${!st.limTotal ? "하루 한도 없음" : st.overDays ? `하루 한도 초과 ${st.overDays}일` : `${Math.round(pct(st.free, st.limTotal))}% 사용 · 초과한 날 없음`}</span>
               </div>
               <p id="rFree" className=${cn("text-lg font-semibold tabular-nums tracking-tight", st.limTotal && st.free > st.limTotal && "text-destructive")}>${money(st.free)}${st.limTotal > 0 && html` <span className="text-sm font-normal text-muted-foreground">/ ${money(st.limTotal)}</span>`}</p>
-              ${st.limTotal > 0 && html`<${Progress} label="누적 한도 사용률" striped=${fc === "over"} value=${pct(st.free, st.limTotal)} tone=${fc === "over" ? "bg-destructive" : fc === "warn" ? "bg-warning" : "bg-success"} className="h-1.5" />`}
+              ${st.limTotal > 0 && html`<${Progress} label="누적 한도 사용률" striped=${fc === "over"} value=${pct(st.free, st.limTotal)} tone=${fc === "over" ? "bg-destructive" : fc === "warn" ? "bg-warning" : "bg-primary"} className="h-1.5" />`}
             </div>
             <div className="flex justify-between text-sm"><span className="text-muted-foreground">전체 지출 (한도 경비 + 실비)</span><span id="rAll" className="text-right font-semibold tabular-nums">${money(st.free + st.trans)}${homeOf(trip, st.free + st.trans) && html`<span className="block text-xs font-normal text-muted-foreground">≈ ${homeOf(trip, st.free + st.trans)}</span>`}</span></div>
             ${st.payers.length > 0 && html`<div id="rPayers" className="grid gap-2 border-t pt-3">
@@ -370,7 +370,7 @@
             ${[{ id: "", name: "기본 용역 보고서" }, ...templates].map((x) => html`<button key=${x.id || "base"} type="button" aria-pressed=${tpl === x.id} onClick=${() => pickTpl(x.id)}
               className=${cn("hit inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm transition-colors", tpl === x.id ? CHOSEN : "bg-secondary font-semibold text-secondary-foreground hover:bg-accent")}>${tpl === x.id && html`<${Icon} n="check" size=${15} sw=${2.6} />`}${x.name}</button>`)}
           </div>
-          ${t && html`<details className="rounded-xl bg-background px-4 py-3 text-sm"><summary className="cursor-pointer font-semibold">양식 구성 보기</summary><pre className="mt-2 whitespace-pre-wrap font-sans text-xs text-muted-foreground">${outlineText(t.outline)}</pre></details>`}
+          ${t && html`<details className="group rounded-xl bg-background px-4 py-3 text-sm"><summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold">양식 구성 보기<${Icon} n="chevron" size=${16} className="shrink-0 transition-transform group-open:rotate-90" /></summary><pre className="mt-2 whitespace-pre-wrap font-sans text-xs text-muted-foreground">${outlineText(t.outline)}</pre></details>`}
           <div className="flex flex-wrap gap-2">
             <${FileButton} id="fmAdd" accept="application/pdf,.pdf,.txt,.md,text/plain,text/markdown,image/*" label="양식 문서 넣기" onFiles=${addTpl}>${busy === "tpl" ? html`<${Icon} n="loader" size=${16} className="spin" />` : html`<${Icon} n="file" size=${16} />`}양식 문서 넣기 (PDF·글·사진)<//>
             ${t && html`<${Button} id="fmDel" variant="ghost" size="sm" onClick=${delTpl}><${Icon} n="x" size=${16} />이 양식 지우기<//>`}

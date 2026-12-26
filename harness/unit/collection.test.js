@@ -146,30 +146,30 @@ test("시간당 수집 = 수집 ÷ 근무, 확인 사이 시간당과 오늘 필
   assert.equal(c.perHr(cps[0].rate), "42분");
   assert.equal(cps[1].dw, 90);
   assert.equal(c.perHr(cps[1].irate), "3분");
-  // 오늘(12/18 14:00): 09:00 출근, 휴게 기록 없음, 14:00 확인 2:00 → 근무 5:00, 지금 시간당 24분
-  // 오늘 목표 4:39 → 남은 2:39. 남은 근무 14:00~18:00 − 휴게 1:00 = 3:00 → 필요 시간당 159 ÷ 180 × 60 = 53분
-  // 지금 속도면 3:00 × 0.4 = 1:12만 더 모음 → 1:27 부족
+  // 오늘(12/18 14:00): 09:00 출근, 휴게 기록 없음, 14:00 확인 2:00 → 근무 5:00 − 법정 휴게 0:30 = 4:30(아래 막대와 같음),
+  // 지금 시간당 27분. 오늘 목표 4:39 → 남은 2:39. 남은 기본 휴게 0:30만 빼서 남은 근무 14:00~18:00 − 0:30 = 3:30
+  // → 필요 시간당 159 ÷ 210 × 60 = 45분. 지금 속도면 3:30 × 0.44 = 1:33만 더 모음 → 1:06 부족
   const g = load(new Date(2026, 11, 18, 14, 0));
   const T = { ...TRIP, goalHours: 80, goalDate: "2026-12-30", goalEndTime: "18:00", goalOff: ["2026-12-25"], goalWeekends: true, goalPrior: 1391 };
   const w = g.workOf([], { start: "09:00" }, T);
   const todaySt = g.dayStats("2026-12-18", w, [], null, [{ t: "14:00", m: 120 }]);
   const p = g.goalPlan({ trip: T, cRows: [{ d: D, collect: 60, pure: 300, work: 400, issue: 100 }], todaySt, w, days: new Map(), today: "2026-12-18", nowM: 14 * 60 });
   assert.equal(p.todayTarget, 279);
-  assert.equal(c.perHr(p.todayRate), "24분");
-  assert.equal(p.workLeft, 180);
-  assert.equal(c.perHr(p.needRate), "53분");
-  assert.equal(p.paceShort, 87);
+  assert.equal(c.perHr(p.todayRate), "27분");
+  assert.equal(p.workLeft, 210);
+  assert.equal(c.perHr(p.needRate), "45분");
+  assert.equal(p.paceShort, 66);
   assert.equal(p.paceEta, null);
-  // 지금 속도가 충분하면 채우는 시각: 14:00 확인 4:00 → 시간당 48분, 남은 0:39 ÷ 0.8 = 49분 + 휴게 1:00 → 15:49
+  // 지금 속도가 충분하면 채우는 시각: 14:00 확인 4:00 → 시간당 53분, 남은 0:39 ÷ 0.89 = 44분 + 남은 휴게 0:30 → 15:14
   const fast = g.dayStats("2026-12-18", w, [], null, [{ t: "14:00", m: 240 }]);
   const q = g.goalPlan({ trip: T, cRows: [{ d: D, collect: 60, pure: 300, work: 400, issue: 100 }], todaySt: fast, w, days: new Map(), today: "2026-12-18", nowM: 14 * 60 });
   assert.equal(q.paceShort, 0);
-  assert.equal(g.hhmmOf(Math.round(q.paceEta)), "15:49");
+  assert.equal(g.hhmmOf(Math.round(q.paceEta)), "15:14");
 });
 
 test("평균은 오늘도 수집과 근무를 같은 시각(마지막 확인)으로 맞춤 (v33)", () => {
-  // 오늘(12/18 14:00): 09:00 출근, 휴게 기록 없음, 11:00 확인 1:30 → 그 시각 근무 2:00 → 효율 75%, 시간당 45분
-  // 지금(14:00) 근무 5:00으로 나누면 30%로 낮게 나옴 → 쓰지 않음
+  // 오늘(12/18 14:00): 09:00 출근, 휴게 기록 없음, 11:00 확인 1:30 → 그 시각 근무 2:00(4시간 전이라 휴게 안 뺌)
+  // → 효율 75%, 시간당 45분. 지금(14:00) 근무 5:00으로 나누면 30%로 낮게 나옴 → 쓰지 않음
   const st = c.dayStats("2026-12-18", day({ start: "09:00" }), [], null, [{ t: "11:00", m: 90 }]);
   assert.equal(st.rWork, 120);
   assert.equal(st.rPure, 120);
@@ -187,6 +187,32 @@ test("수집 확인: 직전 이후 효율은 그 사이 늘어난 양끼리, 퇴
   // 09:00~12:00(기본 휴게 60분 → 근무 2:00)인데 13:00에 확인 → 근무는 퇴근까지 2:00
   const late = c.checkpoints(D, day({ start: "09:00", end: "12:00" }), [], [{ t: "13:00", m: 60 }])[0];
   assert.equal(late.work, 120);
-  // 오늘 09:00 출근, 11:00 확인 1:30, 지금 14:00 → 효율은 11:00 기준 90 ÷ 120 = 75% (지금 기준 90 ÷ 300 = 30% 아님)
+  // 오늘 09:00 출근, 11:00 확인 1:30, 지금 14:00 → 효율은 11:00 기준 90 ÷ 120 = 75% (지금 기준 90 ÷ 300 = 30% 아님).
+  // 아직 4시간 전이라 휴게를 빼지 않음. 14:00(5시간째) 확인이면 아래 막대처럼 법정 휴게 30분을 빼서 90 ÷ 270 = 33%
   assert.equal(c.pctStr(c.dayStats("2026-12-18", day({ start: "09:00" }), [], null, [{ t: "11:00", m: 90 }]).eff), "75%");
+  assert.equal(c.pctStr(c.dayStats("2026-12-18", day({ start: "09:00" }), [], null, [{ t: "14:00", m: 90 }]).eff), "33%");
+  // 휴게를 넣으면 그 휴게만 뺌: 10:00~10:30 휴게 → 90 ÷ 90 = 100%
+  assert.equal(c.pctStr(c.dayStats("2026-12-18", day({ start: "09:00", breaks: [{ s: "10:00", e: "10:30" }] }), [], null, [{ t: "11:00", m: 90 }]).eff), "100%");
+});
+
+test("효율 저하 요인: 이슈 전 3일 · 이슈 동안 · 끝난 뒤, 놓친 수집, 가장 좋았던 구간", () => {
+  const row = (d, collect, pure, cps = []) => ({ d, collect, pure, rPure: pure, work: pure + 60, rWork: pure + 60, cps });
+  const rows = [
+    row("2026-12-16", 100, 400), // 이슈 전이지만 3일보다 앞 → 빠짐
+    row("2026-12-17", 150, 400), row("2026-12-18", 150, 400), row("2026-12-19", 150, 400), // 37.5%
+    row("2026-12-20", 100, 400, [{ t: "12:00", ieff: 0.2, dp: 200, irate: 0.15 }, { t: "13:00", ieff: 0.9, dp: 20, irate: 0.8 }, { t: "18:00", ieff: 0.4, dp: 180, irate: 0.3 }]),
+    row("2026-12-21", 100, 400), // 25%
+    row("2026-12-22", 160, 400), // 끝난 뒤
+  ];
+  const x = { date: "2026-12-20", time: "09:00", endDate: "2026-12-21", endTime: "18:00", blocking: false };
+  const s = c.slowImpact(rows, x, "2026-12-22");
+  assert.equal(s.nB, 3); assert.equal(s.nD, 2);
+  assert.equal(c.pctStr(s.before.eff), "38%"); assert.equal(c.pctStr(s.during.eff), "25%"); assert.equal(c.pctStr(s.after.eff), "40%");
+  assert.equal(s.lost, 100); // (0.375 − 0.25) × 800분
+  assert.deepEqual([s.best.d, s.best.from, s.best.t, s.best.ieff], ["2026-12-20", "13:00", "18:00", 0.4]); // 13:00~18:00 · 20분짜리 90% 구간은 짧아서 뺌
+  // 아직 진행 중이면 오늘까지가 '동안', 끝난 뒤는 없음
+  const open = c.slowImpact(rows, { ...x, endDate: "", endTime: "" }, "2026-12-22");
+  assert.equal(open.nD, 3); assert.equal(open.after, null);
+  // 이슈 전 기록이 없으면 비교하지 않음
+  assert.equal(c.slowImpact(rows, { ...x, date: "2026-12-16" }, "2026-12-22").lost, null);
 });

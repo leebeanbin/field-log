@@ -178,8 +178,9 @@
     const open = w.onBreak ? Math.max(0, n - (toMin(w.onBreak.s) < s ? toMin(w.onBreak.s) + 1440 : toMin(w.onBreak.s))) : 0;
     return Math.max(0, n - s - w.breakRec - open);
   }
-  // The same, as 근무 확정 will count it: with no break recorded or planned, the default break (trip.breakMin) is
-  // taken off now rather than at 퇴근, so the running figure never drops by an hour at clock-out. With a 휴게 예약
-  // the planned breaks count as they come instead.
-  function liveDefault(w, now = nowMin()) { const m = liveWork(w, now); return m == null || w.breaks.length || (w.breakPlan || []).length ? 0 : Math.min(w.breakMin || 0, m); }
+  // The same, nearer to what 근무 확정 will count: with no break recorded or planned, the default break (trip.breakMin)
+  // comes off as the law makes a break due (근로기준법 54조, legalBreak: 30 min from 4 h on, the whole default from
+  // 8 h 30 on), not all at once in the morning, so the running hours and 효율 are not overstated before anyone has
+  // rested, and a full day does not drop by an hour at clock-out. With a 휴게 예약 the planned breaks count as they come.
+  function liveDefault(w, now = nowMin()) { const m = liveWork(w, now); return m == null || w.breaks.length || (w.breakPlan || []).length ? 0 : Math.min(w.breakMin || 0, legalBreak(m)); }
   function liveNet(w, now = nowMin()) { const m = liveWork(w, now); return m == null ? null : m - liveDefault(w, now); }

@@ -27,18 +27,23 @@
     };
     const curSym = (c) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: c, currencyDisplay: "narrowSymbol" }).formatToParts(0).find((x) => x.type === "currency").value; } catch { return c; } };
     return html`
-      <${Sheet} id="setSheet" onClose=${onClose} title="출장 설정"
+      <${Sheet} id="setSheet" onClose=${onClose} title="출장 설정" desc="팀 설정은 [저장]을 눌러야 바뀌고, [취소]하면 그대로입니다. 이 기기 화면은 바로 바뀝니다."
         footer=${html`<${SheetFoot} onCancel=${onClose} primary=${html`<${Button} id="setSave" size="lg" className="min-w-[6rem]" onClick=${save}>저장<//>`} />`}>
+        ${/* One list of sections with a jump row on top, so nothing is hunted for by scrolling (critique F18/F23). */""}
+        <nav id="setJump" aria-label="설정 바로 가기" className="no-swipe no-bar fade-x -mx-4 -mt-2 mb-4 flex shrink-0 gap-2 overflow-x-auto px-4 py-1 pr-6">
+          ${[["setSecBase", "기본"], ["setSecMoney", "경비"], ["setSecGoal", "수집 목표"], ["setSecWork", "근무"], ["setSecMail", "메일"], ["setSecReport", "보고서"], ["setSecIssue", "이슈"], ["setSecStore", "저장 공간"], ["setSecDisplay", "이 기기 화면"]].map(([to, label]) => html`
+            <button key=${to} type="button" onClick=${() => document.getElementById(to)?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
+              className="hit inline-flex h-8 shrink-0 items-center rounded-full bg-secondary px-3 text-xs font-semibold text-secondary-foreground hover:bg-accent">${label}</button>`)}
+        </nav>
         <div className="grid grid-cols-2 gap-x-3 gap-y-6">
-          <${DisplayPrefs} />
-          <${Section} title="기본" desc="팀 전체에 적용, [저장]을 눌러야 바뀝니다">
+          <${Section} anchor="setSecBase" title="기본" desc="여기부터 팀 전체에 적용됩니다">
             <${Field} className="col-span-2" label="출장 이름" htmlFor="setName"><${Input} id="setName" maxLength="40" value=${f.name} onChange=${set("name")} /><//>
             <${Field} label="인원" htmlFor="setPeople"><${Input} id="setPeople" ...${inv("setPeople")} type="number" min="1" step="1" inputMode="numeric" value=${f.people} onChange=${set("people")} /><//>
             <${Field} label="통화" htmlFor="setCur">
               <select id="setCur" value=${f.currency} onChange=${set("currency")} className=${cn(FIELD, "h-11 py-1")}>${CURRENCIES.map((c) => html`<option key=${c} value=${c}>${c} (${curSym(c)})</option>`)}</select><//>
             <${Field} className="col-span-2" label="팀원 이름 (선택, 쉼표로 구분)" htmlFor="setMembers"><${Input} id="setMembers" maxLength="200" autoComplete="off" placeholder="예: 홍길동, 김철수, 이영희" value=${f.members} onChange=${set("members")} /><//>
           <//>
-          <${Section} title="경비 규정">
+          <${Section} anchor="setSecMoney" title="경비 규정">
             <${Field} label=${`인당 하루 한도 (${f.currency})`} htmlFor="setPer"><${Input} id="setPer" ...${inv("setPer")} type="number" min="0" step="1" inputMode="decimal" placeholder="0 = 한도 없음" value=${f.per} onChange=${set("per")} /><//>
             ${f.currency !== "KRW" ? html`<${Field} label=${`원화 환율 (1 ${f.currency} = ?원)`} htmlFor="setRate"><${Input} id="setRate" ...${inv("setRate")} type="number" min="0" step="0.01" inputMode="decimal" placeholder="선택" value=${f.rate} onChange=${set("rate")} /><//>` : html`<span />`}
             <div className="col-span-2 grid gap-2">
@@ -47,7 +52,7 @@
             </div>
             <p className="col-span-2 text-sm text-muted-foreground">팀 하루 한도 ${(parseFloat(f.per) || 0) > 0 ? new Intl.NumberFormat("en-US", { style: "currency", currency: f.currency, currencyDisplay: "narrowSymbol" }).format((parseInt(f.people, 10) || 0) * (parseFloat(f.per) || 0)) : "없음"}</p>
           <//>
-          <${Section} title="수집 목표">
+          <${Section} anchor="setSecGoal" title="수집 목표">
             <${Field} label="목표 수집 (시간)" htmlFor="setGoalH"><${Input} id="setGoalH" ...${inv("setGoalH")} type="number" min="0" step="1" inputMode="decimal" placeholder="예: 80" value=${f.goalH} onChange=${set("goalH")} /><//>
             <${Field} label="마감일" htmlFor="setGoalDate"><${Input} id="setGoalDate" type="date" value=${f.goalDate} onChange=${set("goalDate")} /><//>
             <${Field} label="마감 시각" htmlFor="setGoalEnd"><${TimeField} id="setGoalEnd" label="마감일 수집 마감 시각" value=${f.goalEnd} onChange=${(v) => setF({ ...f, goalEnd: v })} presets=${["12:00", "15:00", "17:00", "18:00", "20:00"]} /><//>
@@ -63,42 +68,35 @@
             </div>
             <${Field} label="이전에 모은 시간" htmlFor="setPrior"><${Input} id="setPrior" ...${inv("setPrior")} inputMode="numeric" autoComplete="off" placeholder="예: 23:11" value=${f.prior} onChange=${set("prior")} /><//>
             <${Field} label="이전 기간 메모" htmlFor="setPriorNote"><${Input} id="setPriorNote" maxLength="40" autoComplete="off" placeholder="예: ~12/15" value=${f.priorNote} onChange=${set("priorNote")} /><//>
-            <label className="col-span-2 flex cursor-pointer items-start gap-3 rounded-xl border border-input p-4">
-              <input id="setGoalWeekends" type="checkbox" checked=${f.goalWeekends} onChange=${(e) => setF({ ...f, goalWeekends: e.target.checked })} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
-              <span className="text-sm"><span className="block font-semibold">주말에도 수집</span></span>
-            </label>
+            <${SwitchRow} className="col-span-2" id="setGoalWeekends" on=${f.goalWeekends} onChange=${(v) => setF({ ...f, goalWeekends: v })} title="주말에도 수집" />
           <//>
-          <${Section} title="근무">
+          <${Section} anchor="setSecWork" title="근무">
             <${Field} label="기준 근무 (시간)" htmlFor="setStd"><${Input} id="setStd" ...${inv("setStd")} type="number" min="1" max="16" step="0.5" inputMode="decimal" value=${f.std} onChange=${set("std")} /><//>
             <${Field} label="휴게 시간 (분)" htmlFor="setBreak"><${Input} id="setBreak" ...${inv("setBreak")} type="number" min="0" max="240" step="5" inputMode="numeric" value=${f.brk} onChange=${set("brk")} /><//>
-            <label className="col-span-2 flex cursor-pointer items-start gap-3 rounded-xl border border-input p-4">
-              <input id="setAuto" type="checkbox" checked=${f.autoClock} onChange=${(e) => setF({ ...f, autoClock: e.target.checked })} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
-              <span className="text-sm"><span className="block font-medium">교통 영수증으로 출퇴근 자동 기록</span><span className="text-muted-foreground">직접 넣은 시간이 우선</span></span>
-            </label>
+            <${SwitchRow} className="col-span-2" id="setAuto" on=${f.autoClock} onChange=${(v) => setF({ ...f, autoClock: v })} title="교통 영수증으로 출퇴근 자동 기록" sub="직접 넣은 시간이 우선" />
           <//>
-          <${Section} title="영수증 메일">
-            <label className="col-span-2 flex cursor-pointer items-start gap-3 rounded-xl border border-input p-4">
-              <input id="setMailAuto" type="checkbox" checked=${f.mailAuto} onChange=${(e) => setF({ ...f, mailAuto: e.target.checked })} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
-              <span className="text-sm"><span className="block font-medium">Uber 영수증 메일 자동 가져오기</span><span className="text-muted-foreground">5분마다 · 되돌릴 수 있음</span></span>
-            </label>
+          <${Section} anchor="setSecMail" title="영수증 메일">
+            <${SwitchRow} className="col-span-2" id="setMailAuto" on=${f.mailAuto} onChange=${(v) => setF({ ...f, mailAuto: v })} title="Uber 영수증 메일 자동 가져오기" sub="5분마다 · 되돌릴 수 있음" />
             <${Field} className="col-span-2" label="믿는 보낸 사람 (쉼표로 구분)" htmlFor="setMailTrust"><${Input} id="setMailTrust" maxLength="300" autoComplete="off" value=${f.trust} onChange=${set("trust")} placeholder="uber.com" aria-describedby="setMailTrustHint" /><//>
             <p id="setMailTrustHint" className="col-span-2 -mt-2 text-sm text-muted-foreground">여기서 온 메일만 자동으로</p>
             ${ctx.openMsg && html`<${Button} id="setMsgFlow" variant="secondary" className="col-span-2 justify-self-start rounded-full" onClick=${ctx.openMsg}><${Icon} n="layers" size=${16} />메시지 흐름 보기 · 실패 다시 처리<//>`}
           <//>
-          <${Section} title="보고서 정보">
+          <${Section} anchor="setSecReport" title="보고서 정보">
             ${[["rpName", "업무명", "name", "예: Data 수집 용역"], ["rpScope", "업무내용", "scope", "예: Teleoperation 기반 데이터 수집"], ["rpOwner", "담당자", "owner", ""], ["rpClient", "거래처 담당자", "client", ""], ["rpPlace", "업무수행장소", "place", ""]].map(([id, label, k, ph]) => html`
               <${Field} key=${id} className="col-span-2" label=${label} htmlFor=${id}><${Input} id=${id} maxLength="120" autoComplete="off" value=${f.rp[k] || ""} placeholder=${ph} onChange=${(e) => setF({ ...f, rp: { ...f.rp, [k]: e.target.value } })} /><//>`)}
             <${Field} label="수행 시작일" htmlFor="rpFrom"><${Input} id="rpFrom" type="date" value=${f.rp.from || ""} onChange=${(e) => setF({ ...f, rp: { ...f.rp, from: e.target.value } })} /><//>
             <${Field} label="수행 종료일" htmlFor="rpTo"><${Input} id="rpTo" type="date" value=${f.rp.to || ""} onChange=${(e) => setF({ ...f, rp: { ...f.rp, to: e.target.value } })} /><//>
             <${Field} className="col-span-2" label="과제 개요" htmlFor="rpSummary"><${Textarea} id="rpSummary" rows="3" maxLength="800" value=${f.rp.summary || ""} placeholder="이 용역이 무엇을 위해, 어떤 방식으로 수행되는지 두세 문장" onChange=${(e) => setF({ ...f, rp: { ...f.rp, summary: e.target.value } })} /><//>
           <//>
-          <${Section} title="이슈">
+          <${Section} anchor="setSecIssue" title="이슈">
             <${Field} className="col-span-2" label="이슈 종류 (쉼표로 구분)" htmlFor="setKinds"><${Input} id="setKinds" maxLength="240" autoComplete="off" value=${f.kinds} onChange=${set("kinds")} /><//>
           <//>
           <div className="col-span-2"><${Msg} id="setMsg" m=${msg} /></div>
-          <${Section} title="저장 공간">
+          <${Section} anchor="setSecStore" title="저장 공간">
             <${StorageCard} ctx=${ctx} />
           <//>
+          <div className="col-span-2 h-px bg-border" aria-hidden="true" />
+          <${DisplayPrefs} />
         </div>
       <//>`;
   }

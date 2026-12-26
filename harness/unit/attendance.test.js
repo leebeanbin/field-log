@@ -83,14 +83,18 @@ test("출퇴근: 퇴근 누락 때 넣어 둘 마지막 기록 시각", () => {
   assert.equal(c.lastActivity(D, day({}), [], [], []), null);
 });
 
-test("근무 중 표시: 휴게를 안 넣었으면 기본 휴게를 미리 빼서 퇴근 때 숫자가 줄지 않음 (critique F1)", () => {
+test("근무 중 표시: 휴게를 안 넣었으면 법정 휴게가 생기는 만큼 기본 휴게를 빼고, 하루를 채우면 퇴근 때 숫자가 줄지 않음 (재점검 F1)", () => {
   const trip = { stdHours: 8, breakMin: 60 };
   const w = c.workOf([], { start: "09:00" }, trip, "2026-12-01");
+  assert.equal(c.liveDefault(w, 11 * 60 + 30), 0); // 2시간 30분째: 아직 쉴 때가 아님 → 빼지 않음
+  assert.equal(c.liveNet(w, 11 * 60 + 30), 150);
   assert.equal(c.liveWork(w, 15 * 60), 360);
-  assert.equal(c.liveDefault(w, 15 * 60), 60);
-  assert.equal(c.liveNet(w, 15 * 60), 300);
-  assert.equal(c.workOf([], { start: "09:00", end: "15:00" }, trip, "2026-12-01").worked, 300); // 근무 확정과 같은 값
-  assert.equal(c.liveNet(w, 9 * 60 + 40), 0); // 40분째: 기본 휴게가 근무보다 길면 0
+  assert.equal(c.liveDefault(w, 15 * 60), 30); // 4시간 넘음 → 30분
+  assert.equal(c.liveNet(w, 15 * 60), 330);
+  assert.equal(c.liveDefault(w, 17 * 60 + 30), 60); // 8시간 30분 넘음 → 기본 휴게 전부
+  assert.equal(c.liveNet(w, 18 * 60), 480);
+  assert.equal(c.workOf([], { start: "09:00", end: "18:00" }, trip, "2026-12-01").worked, 480); // 근무 확정과 같은 값
+  assert.equal(c.liveDefault({ ...w, breakMin: 30 }, 18 * 60), 30); // 기본 휴게보다 많이 빼지 않음
   const wb = c.workOf([], { start: "09:00", breaks: [{ s: "12:00", e: "12:30" }] }, trip, "2026-12-01");
   assert.equal(c.liveNet(wb, 15 * 60), 330); // 휴게를 넣었으면 그것만 뺌
 });

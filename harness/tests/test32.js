@@ -18,11 +18,12 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   const txt = (sel) => p.locator(sel).first().innerText().catch(() => "");
   const store = (k) => p.evaluate((k) => window.__store.get(k), k);
 
-  // 1. 09:00 출근, 15:00, 휴게 없음 → 6시간이 아니라 기본 휴게 1시간을 뺀 5시간 (근무 확정과 같은 값)
-  check(/^5시간/.test(await txt("#wTimer")), "독: 기본 휴게를 뺀 5시간 (" + (await txt("#wTimer")) + ")");
-  check(/휴게 1시간 뺌/.test(await txt("#wSub")), "독: 기본 휴게를 뺐다고 표시");
+  // 1. 09:00 출근, 15:00, 휴게 없음 → 근무 중에는 법정 휴게(6시간이면 30분)만 빼서 5시간 30분.
+  //    기본 휴게 1시간은 8시간 30분을 넘기거나 퇴근(근무 확정)할 때 다 빠집니다.
+  check(/^5시간 30분/.test(await txt("#wTimer")), "독: 법정 휴게 30분을 뺀 5시간 30분 (" + (await txt("#wTimer")) + ")");
+  check(/휴게 30분 뺌/.test(await txt("#wSub")), "독: 뺀 휴게를 표시 (30분)");
   await p.click("#endNow"); await sleep(400);
-  check(/5시간/.test(await txt("#endSheet")), "근무 확정도 5시간");
+  check(/근무 5시간 09:00–15:00 · 휴게 1시간 \(기본\)/.test((await txt("#endSheet")).replace(/\s+/g, " ")), "근무 확정은 기본 휴게 1시간을 빼서 5시간");
   await p.keyboard.press("Escape"); await sleep(400);
 
   // 2. 다른 휴대폰이 같은 날에 업무 일지를 저장(이 화면은 아직 모름) → 여기서 휴게 시작 → 일지가 남아 있어야 함

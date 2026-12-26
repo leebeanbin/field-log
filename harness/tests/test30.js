@@ -30,9 +30,9 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   // The preview draws the report (tables as tables), so a table row reads as its cells separated by tabs.
   let pv = await p.locator('#formalReport [id$="Preview"]').first().innerText().catch(() => "");
   const row = (...c) => new RegExp("(^|\\n)" + c.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+") + "(\\s|$)").test(pv); // a row starting with these cells
-  // 오늘(12/21)은 08:00 출근 · 15:00 근무 중 · 휴게 없음: 근무 확정과 같게 기본 휴게 1시간을 빼서 6h (합계 24.0h).
+  // 오늘(12/21)은 08:00 출근 · 15:00 근무 중 · 휴게 없음: 7시간 일했으니 법정 휴게 30분만 빼서 6.5h (합계 24.5h). 기본 휴게 1시간은 8시간 30분을 넘긴 뒤에 다 빠집니다.
   check(/용역 중간 보고서/.test(pv) && /1\. 업무 개요/.test(pv) && /2\. 과제 개요/.test(pv) && /3-1\. 데이터 수집 목표 및 실적/.test(pv) && /4\. 수행 중 제약사항/.test(pv) && /5\. 결론/.test(pv), "기본 양식 다섯 장");
-  check(row("총 목표량", "80.0h") && row("누적 수집", "24.8h (이전 수집 10.0h 포함)") && row("달성률", "31.0%") && row("합계", "14.8h", "24.0h", "67%", "37분"), "3-1 목표·누적(이전 포함)·달성률");
+  check(row("총 목표량", "80.0h") && row("누적 수집", "24.8h (이전 수집 10.0h 포함)") && row("달성률", "31.0%") && row("합계", "14.8h", "24.5h", "65%", "36분"), "3-1 목표·누적(이전 포함)·달성률");
   check(row("박스", "12/20(일) 수집 종료") && row("마카롱", "추가됨"), "3-2 시나리오: 박스 종료, 마카롱 추가");
   check(/4-1\. 장비·자재 문제 \(2건\)/.test(pv) && /벨트 모터 교체 — 1:30 중단/.test(pv) && /12\/20\(일\) 수집 5\.0h \(효율 \d+%\) · 이슈 1건, 작업 멈춤 1:30 — 주요: 벨트 모터 교체/.test(pv) && /컨베이어 지연 — 속도 저하/.test(pv) && /4-2\. 안전/.test(pv) && /현장 특이사항/.test(pv) && /리허설로 밖에서 식사/.test(pv), "4장: 종류별 묶음·멈춘 시간·속도 저하·특이사항");
   check(/비어 있음: 업무명, 업무내용, 담당자, 업무수행장소, 과제 개요/.test(await txt("#formalReport")), "보고서 정보가 비면 알림");

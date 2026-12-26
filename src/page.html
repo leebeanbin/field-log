@@ -104,10 +104,28 @@ h1, h2, h3 { text-wrap: balance; }
 .d-left { display: contents; }
 .d-left > .d-short { order: 2; }
 .d-flow { order: 1; }
+/* The app bar runs edge to edge: it pulls out by exactly the body's side gutter (px, so 크게 / 아주 크게 text never
+   pushes it 2–4px past the screen, critique 2 F5) and pads its contents back in by the same amount. */
+#appbar { margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+summary.list-none::-webkit-details-marker { display: none; }
+/* M3 switch on a native checkbox: keeps .checked, keyboard and form behavior; role="switch" tells AT it acts at once. */
+input.switch { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 3.25rem; height: 2rem; border-radius: 9999px; border: 2px solid hsl(var(--muted-foreground)); background: hsl(var(--secondary)); cursor: pointer; transition: background-color .15s, border-color .15s; }
+input.switch::before { content: ""; position: absolute; top: 50%; left: .375rem; width: 1rem; height: 1rem; border-radius: 9999px; background: hsl(var(--muted-foreground)); transform: translateY(-50%); transition: left .15s, width .15s, height .15s, background-color .15s; }
+input.switch:checked { background: hsl(var(--primary)); border-color: hsl(var(--primary)); }
+input.switch:checked::before { left: 1.375rem; width: 1.5rem; height: 1.5rem; background: hsl(var(--primary-foreground)); }
+input.switch:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { input.switch, input.switch::before { transition: none; } }
+/* A row that scrolls sideways fades at its right edge, so a cut-off chip reads as "more this way" (critique 2 F9, F27). */
+.fade-xx { -webkit-mask-image: linear-gradient(to right, transparent, #000 1.25rem, #000 calc(100% - 1.25rem), transparent); mask-image: linear-gradient(to right, transparent, #000 1.25rem, #000 calc(100% - 1.25rem), transparent); }
+.fade-x { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); }
+/* Phone: every way to add a record is the dock's + (critique 2 F10). The shortcut grid and the timeline's + show only
+   on wide screens, where the dock is a small card at the side. */
+@media (max-width: 1023.98px) { .wide-only { display: none !important; } }
 /* Desktop (≥1024px): like Gemini on the web — a navigation rail on the left, the work bar as a floating card at the
    bottom right, and the tabs laid out in two columns instead of one phone-width column in the middle. */
 @media (min-width: 1024px) {
-  body { padding-left: calc(6rem + 32px + env(safe-area-inset-left, 0px)); padding-right: 32px; padding-bottom: 9rem; }
+  body { padding-left: calc(6rem + 32px + env(safe-area-inset-left, 0px)); padding-right: 32px; padding-bottom: 1rem; }
   #shell { max-width: 60rem; } /* a comfortable column, centered beside the rail — not the full window */
   /* The bar's glass runs from the rail to the right edge, not just across the content column. */
   #appbar { margin-inline: 0; padding-inline: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
@@ -137,9 +155,10 @@ h1, h2, h3 { text-wrap: balance; }
   #tab-money > * { grid-column: 2; }
   #tab-money > :first-child { grid-column: 1; grid-row: 1 / span 3; position: sticky; top: 4.5rem; }
   #tab-analysis { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; column-gap: 1.25rem; row-gap: 1.25rem; }
-  #tab-analysis > nav, #tab-analysis > footer, #tab-analysis > :nth-child(2) { grid-column: 1 / -1; }
-  #tab-analysis > :nth-child(2) dl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  #main { padding-bottom: 5rem; } /* room so the floating work card never hides the last row */
+  #tab-analysis > nav, #tab-analysis > footer, #tab-analysis > :nth-child(2), #tab-analysis > :has(#anCumT), #tab-analysis > :has(#anGoalT), #tab-analysis > :has(#anDaysT) { grid-column: 1 / -1; } /* the long sections full width; only 범위 and 이슈 (both short) share a row */
+  #tab-analysis #cumChart { max-height: 20rem; }
+  #tab-analysis > :nth-child(2) dl { grid-template-columns: repeat(3, minmax(0, 1fr)); } /* six tiles, two even rows */
+  #main { padding-bottom: calc(var(--bar-h, 5rem) + 1rem); } /* room so the floating work card never hides the last row */
 }
 .tabular-nums { font-variant-numeric: tabular-nums; }
 
@@ -158,9 +177,10 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
 @media (hover: hover) and (pointer: fine) { .desk-only { display: grid; } }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 /* 반복 영역 건너뛰기 */
-.skip:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
-.skip:focus { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); z-index: 100;
-  background: hsl(var(--foreground)); color: hsl(var(--background)); padding: .75rem 1rem; border-radius: 8px; font-weight: 600; }
+/* Skip link: one size in every state, parked above the screen until focused (no layout shift on focus). */
+.skip { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); z-index: 100;
+  background: hsl(var(--foreground)); color: hsl(var(--background)); padding: .75rem 1rem; border-radius: 8px; font-weight: 600; white-space: nowrap; transform: translateY(calc(-100% - 24px - env(safe-area-inset-top, 0px))); }
+.skip:focus { transform: none; }
 
 html, body { overscroll-behavior-x: none; } /* the app's own left/right swipe, not the browser's back/forward */
 /* Icons: Material Symbols Rounded. The name is drawn from data-i by ::before, so it is never part of the text (search,
@@ -243,6 +263,12 @@ html[data-fs="xl"] #dock > div:first-child { flex-wrap: wrap; row-gap: .25rem; }
 html[data-fs="xl"] #heroMore { flex-basis: 100%; }
 html[data-fs="xl"] #dock > div:first-child > button:not(#heroMore) { flex: 1 1 0; }
 html[data-fs="xl"] #dock #addBtn { flex: 0 0 auto; }
+/* …and the number and its source share one line, the buttons and tabs are a little shorter, so the bottom chrome takes
+   about a fifth of the screen instead of 28% (critique 2 F4). Touch targets stay 44px or more. */
+html[data-fs="xl"] #heroMore { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: .5rem; padding-block: 0; }
+html[data-fs="xl"] #dock > div:first-child { padding-block: .375rem; }
+html[data-fs="xl"] #dock > div:first-child > button:not(#heroMore) { min-height: 2.75rem; height: auto; padding-block: .25rem; }
+html[data-fs="xl"] #tabs > div { height: 3.75rem; }
 /* 움직임 줄이기: nothing slides, scales, grows or loops; state changes still show as a short fade so a toast, a sheet
    or a new number is noticed (WCAG 2.3.3 without losing feedback). Loading indicators stop moving and stay visible. */
 @keyframes rm-fade { from { opacity: 0; } }
