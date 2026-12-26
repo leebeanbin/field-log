@@ -38,7 +38,7 @@
     const list = changeOrder(changes);
     const last = series[series.length - 1];
     return html`<figure className="grid gap-2">
-      <svg id="cumChart" viewBox=${`0 0 ${W} ${H}`} className="w-full" role="img"
+      <svg id="cumChart" viewBox=${`0 0 ${W} ${H}`} className="w-full max-w-2xl" role="img"
         aria-label=${`누적 수집 ${hm(last.cum)}${goal ? `, 목표 ${hm(goal)}의 ${Math.round((last.cum / goal) * 100)}%` : ""}. 수집 범위 변경 ${list.length}건 표시`}>
         ${ticks.map((m) => html`<g key=${"t" + m}><line x1=${L} x2=${W - R} y1=${y(m)} y2=${y(m)} className="stroke-border" strokeWidth="1" />
           <text x=${L - 6} y=${y(m) + 3.5} textAnchor="end" className="fill-muted-foreground text-[0.6875rem] tabular-nums">${Math.round(m / 60)}h</text></g>`)}
@@ -137,7 +137,7 @@
               <div><dt className="text-xs text-muted-foreground">${open ? "지금까지" : "이슈 동안"} ${m.nD}일</dt><dd className="text-base font-bold tabular-nums">${pctStr(m.during.eff)}</dd>${m.drop != null && html`<dd className=${cn("whitespace-nowrap text-xs font-medium tabular-nums", m.drop < 0 ? "text-destructive" : "text-success")}>${pp(m.drop)}</dd>`}</div>
               <div><dt className="text-xs text-muted-foreground">${open ? "끝난 뒤" : `끝난 뒤${m.after ? ` ${m.after.days}일` : ""}`}</dt><dd className="text-base font-bold tabular-nums">${m.after ? pctStr(m.after.eff) : "—"}</dd></div>
             </dl>
-            <p className="text-xs text-muted-foreground">${[m.lost ? `이슈 전 효율이었다면 약 ${hm(m.lost)} 더 수집` : "", m.best ? `가장 좋았던 구간 ${ivLabel(m.best)} ${pctStr(m.best.ieff)} · 시간당 ${perHr(m.best.irate)}` : ""].filter(Boolean).join(" · ") || "수집 확인이 쌓이면 구간 수치가 나옵니다"}</p>`
+            <p className="text-xs text-muted-foreground">${[m.lost ? `이슈 전 효율이었다면 약 ${hm(m.lost)} 더 수집` : "", m.best ? `이슈 동안 가장 좋았던 구간 ${ivLabel(m.best)} ${pctStr(m.best.ieff)} · 시간당 ${perHr(m.best.irate)}` : ""].filter(Boolean).join(" · ") || "수집 확인이 쌓이면 구간 수치가 나옵니다"}</p>`
               : html`<p className="text-xs text-muted-foreground">이 이슈 기간에 수집한 날이 아직 없습니다</p>`}
             ${x.updates.length > 0 && html`<p className="text-xs"><span className="font-bold">최근 조치</span> ${x.updates[x.updates.length - 1].date !== x.date ? short(x.updates[x.updates.length - 1].date) + " " : ""}${x.updates[x.updates.length - 1].time} · ${x.updates[x.updates.length - 1].text}</p>`}
           </li>`; })}</ul>

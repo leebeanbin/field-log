@@ -88,7 +88,7 @@
     const line = cps.map((c, i) => (c.eff != null ? `${x(i)},${y(Math.min(c.eff, top))}` : null)).filter(Boolean).join(" ");
     return html`
       <div className="grid gap-3">
-        <svg viewBox=${`0 0 ${W} ${H}`} className="w-full" role="img" aria-label=${`수집 확인 ${cps.length}번의 누적 효율: ` + cps.map((c) => `${c.t} ${pctStr(c.eff)}`).join(", ")}>
+        <svg viewBox=${`0 0 ${W} ${H}`} className="w-full max-w-lg" role="img" aria-label=${`수집 확인 ${cps.length}번의 누적 효율: ` + cps.map((c) => `${c.t} ${pctStr(c.eff)}`).join(", ")}>
           ${[0, 1].map((g) => html`<g key=${g}><line x1="0" x2=${W} y1=${y(g)} y2=${y(g)} className="stroke-border" strokeDasharray=${g ? "3 3" : ""} />
             <text x="2" y=${y(g) - 3} className="fill-muted-foreground text-[0.6875rem]">${g * 100}%</text></g>`)}
           ${line && html`<polyline points=${line} fill="none" className="stroke-foreground" strokeWidth="2.5" strokeLinejoin="round" />`}
@@ -148,49 +148,41 @@
   // with the day's efficiency on top. Drawn to one scale; the axis marks every 2 or 4 hours.
   // The axis column and the grid lines start 4px down, where each bar's area starts (the day button's pt-1), so 0h sits
   // on the bars' baseline (critique 2 F28).
+  // 일자별: one row per day, read left to right — the day, its efficiency as a bar against 100% (dashed) and the trip
+  // average (solid tick), the number, then what it is made of. Today's row is "as of" the last 수집 확인, the same moment
+  // its efficiency is taken at (a stacked bar of live hours made 107% look like half a bar).
   function CollectChart({ rows, sel, onDay, id = "collectChart" }) {
     if (!rows.length) return html`<${Empty}>근무나 수집 시간을 기록하면 일자별 그래프가 나옵니다.<//>`;
-    const top = Math.max(8 * 60, ...rows.map((r) => Math.max(r.work || 0, r.collect || 0)));
-    const step = top > 12 * 60 ? 240 : 120, max = Math.ceil((top * 1.15) / step) * step;
-    const ticks = Array.from({ length: max / step + 1 }, (_, i) => i * step);
-    const H = 160, y = (m) => (m / max) * 100;
+    const S = sumStats(rows), avg = S.eff;
+    const top = Math.max(1.2, ...rows.map((r) => r.eff || 0)) * 1.05, x = (v) => Math.min(100, (v / top) * 100);
+    const t = todayStr();
     return html`
-      <div className="grid gap-3">
-        <div className="no-swipe flex overflow-x-auto pb-1" id=${id}>
-          <div className="relative mt-1 w-9 shrink-0" style=${{ height: H + "px" }} aria-hidden="true">
-            ${ticks.map((t) => html`<span key=${t} className="absolute right-1.5 text-[0.6875rem] leading-none tabular-nums text-muted-foreground" style=${{ bottom: `calc(${y(t)}% - 0.5em)` }}>${t / 60}h</span>`)}
-          </div>
-          <ol className="relative flex min-w-0 flex-1 gap-2" aria-label="일자별 수집 시간과 효율">
-            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1" style=${{ height: H + "px" }}>
-              ${ticks.map((t) => html`<span key=${t} className=${cn("absolute inset-x-0 border-t", t ? "border-dashed border-border" : "border-input")} style=${{ bottom: y(t) + "%" }} />`)}
-            </span>
-            ${rows.map((r) => {
-              const c = Math.min(r.collect || 0, r.pure ?? r.collect ?? 0), rest = Math.max(0, (r.pure || 0) - c), extra = Math.max(0, (r.collect || 0) - (r.pure || 0));
-              const p = parts(r.d), on = r.d === sel;
-              return html`<li key=${r.d} className="flex min-w-[2.75rem] flex-1 flex-col items-center">
-                <button type="button" onClick=${() => onDay?.(r.d)} aria-pressed=${on}
-                  aria-label=${`${dayLabel(r.d)}: 근무 ${hm(r.work)}, 이슈 ${hm(r.issue)}, 순수 업무 ${hm(r.pure)}, 수집 ${r.collect != null ? hm(r.collect) : "입력 안 함"}, 효율 ${pctStr(r.eff)}`}
-                  className=${cn("group flex w-full flex-col items-center rounded-lg pt-1 transition-colors", on ? "bg-secondary" : "hover:bg-accent/60")}>
-                  <span className="relative flex w-full justify-center" style=${{ height: H + "px" }}>
-                    <span className="absolute bottom-0 flex w-5 flex-col-reverse overflow-hidden rounded-t-md" style=${{ height: y((r.work || 0) + extra) + "%" }}>
-                      <span className="w-full bg-brand" style=${{ height: (((c + extra) / ((r.work || 0) + extra || 1)) * 100) + "%" }} />
-                      <span className="w-full bg-brand/20" style=${{ height: ((rest / ((r.work || 0) + extra || 1)) * 100) + "%" }} />
-                      <span className="stripes w-full bg-warning" style=${{ height: (((r.issue || 0) / ((r.work || 0) + extra || 1)) * 100) + "%" }} />
-                    </span>
-                    <span className="absolute w-full text-center text-[0.6875rem] font-bold tabular-nums" style=${{ bottom: `calc(${y((r.work || 0) + extra)}% + 4px)` }}>${r.eff != null ? pctStr(r.eff) : ""}</span>
+      <div className="grid gap-2">
+        <ol id=${id} className="grid gap-1" aria-label="일자별 효율">
+          ${rows.map((r) => {
+            const p = parts(r.d), on = r.d === sel, pure = r.rPure ?? r.pure;
+            return html`<li key=${r.d}>
+              <button type="button" onClick=${() => onDay?.(r.d)} aria-pressed=${on}
+                aria-label=${`${dayLabel(r.d)}: 효율 ${pctStr(r.eff)}, 수집 ${r.collect != null ? hm(r.collect) : "입력 안 함"}, 순수 업무 ${hm(pure)}, 이슈 ${hm(r.issue)}${r.asOf ? `, ${r.asOf} 기준` : ""}`}
+                className=${cn("grid w-full grid-cols-[3.25rem_minmax(0,1fr)_3.5rem] items-center gap-x-3 rounded-xl px-2 py-2 text-left transition-colors", on ? "bg-tonal" : "hover:bg-accent/60")}>
+                <span className="leading-tight"><span className=${cn("block text-sm tabular-nums", on ? "font-bold" : "font-medium")}>${p.m}/${p.dd}</span><span className="text-xs text-muted-foreground">${r.d === t ? "오늘" : p.wd}</span></span>
+                <span className="grid gap-1">
+                  <span className="relative block h-3 rounded-full bg-secondary" aria-hidden="true">
+                    ${r.eff != null && html`<span className="absolute inset-y-0 left-0 rounded-full bg-brand" style=${{ width: x(r.eff) + "%" }} />`}
+                    <span className="absolute -inset-y-1 border-l border-dashed border-foreground/60" style=${{ left: x(1) + "%" }} />
+                    ${avg != null && html`<span className="absolute -inset-y-1 w-0.5 rounded bg-foreground" style=${{ left: x(avg) + "%" }} />`}
                   </span>
-                  <span className=${cn("mt-2 text-xs tabular-nums", on ? "font-bold" : "font-medium text-muted-foreground")}>${p.m}/${p.dd}</span>
-                  <span className="text-[0.6875rem] text-muted-foreground">${r.d === todayStr() ? "오늘" : p.wd}</span>
-                </button>
-              </li>`; })}
-          </ol>
-        </div>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 pl-9 text-xs text-muted-foreground" aria-hidden="true">
-          <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-brand" />수집</span>
-          <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-brand/20" />나머지 순수</span>
-          <span className="inline-flex items-center gap-2"><span className="stripes h-2.5 w-2.5 rounded-sm bg-warning" />이슈</span>
-          <span>% 효율</span>
-        </div>
+                  <span className="text-xs leading-4 text-muted-foreground tabular-nums">${r.collect != null ? `수집 ${hmShort(r.collect)} / 순수 ${hmShort(pure)}` : "수집 입력 전"}${r.issue ? ` · 이슈 ${hmShort(r.issue)}` : ""}${r.asOf ? ` · ${r.asOf} 기준` : ""}</span>
+                </span>
+                <span className=${cn("text-right text-base font-bold tabular-nums", r.eff == null && "text-muted-foreground")}>${r.eff != null ? pctStr(r.eff) : "—"}</span>
+              </button>
+            </li>`; })}
+        </ol>
+        <p className="flex flex-wrap gap-x-4 gap-y-1 px-2 text-xs text-muted-foreground" aria-hidden="true">
+          <span className="inline-flex items-center gap-2"><span className="h-2.5 w-4 rounded-full bg-brand" />효율 (수집 ÷ 순수 업무)</span>
+          <span className="inline-flex items-center gap-2"><span className="h-3 border-l border-dashed border-foreground/60" />100%</span>
+          ${avg != null && html`<span className="inline-flex items-center gap-2"><span className="h-3 w-0.5 rounded bg-foreground" />출장 평균 ${pctStr(avg)}</span>`}
+        </p>
       </div>`;
   }
 
@@ -275,7 +267,7 @@
     const last = pts[pts.length - 1];
     const nowM = new Date().getHours() * 60 + new Date().getMinutes();
     const ticks = []; for (let h = Math.ceil(s / 120) * 2; h * 60 <= end; h += 2) ticks.push(h * 60);
-    return html`<svg viewBox=${`0 0 ${W} ${H}`} className="w-full" role="img"
+    return html`<svg viewBox=${`0 0 ${W} ${H}`} className="w-full max-w-lg" role="img"
         aria-label=${`오늘 목표 ${hm(g.todayTarget)} 중 ${hm(g.soFar)}. ${g.paceEta ? `지금 속도면 ${hhmmOf(Math.round(g.paceEta))}쯤 채움.` : g.paceShort ? `지금 속도면 ${hm(g.paceShort)} 부족.` : ""}`}>
       ${[0, g.todayTarget].map((v) => html`<g key=${v}><line x1=${L} x2=${W - R} y1=${y(v)} y2=${y(v)} className=${v ? "stroke-foreground" : "stroke-border"} strokeDasharray=${v ? "4 3" : ""} />
         <text x=${L - 4} y=${y(v) + 3} textAnchor="end" className="fill-muted-foreground text-[0.6875rem] font-semibold">${hmShort(v)}</text></g>`)}
