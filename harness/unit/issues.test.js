@@ -57,3 +57,10 @@ test("이슈 시간: 자정을 넘긴 근무에서 자정 뒤 이슈도 그 근�
   assert.equal(cp.work, 890);
   assert.equal(cp.issue, 30);
 });
+
+test("보고 이슈 줄: 이슈에 붙은 관련 문서(트러블슈팅 글)를 제목과 주소로 적음", () => {
+  const x = { ...iss(D, "08:30", "11:00", { blocking: false }), text: "컨베이어 고장", kind: "자재·장비", docs: [{ title: "트러블슈팅: 셋업 병목", url: "https://example.com/doc" }] };
+  const L = c.issueLines(x, false);
+  assert.ok(L.some((l) => l.includes("관련 문서: 트러블슈팅: 셋업 병목 https://example.com/doc")), L.join("\n"));
+  assert.equal(c.issueLines({ ...x, docs: [] }, false).some((l) => l.includes("관련 문서")), false);
+});

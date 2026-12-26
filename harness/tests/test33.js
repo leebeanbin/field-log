@@ -55,11 +55,34 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
 
   // 4. 휴대폰 분석 탭: 긴 구역은 접혀 시작, 목차 칩이 펼치고 이동, 펼친 상태는 기억
   await p.click('[data-tab="analysis"]'); await sleep(500);
-  check(await p.locator("#anGoalT button[aria-expanded=false]").count() && !(await p.locator("#anGoalTB").count()), "전망은 접힌 채 시작");
-  check(await p.locator("#anKpiTB").count() === 1 && await p.locator("#anTotal").count(), "핵심 지표는 펼쳐져 있음");
-  await p.click('#anToc button:has-text("전망")'); await sleep(600);
-  check(await p.locator("#anGoalTB").count() && await p.locator('#anToc button[aria-current="location"]').count(), "목차 칩이 펼치고 지금 구역 표시");
-  check(JSON.parse(await p.evaluate(() => localStorage.getItem("anOpen"))).anGoalT === true, "펼친 상태를 기억");
+  check(await p.locator("#anDayT button[aria-expanded=false]").count() && !(await p.locator("#anDayTB").count()), "하루 흐름은 접힌 채 시작");
+  check(await p.locator("#anKpiTB").count() === 1 && await p.locator("#anTotal").count() && await p.locator("#anDaysTB").count(), "요약·일자별은 펼쳐져 있음");
+  await p.click('#anToc button:has-text("하루")'); await sleep(600);
+  check(await p.locator("#anDayTB").count() && await p.locator('#anToc button[aria-current="location"]').count(), "목차 칩이 펼치고 지금 구역 표시");
+  check(JSON.parse(await p.evaluate(() => localStorage.getItem("anOpen"))).anDayT === true, "펼친 상태를 기억");
+
+  // 자세히 보기: 그래프에 마우스를 올리거나 키보드 ← →로 그 시점의 내용
+  check(!(await p.locator("#anVerdict").count()) || /달성|부족|채웠/.test(await p.textContent("#anVerdict")), "요약에 마감 판정");
+  if (!(await p.locator("#cumChart").count())) { await p.evaluate(() => { const D = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); }; window.__db.seed("days/" + D(1), { start: "09:00", end: "18:00", collect: 240 }); window.__db.seed("days/" + D(2), { start: "09:00", end: "18:00", collect: 200 }); }); await sleep(600); }
+  const cum = p.locator("#cumChart").locator("xpath=..");
+  await cum.scrollIntoViewIfNeeded(); const cb = await cum.boundingBox();
+  await p.mouse.move(cb.x + cb.width * 0.3, cb.y + cb.height / 2); await sleep(250);
+  const ct = (await p.locator("#cumTip").textContent().catch(() => "")) || "";
+  check(/누적|아직 오지 않은 날/.test(ct) && /\d+월 \d+일/.test(ct), "누적 그래프 위에 날짜별 내용: " + ct.slice(0, 40));
+  await p.mouse.move(5, 5); await sleep(150);
+  check(!(await p.locator("#cumTip").count()), "마우스가 나가면 닫힘");
+  await cum.focus(); await p.keyboard.press("ArrowRight"); await sleep(200);
+  check(await p.locator("#cumTip").count() === 1, "키보드 →로도 열림");
+  await p.keyboard.press("Escape"); await sleep(150);
+  check(!(await p.locator("#cumTip").count()), "Esc로 닫힘");
+  await p.click('[data-tab="act"]'); await sleep(600);
+  const strip = p.locator("#dayStrip > div").first();
+  if (await strip.count()) {
+    await strip.scrollIntoViewIfNeeded(); const sb = await strip.boundingBox();
+    await p.mouse.move(sb.x + sb.width * 0.5, sb.y + 6); await sleep(250);
+    const dt = (await p.locator("#dayTip").textContent().catch(() => "")) || "";
+    check(/\d\d:\d\d/.test(dt), "하루 막대 위에 그 시각의 상태: " + dt.slice(0, 40));
+  }
 
   console.log("errors:", errs.length ? errs : "none");
   await b.close();

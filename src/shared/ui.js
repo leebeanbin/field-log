@@ -329,6 +329,36 @@
       <${Button} variant="ghost" size="lg" onClick=${onCancel} className="sm:mr-auto">취소<//>
       ${danger && html`<span className="grid sm:order-last [&>button]:w-full">${danger}</span>`}</span></div>`;
 
+  // Detail on demand for a strip or chart over a range (minutes or day index): pointer, finger or arrow keys move a cursor,
+  // and <ScrubTip> shows what is at that point. Leaving (or Esc) hides it. step = arrow-key move.
+  function useScrub(lo, hi, step) {
+    const [at, setAt] = useState(null);
+    const ref = useRef(null);
+    const from = (e) => { const r = ref.current?.getBoundingClientRect(); if (!r || !r.width) return; setAt(Math.round(lo + Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (hi - lo))); };
+    const props = {
+      ref, tabIndex: 0,
+      onPointerMove: from, onPointerDown: from,
+      onPointerLeave: (e) => { if (e.pointerType === "mouse") setAt(null); },
+      onBlur: () => setAt(null),
+      onKeyDown: (e) => {
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); e.stopPropagation(); setAt((v) => Math.min(hi, Math.max(lo, (v ?? (e.key === "ArrowRight" ? lo - step : hi + step)) + (e.key === "ArrowRight" ? step : -step)))); }
+        else if (e.key === "Escape" && at != null) { e.stopPropagation(); setAt(null); }
+      },
+    };
+    const pct = at == null ? null : ((at - lo) / (hi - lo || 1)) * 100;
+    return { at, pct, props, clear: () => setAt(null) };
+  }
+  // The tip sits above the cursor, kept inside its box; head = the bold first line, rows = [label, text] or text.
+  function ScrubTip({ pct, head, rows, id }) {
+    if (pct == null) return null;
+    const side = pct < 30 ? "left" : pct > 70 ? "right" : "mid";
+    return html`<div id=${id} role="status" aria-live="polite" className="pointer-events-none absolute bottom-full z-30 mb-2 w-max max-w-[min(18rem,calc(100vw-2.5rem))] rounded-xl bg-foreground px-3 py-2 text-xs leading-5 text-background shadow-lg"
+      style=${side === "left" ? { left: 0 } : side === "right" ? { right: 0 } : { left: pct + "%", transform: "translateX(-50%)" }}>
+      <p className="font-bold tabular-nums">${head}</p>
+      ${rows.filter(Boolean).map((r, i) => html`<p key=${i} className="flex gap-2">${Array.isArray(r) ? html`<span className="shrink-0 font-semibold">${r[0]}</span><span className="min-w-0 [overflow-wrap:anywhere]">${r[1]}</span>` : r}</p>`)}
+    </div>`;
+  }
+
   // 도움말 용어집. The help sheet lists all of it; <Term> shows one entry in place (no sheet swap, so nothing typed is lost).
   const GLOSSARY = [
     ["근무", "출근부터 퇴근까지에서 휴게를 뺀 시간. 휴게를 넣지 않은 날은 퇴근 때 기본 휴게를 뺍니다. 근무 중에는 법정 휴게만큼만 미리 뺍니다."],

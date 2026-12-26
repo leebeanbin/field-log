@@ -72,5 +72,6 @@
   const issueLines = (x, withDate) => {
     const L = [`- ${x.star ? "★ " : ""}${issueRange(x, withDate)} [${x.kind}] ${x.text || "(사진)"}${x.fileId ? " [사진]" : ""}`];
     for (const u of x.updates || []) L.push(`  → ${u.date !== x.date ? short(u.date) + " " : ""}${u.time} ${u.text}`);
+    for (const d of x.docs || []) L.push(`  · 관련 문서: ${d.title} ${d.url}`);
     return L;
   };

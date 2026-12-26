@@ -68,6 +68,9 @@
     const nts = notes.filter((x) => inR(x.date));
     if (nts.length) { L.push(`4-${++n}. 현장 특이사항`); nts.forEach((x) => L.push(` ● ${short(x.date)}${x.t ? " " + x.t : ""} ${x.kind && x.kind !== "메모" ? `[${x.kind}] ` : ""}${x.text}`)); }
     if (!n) L.push("(기록된 제약사항 없음)");
+    // 참고 문서: troubleshooting write-ups and the like linked to the period's issues (이슈 창 › 관련 문서).
+    const refs = [...new Map(iss.flatMap((x) => (x.docs || []).map((d) => [d.url, { ...d, x }]))).values()];
+    if (refs.length) { L.push(`4-${++n}. 참고 문서`); refs.forEach((d) => L.push(` ● ${d.title} — ${short(d.x.date)} ${one(d.x.text || d.x.kind, 40)} 관련 · ${d.url}`)); }
     // 5. 결론: the numbers in one paragraph, the main constraint, what is left
     const main = groups.slice().sort((a, b) => b[1].reduce((s, x) => s + mins(x), 0) - a[1].reduce((s, x) => s + mins(x), 0))[0];
     L.push("", "5. 결론");
