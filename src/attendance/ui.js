@@ -327,7 +327,7 @@
     const now = new Date(), n = nowHM(), nowM = now.getHours() * 60 + now.getMinutes();
     const worked = live ? liveNet(w, nowM) : w.worked;
     const breakFor = w.onBreak ? Math.max(0, (nowM - toMin(w.onBreak.s) + 1440) % 1440) : 0;
-    let big, small;
+    let big, small, tip = "";
     if (w.state === "휴무") { big = "휴무"; small = "오늘은 쉬는 날"; }
     else if (w.state === "before") { big = "출근 전"; small = `기준 ${hm(w.std)}`; }
     else if (w.state === "break") { big = `휴게 ${hm(breakFor)}`; small = `${w.onBreak.plan ? "예약 · " : ""}${w.onBreak.s}부터 · 근무 ${hm(worked)}에서 멈춤`; }
@@ -335,6 +335,7 @@
       // No break recorded or planned yet: count the net figure with the break the law has made due so far (liveDefault),
       // and say how much came off, so a full day does not drop by an hour at clock-out (critique F1, 재점검 F1).
       const def = liveDefault(w, nowM);
+      if (def && def < (w.breakMin || 0)) tip = `휴게 ${hm(def)}을 미리 뺐고, 퇴근 때 기본 휴게 ${hm(w.breakMin)}을 뺍니다`;
       big = html`<span id="wTimer">${hm(worked)}</span>`;
       small = def ? `${prevDay ? "어제 " : ""}${w.start}~ · 휴게 ${hm(def)} 뺌` : `근무 · ${prevDay ? "어제 " : ""}${w.start} 출근`;
     }
@@ -351,7 +352,7 @@
               ${w.state === "working" && html`<${Icon} n="clock" size=${16} sw=${2.4} className="text-[hsl(var(--success))]" />`}
               ${w.state === "break" && html`<${Icon} n="pause" size=${16} sw=${2.4} className="text-primary" />`}
             </span>
-            <span id="wSub" className="truncate text-xs text-muted-foreground" title=${def && def < (w.breakMin || 0) ? `휴게 ${hm(def)}을 미리 뺐고, 퇴근 때 기본 휴게 ${hm(w.breakMin)}을 뺍니다` : undefined}>${small}</span>
+            <span id="wSub" className="truncate text-xs text-muted-foreground" title=${tip || undefined}>${small}</span>
             <span id="wState" className="sr-only">${STATE[w.state][0]}</span>
           </button>
           ${w.state === "before" && html`<button id="startNow" type="button" onClick=${() => onAct("start")} className=${primary}>${two("지금 출근", n)}</button>`}
