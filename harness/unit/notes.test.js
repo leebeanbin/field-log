@@ -45,3 +45,12 @@ test("중요 표시: 켠 것만 star:true로 남고, 끈 것은 필드 없음", 
   assert.equal(ix.byIssue.get("i1")[0].star, true, "색인에도 표시가 따라감");
 });
 
+
+test("makeMatcher: 한글 가게 이름으로 영어 영수증을 찾고, 강조할 말에 영어도 넣음", () => {
+  const m = c.makeMatcher("우버");
+  assert.equal(m("UBER *TRIP 12/16"), true);
+  assert.equal(m(c.prepHay("Uber Eats")), true);
+  assert.equal(m("Lyft ride"), false);
+  assert.equal(m.terms.join(","), "우버,uber");
+  assert.equal(c.makeMatcher("우버 공항")("Uber 공항 가는 길"), true);
+});

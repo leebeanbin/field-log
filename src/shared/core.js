@@ -94,11 +94,13 @@
   const dateWords = (d) => { const p = parts(d); return `${d} ${p.m}/${p.dd} ${p.m}월${p.dd}일 ${p.wd}요일`; };
 
   const prepHay = (text) => { const h = squash(text); return { h, c: chosung(h) }; };
+  // 한글로 찾는 흔한 가게 이름: 영수증은 대개 영어로 들어옵니다.
+  const ALIAS = { 우버: "uber", 우버이츠: "ubereats", 리프트: "lyft", 스타벅스: "starbucks", 웬디스: "wendy", 치폴레: "chipotle", 맥도날드: "mcdonald", 택시: "taxi", 호텔: "hotel", 메리어트: "marriott", 아마존: "amazon", 월마트: "walmart", 타겟: "target", 코스트코: "costco" };
   function makeMatcher(q) {
     const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (!terms.length) return null;
     // hay: text, or one prepared once by prepHay (the search index does this, so typing doesn't redo it per record).
-    const test = (hay) => { const h = typeof hay === "string" ? squash(hay) : hay.h, c = typeof hay === "string" ? chosung(h) : hay.c; return terms.every((t) => (/^[ㄱ-ㅎ]+$/.test(t) ? c.includes(t) : h.includes(t))); };
-    test.terms = terms.filter((t) => !/^[ㄱ-ㅎ]+$/.test(t));
+    const test = (hay) => { const h = typeof hay === "string" ? squash(hay) : hay.h, c = typeof hay === "string" ? chosung(h) : hay.c; return terms.every((t) => (/^[ㄱ-ㅎ]+$/.test(t) ? c.includes(t) : h.includes(t) || (ALIAS[t] && h.includes(ALIAS[t])))); };
+    test.terms = terms.filter((t) => !/^[ㄱ-ㅎ]+$/.test(t)).flatMap((t) => (ALIAS[t] ? [t, ALIAS[t]] : [t]));
     return test;
   }
