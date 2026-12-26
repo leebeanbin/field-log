@@ -37,7 +37,7 @@
         ${blk.length > 0 && html`<span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded-full bg-warning" />멈춘 이슈</span>`}
         ${slow.length > 0 && html`<span className="inline-flex items-center gap-1"><span className="stripes h-2 w-3 rounded-full bg-warning/40" />늦춘 이슈</span>`}
         ${receipts.length > 0 && html`<span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-brand" />영수증</span>`}
-        ${isToday && html`<span className="inline-flex items-center gap-1"><span className="h-2.5 w-0.5 rounded-full bg-destructive" />지금</span>`}
+        ${isToday && nowM >= lo && nowM <= hi && html`<span className="inline-flex items-center gap-1"><span className="h-2.5 w-0.5 rounded-full bg-destructive" />지금</span>`}
       </p>
     </div>`;
   }
