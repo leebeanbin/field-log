@@ -106,7 +106,9 @@
   const FS = [["", "보통"], ["lg", "크게"], ["xl", "아주 크게"]];
 
   // 도움말 · 화면 설정: always the same ? button in the header (KWCAG 2.2 찾기 쉬운 도움 정보).
-  function HelpSheet({ onClose }) {
+  // 이 기기 화면: 글자 크기 · 고대비 · 움직임 줄이기. Applies at once and stays on this phone only (localStorage);
+  // lives at the top of 설정 (critique F20), not in 도움말.
+  function DisplayPrefs() {
     const [p, setP] = useState(readPrefs);
     const upd = (patch) => { const n = { ...p, ...patch }; setP(n); applyPrefs(n); try { localStorage.setItem("a11y", JSON.stringify(n)); } catch {} };
     const Check = ({ id, on, onChange, title, sub }) => html`
@@ -115,18 +117,33 @@
         <span className="text-sm"><span className="block font-semibold">${title}</span><span className="text-muted-foreground">${sub}</span></span>
       </label>`;
     return html`
-      <${Sheet} id="helpSheet" onClose=${onClose} title="도움말">
-        <section className="grid gap-3" aria-labelledby="hFs">
-          <h3 id="hFs" className="text-base font-bold">화면</h3>
+        <section className="col-span-2 grid gap-3" aria-labelledby="hFs">
+          <h3 id="hFs" className="text-base font-bold">이 기기 화면 <span className="text-sm font-normal text-muted-foreground">· 바로 적용, 이 휴대폰에만</span></h3>
           <${Segmented} id="fsSeg" className="flex" label="글자 크기" value=${(FS.find(([k]) => k === (p.fs || "")) || FS[0])[1]} options=${FS.map(([, l]) => l)}
             onChange=${(l) => upd({ fs: FS.find(([, x]) => x === l)[0] })} />
           <${Check} id="prefContrast" on=${p.contrast} onChange=${(v) => upd({ contrast: v })} title="고대비" sub="글자와 테두리를 진하게" />
-          <${Check} id="prefMotion" on=${p.motion} onChange=${(v) => upd({ motion: v })} title="움직임 줄이기" sub="전환 효과 끄기" />
-        </section>
+          <${Check} id="prefMotion" on=${p.motion} onChange=${(v) => upd({ motion: v })} title="움직임 줄이기" sub="밀려 들어오는 효과 대신 짧게 나타나기" />
+        </section>`;
+  }
+
+  // 도움말: how to move around, and what the numbers mean.
+  const GLOSSARY = [
+    ["근무", "출근부터 퇴근까지에서 휴게를 뺀 시간. 휴게를 넣지 않은 날은 기본 휴게(설정)를 뺍니다. 근무 중에도 같은 방식으로 셉니다."],
+    ["근무 확정", "[지금 퇴근]을 누르면 열리는 확인 화면. 출근·휴게·퇴근을 고치고 법정 휴게(54조)가 모자라면 채웁니다."],
+    ["연장 · 야간", "기준 근무를 넘긴 시간 · 22:00~06:00에 일한 시간 (휴게 제외)."],
+    ["수집", "그날 모인 데이터 시간. [수집 확인]으로 지금까지의 합계를 넣습니다."],
+    ["순수 업무", "근무에서 이슈로 멈춘 시간을 뺀 시간."],
+    ["효율", "수집 ÷ 순수 업무. 100%면 일한 만큼 모였다는 뜻."],
+    ["시간당 수집", "근무 1시간에 모인 수집 (분). 수집 ÷ 근무."],
+    ["이슈로 멈춘 시간", "이슈의 시작~끝 중 근무 시간에 걸친 부분. 겹치는 이슈는 한 번만 셉니다."],
+  ];
+  function HelpSheet({ onClose }) {
+    return html`
+      <${Sheet} id="helpSheet" onClose=${onClose} title="도움말" desc="글자 크기·고대비는 설정(톱니바퀴)에 있습니다">
         <section className="grid gap-2 text-sm" aria-labelledby="hUse">
           <h3 id="hUse" className="text-base font-bold">빠르게</h3>
           <ul className="grid gap-2">
-            ${[["plus", "＋", "영수증·이슈·출퇴근 기록"], ["left", "본문 밀기", "다음 화면"], ["clock", "날짜 줄 밀기", "다른 날"], ["search", "⌘K · /", "검색 (초성도)"], ["list", "칩", "원하는 것만 보기"], ["undo", "되돌리기", "지운 기록 살리기"]].map(([icon, k, v]) => html`
+            ${[["plus", "＋ (아래 막대)", "영수증·이슈·특이사항 기록"], ["left", "본문 밀기", "다음 화면"], ["clock", "날짜 줄 밀기", "다른 날"], ["search", "⌘K · /", "검색 (초성도)"], ["list", "칩", "원하는 것만 보기"], ["undo", "되돌리기", "지운 기록 살리기"]].map(([icon, k, v]) => html`
               <li key=${k} className="flex items-center gap-3 rounded-xl bg-card px-4 py-3"><${Icon} n=${icon} size=${18} className="text-primary" /><b className="w-24 shrink-0">${k}</b><span className="text-muted-foreground">${v}</span></li>`)}
           </ul>
         </section>
@@ -138,6 +155,10 @@
             <li>밀기·끌기는 모두 버튼으로도</li>
           </ul>
         </details>
+        <section className="grid gap-2 text-sm" aria-labelledby="hTerms">
+          <h3 id="hTerms" className="text-base font-bold">숫자 읽는 법</h3>
+          <dl className="divide-y overflow-hidden rounded-xl bg-card">${GLOSSARY.map(([k, v]) => html`<div key=${k} className="grid gap-1 px-4 py-3"><dt className="font-semibold">${k}</dt><dd className="text-muted-foreground">${v}</dd></div>`)}</dl>
+        </section>
       <//>`;
   }
 

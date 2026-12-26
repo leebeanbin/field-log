@@ -30,7 +30,8 @@
       <${Sheet} id="setSheet" onClose=${onClose} title="출장 설정"
         footer=${html`<${SheetFoot} onCancel=${onClose} primary=${html`<${Button} id="setSave" size="lg" className="min-w-[6rem]" onClick=${save}>저장<//>`} />`}>
         <div className="grid grid-cols-2 gap-x-3 gap-y-6">
-          <${Section} title="기본">
+          <${DisplayPrefs} />
+          <${Section} title="기본" desc="팀 전체에 적용, [저장]을 눌러야 바뀝니다">
             <${Field} className="col-span-2" label="출장 이름" htmlFor="setName"><${Input} id="setName" maxLength="40" value=${f.name} onChange=${set("name")} /><//>
             <${Field} label="인원" htmlFor="setPeople"><${Input} id="setPeople" ...${inv("setPeople")} type="number" min="1" step="1" inputMode="numeric" value=${f.people} onChange=${set("people")} /><//>
             <${Field} label="통화" htmlFor="setCur">
