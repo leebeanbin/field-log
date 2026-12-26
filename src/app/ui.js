@@ -335,6 +335,7 @@
     applyCfg(trip);
     const [loaded, setLoaded] = useState(false);
     const [banner, setBanner] = useState("");
+    const [retry, setRetry] = useState(null);
     // No receipt reading in this view: said where receipts are added, not as a banner over every tab (critique F11).
     const [noRead, setNoRead] = useState(false);
     const [team, setTeam] = useState([]);
@@ -363,7 +364,22 @@
     // Long-lived handles that async callbacks read without re-subscribing.
     const R = useRef({ db: null, assets: null, sample: null, img: null, dict: null, dictTarget: null, chain: Promise.resolve(), saveChain: Promise.resolve(), qid: 0 }).current;
     R.receipts = receipts; R.issues = issues; R.days = days; R.trip = trip; R.lastPayer = lastPayer;
-    const say = (text, action) => { setToast({ text, action, key: Date.now() }); buzz(); };
+    // One toast at a time. A toast with 되돌리기 keeps its 10 seconds: a plain notice that arrives meanwhile (a teammate's
+    // receipt) waits for it instead of covering the button. 되돌리기 says how it went (되돌렸습니다 / 다시 시도).
+    const undoOf2 = (action) => async () => {
+      try { const r = await action(); if (r !== false) say("되돌렸습니다", null, null, true); }
+      catch { say("되돌리지 못했습니다. 연결을 확인해 주세요.", action, "다시 시도"); }
+    };
+    const say = (text, action, label, result) => {
+      if (!action && !result && (R.toast?.action || R.toast?.result)) { R.toastNext = text; return; }
+      const t = { text, action: action && undoOf2(action), label, result, key: Date.now() };
+      R.toast = t; setToast(t); buzz();
+    };
+    const toastDone = () => {
+      R.toast = null; setToast(null);
+      const next = R.toastNext; R.toastNext = null;
+      if (next) setTimeout(() => say(next), 300);
+    };
 
     // "money" is 기록's 경비 view; "act" with a view picks that view, plain "act" keeps the last one.
     const setTab = (k, view) => { if (k === "money") { k = "act"; view = "money"; } if (view) setRecView(view); setTabState(k); try { localStorage.setItem("tab", k); } catch {} };
@@ -559,12 +575,19 @@
       // keep each other's fields — a whole-doc set() from one phone's cached copy used to erase what the other had
       // just saved (a lost 출근 time). A day nobody has saved yet is created with set().
       const at = new Date().toISOString(), known = R.days.has(date);
+      const prevDoc = R.days.get(date);
       const next = { ...(R.days.get(date) || {}), ...patch, updatedAt: at };
       R.days = new Map(R.days).set(date, next);
       setDays(R.days);
       const ref = R.col("days").doc(date);
-      R.saveChain = R.saveChain.then(() => known ? ref.update({ ...patch, updatedAt: at }).catch((e) => { if (e?.code === "not_found") return ref.set(next); throw e; }) : ref.set(next)).then(() => true)
-        .catch((e) => { setBanner("저장하지 못했습니다: " + (e?.message || "")); return false; });
+      R.saveChain = R.saveChain.then(() => known ? ref.update({ ...patch, updatedAt: at }).catch((e) => { if (e?.code === "not_found") return ref.set(next); throw e; }) : ref.set(next)).then(() => { setRetry(null); return true; })
+        .catch((e) => {
+          // The screen must not show what the server does not have: put the day back (unless something newer came in).
+          if (R.days.get(date) === next) { const m = new Map(R.days); if (prevDoc) m.set(date, prevDoc); else m.delete(date); R.days = m; setDays(m); }
+          setBanner(`${dayLabel(date)} 기록이 저장되지 않아 화면을 되돌렸습니다. 연결을 확인하고 [다시 저장]을 눌러 주세요.${e?.message ? ` (${String(e.message).slice(0, 80)})` : ""}`);
+          setRetry(() => () => { setBanner(""); setRetry(null); return saveDay(date, patch); });
+          return false;
+        });
       return R.saveChain;
     };
     // Save a change to a day and offer 되돌리기 in the toast: the undo puts back exactly the fields the change touched.
@@ -991,7 +1014,9 @@
         </header>
         <main id="main" tabIndex="-1" className="grid grid-cols-1 gap-5 outline-none">
         ${!online && html`<div id="offline" role="status" className="flex items-center gap-3 rounded-2xl bg-card px-4 py-3 text-sm font-medium"><${Icon} n="alert" size=${16} />오프라인입니다. 연결되면 다시 저장해 주세요.</div>`}
-        ${banner && html`<div id="banner" role="status" className="flex items-start gap-3 rounded-2xl bg-warning-container px-4 py-3 text-sm font-medium text-warning-on"><${Icon} n="alert" size=${16} className="mt-1" />${banner}</div>`}
+        ${banner && html`<div id="banner" role=${retry ? "alert" : "status"} className="grid gap-2 rounded-2xl bg-warning-container px-4 py-3 text-sm font-medium text-warning-on">
+          <p className="flex items-start gap-3"><${Icon} n="alert" size=${16} className="mt-1 shrink-0" /><span className="min-w-0">${banner}</span></p>
+          ${retry && html`<div className="flex justify-end gap-2"><${Button} id="bannerClose" variant="ghost" size="sm" onClick=${() => { setBanner(""); setRetry(null); }}>닫기<//><${Button} id="bannerRetry" size="sm" onClick=${() => retry()}>다시 저장<//></div>`}</div>`}
         ${team.length > 0 && html`<p id="teamLive" role="status" className="flex items-center gap-2 rounded-xl bg-secondary px-4 py-3 text-sm"><${Icon} n="loader" size=${16} className="spin" />다른 기기에서 처리 중: ${team.map((t) => `${t.who} ${t.n}장`).join(" · ")}</p>`}
         <div id="queue" aria-live="polite" className=${queue.length ? "grid gap-2" : "absolute h-0 w-0 overflow-hidden"}>${[...queue.filter((q) => q.pin), ...queue.filter((q) => !q.pin)].map((q) => html`<${QueueItem} key=${q.id} q=${q} />`)}</div>
 
@@ -1062,7 +1087,7 @@
       </nav>
       </div>
 
-      ${toast && html`<${Toast} t=${toast} onDone=${() => setToast(null)} />`}
+      ${toast && html`<${Toast} t=${toast} onDone=${toastDone} />`}
 
       ${drag && html`<div id="dropOverlay" className="pointer-events-none fixed inset-0 z-[60] grid place-content-center gap-1 border-2 border-dashed border-brand bg-brand/10 text-center text-base font-semibold text-brand"><span>${typeof drag === "number" && drag > 1 ? `${drag}개를 놓으면` : "놓으면"} 영수증을 분석합니다</span><span className="text-sm font-medium">이미 올린 파일은 건너뜁니다</span></div>`}
 

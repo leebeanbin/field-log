@@ -390,6 +390,7 @@
     const [fill, setFill] = useState(true);
     const [note, setNote] = useState("");
     const [busy, setBusy] = useState(false);
+    const [saveFail, setSaveFail] = useState(false);
     // 출근 and the breaks can be corrected here too (critique F2): null means "as recorded".
     const [startEd, setStartEd] = useState(null), [brkEd, setBrkEd] = useState(null);
     const [pick, setPick] = useState(false), [pickEnd, setPickEnd] = useState(false), [brk, setBrk] = useState(null);
@@ -414,19 +415,19 @@
     const warn = !bad && span <= 0 ? "출근과 같은 시각입니다. 맞는지 확인해 주세요." : "";
     async function save() {
       if (bad) return;
-      setBusy(true);
+      setBusy(true); setSaveFail(false);
       const endAt = follows && (toMin(nowHM()) - toMin(end) + 1440) % 1440 > 0 && (toMin(nowHM()) - toMin(end) + 1440) % 1440 < 60 ? nowHM() : end; // the minute may have turned since the last tick: only ever later
       const what = [startEd && `출근 ${startEd}로 고침`, `퇴근 ${endAt}`, brkEd && "휴게 고침", fillBlock && `휴게 ${lack}분 추가`].filter(Boolean).join(" · ");
       const edits = [...(doc?.edits || []), { at: new Date().toISOString(), what, ...(note.trim() ? { reason: note.trim().slice(0, 200) } : {}), late }];
       // Breaks corrected by hand are the day's breaks; the 휴게 예약 no longer adds to them (breakPlan [] for this day).
       const ok = await onSave({ ...(startEd ? { start: startEd } : {}), end: endAt, breaks, ...(brkEd ? { breakPlan: [] } : {}), ...(late || fillBlock || startEd || brkEd ? { edits } : {}) });
-      if (ok !== false) onClose(); else setBusy(false);
+      if (ok !== false) onClose(); else { setBusy(false); setSaveFail(true); }
     }
     const row = (k, v, sub, tone) => html`<div className="flex items-baseline justify-between gap-3 py-3"><span className="text-sm text-muted-foreground">${k}</span>
       <span className="text-right"><span className=${cn("font-semibold tabular-nums", tone)}>${v}</span>${sub && html`<span className="block text-xs text-muted-foreground">${sub}</span>`}</span></div>`;
     return html`
       <${Sheet} id="endSheet" onClose=${onClose} title="근무 확정" desc=${isToday ? "퇴근하기 전에 오늘 근무를 확인하세요" : `${short(date)} 퇴근을 넣습니다`}
-        footer=${html`<${SheetFoot} onCancel=${onClose} primary=${html`<${Button} id="endConfirm" size="lg" disabled=${!!bad || busy} onClick=${save}>${busy ? "저장 중…" : "퇴근하기"}<//>`} />`}>
+        footer=${html`${saveFail && html`<div className="pb-2"><${Msg} id="endFail" m=${["퇴근을 저장하지 못했습니다. 연결을 확인하고 [다시 저장]을 눌러 주세요. 고친 출근·휴게·퇴근은 그대로 있습니다.", "err"]} /></div>`}<${SheetFoot} onCancel=${onClose} primary=${html`<${Button} id="endConfirm" size="lg" disabled=${!!bad || busy} onClick=${save}>${busy ? "저장 중…" : saveFail ? "다시 저장" : "퇴근하기"}<//>`} />`}>
         <div className="grid grid-cols-2 gap-3">
           <${TimeTile} id="endStart" label="출근" time=${base.start} auto=${!startEd && base.startAuto} sub=${startEd ? "고침 · 퇴근하기 때 저장" : base.startAuto ? "자동 (Uber 도착)" : short(date)} onOpen=${() => setPick(true)} />
           <${TimeTile} id="endTime" label="퇴근" time=${end} sub=${toMin(end) < s ? "다음 날 (자정 넘김)" : suggest?.t === end ? `마지막 기록(${suggest.why})` : follows ? "지금 · 누르는 시각으로 저장" : end === n ? "지금" : "고침"} onOpen=${() => setPickEnd(true)} />
