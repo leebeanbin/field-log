@@ -23,7 +23,7 @@
       onClose();
     };
     const chip = (label, v, aria) => html`<button key=${aria || label} type="button" aria-label=${aria} aria-pressed=${m === v} onClick=${() => setM(v)}
-      className=${cn("hit inline-flex h-9 items-center rounded-full px-3.5 text-sm transition-colors", m === v ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent")}>${label}</button>`;
+      className=${cn("hit inline-flex h-9 items-center rounded-full px-4 text-sm transition-colors", m === v ? CHOSEN : "bg-secondary font-medium text-secondary-foreground hover:bg-accent")}>${label}</button>`;
     return ReactDOM.createPortal(html`
       <${Sheet} id="collectSheet" onClose=${onClose} title="수집 확인" desc=${`${dayLabel(date)} · 지금까지 모인 시간`}
         footer=${html`<${SheetFoot} onCancel=${onClose}
@@ -35,11 +35,11 @@
         <${SheetSection} id="cAmtT" title="지금까지 모인 수집 시간" hint="(누적)">
           <div className="flex items-end justify-center gap-2" role="group" aria-label=${"수집 시간 " + hm(m)}>
             <${TimeUnit} id="cHour" label="시간" value=${hh} max=${23} onType=${(v) => setM((x) => clamp(v * 60 + (x % 60)))} onStep=${(d) => setM((x) => clamp(x + d * 60))} />
-            <span aria-hidden="true" className="pb-[4.6rem] text-sm font-semibold text-muted-foreground">시간</span>
+            <span aria-hidden="true" className="pb-[4.5rem] text-sm font-semibold text-muted-foreground">시간</span>
             <${TimeUnit} id="cMin" label="분" value=${mm} max=${59} onType=${(v) => setM((x) => clamp(Math.floor(x / 60) * 60 + v))} onStep=${(d) => setM((x) => clamp(x + d))} />
-            <span aria-hidden="true" className="pb-[4.6rem] text-sm font-semibold text-muted-foreground">분</span>
+            <span aria-hidden="true" className="pb-[4.5rem] text-sm font-semibold text-muted-foreground">분</span>
           </div>
-          <div className="grid grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-4 gap-2">
             ${[-30, -10, 10, 30].map((d) => html`<button key=${d} type="button" aria-label=${`${Math.abs(d)}분 ${d < 0 ? "빼기" : "더하기"}`} onClick=${() => setM((x) => clamp(x + d))}
               className="hit h-10 rounded-lg bg-secondary text-sm font-semibold tabular-nums text-secondary-foreground hover:bg-accent">${d > 0 ? "+" : "−"}${Math.abs(d)}분</button>`)}
           </div>
@@ -51,7 +51,7 @@
         <${SheetSection} id="cPrevT" title="이 시각 기준">
           ${preview && preview.pure != null ? html`<dl id="cPreview" className="grid grid-cols-3 gap-2">
             ${[["순수 업무", hmShort(preview.pure)], ["누적 효율", pctStr(preview.eff)], ["직전 이후", preview.ieff != null ? pctStr(preview.ieff) : "—"]].map(([k, v]) => html`
-              <div key=${k} className="rounded-xl bg-card px-3 py-2.5"><dt className="text-xs font-semibold text-muted-foreground">${k}</dt><dd className="text-lg font-bold tabular-nums">${v}</dd></div>`)}
+              <div key=${k} className="rounded-xl bg-card px-3 py-3"><dt className="text-xs font-semibold text-muted-foreground">${k}</dt><dd className="text-lg font-bold tabular-nums">${v}</dd></div>`)}
           </dl>
           `
             : html`<p className="text-sm text-muted-foreground">출근 시간이 필요합니다</p>`}
@@ -84,23 +84,23 @@
       <div className="grid gap-3">
         <svg viewBox=${`0 0 ${W} ${H}`} className="w-full" role="img" aria-label=${`수집 확인 ${cps.length}번의 누적 효율: ` + cps.map((c) => `${c.t} ${pctStr(c.eff)}`).join(", ")}>
           ${[0, 1].map((g) => html`<g key=${g}><line x1="0" x2=${W} y1=${y(g)} y2=${y(g)} className="stroke-border" strokeDasharray=${g ? "3 3" : ""} />
-            <text x="2" y=${y(g) - 3} className="fill-muted-foreground text-[9px]">${g * 100}%</text></g>`)}
+            <text x="2" y=${y(g) - 3} className="fill-muted-foreground text-[0.625rem]">${g * 100}%</text></g>`)}
           ${line && html`<polyline points=${line} fill="none" className="stroke-foreground" strokeWidth="2.5" strokeLinejoin="round" />`}
           ${cps.map((c, i) => c.eff != null && html`<g key=${"p" + i}><circle cx=${x(i)} cy=${y(Math.min(c.eff, top))} r="4" className="fill-foreground stroke-background" strokeWidth="2" />
-            <text x=${x(i)} y=${y(Math.min(c.eff, top)) - 8} textAnchor="middle" className="fill-foreground text-[10px] font-bold">${pctStr(c.eff)}</text></g>`)}
-          ${cps.map((c, i) => html`<text key=${"t" + i} x=${x(i)} y=${H - 3} textAnchor="middle" className="fill-muted-foreground text-[10px] font-semibold">${c.t}</text>`)}
+            <text x=${x(i)} y=${y(Math.min(c.eff, top)) - 8} textAnchor="middle" className="fill-foreground text-[0.6875rem] font-bold">${pctStr(c.eff)}</text></g>`)}
+          ${cps.map((c, i) => html`<text key=${"t" + i} x=${x(i)} y=${H - 3} textAnchor="middle" className="fill-muted-foreground text-[0.6875rem] font-semibold">${c.t}</text>`)}
         </svg>
         <div className="no-swipe overflow-x-auto" tabIndex="0" aria-label="수집 확인 표">
           <table className="w-full text-sm">
             <caption className="sr-only">수집 확인 시각별 누적 수집, 직전 확인 이후 시간당 수집, 누적 효율</caption>
             <thead><tr className="border-b text-xs text-muted-foreground">
-              ${["시각", "누적 수집", "그 사이 시간당", "효율"].map((h, i) => html`<th key=${h} scope="col" className=${cn("py-2 font-semibold", i ? "px-1.5 text-right" : "pr-2 text-left")}>${h}</th>`)}
+              ${["시각", "누적 수집", "그 사이 시간당", "효율"].map((h, i) => html`<th key=${h} scope="col" className=${cn("py-2 font-semibold", i ? "px-2 text-right" : "pr-2 text-left")}>${h}</th>`)}
             </tr></thead>
             <tbody id="cpBody">${cps.map((c) => html`<tr key=${c.t} className="border-b last:border-0">
-              <th scope="row" className="py-2.5 pr-2 text-left font-semibold tabular-nums">${c.t}</th>
-              <td className="px-1.5 text-right tabular-nums">${hmShort(c.m)}${c.dm > 0 ? html`<span className="block text-xs text-muted-foreground">+${hmShort(c.dm)}</span>` : ""}</td>
-              <td className="px-1.5 text-right tabular-nums">${perHr(c.irate)}</td>
-              <td className="pl-1.5 text-right font-bold tabular-nums">${pctStr(c.eff)}</td>
+              <th scope="row" className="py-3 pr-2 text-left font-semibold tabular-nums">${c.t}</th>
+              <td className="px-2 text-right tabular-nums">${hmShort(c.m)}${c.dm > 0 ? html`<span className="block text-xs text-muted-foreground">+${hmShort(c.dm)}</span>` : ""}</td>
+              <td className="px-2 text-right tabular-nums">${perHr(c.irate)}</td>
+              <td className="pl-2 text-right font-bold tabular-nums">${pctStr(c.eff)}</td>
             </tr>`)}</tbody>
           </table>
         </div>
@@ -109,7 +109,7 @@
 
   // Today at a glance: 수집 · 효율 · 이슈, with the arithmetic spelled out underneath.
   function TodayStats({ s, onCollect }) {
-    const tile = "flex min-w-0 flex-col items-start rounded-2xl border bg-card px-3.5 py-3 text-left";
+    const tile = "flex min-w-0 flex-col items-start rounded-2xl border bg-card px-4 py-3 text-left";
     const effTone = s.eff == null ? "" : "text-foreground"; // a metric, not a problem
     return html`
       <section aria-labelledby="kpiT" className="grid gap-2">
@@ -119,7 +119,7 @@
             aria-label=${`수집 ${s.collect != null ? hm(s.collect) : "아직 입력 안 함"}. 눌러서 입력`} className=${cn(tile, "transition-colors hover:bg-accent/60")}>
             <span className="flex w-full items-center justify-between"><${Eyebrow}>수집<//><${Icon} n="pen" size=${13} className="text-muted-foreground" /></span>
             <span className=${cn("mt-1 text-2xl font-bold leading-none tabular-nums", s.collect == null && "text-muted-foreground")}>${s.collect != null ? hmShort(s.collect) : "–:––"}</span>
-            <span className="mt-1.5 text-xs text-muted-foreground">${s.collect != null ? "하루 합계" : "눌러서 입력"}</span>
+            <span className="mt-2 text-xs text-muted-foreground">${s.collect != null ? "하루 합계" : "눌러서 입력"}</span>
           </button>
           <div className=${tile} aria-label=${`효율 ${pctStr(s.eff)}`}>
             <${Eyebrow}>효율<//>
@@ -129,7 +129,7 @@
           <div className=${tile} aria-label=${`이슈로 멈춘 시간 ${hm(s.issue)}`}>
             <${Eyebrow}>이슈<//>
             <span id="kIssue" className=${cn("mt-1 text-2xl font-bold leading-none tabular-nums", s.issue ? "text-foreground" : "text-muted-foreground")}>${hmShort(s.issue)}</span>
-            <span className="mt-1.5 text-xs text-muted-foreground">${s.work ? `근무의 ${Math.round((s.issue / s.work) * 100)}%` : "근무 기록 없음"}</span>
+            <span className="mt-2 text-xs text-muted-foreground">${s.work ? `근무의 ${Math.round((s.issue / s.work) * 100)}%` : "근무 기록 없음"}</span>
           </div>
         </div>
         <p id="kFormula" className="px-1 text-xs text-muted-foreground">
@@ -152,7 +152,7 @@
           <div className="relative w-9 shrink-0" style=${{ height: H + "px" }} aria-hidden="true">
             ${ticks.map((t) => html`<span key=${t} className="absolute right-1.5 -translate-y-1/2 text-[0.6875rem] tabular-nums text-muted-foreground" style=${{ bottom: `calc(${y(t)}% - 0.5em)` }}>${t / 60}h</span>`)}
           </div>
-          <ol className="relative flex min-w-0 flex-1 gap-1.5" aria-label="일자별 수집 시간과 효율">
+          <ol className="relative flex min-w-0 flex-1 gap-2" aria-label="일자별 수집 시간과 효율">
             <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0" style=${{ height: H + "px" }}>
               ${ticks.map((t) => html`<span key=${t} className=${cn("absolute inset-x-0 border-t", t ? "border-dashed border-border" : "border-input")} style=${{ bottom: y(t) + "%" }} />`)}
             </span>
@@ -162,7 +162,7 @@
               return html`<li key=${r.d} className="flex min-w-[2.75rem] flex-1 flex-col items-center">
                 <button type="button" onClick=${() => onDay?.(r.d)} aria-pressed=${on}
                   aria-label=${`${dayLabel(r.d)}: 근무 ${hm(r.work)}, 이슈 ${hm(r.issue)}, 순수 업무 ${hm(r.pure)}, 수집 ${r.collect != null ? hm(r.collect) : "입력 안 함"}, 효율 ${pctStr(r.eff)}`}
-                  className=${cn("group flex w-full flex-col items-center rounded-lg pt-0.5 transition-colors", on ? "bg-secondary" : "hover:bg-accent/60")}>
+                  className=${cn("group flex w-full flex-col items-center rounded-lg pt-1 transition-colors", on ? "bg-secondary" : "hover:bg-accent/60")}>
                   <span className="relative flex w-full justify-center" style=${{ height: H + "px" }}>
                     <span className="absolute bottom-0 flex w-5 flex-col-reverse overflow-hidden rounded-t-md" style=${{ height: y((r.work || 0) + extra) + "%" }}>
                       <span className="w-full bg-brand" style=${{ height: (((c + extra) / ((r.work || 0) + extra || 1)) * 100) + "%" }} />
@@ -171,16 +171,16 @@
                     </span>
                     <span className="absolute w-full text-center text-[0.6875rem] font-bold tabular-nums" style=${{ bottom: `calc(${y((r.work || 0) + extra)}% + 4px)` }}>${r.eff != null ? pctStr(r.eff) : ""}</span>
                   </span>
-                  <span className=${cn("mt-1.5 text-xs tabular-nums", on ? "font-bold" : "font-medium text-muted-foreground")}>${p.m}/${p.dd}</span>
+                  <span className=${cn("mt-2 text-xs tabular-nums", on ? "font-bold" : "font-medium text-muted-foreground")}>${p.m}/${p.dd}</span>
                   <span className="text-[0.6875rem] text-muted-foreground">${r.d === todayStr() ? "오늘" : p.wd}</span>
                 </button>
               </li>`; })}
           </ol>
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1 pl-9 text-xs text-muted-foreground" aria-hidden="true">
-          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-brand" />수집</span>
-          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-brand/20" />나머지 순수</span>
-          <span className="inline-flex items-center gap-1.5"><span className="stripes h-2.5 w-2.5 rounded-sm bg-warning" />이슈</span>
+          <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-brand" />수집</span>
+          <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-brand/20" />나머지 순수</span>
+          <span className="inline-flex items-center gap-2"><span className="stripes h-2.5 w-2.5 rounded-sm bg-warning" />이슈</span>
           <span>% 효율</span>
         </div>
       </div>`;
@@ -189,7 +189,7 @@
   // Trip-wide collection numbers for the report tab.
   function CollectCard({ rows, sel, onDay }) {
     const t = sumStats(rows);
-    const Big = ({ label, value, sub, tone, id }) => html`<div className="min-w-0 rounded-xl bg-secondary/60 px-3.5 py-3"><${Eyebrow}>${label}<//>
+    const Big = ({ label, value, sub, tone, id }) => html`<div className="min-w-0 rounded-xl bg-secondary/60 px-4 py-3"><${Eyebrow}>${label}<//>
       <p id=${id} className=${cn("mt-1 text-xl font-bold tabular-nums", tone)}>${value}</p>${sub && html`<p className="text-xs text-muted-foreground">${sub}</p>`}</div>`;
     return html`
       <${Card} aria-labelledby="ccT" id="collectCard">
@@ -206,15 +206,15 @@
             <table className="w-full text-sm">
               <caption className="sr-only">일자별 이슈, 순수 업무(근무 − 이슈), 수집 시간과 효율</caption>
               <thead><tr className="border-b text-xs text-muted-foreground">
-                ${["날짜", "이슈", "순수 업무", "수집", "효율"].map((h, i) => html`<th key=${h} scope="col" className=${cn("py-2 font-semibold", i ? "px-1.5 text-right" : "pr-2 text-left")}>${h}</th>`)}
+                ${["날짜", "이슈", "순수 업무", "수집", "효율"].map((h, i) => html`<th key=${h} scope="col" className=${cn("py-2 font-semibold", i ? "px-2 text-right" : "pr-2 text-left")}>${h}</th>`)}
               </tr></thead>
               <tbody id="ccBody">
                 ${rows.map((r) => html`<tr key=${r.d} className="border-b last:border-0">
-                  <th scope="row" className="py-2.5 pr-2 text-left font-semibold">${short(r.d)}</th>
-                  <td className="px-1.5 text-right tabular-nums">${r.issue ? hmShort(r.issue) : "–"}</td>
-                  <td className="px-1.5 text-right tabular-nums">${hmShort(r.pure)}</td>
-                  <td className="px-1.5 text-right tabular-nums">${r.collect != null ? hmShort(r.collect) : "–"}</td>
-                  <td className="pl-1.5 text-right font-bold tabular-nums">${pctStr(r.eff)}</td>
+                  <th scope="row" className="py-3 pr-2 text-left font-semibold">${short(r.d)}</th>
+                  <td className="px-2 text-right tabular-nums">${r.issue ? hmShort(r.issue) : "–"}</td>
+                  <td className="px-2 text-right tabular-nums">${hmShort(r.pure)}</td>
+                  <td className="px-2 text-right tabular-nums">${r.collect != null ? hmShort(r.collect) : "–"}</td>
+                  <td className="pl-2 text-right font-bold tabular-nums">${pctStr(r.eff)}</td>
                 </tr>`)}
               </tbody>
             </table>
@@ -246,7 +246,7 @@
       s.untimed > 0 && ["kWarnUntimed", `시각 없는 이슈 ${s.untimed}건 · 효율에서 빠짐`, "이슈 보기", onIssues],
       s.carried > 0 && ["kWarnCarried", `전날부터 진행 중 ${s.carried}건 · 끝나면 반영`, "이슈 보기", onIssues],
     ].filter(Boolean);
-    return W.length > 0 && html`<div id="kWarn" role="note" className="grid rounded-xl bg-warning-container px-3.5 py-1 text-sm text-warning-on">
+    return W.length > 0 && html`<div id="kWarn" role="note" className="grid rounded-xl bg-warning-container px-4 py-1 text-sm text-warning-on">
       ${W.map(([id, text, act, fn]) => html`<p key=${id} className="flex items-center justify-between gap-2"><span>${text}</span><button id=${id} type="button" className="min-h-11 shrink-0 font-semibold underline underline-offset-4" onClick=${fn}>${act}</button></p>`)}
     </div>`;
   }
@@ -270,8 +270,8 @@
     return html`<svg viewBox=${`0 0 ${W} ${H}`} className="w-full" role="img"
         aria-label=${`오늘 목표 ${hm(g.todayTarget)} 중 ${hm(g.soFar)}. ${g.paceEta ? `지금 속도면 ${hhmmOf(Math.round(g.paceEta))}쯤 채움.` : g.paceShort ? `지금 속도면 ${hm(g.paceShort)} 부족.` : ""}`}>
       ${[0, g.todayTarget].map((v) => html`<g key=${v}><line x1=${L} x2=${W - R} y1=${y(v)} y2=${y(v)} className=${v ? "stroke-foreground" : "stroke-border"} strokeDasharray=${v ? "4 3" : ""} />
-        <text x=${L - 4} y=${y(v) + 3} textAnchor="end" className="fill-muted-foreground text-[9px] font-semibold">${hmShort(v)}</text></g>`)}
-      ${ticks.map((t) => html`<text key=${t} x=${x(t)} y=${H - 6} textAnchor="middle" className="fill-muted-foreground text-[9px] font-semibold">${(t / 60) % 24}시</text>`)}
+        <text x=${L - 4} y=${y(v) + 3} textAnchor="end" className="fill-muted-foreground text-[0.625rem] font-semibold">${hmShort(v)}</text></g>`)}
+      ${ticks.map((t) => html`<text key=${t} x=${x(t)} y=${H - 6} textAnchor="middle" className="fill-muted-foreground text-[0.625rem] font-semibold">${(t / 60) % 24}시</text>`)}
       <line x1=${x(s)} y1=${y(0)} x2=${x(g.end)} y2=${y(g.todayTarget)} className="stroke-muted-foreground" strokeWidth="1.5" strokeDasharray="2 3" />
       ${paceTo && html`<line x1=${x(last[0])} y1=${y(last[1])} x2=${x(paceTo[0])} y2=${y(paceTo[1])} className=${g.paceEta ? "stroke-success" : "stroke-warning"} strokeWidth="2" strokeDasharray="6 4" />`}
       <polyline points=${pts.map(([a, b]) => `${x(a)},${y(b)}`).join(" ")} fill="none" className="stroke-foreground" strokeWidth="2.5" strokeLinejoin="round" />
@@ -279,16 +279,16 @@
       ${fix(nowM) <= end && html`<line x1=${x(fix(nowM))} x2=${x(fix(nowM))} y1=${T} y2=${H - B} className="stroke-destructive" strokeWidth="1.5" />`}
     </svg>
     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-hidden="true">
-      <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-foreground" />수집 확인</span>
-      <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-2 border-dotted border-muted-foreground" />목표 경로</span>
-      <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-success" />지금 속도</span>
-      <span className="inline-flex items-center gap-1.5"><span className="h-3 w-0.5 bg-destructive" />지금</span>
+      <span className="inline-flex items-center gap-2"><span className="h-0.5 w-4 rounded bg-foreground" />수집 확인</span>
+      <span className="inline-flex items-center gap-2"><span className="w-4 border-t-2 border-dotted border-muted-foreground" />목표 경로</span>
+      <span className="inline-flex items-center gap-2"><span className="w-4 border-t-2 border-dashed border-success" />지금 속도</span>
+      <span className="inline-flex items-center gap-2"><span className="h-3 w-0.5 bg-destructive" />지금</span>
     </div>`;
   }
 
   // Home: one card with the goal, today's share of it and the next thing to know.
   function GoalCard({ g, onOpen, onSetup }) {
-    if (!g) return html`<section aria-labelledby="goalT" className="flex items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3.5">
+    if (!g) return html`<section aria-labelledby="goalT" className="flex items-center justify-between gap-3 rounded-2xl bg-card px-4 py-4">
       <div><h2 id="goalT" className="text-sm font-bold">수집 목표</h2><p className="text-xs text-muted-foreground">목표와 마감일을 정해 주세요</p></div>
       <${Button} id="goalSetup" variant="secondary" size="sm" className="shrink-0" onClick=${onSetup}>목표 정하기<//></section>`;
     const pct = Math.min(1, g.total / g.goal);
@@ -297,11 +297,11 @@
         <button type="button" onClick=${onOpen} aria-haspopup="dialog" className="block w-full px-4 pb-4 pt-4 text-left">
           <div className="flex items-baseline justify-between gap-2">
             <h2 id="goalT" className="text-sm font-semibold text-muted-foreground">수집 목표 · ${short(g.deadline)}까지</h2>
-            <span className="shrink-0 text-sm font-semibold">분석<${Icon} n="chevron" size=${14} sw=${2.6} className="ml-0.5 inline" /></span>
+            <span className="shrink-0 text-sm font-semibold">분석<${Icon} n="chevron" size=${14} sw=${2.6} className="ml-1 inline" /></span>
           </div>
-          <p className="mt-0.5 text-2xl font-bold tabular-nums"><span id="goalTotal">${hm(g.total)}</span><span className="text-base font-semibold text-muted-foreground"> / ${hm(g.goal)} · ${Math.round(pct * 100)}%</span></p>
+          <p className="mt-1 text-2xl font-bold tabular-nums"><span id="goalTotal">${hm(g.total)}</span><span className="text-base font-semibold text-muted-foreground"> / ${hm(g.goal)} · ${Math.round(pct * 100)}%</span></p>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary" aria-hidden="true"><div className="g-fill h-full rounded-full" style=${{ width: pct * 100 + "%" }} /></div>
-          ${g.todayCounts && g.todayTarget > 0 && html`<p id="goalToday" className="mt-3 flex items-baseline justify-between gap-2 rounded-xl bg-background px-3 py-2.5 text-sm">
+          ${g.todayCounts && g.todayTarget > 0 && html`<p id="goalToday" className="mt-3 flex items-baseline justify-between gap-2 rounded-xl bg-background px-3 py-3 text-sm">
             <span>오늘 <b className="tabular-nums">${hmShort(g.soFar)}</b><span className="text-muted-foreground"> / ${hmShort(g.todayTarget)}</span></span>
             ${g.todayLeft > 0
               ? g.paceEta != null ? html`<span className="text-muted-foreground">${hhmmOf(Math.round(g.paceEta))}쯤 채움</span>` : g.paceShort ? html`<b className="text-warning">${hmShort(g.paceShort)} 부족</b>` : ""
@@ -315,7 +315,7 @@
   // reached at the current pace (시간당 수집 now vs. what the rest of today needs), and will the deadline be met.
   // The day-by-day plan stays one tap away.
   function GoalBody({ g, today, todaySt, tw, cRows, onDay, onCollect, onSettings }) {
-    const Tile = ({ k, v, sub, id }) => html`<div className="min-w-0 rounded-xl bg-card px-3 py-2.5"><dt className="text-xs font-semibold text-muted-foreground">${k}</dt><dd id=${id} className="text-lg font-bold tabular-nums">${v}</dd>${sub && html`<dd className="text-xs text-muted-foreground">${sub}</dd>`}</div>`;
+    const Tile = ({ k, v, sub, id }) => html`<div className="min-w-0 rounded-xl bg-card px-3 py-3"><dt className="text-xs font-semibold text-muted-foreground">${k}</dt><dd id=${id} className="text-lg font-bold tabular-nums">${v}</dd>${sub && html`<dd className="text-xs text-muted-foreground">${sub}</dd>`}</div>`;
     const Verdict = ({ ok, id, children }) => html`<p id=${id} className=${cn("flex items-center gap-2 text-base font-bold", ok ? "text-success" : "text-warning")}><${Icon} n=${ok ? "check" : "alert"} size=${18} sw=${2.4} />${children}</p>`;
     const rules = [`${short(g.deadline)}${g.endTime ? ` ${g.endTime}` : ""}까지`, g.offDays.length && `${g.offDays.map(short).join(", ")} 제외`].filter(Boolean).join(" · ");
     // Today at the current pace: today's own 시간당 수집, else the usual one.
@@ -356,11 +356,11 @@
             <div className="no-swipe overflow-x-auto pb-2" tabIndex="0" aria-label="남은 날 수집 계획">
               <table className="w-full text-sm">
                 <caption className="sr-only">마감일까지 날짜별로 모아야 할 수집 시간과 그날까지의 누적</caption>
-                <thead><tr className="border-b text-xs text-muted-foreground"><th scope="col" className="py-2 pr-2 text-left font-semibold">날짜</th><th scope="col" className="px-1.5 text-right font-semibold">모을 시간</th><th scope="col" className="pl-1.5 text-right font-semibold">누적</th></tr></thead>
+                <thead><tr className="border-b text-xs text-muted-foreground"><th scope="col" className="py-2 pr-2 text-left font-semibold">날짜</th><th scope="col" className="px-2 text-right font-semibold">모을 시간</th><th scope="col" className="pl-2 text-right font-semibold">누적</th></tr></thead>
                 <tbody id="gsPlan">${g.plan.map((p) => html`<tr key=${p.d} className=${cn("border-b last:border-0", p.off && "text-muted-foreground")}>
                   <th scope="row" className="py-2 pr-2 text-left font-semibold tabular-nums">${p.d === today ? "오늘" : short(p.d)}${p.last && g.endTime ? html`<span className="block text-xs font-normal text-muted-foreground">${g.endTime}까지</span>` : ""}</th>
-                  <td className="px-1.5 text-right tabular-nums">${p.off ? p.off : html`<b>${hmShort(p.need)}</b>`}</td>
-                  <td className="pl-1.5 text-right tabular-nums">${p.off ? "" : hmShort(p.by)}</td></tr>`)}</tbody>
+                  <td className="px-2 text-right tabular-nums">${p.off ? p.off : html`<b>${hmShort(p.need)}</b>`}</td>
+                  <td className="pl-2 text-right tabular-nums">${p.off ? "" : hmShort(p.by)}</td></tr>`)}</tbody>
               </table>
             </div>
           </details>
@@ -371,20 +371,20 @@
           if (!rows.length && !g.prior) return "";
           const top = Math.max(1, ...rows.map((x) => x.collect || 0));
           // Folded by default: 04 일자별 수집·효율 already shows the days; this table is the detail with 합계.
-          return html`<details id="gsPastT" className="rounded-xl bg-background px-3.5 py-2.5">
+          return html`<details id="gsPastT" className="rounded-xl bg-background px-4 py-3">
             <summary className="cursor-pointer text-sm font-semibold">지금까지 날짜별 · 합계 ${hmShort(g.total)}</summary>
             <div className="no-swipe mt-2 overflow-x-auto" tabIndex="0" aria-label="날짜별 수집 기록">
               <table className="w-full text-sm">
                 <caption className="sr-only">날짜별로 모은 수집 시간, 시간당 수집, 효율과 합계</caption>
-                <thead><tr className="border-b text-xs text-muted-foreground"><th scope="col" className="py-2 pr-2 text-left font-semibold">날짜</th><th scope="col" className="px-1.5 text-left font-semibold">수집</th><th scope="col" className="px-1.5 text-right font-semibold">시간당</th><th scope="col" className="pl-1.5 text-right font-semibold">효율</th></tr></thead>
+                <thead><tr className="border-b text-xs text-muted-foreground"><th scope="col" className="py-2 pr-2 text-left font-semibold">날짜</th><th scope="col" className="px-2 text-left font-semibold">수집</th><th scope="col" className="px-2 text-right font-semibold">시간당</th><th scope="col" className="pl-2 text-right font-semibold">효율</th></tr></thead>
                 <tbody id="gsPast">
-                  ${g.prior > 0 && html`<tr className="border-b text-muted-foreground"><th scope="row" className="py-2 pr-2 text-left font-semibold">이전${g.priorNote ? html`<span className="block text-xs font-normal">${g.priorNote}</span>` : ""}</th><td className="px-1.5 tabular-nums">${hmShort(g.prior)}</td><td className="px-1.5 text-right">—</td><td className="pl-1.5 text-right">—</td></tr>`}
+                  ${g.prior > 0 && html`<tr className="border-b text-muted-foreground"><th scope="row" className="py-2 pr-2 text-left font-semibold">이전${g.priorNote ? html`<span className="block text-xs font-normal">${g.priorNote}</span>` : ""}</th><td className="px-2 tabular-nums">${hmShort(g.prior)}</td><td className="px-2 text-right">—</td><td className="pl-2 text-right">—</td></tr>`}
                   ${rows.map((x) => html`<tr key=${x.d} className="border-b">
-                    <th scope="row" className="py-1 pr-2 text-left font-semibold tabular-nums"><button type="button" className="hit -mx-1 rounded px-1 py-1.5 underline-offset-4 hover:underline" onClick=${() => onDay(x.d)}>${x.d === today ? "오늘" : short(x.d)}</button></th>
-                    <td className="w-1/2 px-1.5"><span className="flex items-center gap-2"><b className="w-11 shrink-0 tabular-nums">${x.collect != null ? hmShort(x.collect) : "—"}</b><span aria-hidden="true" className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-secondary"><span className="block h-full rounded-full bg-brand" style=${{ width: ((x.collect || 0) / top) * 100 + "%" }} /></span></span></td>
-                    <td className="px-1.5 text-right tabular-nums">${perHr(x.rate)}</td>
-                    <td className="pl-1.5 text-right tabular-nums">${pctStr(x.eff)}</td></tr>`)}
-                  <tr className="font-bold"><th scope="row" className="py-2.5 pr-2 text-left">합계</th><td className="px-1.5 tabular-nums">${hmShort(g.total)}</td><td className="px-1.5 text-right tabular-nums">${perHr(sumStats(rows).rate)}</td><td className="pl-1.5 text-right tabular-nums">${pctStr(sumStats(rows).eff)}</td></tr>
+                    <th scope="row" className="py-1 pr-2 text-left font-semibold tabular-nums"><button type="button" className="hit -mx-1 rounded px-1 py-2 underline-offset-4 hover:underline" onClick=${() => onDay(x.d)}>${x.d === today ? "오늘" : short(x.d)}</button></th>
+                    <td className="w-1/2 px-2"><span className="flex items-center gap-2"><b className="w-11 shrink-0 tabular-nums">${x.collect != null ? hmShort(x.collect) : "—"}</b><span aria-hidden="true" className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-secondary"><span className="block h-full rounded-full bg-brand" style=${{ width: ((x.collect || 0) / top) * 100 + "%" }} /></span></span></td>
+                    <td className="px-2 text-right tabular-nums">${perHr(x.rate)}</td>
+                    <td className="pl-2 text-right tabular-nums">${pctStr(x.eff)}</td></tr>`)}
+                  <tr className="font-bold"><th scope="row" className="py-3 pr-2 text-left">합계</th><td className="px-2 tabular-nums">${hmShort(g.total)}</td><td className="px-2 text-right tabular-nums">${perHr(sumStats(rows).rate)}</td><td className="pl-2 text-right tabular-nums">${pctStr(sumStats(rows).eff)}</td></tr>
                 </tbody>
               </table>
             </div>

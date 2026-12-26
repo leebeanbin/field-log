@@ -15,8 +15,8 @@
     const blk = issues.filter((i) => i.blocking !== false).map(span).filter(Boolean), slow = issues.filter((i) => i.blocking === false).map(span).filter(Boolean);
     const lane = "relative h-3 overflow-hidden rounded-full bg-secondary";
     const label = `${w.start ? `근무 ${w.start}~${w.end || (isToday ? "지금" : "")}` : "근무 기록 없음"}, 휴게 ${(w.breaks || []).length}번, 멈춘 이슈 ${blk.length}건, 늦춘 이슈 ${slow.length}건, 영수증 ${receipts.length}건`;
-    return html`<div id="dayStrip" role="img" aria-label=${"하루 막대: " + label} className="grid gap-1.5 border-t px-4 pb-3 pt-3.5">
-      <div className="relative grid gap-1.5">
+    return html`<div id="dayStrip" role="img" aria-label=${"하루 막대: " + label} className="grid gap-2 border-t px-4 pb-3 pt-4">
+      <div className="relative grid gap-2">
         <div className=${lane}>
           ${S != null && E != null && html`<span className="tl-bar absolute inset-y-0 rounded-full bg-primary/85" style=${{ left: x(S), width: wd(S, E) }} />`}
           ${(w.breaks || []).map((b, i) => { const a = toMin(b.s), e = b.e ? toMin(b.e) : isToday ? nowM : null; return a != null && e != null && html`<span key=${i} className=${cn("absolute inset-y-0 bg-background/85", b.plan && "opacity-70")} style=${{ left: x(a), width: wd(a, e) }} />`; })}
@@ -31,7 +31,7 @@
         ${isToday && nowM >= lo && nowM <= hi && html`<span className="absolute -bottom-0.5 -top-0.5 w-0.5 rounded-full bg-destructive" style=${{ left: x(nowM) }} />`}
       </div>
       <div className="relative h-4 text-[0.6875rem] tabular-nums text-muted-foreground">${ticks.map((m) => html`<span key=${m} className="absolute -translate-x-1/2" style=${{ left: x(m) }}>${(m / 60) % 24}시</span>`)}</div>
-      <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+      <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded-full bg-primary/85" />근무</span>
         <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded-full border bg-background" />휴게</span>
         ${blk.length > 0 && html`<span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded-full bg-warning" />멈춘 이슈</span>`}
@@ -87,7 +87,7 @@
         ${!all.length
           ? (!carriedShown.length && (flt.on && withCarried.length ? html`<p id="tlNone" className="mx-4 mb-4 flex items-center justify-between gap-2 rounded-xl bg-background px-4 py-3 text-sm text-muted-foreground">고른 조건에 맞는 기록이 없습니다<button type="button" className="min-h-11 font-semibold text-foreground underline underline-offset-4" onClick=${flt.clear}>필터 지우기</button></p>` : html`<${Empty}>기록 없음<//>`))
           : html`<div id="timeline" className="border-t">${groups.map((g, gi) => html`<section key=${g.h + gi} aria-label=${`${head(g.h)} · ${g.items.length}건`} className="tl-group">
-              <h3 className="flex items-center gap-2 bg-background/60 px-4 py-1.5 text-xs font-semibold text-muted-foreground"><span>${head(g.h)}</span><span className="h-px flex-1 bg-border" /><span className="tabular-nums">${g.items.length}</span></h3>
+              <h3 className="flex items-center gap-2 bg-background/60 px-4 py-2 text-xs font-semibold text-muted-foreground"><span>${head(g.h)}</span><span className="h-px flex-1 bg-border" /><span className="tabular-nums">${g.items.length}</span></h3>
               <ul className="divide-y">${g.items.map(row)}</ul>
             </section>`)}</div>`}
       <//>`;
@@ -110,8 +110,8 @@
     const [p, setP] = useState(readPrefs);
     const upd = (patch) => { const n = { ...p, ...patch }; setP(n); applyPrefs(n); try { localStorage.setItem("a11y", JSON.stringify(n)); } catch {} };
     const Check = ({ id, on, onChange, title, sub }) => html`
-      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-input p-3.5">
-        <input id=${id} type="checkbox" checked=${!!on} onChange=${(e) => onChange(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-input p-4">
+        <input id=${id} type="checkbox" checked=${!!on} onChange=${(e) => onChange(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
         <span className="text-sm"><span className="block font-semibold">${title}</span><span className="text-muted-foreground">${sub}</span></span>
       </label>`;
     return html`
@@ -125,12 +125,12 @@
         </section>
         <section className="grid gap-2 text-sm" aria-labelledby="hUse">
           <h3 id="hUse" className="text-base font-bold">빠르게</h3>
-          <ul className="grid gap-1.5">
+          <ul className="grid gap-2">
             ${[["plus", "＋", "영수증·이슈·출퇴근 기록"], ["left", "본문 밀기", "다음 화면"], ["clock", "날짜 줄 밀기", "다른 날"], ["search", "⌘K · /", "검색 (초성도)"], ["list", "칩", "원하는 것만 보기"], ["undo", "되돌리기", "지운 기록 살리기"]].map(([icon, k, v]) => html`
-              <li key=${k} className="flex items-center gap-3 rounded-xl bg-card px-3.5 py-2.5"><${Icon} n=${icon} size=${18} className="text-primary" /><b className="w-24 shrink-0">${k}</b><span className="text-muted-foreground">${v}</span></li>`)}
+              <li key=${k} className="flex items-center gap-3 rounded-xl bg-card px-4 py-3"><${Icon} n=${icon} size=${18} className="text-primary" /><b className="w-24 shrink-0">${k}</b><span className="text-muted-foreground">${v}</span></li>`)}
           </ul>
         </section>
-        <details className="rounded-xl bg-card px-3.5 py-2.5 text-sm">
+        <details className="rounded-xl bg-card px-4 py-3 text-sm">
           <summary className="cursor-pointer font-semibold">키보드 · 접근성</summary>
           <ul className="mt-2 grid list-disc gap-1 pl-5 text-muted-foreground">
             <li>Tab 이동 · Enter 실행 · Esc 닫기 · 첫 Tab은 '본문 바로가기'</li>
@@ -175,7 +175,7 @@
 
   // Four big targets for what people add during the day.
   function Shortcuts({ onFiles, onIssue, onCollect, onInterim }) {
-    const tile = "lift relative flex min-h-[3.75rem] flex-col items-center justify-center gap-1 rounded-2xl bg-card px-1 py-2.5 text-center text-xs font-semibold transition-colors hover:bg-accent active:bg-accent";
+    const tile = "lift relative flex min-h-[3.75rem] flex-col items-center justify-center gap-1 rounded-2xl bg-card px-1 py-3 text-center text-xs font-semibold transition-colors hover:bg-accent active:bg-accent";
     const file = (id, label, icon, props) => html`<li><label className=${cn(tile, "cursor-pointer focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-[hsl(var(--ring))]")}>
       <${Icon} n=${icon} size=${20} sw=${1.9} /><span aria-hidden="true">${label}</span>
       <input id=${id} type="file" ...${props} className="absolute inset-0 cursor-pointer opacity-0" onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) onFiles(fs); }} /></label></li>`;
@@ -199,7 +199,7 @@
     const open = issues.filter((x) => issueSpan(x).open).length + carried.length;
     // 효율·이슈 시간은 지표이지 문제가 아니라 중립색(경고색은 한도 초과·누락·실패 같은 실제 문제에만).
     const effTone = s.eff == null ? "text-muted-foreground" : "text-foreground";
-    const bar = (v, tone) => html`<span aria-hidden="true" className="mt-1.5 block h-1 w-full max-w-[12rem] overflow-hidden rounded-full bg-secondary"><span className=${cn("block h-full rounded-full", tone)} style=${{ width: Math.min(100, v * 100) + "%" }} /></span>`;
+    const bar = (v, tone) => html`<span aria-hidden="true" className="mt-2 block h-1 w-full max-w-[12rem] overflow-hidden rounded-full bg-secondary"><span className=${cn("block h-full rounded-full", tone)} style=${{ width: Math.min(100, v * 100) + "%" }} /></span>`;
     const rows = [
       { k: "act", icon: "list", title: "타임라인", meta: [issues.length + carried.length ? `이슈 ${issues.length + carried.length}건${open ? ` · 진행 중 ${open}` : " · 모두 해결"}` : "이슈 없음", notes.length && `특이사항 ${notes.length}건`, changes.length && `범위 변경 ${changes.length}건`].filter(Boolean).join(" · "),
         value: html`<span id="kIssue" className=${s.issue ? "text-foreground" : "text-muted-foreground"}>${hmShort(s.issue)}</span>`, sub: "이슈로 멈춤", say: `이슈로 멈춘 시간 ${hm(s.issue)}` },
@@ -282,7 +282,7 @@
           </div>
           <${Chips} id="searchScope" label="찾을 곳" value=${scope} options=${["전체", "이슈", "특이사항", "영수증", "업무 일지"]} onChange=${(v) => { if (v) { setScope(v); setMore({}); } }} />
           <button id="searchStar" type="button" aria-pressed=${starOnly} onClick=${() => { setStarOnly(!starOnly); setMore({}); }}
-            className=${cn("hit inline-flex h-9 items-center gap-1.5 justify-self-start rounded-full px-3.5 text-sm font-semibold transition-colors", starOnly ? "bg-warning-container text-warning-on" : "bg-secondary text-secondary-foreground hover:bg-accent")}>
+            className=${cn("hit inline-flex h-9 items-center gap-2 justify-self-start rounded-full px-4 text-sm font-semibold transition-colors", starOnly ? "bg-warning-container text-warning-on" : "bg-secondary text-secondary-foreground hover:bg-accent")}>
             <${Icon} n="star" size=${15} sw=${2.2} className=${starOnly ? "fill-current" : ""} />중요 표시만</button>
           ${show("이슈") && html`<div className="flex items-center gap-3"><span className="shrink-0 text-sm font-semibold text-muted-foreground">이슈 상태</span><${Chips} id="searchSt" label="이슈 상태" value=${st} options=${["전체", "진행 중", "해결"]} onChange=${(v) => setSt(v || "전체")} /></div>`}
           <p id="searchCount" role="status" className="text-sm font-semibold">${m || starOnly ? (counts || "결과 없음") : `최근 이슈 ${iss.length}건 · 검색어를 넣으면 영수증과 업무 일지도 찾습니다`}</p>
@@ -907,10 +907,10 @@
         <header className="grid grid-cols-1 gap-3">
           <div id="appbar" className="appbar glass sticky z-30 -mx-4 -mt-2 flex items-center justify-between gap-2 px-4 py-2 transition-shadow" style=${{ top: "env(safe-area-inset-top, 0px)" }}>
             <button id="tripName" type="button" aria-haspopup="dialog" onClick=${() => setSheet({ type: "trips", key: Date.now() })}
-              className="hit -ml-0.5 inline-flex h-9 min-w-0 max-w-[60%] items-center gap-1 rounded-full bg-card pl-3.5 pr-2.5 text-sm font-semibold hover:bg-accent">
+              className="hit -ml-1 inline-flex h-9 min-w-0 max-w-[60%] items-center gap-1 rounded-full bg-card pl-4 pr-3 text-sm font-semibold hover:bg-accent">
               <span className="truncate">${trip.name}</span><${Icon} n="chevron" size=${15} sw=${2.6} className="rotate-90" /><span className="sr-only">(출장 바꾸기)</span>
             </button>
-            <div className="-mr-1 flex shrink-0 items-center gap-0.5">
+            <div className="-mr-1 flex shrink-0 items-center gap-1">
               <${Button} id="searchBtn" variant="ghost" size="icon" className="rounded-full" aria-label="검색: 이슈·영수증·업무 일지 (⌘K)" aria-keyshortcuts="Meta+K Control+K /" title="검색 (⌘K)" aria-haspopup="dialog" onClick=${() => setSheet({ type: "search", key: Date.now() })}><${Icon} n="search" size=${21} /><//>
               <${Button} id="helpBtn" variant="ghost" size="icon" className="rounded-full" aria-label="도움말과 화면 설정 (글자 크기·고대비)" aria-haspopup="dialog" onClick=${() => setSheet({ type: "help", key: Date.now() })}><${Icon} n="help" size=${21} /><//>
               <${Button} id="settingsBtn" variant="ghost" size="icon" className="rounded-full" aria-label="출장 설정" aria-haspopup="dialog" onClick=${() => setSheet({ type: "settings", key: Date.now() })}><${Icon} n="settings" size=${21} /><//>
@@ -921,23 +921,23 @@
               </button>
             </div>
           </div>
-          <div className="flex flex-wrap items-baseline gap-x-2.5">
+          <div className="flex flex-wrap items-baseline gap-x-3">
             ${/* The tab's name is already in the bottom bar (and 기록's views in its switch), so the visible headline is
                  the day; the h1 keeps the tab name for screen readers and the document outline. */""}
             <h1 className="sr-only">${TITLES[tab]}</h1>
-            <p id="dayHead" className="g-text text-[1.625rem] font-semibold leading-tight tracking-tight">${tab === "analysis" ? "출장 전체" : dayLabel(day)}</p>
+            <p id="dayHead" className="text-[1.625rem] font-medium leading-tight tracking-tight">${tab === "analysis" ? "출장 전체" : dayLabel(day)}</p>
             <p id="tripSub" className="text-sm text-muted-foreground">${[tab !== "analysis" && day === t && "오늘", dayN ? `${dayN}일차` : ""].filter(Boolean).join(" · ")}</p>
           </div>
           ${tab !== "report" && tab !== "analysis" && html`<div className="flex items-center gap-1">
             <${Button} id="prevDay" variant="ghost" size="icon-sm" className="shrink-0 rounded-full" aria-label="이전 날짜" disabled=${dates.indexOf(day) <= 0} onClick=${() => setSel(dates[dates.indexOf(day) - 1])}><${Icon} n="left" size=${18} sw=${2.4} /><//>
             <div className="no-bar no-swipe min-w-0 flex-1 overflow-x-auto" ref=${stripRef}>
-              <div id="strip" role="group" aria-label="날짜 선택" className="flex w-max gap-1.5 py-1">
+              <div id="strip" role="group" aria-label="날짜 선택" className="flex w-max gap-2 py-1">
                 ${dates.map((d) => {
                   const dl = rDays.get(d) || [], { free } = sums(dl), [cls] = status(free, lim);
                   const ni = (iDays.get(d) || []).length, p = parts(d), on = d === day;
                   return html`<button key=${d} type="button" data-date=${d} aria-pressed=${on} onClick=${() => setSel(d)}
                     aria-label=${`${dayLabel(d)}${d === t ? " 오늘" : ""}${cls === "over" ? ", 한도 초과" : ""}${ni ? `, 이슈 ${ni}건` : ""}`}
-                    className=${cn("dchip hit inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm tabular-nums transition-colors", on ? CHOSEN : "bg-card font-semibold hover:bg-accent")}>
+                    className=${cn("dchip hit inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm tabular-nums transition-colors", on ? CHOSEN : "bg-card font-semibold hover:bg-accent")}>
                     ${d === t ? "오늘" : `${p.m}/${p.dd} ${p.wd}`}
                     ${cls === "over" && html`<span aria-hidden="true" className=${cn("h-1.5 w-1.5 rounded-full", on ? "bg-primary-foreground" : "bg-destructive")} />`}
                     ${ni > 0 && html`<span aria-hidden="true" className=${cn("flag", on ? "text-primary-foreground" : "text-warning")}><${Icon} n="flag" size=${12} sw=${2.6} /></span>`}
@@ -950,9 +950,9 @@
           </div>`}
         </header>
         <main id="main" tabIndex="-1" className="grid grid-cols-1 gap-5 outline-none">
-        ${!online && html`<div id="offline" role="status" className="flex items-center gap-2.5 rounded-2xl bg-card px-4 py-3 text-sm font-medium"><${Icon} n="alert" size=${16} />오프라인입니다. 연결되면 다시 저장해 주세요.</div>`}
-        ${banner && html`<div id="banner" role="status" className="flex items-start gap-2.5 rounded-2xl bg-warning-container px-4 py-3 text-sm font-medium text-warning-on"><${Icon} n="alert" size=${16} className="mt-0.5" />${banner}</div>`}
-        ${team.length > 0 && html`<p id="teamLive" role="status" className="flex items-center gap-2 rounded-xl bg-secondary px-3.5 py-2.5 text-sm"><${Icon} n="loader" size=${16} className="spin" />다른 기기에서 처리 중: ${team.map((t) => `${t.who} ${t.n}장`).join(" · ")}</p>`}
+        ${!online && html`<div id="offline" role="status" className="flex items-center gap-3 rounded-2xl bg-card px-4 py-3 text-sm font-medium"><${Icon} n="alert" size=${16} />오프라인입니다. 연결되면 다시 저장해 주세요.</div>`}
+        ${banner && html`<div id="banner" role="status" className="flex items-start gap-3 rounded-2xl bg-warning-container px-4 py-3 text-sm font-medium text-warning-on"><${Icon} n="alert" size=${16} className="mt-1" />${banner}</div>`}
+        ${team.length > 0 && html`<p id="teamLive" role="status" className="flex items-center gap-2 rounded-xl bg-secondary px-4 py-3 text-sm"><${Icon} n="loader" size=${16} className="spin" />다른 기기에서 처리 중: ${team.map((t) => `${t.who} ${t.n}장`).join(" · ")}</p>`}
         <div id="queue" aria-live="polite" className=${queue.length ? "grid gap-2" : "absolute h-0 w-0 overflow-hidden"}>${[...queue.filter((q) => q.pin), ...queue.filter((q) => !q.pin)].map((q) => html`<${QueueItem} key=${q.id} q=${q} />`)}</div>
 
         <div id="pager" ref=${pagerRef} className="pager grid grid-cols-1 gap-5">
@@ -974,7 +974,7 @@
             <div id="recView" role="group" aria-label="기록 보기" className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1">
               ${[["timeline", "viewTimeline", "타임라인", "list", list.length + dayIssues.length + dayNotes.length + dayChanges.length], ["money", "viewMoney", "경비", "wallet", list.length]].map(([v, id, label, icon, n]) => html`
                 <button key=${v} id=${id} type="button" aria-pressed=${recView === v} onClick=${() => { if (recView !== v) { slideIn.current = v === "money" ? 1 : -1; setRecView(v); } }}
-                  className=${cn("inline-flex h-11 items-center justify-center gap-1.5 rounded-lg text-sm transition-colors", recView === v ? "bg-background font-bold shadow-sm" : "font-medium text-muted-foreground hover:text-foreground")}>
+                  className=${cn("inline-flex h-11 items-center justify-center gap-2 rounded-lg text-sm transition-colors", recView === v ? "bg-background font-bold shadow-sm" : "font-medium text-muted-foreground hover:text-foreground")}>
                   <${Icon} n=${icon} size=${16} sw=${recView === v ? 2.4 : 1.9} />${label}${n > 0 && html`<span className="text-xs tabular-nums text-muted-foreground">${n}</span>`}</button>`)}
             </div>
             ${recView === "timeline" ? html`
@@ -1054,7 +1054,7 @@
           onReset=${() => saveDay(day, { start: null, end: null })} onFocusLog=${() => { closeSheet(); goTab("act"); setTimeout(focusLog, 80); }} /></div>
         ${w.start && !w.end && day !== shiftDay && html`<${Button} id="wsFillEnd" onClick=${() => openEnd(day, suggestEnd(day))}>퇴근 넣기 (근무 확정)<//>`}
         ${(days.get(day)?.edits || []).length > 0 && html`<${SheetSection} id="editsT" title="수정 기록" hint="늦게 넣은 기록과 이유">
-          <ul id="editsList" className="grid gap-2 text-sm">${days.get(day).edits.slice().reverse().map((x, i) => html`<li key=${i} className="rounded-xl bg-card px-3.5 py-2.5">
+          <ul id="editsList" className="grid gap-2 text-sm">${days.get(day).edits.slice().reverse().map((x, i) => html`<li key=${i} className="rounded-xl bg-card px-4 py-3">
             <span className="font-semibold">${x.what}</span>${x.late && html`<span className="text-muted-foreground"> · 늦게 입력</span>`}
             <span className="block text-xs text-muted-foreground tabular-nums">${mailWhen(x.at)}에 기록${x.reason ? ` · 이유: ${x.reason}` : ""}</span></li>`)}</ul>
         <//>`}

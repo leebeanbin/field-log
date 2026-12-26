@@ -31,15 +31,15 @@
     const fmt = (m) => pad2(Math.floor((m % 1440) / 60)) + ":" + pad2(m % 60);
     const tone = { work: "bg-brand", break: "stripes bg-muted-foreground/40", over: "stripes bg-warning" };
     return html`
-      <div className="grid gap-1.5" aria-hidden="true">
+      <div className="grid gap-2" aria-hidden="true">
         <div className="relative h-3.5 overflow-hidden rounded-full bg-secondary">
           ${segs.map(([k, a, b], i) => html`<span key=${i} className=${cn("absolute inset-y-0", tone[k])} style=${{ left: at(a) + "%", width: Math.max(0.6, at(b) - at(a)) + "%" }} />`)}
         </div>
         <div className="flex justify-between text-xs font-semibold tabular-nums text-muted-foreground"><span>${w.start}</span><span>${w.end || "지금 " + fmt(E)}</span></div>
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-brand" />근무</span>
-          ${brk.length > 0 && html`<span className="inline-flex items-center gap-1.5"><span className="stripes h-2.5 w-2.5 rounded-sm bg-muted-foreground/40" />휴게</span>`}
-          ${segs.some((x) => x[0] === "over") && html`<span className="inline-flex items-center gap-1.5"><span className="stripes h-2.5 w-2.5 rounded-sm bg-warning" />연장</span>`}
+          <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-brand" />근무</span>
+          ${brk.length > 0 && html`<span className="inline-flex items-center gap-2"><span className="stripes h-2.5 w-2.5 rounded-sm bg-muted-foreground/40" />휴게</span>`}
+          ${segs.some((x) => x[0] === "over") && html`<span className="inline-flex items-center gap-2"><span className="stripes h-2.5 w-2.5 rounded-sm bg-warning" />연장</span>`}
         </div>
       </div>`;
   }
@@ -57,12 +57,12 @@
           <span className=${cn("text-xs font-semibold", total > cap ? "text-destructive" : total > cap - 8 * 60 ? "text-warning" : "text-muted-foreground")}>
             ${total > cap ? `주 52시간 ${hm(total - cap)} 초과` : `52시간까지 ${hm(cap - total)}`}</span>
         </div>
-        <ol className="grid grid-cols-7 gap-1.5">
+        <ol className="grid grid-cols-7 gap-2">
           ${week.map((x) => {
             const h = x.m ? Math.max(6, (x.m / top) * 100) : 0, over = x.m && x.type === "근무" ? Math.max(0, x.m - std) : 0;
             return html`<li key=${x.d}><button type="button" disabled=${!x.has} onClick=${() => onDay(x.d)} aria-pressed=${x.sel}
               aria-label=${`${dayLabel(x.d)} ${x.m ? hm(x.m) : x.type !== "근무" ? x.type : "기록 없음"}${over ? `, 연장 ${hm(over)}` : ""}`}
-              className=${cn("flex w-full flex-col items-center gap-1 rounded-lg py-1.5 transition-colors disabled:opacity-100", x.has && "hover:bg-accent", x.sel && "bg-secondary")}>
+              className=${cn("flex w-full flex-col items-center gap-1 rounded-lg py-2 transition-colors disabled:opacity-100", x.has && "hover:bg-accent", x.sel && "bg-secondary")}>
               <span className="relative flex h-16 w-3.5 items-end overflow-hidden rounded-full bg-secondary">
                 <span className="w-full bg-brand" style=${{ height: h + "%" }}>${over > 0 && html`<span className="stripes block w-full bg-warning" style=${{ height: (over / x.m) * 100 + "%" }} />`}</span>
               </span>
@@ -111,7 +111,7 @@
     const nx = nextPlanned(w, nowM);
     const label = !list.length ? "휴게 예약 없음 · 걸기" : w.onBreak?.plan ? `예약 휴게 중 · ${w.onBreak.s}–${list.find((b) => b.s === w.onBreak.s)?.e || ""}` : `휴게 예약 ${planText(list)}${nx ? ` · 다음 ${nx.s}` : ""}`;
     return html`<button id=${id} type="button" aria-haspopup="dialog" onClick=${onPlan} aria-label=${`${label}. 눌러서 바꾸기`}
-      className=${cn("inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border px-3 text-left text-sm", list.length ? "border-[hsl(var(--primary)/0.4)] bg-[hsl(var(--primary)/0.08)] font-medium" : "border-dashed text-muted-foreground")}>
+      className=${cn("inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border px-3 text-left text-sm", list.length ? "border-[hsl(var(--primary)/0.4)] bg-[hsl(var(--primary)/0.08)] font-medium" : "border-dashed text-muted-foreground")}>
       <${Icon} n="clock" size=${15} className="shrink-0" /><span className="truncate">${label}</span><${Icon} n="chevron" size=${14} className="shrink-0 opacity-60" /></button>`;
   }
 
@@ -130,8 +130,8 @@
       setBusy(true);
       try { await onSave(sorted, scope); onClose(); } catch (e) { setMsg([saveErr(e), "err"]); setBusy(false); }
     };
-    const radio = (v, title, meta) => html`<label className="flex cursor-pointer items-start gap-3 rounded-xl border border-input p-3.5 has-[:checked]:border-[hsl(var(--primary))]">
-      <input type="radio" name="planScope" value=${v} checked=${scope === v} onChange=${() => setScope(v)} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+    const radio = (v, title, meta) => html`<label className="flex cursor-pointer items-start gap-3 rounded-xl border border-input p-4 has-[:checked]:border-[hsl(var(--primary))]">
+      <input type="radio" name="planScope" value=${v} checked=${scope === v} onChange=${() => setScope(v)} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
       <span className="text-sm"><span className="block font-medium">${title}</span><span className="text-muted-foreground">${meta}</span></span></label>`;
     return ReactDOM.createPortal(html`
       <${Sheet} id="planSheet" onClose=${onClose} title="휴게 예약" desc="시각이 되면 휴게로 · 직접 기록이 우선"
@@ -221,9 +221,9 @@
         <div className="flex items-start justify-between gap-3 px-4 pb-1 pt-4">
           <div className="min-w-0">
             <h2 id="workT" className="text-base font-bold leading-snug">${isToday ? "오늘 근무" : "근무"}</h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">${dayLabel(date)}${w.type !== "근무" ? " · " + w.type + "일" : ""}</p>
+            <p className="mt-1 text-sm text-muted-foreground">${dayLabel(date)}${w.type !== "근무" ? " · " + w.type + "일" : ""}</p>
           </div>
-          <${Badge} variant=${stTone} icon=${stIcon} className=${cn("mt-0.5", live && w.state === "working" && "[&>svg]:animate-pulse")}><span id="wState">${stLabel}</span><//>
+          <${Badge} variant=${stTone} icon=${stIcon} className=${cn("mt-1", live && w.state === "working" && "[&>svg]:animate-pulse")}><span id="wState">${stLabel}</span><//>
         </div>
 
         <div className="grid gap-4 px-4 pb-4 pt-2">
@@ -257,7 +257,7 @@
               b.plan ? `예약 휴게 ${b.s}부터 ${b.e || "진행 중"}. 눌러서 예약 바꾸기` : `휴게 ${b.s}부터 ${b.e || "진행 중"}. 눌러서 고치기`))}
             ${recRow("inEnd", "home", "bg-secondary text-foreground", "퇴근", (srcOf("end") || (w.start ? "눌러서 입력" : "")) + (w.overnight ? " · 다음날" : ""), w.end || "--:--", () => setPick("end"), `퇴근 ${w.end || "없음"}. 눌러서 바꾸기`)}
           </ul>
-          <div className="flex flex-wrap items-center gap-2 border-t px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-2 border-t px-4 py-3">
             <${Button} id="addBreak" variant="ghost" className="-ml-2" onClick=${() => setBrk({ i: -1 })}><${Icon} n="plus" size=${17} />휴게 추가<//>
             ${!w.breaks.length && Number(trip.breakMin) > 0 && html`<span className="text-xs text-muted-foreground">휴게를 안 적으면 기본 ${hm(Number(trip.breakMin))}을 뺍니다</span>`}
           </div>`}
@@ -336,12 +336,12 @@
     else { big = hm(worked); small = `근무 완료 · ${w.start}–${w.end}`; }
     const two = (label, time) => html`<span className="flex flex-col items-center leading-tight"><span className="text-xs font-semibold opacity-80">${label}</span><span className="text-[0.9375rem] font-bold tabular-nums">${ampm(time)}</span></span>`;
     const primary = cn(BTN_BASE, "h-12 rounded-xl bg-primary px-4 text-primary-foreground hover:bg-primary/90");
-    const secondary = cn(BTN_BASE, "h-12 rounded-xl bg-secondary px-3.5 text-secondary-foreground hover:bg-accent");
+    const secondary = cn(BTN_BASE, "h-12 rounded-xl bg-secondary px-4 text-secondary-foreground hover:bg-accent");
     return html`
       <section id="dock" aria-label="출퇴근 기록하기" className="border-b">
         <div className="mx-auto flex max-w-xl items-center gap-2 py-2 pl-4 pr-3">
           <button id="heroMore" type="button" aria-haspopup="dialog" onClick=${onOpen} className="flex min-w-0 flex-1 flex-col items-start rounded-lg py-1 text-left">
-            <span className="flex items-center gap-1.5">
+            <span className="flex items-center gap-2">
               <span id="wHours" className="truncate text-lg font-bold leading-tight tabular-nums">${big}</span>
               ${w.state === "working" && html`<${Icon} n="clock" size=${16} sw=${2.4} className="text-[hsl(var(--success))]" />`}
               ${w.state === "break" && html`<${Icon} n="pause" size=${16} sw=${2.4} className="text-primary" />`}
@@ -395,13 +395,13 @@
       const ok = await onSave({ end, breaks, ...(late || fillBlock ? { edits } : {}) });
       if (ok !== false) onClose(); else setBusy(false);
     }
-    const row = (k, v, sub, tone) => html`<div className="flex items-baseline justify-between gap-3 py-2.5"><span className="text-sm text-muted-foreground">${k}</span>
+    const row = (k, v, sub, tone) => html`<div className="flex items-baseline justify-between gap-3 py-3"><span className="text-sm text-muted-foreground">${k}</span>
       <span className="text-right"><span className=${cn("font-semibold tabular-nums", tone)}>${v}</span>${sub && html`<span className="block text-xs text-muted-foreground">${sub}</span>`}</span></div>`;
     return html`
       <${Sheet} id="endSheet" onClose=${onClose} title="근무 확정" desc=${isToday ? "퇴근하기 전에 오늘 근무를 확인하세요" : `${short(date)} 퇴근을 넣습니다`}
         footer=${html`<${SheetFoot} onCancel=${onClose} primary=${html`<${Button} id="endConfirm" size="lg" disabled=${!!bad || busy} onClick=${save}>${busy ? "저장 중…" : "퇴근하기"}<//>`} />`}>
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-xl border border-input bg-background px-3.5 py-3"><p className="text-xs font-semibold text-muted-foreground">출근</p><p className="mt-0.5 text-[1.75rem] font-semibold leading-tight tabular-nums">${base.start || "--:--"}</p><p className="text-xs text-muted-foreground">${short(date)}</p></div>
+          <div className="rounded-xl border border-input bg-background px-4 py-3"><p className="text-xs font-semibold text-muted-foreground">출근</p><p className="mt-1 text-[1.75rem] font-semibold leading-tight tabular-nums">${base.start || "--:--"}</p><p className="text-xs text-muted-foreground">${short(date)}</p></div>
           <div className="grid content-start gap-1"><span id="endTimeL" className="text-xs font-semibold text-muted-foreground">퇴근</span>
             <${TimeField} id="endTime" label="퇴근" value=${end} presets=${[suggest?.t, n].filter(Boolean)} onChange=${(v) => setEnd(v || n)} />
             <span className="text-xs text-muted-foreground">${toMin(end) < s ? "다음 날 " + end + " (자정 넘김)" : suggest?.t === end ? `마지막 기록(${suggest.why}) 시각` : end === n ? "지금" : ""}</span></div>
@@ -416,8 +416,8 @@
             ${row("이번 주", hm(week), week > 52 * 60 ? "주 52시간을 넘습니다" : `52시간까지 ${hm(Math.max(0, 52 * 60 - week))}`, week > 52 * 60 ? "text-destructive" : "")}
           </div>
         </section>`}
-        ${!bad && lack > 0 && html`<label className="flex items-start gap-3 rounded-xl bg-warning-container px-3.5 py-3 text-sm text-warning-on">
-          <input id="endFill" type="checkbox" checked=${fill} onChange=${(e) => setFill(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+        ${!bad && lack > 0 && html`<label className="flex items-start gap-3 rounded-xl bg-warning-container px-4 py-3 text-sm text-warning-on">
+          <input id="endFill" type="checkbox" checked=${fill} onChange=${(e) => setFill(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
           <span><b className="font-semibold">휴게가 ${lack}분 부족합니다.</b> ${hm(span)} 일하면 휴게 ${need}분 이상이 필요합니다(근로기준법 54조). 켜 두면 퇴근 직전 ${lack}분(${fillBlock ? fillBlock.s + "–" + fillBlock.e : hhmmOf(e1 - lack) + "–" + end})을 휴게로 넣습니다. 나중에 시각을 고칠 수 있습니다.</span>
         </label>`}
         ${late && !bad && html`<${Field} label="늦게 넣는 이유 (선택)" htmlFor="endNote">
@@ -488,7 +488,7 @@
         <div className="flex items-start justify-between gap-3 px-4 pt-4">
           <div className="min-w-0">
             <h2 id="workSumT" className="text-sm font-semibold text-muted-foreground">${isToday ? "오늘 근무" : `${short(date)} 근무`}</h2>
-            ${live ? html`<p className="sr-only">${hm(worked)} 근무 중</p>` : html`<p className="mt-0.5 text-2xl font-bold tabular-nums">${worked != null ? hm(worked) : w.type === "휴무" ? "휴무" : "기록 없음"}
+            ${live ? html`<p className="sr-only">${hm(worked)} 근무 중</p>` : html`<p className="mt-1 text-2xl font-bold tabular-nums">${worked != null ? hm(worked) : w.type === "휴무" ? "휴무" : "기록 없음"}
               <span className="text-base font-semibold text-muted-foreground"> / ${hm(w.std)}</span></p>`}
           </div>
           <${Button} id="workSumMore" variant="ghost" size="sm" className="-mr-2 shrink-0" onClick=${onOpen}>근무 기록<//>
@@ -509,15 +509,15 @@
     const rel = n.refs.map((id) => receipts.find((r) => r.id === id)).filter(Boolean);
     const iss = (n.issues || []).map((id) => issueMap?.get(id)).filter(Boolean);
     const plain = typeof n.text === "string" ? n.text : n.plain; // search passes highlighted text plus the plain words
-    const chip = "inline-flex max-w-full items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground";
+    const chip = "inline-flex max-w-full items-center gap-1 rounded-full bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground";
     return html`<button type="button" onClick=${onOpen} aria-label=${`특이사항${n.kind && n.kind !== "메모" ? " · " + n.kind : ""}: ${plain}${iss.length ? `. 관련 이슈: ${iss.map((x) => x.text || x.kind).join(", ")}` : ""}. 눌러서 고치기`}
       className=${cn(ROW, "nrow ti !items-start !py-3")}>
       <span className="w-11 shrink-0 pt-2 text-xs font-semibold tabular-nums text-muted-foreground">${withDate ? html`<span className="block">${short(n.date)}</span>` : ""}${n.t || "—"}</span>
-      <span aria-hidden="true" className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-tonal text-tonal-foreground"><${Icon} n="note" size=${18} fill=${true} /></span>
+      <span aria-hidden="true" className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-tonal text-tonal-foreground"><${Icon} n="note" size=${18} fill=${true} /></span>
       <span className="min-w-0 flex-1">
         <span className="block text-xs font-semibold text-muted-foreground">특이사항${n.kind && n.kind !== "메모" ? ` · ${n.kind}` : ""}</span>
         <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">${n.star && html`<${Star} />`}${n.text}</span>
-        ${(iss.length > 0 || rel.length > 0) && html`<span className="mt-1.5 flex flex-wrap gap-1.5">
+        ${(iss.length > 0 || rel.length > 0) && html`<span className="mt-2 flex flex-wrap gap-2">
           ${iss.map((x) => html`<span key=${x.id} className=${chip}><${Icon} n="flag" size=${13} fill=${true} className=${issueSpan(x).open ? "text-warning" : "text-success"} /><span className="truncate">${x.text || x.kind}</span></span>`)}
           ${rel.map((r) => html`<span key=${r.id} className=${chip}><${Icon} n="receipt" size=${13} /><span className="truncate">${r.time ? r.time + " " : ""}${r.vendor} ${money(r.cents)}</span></span>`)}
         </span>`}
@@ -558,7 +558,7 @@
           <${Chips} id="ntKind" label="특이사항 종류" value=${kind} options=${NOTE_KINDS} onChange=${(v) => v && setKind(v)} />
         <//>
         ${issues.length > 0 && html`<${SheetSection} id="ntIssT" title="관련 이슈" hint="(이 일이 어느 이슈에 대한 것인지)">
-          <ul id="ntIssues" className="grid gap-2">${issues.map((x) => html`<li key=${x.id}><label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-input px-3.5 py-2.5">
+          <ul id="ntIssues" className="grid gap-2">${issues.map((x) => html`<li key=${x.id}><label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-input px-4 py-3">
             <input type="checkbox" className="ntIss h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" data-id=${x.id} checked=${iss.has(x.id)} onChange=${() => toggleIss(x.id)} />
             <${Icon} n="flag" size=${16} className=${issueSpan(x).open ? "text-warning" : "text-success"} />
             <span className="min-w-0 flex-1 text-sm"><span className="font-semibold [overflow-wrap:anywhere]">${x.text || "(사진 이슈)"}</span><span className="text-muted-foreground"> · ${x.date !== date ? short(x.date) + " " : ""}${x.time || ""} · ${issueSpan(x).open ? "진행 중" : "해결"}</span></span></label></li>`)}</ul>
@@ -567,7 +567,7 @@
           <div className="max-w-[12rem]"><${TimeField} id="ntTime" label="특이사항 시각" value=${t} onChange=${setT} /></div>
         <//>
         ${list.length > 0 && html`<${SheetSection} id="ntRefT" title="관련 영수증" hint="(이 일로 생긴 경비)">
-          <ul className="grid gap-2">${list.map((r) => html`<li key=${r.id}><label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-input px-3.5 py-2.5">
+          <ul className="grid gap-2">${list.map((r) => html`<li key=${r.id}><label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-input px-4 py-3">
             <input type="checkbox" className="ntRef h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" checked=${sel.has(r.id)} onChange=${() => toggle(r.id)} />
             <span className="min-w-0 flex-1 text-sm"><span className="font-semibold">${r.vendor}</span><span className="text-muted-foreground"> · ${r.time || "시각 없음"} · ${purposeOf(r) || r.category}</span></span>
             <span className="text-sm font-semibold tabular-nums">${money(r.cents)}</span></label></li>`)}</ul>

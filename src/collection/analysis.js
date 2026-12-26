@@ -7,16 +7,16 @@
         <div className="min-w-0">
           <p className="text-[0.6875rem] font-bold tabular-nums tracking-[0.14em] text-muted-foreground">${n}</p>
           <h2 id=${id} className="text-base font-bold leading-snug tracking-tight">${title}</h2>
-          ${lead && html`<p className="mt-0.5 text-sm text-muted-foreground">${lead}</p>`}
+          ${lead && html`<p className="mt-1 text-sm text-muted-foreground">${lead}</p>`}
         </div>${action}
       </header>
       <div className="grid gap-4 border-t px-4 pb-4 pt-4">${children}</div>
     </section>`;
 
-  const Kpi = ({ id, k, v, sub, tone }) => html`<div className="lift min-w-0 rounded-2xl bg-background px-3.5 py-3">
+  const Kpi = ({ id, k, v, sub, tone }) => html`<div className="lift min-w-0 rounded-2xl bg-background px-4 py-3">
     <dt className="text-xs font-semibold text-muted-foreground">${k}</dt>
     <dd id=${id} className=${cn("mt-1 text-[1.375rem] font-bold leading-none tabular-nums tracking-tight", tone)}><span key=${String(v)} className="num-in">${v}</span></dd>
-    ${sub && html`<dd className="mt-1.5 text-xs text-muted-foreground">${sub}</dd>`}</div>`;
+    ${sub && html`<dd className="mt-2 text-xs text-muted-foreground">${sub}</dd>`}</div>`;
 
   // Burn-up: 누적 수집 against the straight path to the goal, with each 수집 범위 변경 as a numbered line on its day.
   function CumChart({ series, start, prior, goal, deadline, changes, today }) {
@@ -38,23 +38,23 @@
       <svg id="cumChart" viewBox=${`0 0 ${W} ${H}`} className="w-full" role="img"
         aria-label=${`누적 수집 ${hm(last.cum)}${goal ? `, 목표 ${hm(goal)}의 ${Math.round((last.cum / goal) * 100)}%` : ""}. 수집 범위 변경 ${list.length}건 표시`}>
         ${ticks.map((m) => html`<g key=${"t" + m}><line x1=${L} x2=${W - R} y1=${y(m)} y2=${y(m)} className="stroke-border" strokeWidth="1" />
-          <text x=${L - 6} y=${y(m) + 3.5} textAnchor="end" className="fill-muted-foreground text-[9px] tabular-nums">${Math.round(m / 60)}h</text></g>`)}
-        ${days.map((d, i) => i % every === 0 && html`<text key=${"d" + d} x=${x(d, 0.5)} y=${H - 9} textAnchor="middle" className=${cn("text-[9px] tabular-nums", d === today ? "fill-foreground font-bold" : "fill-muted-foreground")}>${d === today ? "오늘" : `${+d.slice(5, 7)}/${+d.slice(8)}`}</text>`)}
+          <text x=${L - 6} y=${y(m) + 3.5} textAnchor="end" className="fill-muted-foreground text-[0.625rem] tabular-nums">${Math.round(m / 60)}h</text></g>`)}
+        ${days.map((d, i) => i % every === 0 && html`<text key=${"d" + d} x=${x(d, 0.5)} y=${H - 9} textAnchor="middle" className=${cn("text-[0.625rem] tabular-nums", d === today ? "fill-foreground font-bold" : "fill-muted-foreground")}>${d === today ? "오늘" : `${+d.slice(5, 7)}/${+d.slice(8)}`}</text>`)}
         ${goal > 0 && deadline && html`<line x1=${x(start, 0)} y1=${y(prior)} x2=${x(deadline)} y2=${y(goal)} className="stroke-muted-foreground" strokeWidth="1.5" strokeDasharray="3 3" />
           <line x1=${L} x2=${W - R} y1=${y(goal)} y2=${y(goal)} className="stroke-muted-foreground" strokeWidth="1" strokeDasharray="1 3" />
-          <text x=${W - R} y=${y(goal) - 4} textAnchor="end" className="fill-muted-foreground text-[9px] font-semibold">목표 ${Math.round(goal / 60)}h</text>`}
+          <text x=${W - R} y=${y(goal) - 4} textAnchor="end" className="fill-muted-foreground text-[0.625rem] font-semibold">목표 ${Math.round(goal / 60)}h</text>`}
         ${list.map((c, i) => c.date >= start && c.date <= end && html`<g key=${c.id} className="cmark">
           <line x1=${x(c.date, 0.5)} x2=${x(c.date, 0.5)} y1=${T - 4} y2=${H - B} className="stroke-[hsl(var(--scope))]" strokeWidth="1.25" strokeDasharray="2 2" />
           <circle cx=${x(c.date, 0.5) + (i % 2 ? 0 : 0)} cy=${T - 10 + 0} r="7" className="fill-[hsl(var(--scope))]" transform=${`translate(${(list.filter((o, j) => j < i && o.date === c.date).length) * 15},0)`} />
-          <text x=${x(c.date, 0.5)} y=${T - 7} textAnchor="middle" className="fill-white text-[9px] font-bold" transform=${`translate(${(list.filter((o, j) => j < i && o.date === c.date).length) * 15},0)`}>${i + 1}</text></g>`)}
+          <text x=${x(c.date, 0.5)} y=${T - 7} textAnchor="middle" className="fill-white text-[0.625rem] font-bold" transform=${`translate(${(list.filter((o, j) => j < i && o.date === c.date).length) * 15},0)`}>${i + 1}</text></g>`)}
         <polyline points=${pts.map(([a, b]) => `${a},${b}`).join(" ")} fill="none" className="stroke-foreground" strokeWidth="2.25" strokeLinejoin="round" />
         ${pts.slice(1).map(([a, b], i) => html`<circle key=${"p" + i} cx=${a} cy=${b} r="3" className="fill-foreground stroke-card" strokeWidth="1.5" />`)}
-        <text x=${pts[pts.length - 1][0]} y=${pts[pts.length - 1][1] - 8} textAnchor="end" className="fill-foreground text-[10px] font-bold tabular-nums">${hmShort(last.cum)}</text>
+        <text x=${pts[pts.length - 1][0]} y=${pts[pts.length - 1][1] - 8} textAnchor="end" className="fill-foreground text-[0.6875rem] font-bold tabular-nums">${hmShort(last.cum)}</text>
       </svg>
       <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-foreground" />누적 수집</span>
-        ${goal > 0 && html`<span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-muted-foreground" />목표 경로</span>`}
-        ${list.length > 0 && html`<span className="inline-flex items-center gap-1.5"><span className="grid h-3.5 w-3.5 place-items-center rounded-full bg-[hsl(var(--scope))] text-[8px] font-bold text-white">1</span>수집 범위 변경</span>`}
+        <span className="inline-flex items-center gap-2"><span className="h-0.5 w-4 rounded bg-foreground" />누적 수집</span>
+        ${goal > 0 && html`<span className="inline-flex items-center gap-2"><span className="w-4 border-t-2 border-dashed border-muted-foreground" />목표 경로</span>`}
+        ${list.length > 0 && html`<span className="inline-flex items-center gap-2"><span className="grid h-3.5 w-3.5 place-items-center rounded-full bg-[hsl(var(--scope))] text-[0.5625rem] font-bold text-white">1</span>수집 범위 변경</span>`}
       </figcaption>
     </figure>`;
   }
@@ -79,7 +79,7 @@
     const jump = (id) => { const el = document.getElementById(id); if (!el) return; window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 12, behavior: "smooth" }); };
     return html`<div id="tab-analysis" className="grid grid-cols-1 gap-3">
       <nav id="anToc" aria-label="분석 목차" className="no-bar no-swipe -mx-1 overflow-x-auto px-1">
-        <ol className="flex w-max gap-1.5 py-0.5">${toc.map(([id, label], i) => html`<li key=${id}><button type="button" onClick=${() => jump(id)}
+        <ol className="flex w-max gap-2 py-1">${toc.map(([id, label], i) => html`<li key=${id}><button type="button" onClick=${() => jump(id)}
           className="hit inline-flex h-8 items-center gap-1 rounded-full bg-card px-3 text-xs font-semibold hover:bg-accent"><span className="tabular-nums text-muted-foreground">0${i + 1}</span>${label}</button></li>`)}</ol>
       </nav>
       <${ASection} n="01" id="anKpiT" title="핵심 지표" lead=${lead1}>
@@ -99,9 +99,9 @@
       <//>
       <${ASection} n="04" id="anDaysT" title="일자별 수집·효율" lead=${past.length ? `${past.length}일 · 효율 ${pctStr(S.eff)} · 시간당 ${perHr(S.rate)}` : "기록이 쌓이면 나옵니다"}>
         <${CollectChart} id="collectChart" rows=${cRows} sel=${day} onDay=${onDay} />
-        ${slow.length > 0 && html`<div id="anSlow" className="grid gap-2 rounded-xl bg-warning-container px-3.5 py-3 text-warning-on">
+        ${slow.length > 0 && html`<div id="anSlow" className="grid gap-2 rounded-xl bg-warning-container px-4 py-3 text-warning-on">
           <h3 className="text-sm font-bold">효율 저하 요인 <span className="font-normal text-muted-foreground">· 작업은 계속됐지만 속도를 늦춘 이슈</span></h3>
-          <ul className="grid gap-1.5 text-sm">${slow.map((x) => html`<li key=${x.id}><button type="button" onClick=${() => onIssue(x)} className="hit -mx-1 rounded px-1 text-left">
+          <ul className="grid gap-2 text-sm">${slow.map((x) => html`<li key=${x.id}><button type="button" onClick=${() => onIssue(x)} className="hit -mx-1 rounded px-1 text-left">
             <span className="font-semibold tabular-nums">${short(x.date)}${issueSpan(x).open ? "~ 진행 중" : ""}</span> · ${x.text}${x.updates.length ? html`<span className="text-muted-foreground"> → ${x.updates[x.updates.length - 1].text}</span>` : ""}</button></li>`)}</ul>
         </div>`}
         <div className="grid gap-2">

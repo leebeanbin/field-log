@@ -11,11 +11,11 @@
     const [dot, word] = LEVEL[level] || LEVEL.wait;
     return html`<li id=${id} className="relative grid grid-cols-[1.75rem_1fr] gap-3 pb-4 last:pb-0" data-level=${level}>
       ${!last && html`<span aria-hidden="true" className="absolute bottom-0 left-[0.8125rem] top-7 w-0.5 bg-border" />`}
-      <span aria-hidden="true" className="relative mt-0.5 grid h-7 w-7 place-items-center rounded-full bg-secondary text-xs font-bold tabular-nums">${n}
+      <span aria-hidden="true" className="relative mt-1 grid h-7 w-7 place-items-center rounded-full bg-secondary text-xs font-bold tabular-nums">${n}
         <span className=${cn("absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-card", dot)} /></span>
-      <div className="grid min-w-0 gap-1.5">
+      <div className="grid min-w-0 gap-2">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-          <p className="text-sm font-semibold">${title}<span className="ml-1.5 text-xs font-medium text-muted-foreground">${sub}</span></p>
+          <p className="text-sm font-semibold">${title}<span className="ml-2 text-xs font-medium text-muted-foreground">${sub}</span></p>
           <span className="text-xs font-semibold text-muted-foreground"><span className="sr-only">상태: </span>${word}</span>
         </div>
         <p className="stage-text text-sm text-muted-foreground">${detail}</p>
@@ -28,9 +28,9 @@
   function QueueBar({ c }) {
     const parts = [["wait", c.wait, "bg-brand", "대기"], ["stuck", c.stuck, "bg-warning", "멈춤"], ["done", c.done, "bg-success", "반영"], ["dead", c.dead, "bg-destructive", "실패"], ["undone", c.undone, "bg-muted-foreground", "되돌림"]].filter((p) => p[1]);
     if (!c.total) return null;
-    return html`<div className="grid gap-1.5">
+    return html`<div className="grid gap-2">
       <div id="msgBar" aria-hidden="true" className="flex h-2 overflow-hidden rounded-full bg-secondary">${parts.map(([k, v, bg]) => html`<span key=${k} className=${bg} style=${{ width: `${(v / c.total) * 100}%` }} />`)}</div>
-      <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">${parts.map(([k, v, bg, label]) => html`<span key=${k} className="inline-flex items-center gap-1"><span aria-hidden="true" className=${cn("h-2 w-2 rounded-full", bg)} />${label} <b className="font-semibold tabular-nums text-foreground">${v}</b></span>`)}</p>
+      <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">${parts.map(([k, v, bg, label]) => html`<span key=${k} className="inline-flex items-center gap-1"><span aria-hidden="true" className=${cn("h-2 w-2 rounded-full", bg)} />${label} <b className="font-semibold tabular-nums text-foreground">${v}</b></span>`)}</p>
     </div>`;
   }
 
@@ -38,14 +38,14 @@
     const s = msgStage(m, now);
     const steps = [["메일", m.mailDate ? mailWhen(m.mailDate) : ""], ["큐", timeOf(m.at)], [m.state === "done" ? "반영" : m.state === "dead" ? "중단" : "", m.doneAt ? timeOf(m.doneAt) : ""]].filter((x) => x[0] && x[1]);
     const btn = (k, label, variant = "secondary") => html`<${Button} key=${k} size="sm" variant=${variant} className="rounded-full" disabled=${!!busy} onClick=${() => act(k, m)}>${busy === k ? html`<${Icon} n="loader" size=${14} className="spin" />` : ""}${label}<//>`;
-    return html`<li className="mrow grid gap-1.5 px-4 py-3" data-id=${m.id} data-stage=${s.k}>
+    return html`<li className="mrow grid gap-2 px-4 py-3" data-id=${m.id} data-stage=${s.k}>
       <div className="flex items-start justify-between gap-2">
         <p className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">${m.subject || "(제목 없음)"}</p>
         <${Badge} variant=${s.tone} icon=${false}>${s.label}<//>
       </div>
       <p className="text-xs text-muted-foreground tabular-nums">${steps.map(([k, v], i) => html`<span key=${k}>${i ? " → " : ""}${k} ${v}</span>`)}${m.at && m.doneAt ? ` · ${gap(m.at, m.doneAt)}` : ""}${m.from ? ` · ${m.from === me ? "내" : m.from + "님"} 메일함` : ""}</p>
       ${(m.why || m.how) && html`<p className="text-xs">${m.state === "dead" ? `이유: ${m.why || "알 수 없음"}` : m.how}${m.was != null && m.r?.cents != null ? ` (${money(m.was)} → ${money(m.r.cents)})` : ""}</p>`}
-      <div className="flex flex-wrap gap-1.5 empty:hidden">
+      <div className="flex flex-wrap gap-2 empty:hidden">
         ${s.k === "stuck" && btn("apply", "지금 반영")}
         ${(s.k === "dead" || s.k === "undone") && btn("retry", s.k === "undone" ? "다시 넣기" : "다시 읽기")}
         ${s.k === "dead" && btn("ignore", "무시", "ghost")}
@@ -74,7 +74,7 @@
     return ReactDOM.createPortal(html`
       <${Sheet} id="msgSheet" onClose=${onClose} title="메시지 흐름" desc="메일함 → 큐 → 장부"
         footer=${html`<${SheetFoot} onCancel=${onClose} primary=${html`<${Button} id="msgPoll" size="lg" className="min-w-[6rem]" disabled=${!auto || !can || !!busy.poll} onClick=${() => act("poll")}>${busy.poll ? html`<${Icon} n="loader" size=${16} className="spin" />` : html`<${Icon} n="undo" size=${16} className="-scale-x-100" />`}지금 확인<//>`} />`}>
-        <div id="msgHead" role="status" data-level=${h.level} className=${cn("flex items-center gap-2.5 rounded-xl px-3.5 py-3 text-sm font-semibold", h.level === "ok" ? "bg-success-container text-success-on" : h.level === "warn" ? "bg-warning-container text-warning-on" : "bg-destructive-container text-destructive-on")}>
+        <div id="msgHead" role="status" data-level=${h.level} className=${cn("flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold", h.level === "ok" ? "bg-success-container text-success-on" : h.level === "warn" ? "bg-warning-container text-warning-on" : "bg-destructive-container text-destructive-on")}>
           <${Icon} n=${h.level === "ok" ? "check" : "alert"} size=${17} sw=${2.4} />${headline}${h.issues ? ` · ${h.issues}건` : ""}
         </div>
         <${Msg} id="msgMsg" m=${msg} />
@@ -82,7 +82,7 @@
           <ol id="msgFlow" className="grid">
             <${Stage} id="stProducer" n="1" title="메일함 확인" sub="생산 · 이 기기" level=${h.producer.level} detail=${h.producer.text}>
               ${poll && !poll.err && html`<p className="text-xs text-muted-foreground">지난 확인: 메일 ${poll.rows || 0}통 중 새 메일 ${poll.fresh || 0}통</p>`}
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 ${!auto && html`<${Button} id="msgAutoOn" size="sm" className="rounded-full" onClick=${() => act("auto")}>자동 가져오기 켜기<//>`}
                 ${auto && poll?.err && onPerms && html`<${Button} id="msgPerms" size="sm" variant="secondary" className="rounded-full" onClick=${onPerms}>Gmail 연결 확인<//>`}
                 ${(h.producer.level !== "ok" || !auto) && onManualMail && html`<${Button} id="msgManualMail" size="sm" variant="ghost" className="rounded-full" onClick=${onManualMail}>메일에서 직접 고르기<//>`}

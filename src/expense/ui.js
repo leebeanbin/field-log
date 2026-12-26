@@ -49,11 +49,11 @@
         ${!list.length
           ? (every.length ? html`<p id="rcNone" className="mx-4 mb-4 flex items-center justify-between gap-2 rounded-xl bg-background px-4 py-3 text-sm text-muted-foreground">고른 조건에 맞는 영수증이 없습니다<button type="button" className="min-h-11 font-semibold text-foreground underline underline-offset-4" onClick=${flt.clear}>필터 지우기</button></p>`
             : loaded ? html`<${Empty}>＋로 찍거나 올리면 Claude가 읽어 저장합니다<//>`
-              : html`<div aria-busy="true" aria-label="불러오는 중" className="grid gap-2 px-4 pb-4">${[0, 1, 2].map((i) => html`<div key=${i} className="flex items-center gap-3"><span className="skel h-10 w-10 !rounded-full" /><span className="grid flex-1 gap-1.5"><span className="skel h-3.5 w-2/3" /><span className="skel h-3 w-1/3" /></span></div>`)}</div>`)
+              : html`<div aria-busy="true" aria-label="불러오는 중" className="grid gap-2 px-4 pb-4">${[0, 1, 2].map((i) => html`<div key=${i} className="flex items-center gap-3"><span className="skel h-10 w-10 !rounded-full" /><span className="grid flex-1 gap-2"><span className="skel h-3.5 w-2/3" /><span className="skel h-3 w-1/3" /></span></div>`)}</div>`)
           : groups.map(([title, rows]) => {
             const ride = title.startsWith("실비");
             const shut = ride && !rideOpen && !flt.on && !rows.some((r) => fresh.has(r.id));
-            const head = html`<span className="inline-flex items-center gap-1.5">${ride && html`<${Icon} n="chevron" size=${15} sw=${2.4} className=${cn("transition-transform", shut ? "" : "rotate-90")} />`}${title} · ${rows.length}건${rows.some((r) => r.flag) ? html`<span className="font-bold text-warning"> · 특이사항 ${rows.filter((r) => r.flag).length}</span>` : ""}</span><span className="tabular-nums">${total(rows)}</span>`;
+            const head = html`<span className="inline-flex items-center gap-2">${ride && html`<${Icon} n="chevron" size=${15} sw=${2.4} className=${cn("transition-transform", shut ? "" : "rotate-90")} />`}${title} · ${rows.length}건${rows.some((r) => r.flag) ? html`<span className="font-bold text-warning"> · 특이사항 ${rows.filter((r) => r.flag).length}</span>` : ""}</span><span className="tabular-nums">${total(rows)}</span>`;
             return html`
             <div key=${title} className="border-t">
               ${ride
@@ -233,13 +233,13 @@
   function QueueItem({ q }) {
     const tone = { busy: "bg-secondary text-secondary-foreground", ok: "bg-success-container text-success-on", dup: "bg-warning-container text-warning-on", err: "bg-destructive-container text-destructive-on" }[q.kind];
     return html`
-      <div className=${cn("q glass grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-2xl p-3.5", "q-" + q.kind)}>
+      <div className=${cn("q glass grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-2xl p-4", "q-" + q.kind)}>
         <${Mark} small icon=${q.kind === "busy" ? "loader" : q.kind === "ok" ? "check" : "alert"} tone=${tone} />
         <div className="min-w-0 self-center">
           <p className=${cn("qh text-sm font-semibold [overflow-wrap:anywhere]", q.kind === "busy" && "shimmer")}>${q.head}</p>
           <p className="qs text-xs text-muted-foreground [overflow-wrap:anywhere]">${q.sub}</p>
         </div>
-        ${q.actions?.length > 0 && html`<div className="col-span-2 flex justify-end gap-1.5">
+        ${q.actions?.length > 0 && html`<div className="col-span-2 flex justify-end gap-2">
           ${q.actions.map((a) => html`<${Button} key=${a.label} variant=${a.variant || "default"} onClick=${a.onClick}>${a.label}<//>`)}
         </div>`}
       </div>`;
