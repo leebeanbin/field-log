@@ -551,6 +551,13 @@
         .catch((e) => { setBanner("저장하지 못했습니다: " + (e?.message || "")); return false; });
       return R.saveChain;
     };
+    // Save a change to a day and offer 되돌리기 in the toast: the undo puts back exactly the fields the change touched.
+    const undoOf = (date, patch) => { const prev = R.days.get(date) || {}; return Object.fromEntries(Object.keys(patch).map((k) => [k, prev[k] ?? null])); };
+    const saveUndo = (date, patch, text) => {
+      const back = undoOf(date, patch), p = saveDay(date, patch);
+      if (text) say(text, () => saveDay(date, back));
+      return p;
+    };
     const markFresh = (id) => { setFresh((s) => new Set(s).add(id)); setTimeout(() => setFresh((s) => { const n = new Set(s); n.delete(id); return n; }), 2600); };
 
     // ---------- dictation: one recognizer, pointed at whichever box asked ----------
@@ -814,9 +821,7 @@
       // flex: 퇴근 is two steps — [지금 퇴근] opens 근무 확정, [퇴근하기] there records it.
       if (k === "end") { openEnd(sd, null); return; }
       const patch = k === "start" ? { start: n } : { breaks: breaksAfter(tw, k, n) };
-      saveDay(sd, patch); setSel(sd);
-      if (k === "start") { const prev = days.get(sd)?.start; say(clockMsg(patch, tw), () => saveDay(sd, { start: prev ?? "" })); return; }
-      say(clockMsg(patch, tw));
+      setSel(sd); saveUndo(sd, patch, clockMsg(patch, tw));
     };
     const goDay = (d) => { setSel(d); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
@@ -1055,8 +1060,8 @@
         build=${(at, scope) => interimText({ date: t, at, w: workOf(rDays.get(t) || [], days.get(t), trip, t), cs: todaySt, dayIssues: iDays.get(t) || [], allIssues: issueList, trip, scope, goal })} />`}
       ${sheet?.type === "work" && html`<${Sheet} key=${sheet.key} id="workSheet" title=${day === t ? "오늘 근무 기록" : `${short(day)} 근무 기록`} desc="출근·휴게·퇴근을 눌러 고칩니다" onClose=${closeSheet}>
         <div className="-mx-5 -mt-1"><${WorkCard} inSheet onPlan=${() => setSheet({ type: "plan", key: Date.now(), date: day })} date=${day} isToday=${day === t} w=${w} trip=${trip} week=${week} onDay=${(d) => setSel(d)}
-          onType=${(type) => saveDay(day, { type })} onPatch=${(patch) => { saveDay(day, patch); if (day === t) say(clockMsg(patch, w)); }}
-          onReset=${() => saveDay(day, { start: null, end: null })} onFocusLog=${() => { closeSheet(); goTab("act"); setTimeout(focusLog, 80); }} /></div>
+          onType=${(type) => saveDay(day, { type })} onPatch=${(patch) => saveUndo(day, patch, clockMsg(patch, w))}
+          onReset=${() => saveUndo(day, { start: null, end: null }, "출퇴근 기록을 지웠습니다")} onFocusLog=${() => { closeSheet(); goTab("act"); setTimeout(focusLog, 80); }} /></div>
         ${w.start && !w.end && day !== shiftDay && html`<${Button} id="wsFillEnd" onClick=${() => openEnd(day, suggestEnd(day))}>퇴근 넣기 (근무 확정)<//>`}
         ${(days.get(day)?.edits || []).length > 0 && html`<${SheetSection} id="editsT" title="수정 기록" hint="늦게 넣은 기록과 이유">
           <ul id="editsList" className="grid gap-2 text-sm">${days.get(day).edits.slice().reverse().map((x, i) => html`<li key=${i} className="rounded-xl bg-card px-4 py-3">
@@ -1065,7 +1070,7 @@
         <//>`}
       <//>`}
       ${sheet?.type === "collect" && html`<${CollectSheet} key=${sheet.key} date=${day} w=${w} issues=${issueList} log=${days.get(day)?.collectLog} legacy=${days.get(day)?.collect ?? null}
-        onSave=${(log, text) => { const cp = checkpoints(day, w, issueList, log); saveDay(day, { collectLog: log, collect: cp.length ? cp[cp.length - 1].m : null }); say(text); }} onClose=${closeSheet} />`}
+        onSave=${(log, text) => { const cp = checkpoints(day, w, issueList, log); saveUndo(day, { collectLog: log, collect: cp.length ? cp[cp.length - 1].m : null }, text); }} onClose=${closeSheet} />`}
       ${sheet?.type === "search" && html`<${SearchSheet} key=${sheet.key} init=${sheet} ctx=${ctx} receipts=${receipts} issues=${issues} days=${days} notesIdx=${notesIdx} issueMap=${issueMap} onNote=${(n) => openNote(n.i, [], { date: n.date })} onClose=${closeSheet}
         onDay=${(d) => { setSel(d); goTab("act"); }} />`}
     <//>`;
