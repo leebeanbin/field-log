@@ -61,7 +61,7 @@
     outline: "border border-input bg-transparent text-primary hover:bg-tonal/40",
     ghost: "text-primary hover:bg-tonal/40",
     destructive: "bg-destructive text-primary-foreground hover:bg-destructive/90",
-    "destructive-outline": "bg-destructive-container text-destructive-on hover:bg-destructive/15",
+    "destructive-outline": "border border-destructive/50 bg-transparent text-destructive hover:bg-destructive-container", // M3 outlined: apart from the filled 저장 and the text 취소
     warning: "bg-warning-container text-warning-on hover:bg-warning/15",
     link: "text-brand underline underline-offset-4",
   };
@@ -76,7 +76,7 @@
   const CardHeader = ({ title, desc, action, id }) => html`
     <div className="flex items-start justify-between gap-3 px-4 pb-3 pt-4">
       <div className="min-w-0">
-        <h2 id=${id} className="text-base font-bold leading-snug tracking-tight">${title}</h2>
+        <h2 id=${id} className="text-xl font-semibold leading-7 tracking-tight">${title}</h2>
         ${desc && html`<p className="mt-1 text-sm text-muted-foreground">${desc}</p>`}
       </div>
       ${action && html`<div className="-my-1 shrink-0">${action}</div>`}
@@ -211,7 +211,7 @@
   const Fold = ({ id, title, desc, action, open, onToggle, summary, children }) => html`
     <${Card} aria-labelledby=${id + "T"} id=${id}>
       <div className="flex items-start gap-2 px-4 pb-3 pt-4">
-        <h2 className="min-w-0 flex-1 text-base font-bold leading-snug tracking-tight">
+        <h2 className="min-w-0 flex-1 text-xl font-semibold leading-7 tracking-tight">
           <button type="button" aria-expanded=${open} aria-controls=${id + "B"} onClick=${() => onToggle(!open)}
             className="group -m-2 flex min-h-11 w-[calc(100%+0.75rem)] items-start gap-2 rounded-lg p-2 text-left">
             <span className="min-w-0 flex-1">
