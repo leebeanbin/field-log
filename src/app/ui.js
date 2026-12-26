@@ -500,7 +500,7 @@
       return Array.from({ length: 7 }, (_, i) => {
         const x = new Date(base); x.setDate(base.getDate() + i);
         const d = todayStr(x), dw = workOf(rDays.get(d) || [], days.get(d), trip, d);
-        return { d, type: dw.type, m: dw.worked ?? (d === t && (dw.state === "working" || dw.state === "break") ? liveWork(dw) : null), today: d === t, sel: d === day, has: dates.includes(d) };
+        return { d, type: dw.type, m: dw.worked ?? (d === t && (dw.state === "working" || dw.state === "break") ? liveNet(dw) : null), today: d === t, sel: d === day, has: dates.includes(d) };
       });
     }, [day, rDays, days, trip, t, dates, Math.floor(Date.now() / 60000)]);
     // Issues that started on an earlier day and were still open on this one (or ended on it).

@@ -107,7 +107,7 @@
     }
     const state = type === "휴무" ? "휴무" : s == null ? "before" : e != null ? "done" : onBreak ? "break" : "working";
     return { type, start, end, startAuto: !hs && !!start, endAuto: !he && !!end, canReset, overnight, worked, over, std,
-      breaks, recBreaks, breakPlan: plan, planned, onBreak, breakRec, breakUsed, breakDefault, state, log: d.log || "", plan: d.plan || "", notes: normNotes(d.notes) };
+      breaks, recBreaks, breakPlan: plan, planned, onBreak, breakRec, breakUsed, breakDefault, breakMin: Number(trip.breakMin) || 0, state, log: d.log || "", plan: d.plan || "", notes: normNotes(d.notes) };
   }
 
   // Toast text for an attendance change.
@@ -178,3 +178,8 @@
     const open = w.onBreak ? Math.max(0, n - (toMin(w.onBreak.s) < s ? toMin(w.onBreak.s) + 1440 : toMin(w.onBreak.s))) : 0;
     return Math.max(0, n - s - w.breakRec - open);
   }
+  // The same, as 근무 확정 will count it: with no break recorded or planned, the default break (trip.breakMin) is
+  // taken off now rather than at 퇴근, so the running figure never drops by an hour at clock-out. With a 휴게 예약
+  // the planned breaks count as they come instead.
+  function liveDefault(w, now = nowMin()) { const m = liveWork(w, now); return m == null || w.breaks.length || (w.breakPlan || []).length ? 0 : Math.min(w.breakMin || 0, m); }
+  function liveNet(w, now = nowMin()) { const m = liveWork(w, now); return m == null ? null : m - liveDefault(w, now); }

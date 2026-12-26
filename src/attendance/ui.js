@@ -171,7 +171,7 @@
     }, [live]);
     const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes(), nowS = now.getSeconds();
     const t = todayStr();
-    const sofar = live ? liveWork(w, nowM) : null;
+    const sofar = live ? liveNet(w, nowM) : null, sofarDef = live ? liveDefault(w, nowM) : 0;
     const [stLabel, stTone, stIcon] = STATE[w.state];
     const hhmm = nowHM();
 
@@ -199,7 +199,7 @@
       sub = w.state === "break" && w.onBreak.plan ? `예약 휴게 ${w.onBreak.s}부터 ${hm(Math.max(0, (nowM - toMin(w.onBreak.s) + 1440) % 1440))}째 · 예약 끝에 근무로 돌아갑니다`
         : w.state === "break" ? `${w.onBreak.s}부터 휴게 ${hm(Math.max(0, (nowM - toMin(w.onBreak.s) + 1440) % 1440))}째 · 근무 시간은 멈춰 있습니다`
         : w.type !== "근무" ? `${w.start} 출근 · ${w.type}일`
-        : left > 0 ? `${w.start} 출근 · 기준 ${hm(w.std)}까지 ${hm(left)} 남음` : `${w.start} 출근 · 연장 ${hm(-left)}째`;
+        : (left > 0 ? `${w.start} 출근 · 기준 ${hm(w.std)}까지 ${hm(left)} 남음` : `${w.start} 출근 · 연장 ${hm(-left)}째`) + (sofarDef ? ` · 기본 휴게 ${hm(sofarDef)} 뺌` : "");
     } else if (w.worked != null) {
       big = hm(w.worked);
       sub = `${w.start}–${w.end}${w.overnight ? "(다음날)" : ""} · 휴게 ${hm(w.breakUsed)}${w.breakDefault && w.breakUsed ? " (기본)" : ""} 제외`;
@@ -475,7 +475,7 @@
   function WorkSummary({ w, isToday, date, weekTotal, onOpen }) {
     const live = isToday && (w.state === "working" || w.state === "break");
     useSecondTick(false);
-    const worked = live ? liveWork(w) : w.worked;
+    const worked = live ? liveNet(w) : w.worked;
     const cap = 52 * 60, target = w.std * 5;
     const facts = [
       w.start && `출근 ${w.start}`,
