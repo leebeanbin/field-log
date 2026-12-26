@@ -32,14 +32,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const shot = (n) => p.screenshot({ path: `shots/A-${scheme}-${n}.png`, fullPage: true });
     await run("day"); await shot("day");
     for (const [sel, name] of [["#heroMore", "work-sheet"], ["#addBtn #collectQuick", "collect-sheet"]]) { for (const s of sel.split(" ")) { await p.click(s); await sleep(300); } await run(name); await p.screenshot({ path: `shots/A-${scheme}-${name}.png` }); await p.keyboard.press("Escape"); await sleep(200); }
-    await p.evaluate(() => document.querySelector('[data-tab=\"act\"]').click()).then(() => p.evaluate(() => document.querySelector('#viewTimeline').click())); await sleep(200); await run("act"); await shot("act");
+    await p.evaluate(() => document.querySelector('[data-tab=\"act\"]').click()).then(() => p.evaluate(() => window.__recView("timeline"))); await sleep(200); await run("act"); await shot("act");
     await p.evaluate(() => document.querySelector('[data-tab=\"analysis\"]').click()); await sleep(300); await run("analysis"); await shot("analysis");
     await p.evaluate(() => document.querySelector('[data-tab=\"day\"]').click()); await sleep(200);
     await p.evaluate(() => document.querySelector('[data-tab=\"day\"]').click()); await sleep(200);
     // open every fold on the day tab
     for (let k = 0; k < 8 && await p.locator("h2 > button[aria-expanded='false']").count(); k++) { await p.locator("h2 > button[aria-expanded='false']").first().click(); await sleep(80); }
     await sleep(200); await run("day-open"); if (scheme === "light") await shot("day-open");
-    await p.evaluate(() => document.querySelector('[data-tab=\"act\"]').click()).then(() => p.evaluate(() => document.querySelector('#viewMoney').click())); await sleep(200); await run("money"); await shot("money");
+    await p.evaluate(() => document.querySelector('[data-tab=\"act\"]').click()).then(() => p.evaluate(() => window.__recView("money"))); await sleep(200); await run("money"); await shot("money");
     await p.evaluate(() => document.querySelector('[data-tab=\"report\"]').click()); await sleep(200); await run("report-daily");
     await p.locator('#rMode button[data-v="기간 보고"]').click(); await p.waitForTimeout(150); await p.evaluate(() => { window.__sec = (v) => document.querySelector(`#rSec button[data-v="${v}"]`)?.click(); }); await sleep(200);
     for (let k = 0; k < 8 && await p.locator("h2 > button[aria-expanded='false']").count(); k++) { await p.locator("h2 > button[aria-expanded='false']").first().click(); await sleep(80); }
@@ -50,7 +50,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await p.keyboard.press("Escape"); await sleep(200);
     }
     // receipt sheet + validation
-    await p.evaluate(() => document.querySelector('[data-tab=\"act\"]').click()).then(() => p.evaluate(() => document.querySelector('#viewMoney').click())); await sleep(100);
+    await p.evaluate(() => document.querySelector('[data-tab=\"act\"]').click()).then(() => p.evaluate(() => window.__recView("money"))); await sleep(100);
     await p.click("#manualBtn"); await sleep(300); await p.click("#fSubmit"); await sleep(200);
     results[scheme + ":validation"] = await p.evaluate(() => ({ focus: document.activeElement.id, invalid: [...document.querySelectorAll("[aria-invalid=true]")].map((e) => e.id), msg: document.querySelector("#fMsg")?.innerText, role: document.querySelector("#fMsg")?.getAttribute("role") }));
     await run("receipt-invalid"); if (scheme === "light") await p.screenshot({ path: `shots/A-${scheme}-receipt.png` });

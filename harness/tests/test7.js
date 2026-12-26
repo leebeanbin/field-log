@@ -40,7 +40,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   log("saved:", JSON.stringify(cvs[1]), "| toast:", await txt("#toast"), "| lastPayer:", await p.evaluate(() => localStorage.getItem("payer")));
 
   // delete + undo
-  await p.locator('[data-tab=\"act\"]').click().then(() => p.click('#viewMoney')); await sleep(200);
+  await p.locator('[data-tab=\"act\"]').click().then(() => p.evaluate(() => window.__recView("money"))); await sleep(200);
   await p.locator(".row", { hasText: "CVS" }).click(); await sleep(200);
   log("vendor datalist:", await p.evaluate(() => [...document.querySelectorAll("#vendorList option")].map((o) => o.value).join(",")));
   await p.click("#fDelete"); await sleep(250);

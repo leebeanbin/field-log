@@ -181,7 +181,7 @@
                     <span className="absolute -inset-y-1 border-l border-dashed border-foreground/60" style=${{ left: x(1) + "%" }} />
                     ${avg != null && html`<span className="absolute -inset-y-1 w-0.5 rounded bg-foreground" style=${{ left: x(avg) + "%" }} />`}
                   </span>
-                  <span className="text-xs leading-4 text-muted-foreground tabular-nums">${r.collect != null ? `수집 ${hmShort(r.collect)} / 순수 ${hmShort(pure)}` : "수집 입력 전"}${r.issue ? ` · 이슈 ${hmShort(r.issue)}` : ""}${r.asOf ? ` · ${r.asOf} 기준` : ""}</span>
+                  <span className="text-xs leading-4 text-muted-foreground tabular-nums">${r.collect != null ? `수집 ${hmShort(r.collect)} / 순수 ${hmShort(pure)}` : r.d === todayStr() ? "수집 입력 전" : "수집 기록 없음"}${r.issue ? ` · 이슈 ${hmShort(r.issue)}` : ""}${r.asOf ? ` · ${r.asOf} 기준` : ""}</span>
                 </span>
                 <span className=${cn("text-right text-base font-bold tabular-nums", r.eff == null && "text-muted-foreground")}>${r.eff != null ? pctStr(r.eff) : "—"}</span>
               </button>
@@ -386,7 +386,7 @@
             ${verdict ? html`<${Tile} k="누적" v=${hm(g.total)} sub=${`${Math.round(Math.min(1, g.total / g.goal) * 100)}%`} />` : html`<${Tile} k="남은 양" v=${hm(g.remain)} sub=${`남은 날 ${g.n}일`} />`}
             ${verdict ? html`<${Tile} k="남은 양" v=${hm(g.remain)} sub=${`${g.n}일`} />` : ""}
             <${Tile} k="하루 필요" v=${g.perDay != null ? hm(Math.round(g.perDay)) : "—"} sub=${verdict && g.pace != null ? `최근 ${hm(Math.round(g.pace))}` : "남은 양 ÷ 남은 날"} />
-            ${!verdict && html`<${Tile} k="최근 하루 평균" v=${g.pace != null ? hm(Math.round(g.pace)) : "—"} sub=${g.pace != null && g.perDay != null ? (g.pace >= g.perDay ? html`<span className="text-success">필요보다 ${hm(Math.round(g.pace - g.perDay))} 많음</span>` : html`<span className="text-warning">필요보다 ${hm(Math.round(g.perDay - g.pace))} 적음</span>`) : ""} />`}
+            ${!verdict && html`<${Tile} k=${`최근 ${g.paceDays || 5}일 하루 평균`} v=${g.pace != null ? hm(Math.round(g.pace)) : "—"} sub=${g.pace != null && g.perDay != null ? (g.pace >= g.perDay ? html`<span className="text-success">필요보다 ${hm(Math.round(g.pace - g.perDay))} 많음</span>` : html`<span className="text-warning">필요보다 ${hm(Math.round(g.perDay - g.pace))} 적음</span>`) : ""} />`}
           </dl>
           <details className="group rounded-xl bg-card px-3">
             <summary className="hit flex cursor-pointer list-none items-center justify-between py-3 text-sm font-semibold">날짜별 계획<${Icon} n="chevron" size=${16} className="transition-transform group-open:rotate-90" /></summary>

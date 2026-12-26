@@ -46,7 +46,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
     window.__db.seed("receipts/y", { date: "2026-12-21", time: "09:00", category: "식비", vendor: "<b onmouseover=alert(3)>Cafe</b>", cents: 500, gmailId: "z", gmailUrl: "javascript:alert(4)" });
   });
   await sleep(600);
-  await p.click('[data-tab="act"]'); await p.click("#viewTimeline"); await sleep(400);
+  await p.click('[data-tab="act"]'); await p.evaluate(() => window.__recView("timeline")); await sleep(400);
   check(/<img src=x onerror=alert\(1\)>/.test(await p.locator("#tlCard").textContent()) && await p.locator("#tlCard img[src='x']").count() === 0, "이슈 글의 HTML은 글자로 보임(태그 안 만듦)");
   await p.locator('#timeline .ti:has-text("Cafe")').click(); await p.waitForSelector("#receiptSheet, [role=dialog]");
   check(await p.locator('a[href^="javascript"]').count() === 0, "javascript: 링크는 만들지 않음");

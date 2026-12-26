@@ -24,7 +24,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   await sleep(800);
   const rows = () => p.evaluate(() => [...document.querySelectorAll("#tlCard .irow, #tlCard .ti, #tlCard .nrow, #tlCard .crow")].map((e) => e.textContent.trim().slice(0, 14)));
   const n = (s) => p.locator(s).count();
-  await p.click('[data-tab="act"]'); await p.click("#viewTimeline"); await sleep(300);
+  await p.click('[data-tab="act"]'); await p.evaluate(() => window.__recView("timeline")); await sleep(300);
   check(await n("#tlFilter") === 1, "타임라인 필터 막대");
   check(/영수증3/.test(await p.locator('#tlFilter [data-f="type:영수증"]').textContent()) && /이슈3/.test(await p.locator('#tlFilter [data-f="type:이슈"]').textContent()), "칩마다 건수(이어지는 이슈 포함)");
   await p.click('#tlFilter [data-f="type:이슈"]'); await sleep(200);
@@ -44,7 +44,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   await p.click("#tlFilter button >> nth=0"); await sleep(200);
   check(await n("#timeline .nrow") === 1 && await n("#timeline .ti") >= 3, "'전체'로 되돌림");
   // 경비 목록
-  await p.click("#viewMoney"); await sleep(300);
+  await p.evaluate(() => window.__recView("money")); await sleep(300);
   check(await n("#rcFilter") === 1 && /교통2/.test(await p.locator('#rcFilter [data-f="cat:교통"]').textContent()), "경비 필터: 분류 칩과 건수");
   await p.click('#rcFilter [data-f="payer:나"]'); await sleep(200);
   check(await n("#tab-money .row") === 1 && /1 \/ 3건/.test(await p.locator("#listTitle").locator("..").textContent()), "결제자 나: 1건(접힌 실비도 펼쳐 보임)");

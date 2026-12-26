@@ -24,7 +24,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
     window.__db.seed("receipts/d", { date: d, time: "13:00", category: "식비", vendor: "TeamMail", cents: 900, gmailId: "someone-else", gmailUrl: "https://mail.google.com/mail/#all/x" });
   });
   await sleep(700);
-  await p.click('[data-tab="act"]'); await p.click("#viewTimeline"); await sleep(400);
+  await p.click('[data-tab="act"]'); await p.evaluate(() => window.__recView("timeline")); await sleep(400);
   const open = async (v) => { await p.locator(`#timeline .ti:has-text("${v}")`).click(); await p.waitForSelector("#receiptSheet"); await sleep(500); };
   const close = async () => { await p.keyboard.press("Escape"); await sleep(400); };
 

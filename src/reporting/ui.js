@@ -71,16 +71,6 @@
 
           <ol className="grid gap-4">
             <li className="grid gap-2">
-              <${AutoText} key=${id + "n"} id=${id + "Notes"} label="덧붙일 말 (선택)" rows=${2}
-                initial=${saved?.notes || ""} onSave=${(v) => { notesRef.current = v; return write({ notes: v }); }}
-                placeholder="예: 로봇 B 배터리 교체는 제조사 일정" />
-              <div className="flex flex-wrap gap-2">
-                ${sampleOk && html`<${Button} id=${id + "Draft"} className="ai-btn" disabled=${busy} onClick=${() => { const el = document.getElementById(id + "Notes"); if (el) notesRef.current = el.value; draftWithClaude(); }}>
-                  <${Icon} n=${busy ? "loader" : "sparkles"} size=${17} className=${busy ? "spin" : ""} />${busy ? "초안 쓰는 중…" : draft ? "Claude로 다시 쓰기" : "Claude로 초안 만들기"}<//>`}
-                ${!draft && html`<${Button} id=${id + "Plain"} variant="secondary" disabled=${busy || !base} onClick=${fromRecords}><${Icon} n="file" size=${17} />기록 그대로 시작<//>`}
-              </div>
-            </li>
-            <li className="grid gap-2">
               <h3 className="text-base font-bold">보고서</h3>
               ${stale && html`<p className="flex flex-wrap items-center gap-2 rounded-xl bg-brand/10 px-4 py-3 text-sm font-medium text-brand"><${Icon} n="alert" size=${16} />초안을 만든 뒤 기록이 바뀌었습니다.
                 ${sampleOk ? html`<${Button} variant="link" size="none" className="text-sm" onClick=${draftWithClaude}>다시 쓰기<//>` : html`<${Button} variant="link" size="none" className="text-sm" onClick=${fromRecords}>기록으로 다시 만들기<//>`}</p>`}
@@ -89,6 +79,17 @@
                     onSave=${(v) => write({ text: v, source: saved?.claudeText === v ? "claude" : saved?.source === "record" && v === base ? "record" : "edited" })} />`
                 : html`<div className="grid gap-2"><p className="sr-only">미리보기</p>
                     <${MdPreview} id=${id + "Preview"} text=${base} /></div>`}
+            </li>
+            <li className="grid gap-2">
+              <h3 className="text-base font-bold">고쳐 쓰기</h3>
+              <${AutoText} key=${id + "n"} id=${id + "Notes"} label="덧붙일 말 (선택)" rows=${2}
+                initial=${saved?.notes || ""} onSave=${(v) => { notesRef.current = v; return write({ notes: v }); }}
+                placeholder="예: 로봇 B 배터리 교체는 제조사 일정" />
+              <div className="flex flex-wrap gap-2">
+                ${sampleOk && html`<${Button} id=${id + "Draft"} className="ai-btn" disabled=${busy} onClick=${() => { const el = document.getElementById(id + "Notes"); if (el) notesRef.current = el.value; draftWithClaude(); }}>
+                  <${Icon} n=${busy ? "loader" : "sparkles"} size=${17} className=${busy ? "spin" : ""} />${busy ? "초안 쓰는 중…" : draft ? "Claude로 다시 쓰기" : "Claude로 초안 만들기"}<//>`}
+                ${!draft && html`<${Button} id=${id + "Plain"} variant="secondary" disabled=${busy || !base} onClick=${fromRecords}><${Icon} n="file" size=${17} />기록 그대로 시작<//>`}
+              </div>
             </li>
             <li className="send-dock sticky z-10 -mx-4 grid gap-2 bg-card px-4 py-3 shadow-[0_-1px_0_hsl(var(--border))]" style=${{ bottom: "var(--bar-h, 0px)" }}>
               <h3 className="sr-only">보내기</h3>
@@ -107,11 +108,52 @@
       <//>`;
   }
 
+  // 현장 문서: write-ups kept inside the ledger (트러블슈팅 글 and the like), stored as reports/doc-* with
+  // { kind: "doc", title, date, text, url, issues }. The text is plain lines read as a small outline — "## " heading,
+  // "- " bullet, "1. " numbered, **bold** — and drawn as elements, never as HTML.
+  const docBold = (t) => String(t).split(/(\*\*[^*]+\*\*)/).map((x, i) => (/^\*\*[^*]+\*\*$/.test(x) ? html`<b key=${i} className="font-semibold">${x.slice(2, -2)}</b>` : x));
+  function DocBody({ text }) {
+    const out = [], lines = String(text || "").split("\n");
+    for (let i = 0; i < lines.length; ) {
+      const l = lines[i];
+      if (/^#{1,3} /.test(l)) { out.push(html`<h3 key=${i} className="mt-2 text-base font-semibold first:mt-0">${l.replace(/^#+ /, "")}</h3>`); i++; continue; }
+      const ul = /^- /, ol = /^\d+\. /;
+      if (ul.test(l) || ol.test(l)) {
+        const re = ul.test(l) ? ul : ol, items = [];
+        for (; i < lines.length && re.test(lines[i]); i++) items.push(lines[i].replace(re, ""));
+        const Tag = re === ul ? "ul" : "ol";
+        out.push(html`<${Tag} key=${"l" + i} className=${cn("grid gap-1 pl-5", Tag === "ul" ? "list-disc" : "list-decimal")}>${items.map((t, j) => html`<li key=${j}>${docBold(t)}</li>`)}<//>`);
+        continue;
+      }
+      if (l.trim()) out.push(html`<p key=${i}>${docBold(l)}</p>`);
+      i++;
+    }
+    return html`<div className="grid gap-2 text-[0.9375rem] leading-6 [overflow-wrap:anywhere]">${out}</div>`;
+  }
+  function DocsView({ docs, issues, onIssue, openId }) {
+    const [copied, setCopied] = useState("");
+    useEffect(() => { if (openId) requestAnimationFrame(() => document.getElementById("doc-" + openId)?.scrollIntoView({ block: "start" })); }, [openId]);
+    if (!docs.length) return html`<${Card} aria-labelledby="docsT"><${CardHeader} id="docsT" title="현장 문서" desc="트러블슈팅 글처럼 장부에 함께 둘 문서가 여기 모입니다" /></${Card}>`;
+    const copy = (d) => { const t = `${d.title}\n${d.date ? short(d.date) + "\n" : ""}\n${d.text.replace(/\*\*/g, "")}`; try { navigator.clipboard.writeText(t).then(() => { setCopied(d.id); setTimeout(() => setCopied(""), 2000); }, () => {}); } catch {} };
+    return html`<div id="docsList" className="grid min-w-0 grid-cols-1 gap-3">${docs.map((d) => {
+      const rel = d.issues.map((id) => issues.find((x) => x.id === id)).filter(Boolean);
+      return html`<${Card} key=${d.id} id=${"doc-" + d.id} aria-labelledby=${"doc-" + d.id + "T"} className="scroll-mt-16">
+        <${CardHeader} id=${"doc-" + d.id + "T"} title=${d.title} desc=${[d.date && short(d.date), rel.length && `이슈 ${rel.length}건 관련`].filter(Boolean).join(" · ")}
+          action=${html`<${Button} variant="ghost" size="sm" className="-mr-2 shrink-0" onClick=${() => copy(d)}><${Icon} n=${copied === d.id ? "check" : "copy"} size=${16} />${copied === d.id ? "복사함" : "복사"}<//>`} />
+        <div className="grid min-w-0 grid-cols-1 gap-4 px-4 pb-4">
+          ${rel.length > 0 && html`<div className="flex min-w-0 flex-wrap gap-2">${rel.map((x) => html`<${Button} key=${x.id} variant="secondary" size="sm" className="min-w-0 max-w-full" onClick=${() => onIssue(x)}><${Icon} n="flag" size=${14} /><span className="truncate">${short(x.date)} ${(x.text || x.kind).slice(0, 24)}</span><//>`)}</div>`}
+          <${DocBody} text=${d.text} />
+          ${/^https:\/\//.test(d.url) && html`<a href=${d.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 justify-self-start text-sm font-semibold text-primary"><${Icon} n="file" size=${16} />원본 문서 열기 (차트 포함)<span className="sr-only">(새 창)</span></a>`}
+        </div>
+      <//>`;
+    })}</div>`;
+  }
+
   function DailyReport({ date, text, w, onEdit, sampleOk, sample, ctx, saved }) {
     // While the shift is still on, the missing 근무 시간 is not a gap: it arrives at 퇴근 (critique F19).
     const working = w.state === "working" || w.state === "break";
     const gaps = [!lines(w.log).length && "오늘 한 일", w.type === "근무" && w.worked == null && !working && "근무 시간"].filter(Boolean);
-    return html`<${ReportEditor} key=${date} id=${"d-" + date} kind="daily" title=${dayLabel(date)} desc=${null}
+    return html`<${ReportEditor} key=${date} id=${"d-" + date} kind="daily" title="일일 보고" desc=${null}
       base=${text} saved=${saved} ctx=${ctx} sampleOk=${sampleOk} sample=${sample} gaps=${gaps} onFill=${onEdit}
       note=${working ? "근무 중 · 퇴근하면 근무 시간이 들어갑니다" : null}
       copyId="dailyCopy" shareId="dailyShare" shareTitle="일일 보고" />`;
