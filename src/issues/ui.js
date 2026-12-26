@@ -156,8 +156,11 @@
           <label htmlFor="isFollow" className="sr-only">진행 기록 추가</label><${Input} id="isFollow" value=${follow} maxLength="160" onChange=${(e) => setFollow(e.target.value)} placeholder="예: 14시 조립 완료, 오후부터 사용" />
         <//>`}
         ${/* 관련 문서: write-ups kept outside the ledger (a troubleshooting doc, a report). Only https links are shown. */""}
-        ${editing && (x.docs || []).some((d) => /^https:\/\//.test(d.url || "")) && html`<${SheetSection} id="isDocsT" title="관련 문서">
-          <ul id="isDocs" className="divide-y border-y">${x.docs.filter((d) => /^https:\/\//.test(d.url || "")).map((d) => html`<li key=${d.url}>
+        ${editing && ((x.docs || []).some((d) => /^https:\/\//.test(d.url || "")) || act?.docs?.(x.id).length > 0) && html`<${SheetSection} id="isDocsT" title="관련 문서">
+          <ul id="isDocs" className="divide-y border-y">${(act?.docs?.(x.id) || []).map((d) => html`<li key=${d.id}>
+            <button type="button" onClick=${() => { onClose(); act.openDoc(d); }} className="flex min-h-11 w-full items-center gap-3 py-2 text-left text-sm font-semibold hover:bg-accent/60">
+              <${Icon} n="file" size=${16} className="shrink-0" /><span className="min-w-0 flex-1 [overflow-wrap:anywhere]">${d.title}</span><span className="shrink-0 text-xs font-medium text-muted-foreground">장부에서 읽기</span></button></li>`)}
+          ${(x.docs || []).filter((d) => /^https:\/\//.test(d.url || "") && !(act?.docs?.(x.id) || []).some((e) => e.url === d.url)).map((d) => html`<li key=${d.url}>
             <a href=${d.url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center gap-3 py-2 text-sm font-semibold text-primary hover:bg-accent/60">
               <${Icon} n="file" size=${16} className="shrink-0" /><span className="min-w-0 flex-1 [overflow-wrap:anywhere]">${String(d.title || "문서").slice(0, 80)}</span><span className="sr-only">(새 창)</span></a></li>`)}</ul>
         <//>`}

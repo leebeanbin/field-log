@@ -84,6 +84,19 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
     check(/\d\d:\d\d/.test(dt), "하루 막대 위에 그 시각의 상태: " + dt.slice(0, 40));
   }
 
+  // 현장 문서: 장부에 둔 문서를 보고 › 현장 문서에서 읽고, 관련 이슈 창에서 바로 연다
+  await p.evaluate(() => { window.__db.seed("issues/docIss", { date: new Date().toISOString().slice(0, 10), time: "09:00", kind: "자재·장비", text: "벨트 멈춤", blocking: false });
+    window.__db.seed("reports/doc-t1", { kind: "doc", title: "트러블슈팅 예시", date: "2026-12-20", text: "## 요약\n- **문제:** 셋업이 오래 걸림\n1. 첫째\n2. 둘째\n<img src=x onerror=alert(1)>", issues: ["docIss"], url: "https://example.com/d" }); });
+  await sleep(400);
+  await p.click('[data-tab="report"]'); await sleep(300); await p.click('#rMode button[data-v="현장 문서"]'); await sleep(400);
+  const dl = p.locator("#docsList");
+  check(await dl.locator("h3", { hasText: "요약" }).count() === 1 && await dl.locator("b", { hasText: "문제:" }).count() === 1 && await dl.locator("ol li").count() === 2, "문서 본문을 제목·목록·굵게로 그림");
+  check(!(await dl.locator("img").count()) && (await dl.textContent()).includes("<img"), "본문의 태그는 글자로만");
+  await dl.locator('button:has-text("벨트 멈춤")').click(); await sleep(400);
+  check(await p.locator("#isDocs").count() && (await p.textContent("#isDocs")).includes("트러블슈팅 예시"), "이슈 창 관련 문서에 장부 문서");
+  await p.locator('#isDocs button:has-text("트러블슈팅 예시")').click(); await sleep(500);
+  check(await p.locator("#doc-doc-t1").isVisible(), "이슈 창에서 누르면 그 문서로");
+
   console.log("errors:", errs.length ? errs : "none");
   await b.close();
 })().catch((e) => { console.error("CRASH", e.message.slice(0, 400)); process.exit(1); });

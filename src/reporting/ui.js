@@ -108,6 +108,47 @@
   }
 
   function DailyReport({ date, text, w, onEdit, sampleOk, sample, ctx, saved }) {
+  // 현장 문서: write-ups kept inside the ledger (트러블슈팅 글 and the like), stored as reports/doc-* with
+  // { kind: "doc", title, date, text, url, issues }. The text is plain lines read as a small outline — "## " heading,
+  // "- " bullet, "1. " numbered, **bold** — and drawn as elements, never as HTML.
+  const docBold = (t) => String(t).split(/(\*\*[^*]+\*\*)/).map((x, i) => (/^\*\*[^*]+\*\*$/.test(x) ? html`<b key=${i} className="font-semibold">${x.slice(2, -2)}</b>` : x));
+  function DocBody({ text }) {
+    const out = [], lines = String(text || "").split("\n");
+    for (let i = 0; i < lines.length; ) {
+      const l = lines[i];
+      if (/^#{1,3} /.test(l)) { out.push(html`<h3 key=${i} className="mt-2 text-base font-semibold first:mt-0">${l.replace(/^#+ /, "")}</h3>`); i++; continue; }
+      const ul = /^- /, ol = /^\d+\. /;
+      if (ul.test(l) || ol.test(l)) {
+        const re = ul.test(l) ? ul : ol, items = [];
+        for (; i < lines.length && re.test(lines[i]); i++) items.push(lines[i].replace(re, ""));
+        const Tag = re === ul ? "ul" : "ol";
+        out.push(html`<${Tag} key=${"l" + i} className=${cn("grid gap-1 pl-5", Tag === "ul" ? "list-disc" : "list-decimal")}>${items.map((t, j) => html`<li key=${j}>${docBold(t)}</li>`)}<//>`);
+        continue;
+      }
+      if (l.trim()) out.push(html`<p key=${i}>${docBold(l)}</p>`);
+      i++;
+    }
+    return html`<div className="grid gap-2 text-[0.9375rem] leading-6 [overflow-wrap:anywhere]">${out}</div>`;
+  }
+  function DocsView({ docs, issues, onIssue, openId }) {
+    const [copied, setCopied] = useState("");
+    useEffect(() => { if (openId) requestAnimationFrame(() => document.getElementById("doc-" + openId)?.scrollIntoView({ block: "start" })); }, [openId]);
+    if (!docs.length) return html`<${Card} aria-labelledby="docsT"><${CardHeader} id="docsT" title="현장 문서" desc="트러블슈팅 글처럼 장부에 함께 둘 문서가 여기 모입니다" /></${Card}>`;
+    const copy = (d) => { const t = `${d.title}\n${d.date ? short(d.date) + "\n" : ""}\n${d.text.replace(/\*\*/g, "")}`; try { navigator.clipboard.writeText(t).then(() => { setCopied(d.id); setTimeout(() => setCopied(""), 2000); }, () => {}); } catch {} };
+    return html`<div id="docsList" className="grid min-w-0 grid-cols-1 gap-3">${docs.map((d) => {
+      const rel = d.issues.map((id) => issues.find((x) => x.id === id)).filter(Boolean);
+      return html`<${Card} key=${d.id} id=${"doc-" + d.id} aria-labelledby=${"doc-" + d.id + "T"} className="scroll-mt-16">
+        <${CardHeader} id=${"doc-" + d.id + "T"} title=${d.title} desc=${[d.date && short(d.date), rel.length && `이슈 ${rel.length}건 관련`].filter(Boolean).join(" · ")}
+          action=${html`<${Button} variant="ghost" size="sm" className="-mr-2 shrink-0" onClick=${() => copy(d)}><${Icon} n=${copied === d.id ? "check" : "copy"} size=${16} />${copied === d.id ? "복사함" : "복사"}<//>`} />
+        <div className="grid min-w-0 grid-cols-1 gap-4 px-4 pb-4">
+          ${rel.length > 0 && html`<div className="flex min-w-0 flex-wrap gap-2">${rel.map((x) => html`<${Button} key=${x.id} variant="secondary" size="sm" className="min-w-0 max-w-full" onClick=${() => onIssue(x)}><${Icon} n="flag" size=${14} /><span className="truncate">${short(x.date)} ${(x.text || x.kind).slice(0, 24)}</span><//>`)}</div>`}
+          <${DocBody} text=${d.text} />
+          ${/^https:\/\//.test(d.url) && html`<a href=${d.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 justify-self-start text-sm font-semibold text-primary"><${Icon} n="file" size=${16} />원본 문서 열기 (차트 포함)<span className="sr-only">(새 창)</span></a>`}
+        </div>
+      <//>`;
+    })}</div>`;
+  }
+
     // While the shift is still on, the missing 근무 시간 is not a gap: it arrives at 퇴근 (critique F19).
     const working = w.state === "working" || w.state === "break";
     const gaps = [!lines(w.log).length && "오늘 한 일", w.type === "근무" && w.worked == null && !working && "근무 시간"].filter(Boolean);

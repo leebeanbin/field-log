@@ -353,6 +353,7 @@
     const [reports, setReports] = useState(() => new Map());
     const [trips, setTrips] = useState(() => new Map());
     const [tripId, setTripIdState] = useState(() => { try { return localStorage.getItem("trip") || "main"; } catch { return "main"; } });
+    const [docOpen, setDocOpen] = useState("");
     const setTripId = (id) => { setTripIdState(id); setSel(todayStr()); try { localStorage.setItem("trip", id); } catch {} };
     const [dbReady, setDbReady] = useState(false);
     const trip = trips.get(tripId) || trips.get("main") || DEFAULT_TRIP;
@@ -379,7 +380,7 @@
     const [drag, setDrag] = useState(false);
     const [logOpen, setLogOpen] = useOpen("log", false);
     const [chartOpen, setChartOpen] = useOpen("chart", true);
-    const [rMode, setRModeState] = useState(() => { try { const v = localStorage.getItem("rMode"); return ["trip", "formal"].includes(v) ? v : "daily"; } catch { return "daily"; } });
+    const [rMode, setRModeState] = useState(() => { try { const v = localStorage.getItem("rMode"); return ["trip", "formal", "docs"].includes(v) ? v : "daily"; } catch { return "daily"; } });
     const setRMode = (m) => { setRModeState(m); try { localStorage.setItem("rMode", m); } catch {} };
     const [range, setRangeState] = useState(() => { try { const v = JSON.parse(localStorage.getItem("rRange") || "null"); return v && /^\d{4}-\d{2}-\d{2}$/.test(v.from) && /^\d{4}-\d{2}-\d{2}$/.test(v.to) ? v : null; } catch { return null; } });
     const setRange = (v) => { setRangeState(v); try { localStorage.setItem("rRange", JSON.stringify(v)); } catch {} };
@@ -524,7 +525,8 @@
         }),
         db.collection(base + "reports").onSnapshot((qs) => {
           const next = new Map();
-          for (const d of qs.docs) { const x = d.data() || {}; next.set(d.id, { text: String(x.text || ""), notes: String(x.notes || ""), source: String(x.source || "edited"), base: String(x.base || ""), claudeText: String(x.claudeText || "") }); }
+          for (const d of qs.docs) { const x = d.data() || {}; next.set(d.id, { text: String(x.text || ""), notes: String(x.notes || ""), source: String(x.source || "edited"), base: String(x.base || ""), claudeText: String(x.claudeText || ""),
+            ...(x.kind === "doc" ? { kind: "doc", id: d.id, title: String(x.title || "문서").slice(0, 80), date: /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || "")) ? x.date : "", url: /^https:\/\//.test(String(x.url || "")) ? String(x.url) : "", issues: Array.isArray(x.issues) ? x.issues.map(String).slice(0, 20) : [] } : {}) }); }
           setReports(next);
         }),
       ];
@@ -847,6 +849,9 @@
       addNote: (x) => openNote(-1, [], { date: todayStr() >= x.date ? todayStr() : x.date, issues: [x.id] }),
       openNoteAt: (e) => openNote(e.i, [], { date: e.date }),
       resolve: async (x) => {
+      // 현장 문서 kept in the ledger that are about this issue, and opening one in 보고 › 현장 문서.
+      docs: (id) => [...reports.values()].filter((r) => r.kind === "doc" && r.issues.includes(id)),
+      openDoc: (d) => { setRMode("docs"); setDocOpen(d.id); goTab("report"); },
         const ref = R.col("issues").doc(x.id), n = nowHM(), d = todayStr(), endDate = d < x.date ? x.date : d;
         try {
           await ref.update({ endDate, endTime: n, updatedAt: new Date().toISOString() });
@@ -1021,8 +1026,8 @@
             ${/* The tab's name is already in the bottom bar (and 기록's views in its switch), so the visible headline is
                  the day; the h1 keeps the tab name for screen readers and the document outline. */""}
             <h1 className="sr-only">${TITLES[tab]}</h1>
-            <p id="dayHead" className="text-[1.625rem] font-medium leading-tight tracking-tight">${tab === "analysis" ? "출장 전체" : tab === "report" && rMode !== "daily" ? (rMode === "formal" ? "용역 보고서" : "기간 보고") : dayLabel(day)}</p>
-            <p id="tripSub" className="text-sm text-muted-foreground">${tab === "report" && rMode !== "daily" ? "보고 기간은 아래에서 고릅니다" : [tab !== "analysis" && day === t && "오늘", dayN ? `${dayN}일차` : ""].filter(Boolean).join(" · ")}</p>
+            <p id="dayHead" className="text-[1.625rem] font-medium leading-tight tracking-tight">${tab === "analysis" ? "출장 전체" : tab === "report" && rMode !== "daily" ? (rMode === "formal" ? "용역 보고서" : rMode === "docs" ? "현장 문서" : "기간 보고") : dayLabel(day)}</p>
+            <p id="tripSub" className="text-sm text-muted-foreground">${tab === "report" && rMode === "docs" ? "장부에 함께 둔 트러블슈팅 글과 문서" : tab === "report" && rMode !== "daily" ? "보고 기간은 아래에서 고릅니다" : [tab !== "analysis" && day === t && "오늘", dayN ? `${dayN}일차` : ""].filter(Boolean).join(" · ")}</p>
           </div>
           ${tab !== "analysis" && !(tab === "report" && rMode !== "daily") && html`<div className="flex items-center gap-1">
             <${Button} id="prevDay" variant="ghost" size="icon-sm" className="shrink-0 rounded-full" aria-label="이전 날짜" disabled=${dates.indexOf(day) <= 0} onClick=${() => setSel(dates[dates.indexOf(day) - 1])}><${Icon} n="left" size=${18} sw=${2.4} /><//>
@@ -1094,9 +1099,9 @@
 
         ${tab === "report" && html`
           <div id="tab-report" className="grid grid-cols-1 gap-3">
-            <${Segmented} id="rMode" className="flex" label="보고 종류" value=${rMode === "trip" ? "기간 보고" : rMode === "formal" ? "용역 보고서" : "일일 보고"} options=${["일일 보고", "기간 보고", "용역 보고서"]}
-              onChange=${(v) => setRMode(v === "기간 보고" ? "trip" : v === "용역 보고서" ? "formal" : "daily")} />
-            ${rMode === "formal" ? html`<${FormalReport} trip=${trip} rows=${cRows} g=${goal} changes=${changeList} issues=${issueList} notes=${notesIdx.all} dates=${dates} today=${t}
+            <${Segmented} id="rMode" className="flex" label="보고 종류" value=${rMode === "trip" ? "기간 보고" : rMode === "formal" ? "용역 보고서" : rMode === "docs" ? "현장 문서" : "일일 보고"} options=${["일일 보고", "기간 보고", "용역 보고서", "현장 문서"]}
+              onChange=${(v) => setRMode(v === "기간 보고" ? "trip" : v === "용역 보고서" ? "formal" : v === "현장 문서" ? "docs" : "daily")} />
+            ${rMode === "docs" ? html`<${DocsView} docs=${[...reports.values()].filter((r) => r.kind === "doc").sort((a, b) => (b.date || "").localeCompare(a.date || ""))} issues=${issueList} onIssue=${openIssue} openId=${docOpen} />` : rMode === "formal" ? html`<${FormalReport} trip=${trip} rows=${cRows} g=${goal} changes=${changeList} issues=${issueList} notes=${notesIdx.all} dates=${dates} today=${t}
               range=${range} setRange=${setRange} templates=${[...templates.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt))} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)} sampleJson=${(...a) => R.sample.json(...a)} downloads=${caps.downloads ? R.downloads : null}
               ctx=${ctx} savedOf=${(id) => reports.get(id)} onSettings=${() => setSheet({ type: "settings", key: Date.now() })} />` : rMode !== "trip" ? html`<${DailyReport} date=${day} w=${w} text=${dailyText(day, w, list, dayIssues, trip, daySt, dayChanges, issueList)} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)} ctx=${ctx} saved=${reports.get("d-" + day)}
               onEdit=${() => { goTab("act"); setTimeout(focusLog, 50); }} />` : html`<${ReportView} st=${stR} range=${range} setRange=${setRange} dates=${dates} today=${t} trip=${trip} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)}
