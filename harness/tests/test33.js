@@ -55,11 +55,11 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
 
   // 4. 휴대폰 분석 탭: 긴 구역은 접혀 시작, 목차 칩이 펼치고 이동, 펼친 상태는 기억
   await p.click('[data-tab="analysis"]'); await sleep(500);
-  check(await p.locator("#anGoalT button[aria-expanded=false]").count() && !(await p.locator("#anGoalTB").count()), "전망은 접힌 채 시작");
-  check(await p.locator("#anKpiTB").count() === 1 && await p.locator("#anTotal").count(), "핵심 지표는 펼쳐져 있음");
-  await p.click('#anToc button:has-text("전망")'); await sleep(600);
-  check(await p.locator("#anGoalTB").count() && await p.locator('#anToc button[aria-current="location"]').count(), "목차 칩이 펼치고 지금 구역 표시");
-  check(JSON.parse(await p.evaluate(() => localStorage.getItem("anOpen"))).anGoalT === true, "펼친 상태를 기억");
+  check(await p.locator("#anDayT button[aria-expanded=false]").count() && !(await p.locator("#anDayTB").count()), "하루 흐름은 접힌 채 시작");
+  check(await p.locator("#anKpiTB").count() === 1 && await p.locator("#anTotal").count() && await p.locator("#anDaysTB").count(), "요약·일자별은 펼쳐져 있음");
+  await p.click('#anToc button:has-text("하루")'); await sleep(600);
+  check(await p.locator("#anDayTB").count() && await p.locator('#anToc button[aria-current="location"]').count(), "목차 칩이 펼치고 지금 구역 표시");
+  check(JSON.parse(await p.evaluate(() => localStorage.getItem("anOpen"))).anDayT === true, "펼친 상태를 기억");
 
   console.log("errors:", errs.length ? errs : "none");
   await b.close();

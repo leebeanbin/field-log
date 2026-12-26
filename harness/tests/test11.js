@@ -9,7 +9,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const p = await ctx.newPage();
   const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   // 분석 구역은 휴대폰에서 접혀 시작합니다(test33). 여기서는 내용을 보므로 모두 펼쳐 둔 기기로.
-  await p.addInitScript(() => { try { localStorage.setItem("anOpen", JSON.stringify({ anGoalT: true, anDaysT: true, anScopeT: true, anIssueT: true })); } catch {} });
+  await p.addInitScript(() => { try { localStorage.setItem("anOpen", JSON.stringify({ anDayT: true, anScopeT: true })); } catch {} });
   await p.goto(BASE); await p.waitForSelector("#tabs");
   const T = await p.evaluate(() => {
     const t = new Date(); const d = (o) => { const x = new Date(t); x.setDate(x.getDate() + o); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
@@ -36,7 +36,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.addScriptTag({ content: AXE });
   const axe = async (n) => console.log("axe", n, JSON.stringify(await p.evaluate(async () => (await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map((v) => v.id + ":" + v.nodes.map((x) => x.target.join(" ")).slice(0, 2).join(",")))));
   await axe("goal-sheet");
-  for (const id of ["gsTodayT", "gsProjT"]) { const sec = p.locator(`section[aria-labelledby="${id}"]`); await sec.scrollIntoViewIfNeeded(); await sec.screenshot({ path: `shots/T-${id}.png` }); }
+  for (const id of ["gsTodayT", "gsProjT"]) { const sec = p.locator(`#${id}`); await sec.scrollIntoViewIfNeeded(); await sec.screenshot({ path: `shots/T-${id}.png` }); }
   await p.screenshot({ path: "shots/T-goal-full.png", fullPage: true });
   await p.locator('[data-tab="day"]').click(); await sleep(200);
   await p.click("#addBtn"); await sleep(300); await p.click("#interimQuick"); await sleep(400);
