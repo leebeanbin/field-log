@@ -17,7 +17,7 @@
     </section>`;
 
   const Kpi = ({ id, k, v, sub, tone, term }) => html`<div className="lift min-w-0 rounded-2xl bg-background px-4 py-3">
-    <dt className="text-xs font-medium text-muted-foreground">${k}${term && html`<${Term} t=${term} />`}</dt>
+    <dt className="text-xs font-medium text-muted-foreground">${term ? html`<${Term} t=${term} label=${k} className="block" />` : k}</dt>
     <dd id=${id} className=${cn("mt-1 text-2xl font-bold leading-none tabular-nums tracking-tight", tone)}><span key=${String(v)} className="num-in">${v}</span></dd>
     ${sub && html`<dd className="mt-2 text-xs text-muted-foreground">${sub}</dd>`}</div>`;
 

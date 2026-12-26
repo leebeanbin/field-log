@@ -348,12 +348,13 @@
     ["범위 변경", "시나리오 추가·제외·길이 변경. 효율과 이슈 시간에는 넣지 않습니다."],
   ];
   const termOf = (t) => (GLOSSARY.find(([k]) => k === t || k.split(" · ").includes(t)) || [])[1] || "";
-  function Term({ t, className }) {
+  // label: the button carries that text too (a KPI label), so the target is wide enough without a separate chip.
+  function Term({ t, className, label }) {
     const [open, setOpen] = useState(false);
     const id = useMemo(() => "term" + Math.random().toString(36).slice(2, 8), []);
     const text = termOf(t);
     if (!text) return null;
-    return html`<span className=${cn("inline", className)}><button type="button" className="term-btn ml-1 inline-flex h-6 items-center rounded-full px-2 align-middle text-xs font-medium text-primary underline decoration-dotted underline-offset-2 hover:bg-tonal" aria-expanded=${open} aria-controls=${id} aria-label=${`${t} 뜻`} onClick=${(e) => { e.stopPropagation(); e.preventDefault(); setOpen(!open); }}>뜻</button>${open && html`<span id=${id} role="note" className="mt-1 block rounded-lg bg-tonal px-3 py-2 text-xs font-normal leading-5 text-tonal-foreground"><b className="font-bold">${t}</b> · ${text}</span>`}</span>`;
+    return html`<span className=${cn("inline", className)}><button type="button" className=${cn("term-btn -my-2.5 inline-flex h-11 min-w-11 items-center rounded-full align-middle text-xs font-medium hover:bg-tonal", label ? "-ml-2 px-2 text-left" : "ml-1 justify-center px-2")} aria-expanded=${open} aria-controls=${id} aria-label=${label ? `${label}, 뜻 보기` : `${t} 뜻`} onClick=${(e) => { e.stopPropagation(); e.preventDefault(); setOpen(!open); }}>${label ? html`<span className="text-muted-foreground">${label}</span><span className="ml-1 text-primary underline decoration-dotted underline-offset-2">뜻</span>` : html`<span className="text-primary underline decoration-dotted underline-offset-2">뜻</span>`}</button>${open && html`<span id=${id} role="note" className="mt-1 block rounded-lg bg-tonal px-3 py-2 text-xs font-normal leading-5 text-tonal-foreground"><b className="font-bold">${t}</b> · ${text}</span>`}</span>`;
   }
 
   const Msg = ({ m, id }) => (m && m[0] ? html`<p id=${id} role=${m[1] === "err" ? "alert" : "status"} className=${cn("flex items-start gap-2 text-sm", m[1] === "err" ? "font-semibold text-destructive" : m[1] === "ok" ? "font-medium text-success" : "text-muted-foreground")}>
