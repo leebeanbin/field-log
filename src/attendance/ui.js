@@ -430,7 +430,7 @@
         footer=${html`${saveFail && html`<div className="pb-2"><${Msg} id="endFail" m=${["퇴근을 저장하지 못했습니다. 연결을 확인하고 [다시 저장]을 눌러 주세요. 고친 출근·휴게·퇴근은 그대로 있습니다.", "err"]} /></div>`}<${SheetFoot} onCancel=${onClose} primary=${html`<${Button} id="endConfirm" size="lg" disabled=${!!bad || busy} onClick=${save}>${busy ? "저장 중…" : saveFail ? "다시 저장" : "퇴근하기"}<//>`} />`}>
         <div className="grid grid-cols-2 gap-3">
           <${TimeTile} id="endStart" label="출근" time=${base.start} auto=${!startEd && base.startAuto} sub=${startEd ? "고침 · 퇴근하기 때 저장" : base.startAuto ? "자동 (Uber 도착)" : short(date)} onOpen=${() => setPick(true)} />
-          <${TimeTile} id="endTime" label="퇴근" time=${end} sub=${toMin(end) < s ? "다음 날 (자정 넘김)" : suggest?.t === end ? `마지막 기록(${suggest.why})` : follows ? "지금 · 누르는 시각으로 저장" : end === n ? "지금" : "고침"} onOpen=${() => setPickEnd(true)} />
+          <${TimeTile} id="endTime" label="퇴근" time=${end} sub=${toMin(end) < s ? "다음 날 (자정 넘김)" : suggest?.t === end ? `마지막 기록(${suggest.why})` : follows ? "누르는 시각으로" : end === n ? "지금" : "고침"} onOpen=${() => setPickEnd(true)} />
         </div>
         <${Msg} id="endMsg" m=${bad ? [bad, "err"] : warn ? [warn, "info"] : null} />
         ${!bad && html`<section aria-labelledby="endBrkT" className="grid gap-2">
@@ -439,7 +439,7 @@
           ${closed.length ? html`<ul className="divide-y overflow-hidden rounded-xl bg-card">${closed.map((b, i) => html`<li key=${i}>
             <button type="button" className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm hover:bg-accent" aria-haspopup="dialog" onClick=${() => setBrk({ ...b, i })}>
               <span className="font-semibold tabular-nums">${b.s}–${b.e}</span><span className="flex items-center gap-2 text-muted-foreground">${hm(((toMin(b.e) - toMin(b.s)) + 1440) % 1440)}<${Icon} n="pen" size=${14} /></span></button></li>`)}</ul>`
-            : html`<p className="text-sm text-muted-foreground">${w0.breakDefault && w0.breakUsed ? `넣은 휴게가 없어 기본 휴게 ${hm(w0.breakUsed)}을 뺍니다. 근무 중에는 법정 휴게만 미리 빼서, 근무 시간이 그만큼 줄 수 있습니다. 실제로 쉰 시간이 다르면 [휴게 추가]로 넣으세요.` : "넣은 휴게가 없습니다."}${w0.breakDefault && w0.breakUsed ? html`<${Term} t="기본 휴게" />` : ""}</p>`}
+            : html`<p className="text-sm text-muted-foreground">${w0.breakDefault && w0.breakUsed ? `넣은 휴게가 없어 기본 휴게 ${hm(w0.breakUsed)}을 뺍니다.` : "넣은 휴게가 없습니다."}${w0.breakDefault && w0.breakUsed ? html`<${Term} t="기본 휴게" />` : ""}</p>`}
         </section>`}
         ${!bad && lack > 0 && html`<label className="flex items-start gap-3 rounded-xl bg-warning-container px-4 py-3 text-sm text-warning-on">
           <input id="endFill" type="checkbox" checked=${fill} onChange=${(e) => setFill(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
@@ -449,7 +449,9 @@
         ${!bad && html`<section aria-labelledby="endSumT" className="grid gap-1">
           <h3 id="endSumT" className="text-base font-bold">오늘 근무</h3>
           <div className="divide-y rounded-xl bg-card px-4">
-            ${row("근무", hm(w1.worked), `${base.start}–${end} · 휴게 ${hm(w1.breakUsed || 0)}${w1.breakDefault ? " (기본)" : ""}`)}
+            ${/* Say why the number is lower than the dock showed: while working only the legal break came off. */""}
+            ${(() => { const pre = isToday && w1.breakDefault ? liveDefault(base, toMin(end)) : 0, more = (w1.breakUsed || 0) - pre;
+              return row("근무", hm(w1.worked), `${base.start}–${end} · 휴게 ${hm(w1.breakUsed || 0)}${w1.breakDefault ? " (기본)" : ""}${pre && more > 0 ? ` · 근무 중 뺀 ${hm(pre)}에 ${hm(more)} 더` : ""}`); })()}
             ${row("연장", w1.over ? hm(w1.over) : "없음", `기준 ${hm(w1.std)}`, "")}
             ${row("야간 (22:00~06:00)", night ? hm(night) : "없음", "", "")}
             ${row("이번 주", hm(week), week > 52 * 60 ? "주 52시간을 넘습니다" : `52시간까지 ${hm(Math.max(0, 52 * 60 - week))}`, week > 52 * 60 ? "text-destructive" : "")}

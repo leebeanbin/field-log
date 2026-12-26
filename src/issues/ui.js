@@ -113,7 +113,7 @@
         <${SheetSection} id="isWhatT" title="무슨 일인가요">
           <div className="relative">
             <label htmlFor="isText" className="sr-only">이슈 내용</label><${Textarea} id="isText" ...${inv("isText")} autoFocus=${!editing} rows="2" maxLength="200" value=${text} className=${ctx.hasDict ? "pr-14" : ""}
-              placeholder="한 줄이면 충분합니다. 예: B동 밸브 2개 누락, 내일 수령" onChange=${(e) => setText(e.target.value)} />
+              placeholder="한 줄이면 충분합니다. 예: 로봇 B 배터리 교체, 내일 오전 도착" onChange=${(e) => setText(e.target.value)} />
             ${ctx.hasDict && html`<${MicButton} id="isMic" on=${ctx.micOn === "issue"} onClick=${() => ctx.mic("issue", textRef.current, (t) => setText(t))} />`}
           </div>
         <//>

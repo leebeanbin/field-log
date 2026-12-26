@@ -73,7 +73,7 @@
             <li className="grid gap-2">
               <${AutoText} key=${id + "n"} id=${id + "Notes"} label="덧붙일 말 (선택)" rows=${2}
                 initial=${saved?.notes || ""} onSave=${(v) => { notesRef.current = v; return write({ notes: v }); }}
-                placeholder="예: 밸브 누락은 공급사 사정" />
+                placeholder="예: 로봇 B 배터리 교체는 제조사 일정" />
               <div className="flex flex-wrap gap-2">
                 ${sampleOk && html`<${Button} id=${id + "Draft"} className="ai-btn" disabled=${busy} onClick=${() => { const el = document.getElementById(id + "Notes"); if (el) notesRef.current = el.value; draftWithClaude(); }}>
                   <${Icon} n=${busy ? "loader" : "sparkles"} size=${17} className=${busy ? "spin" : ""} />${busy ? "초안 쓰는 중…" : draft ? "Claude로 다시 쓰기" : "Claude로 초안 만들기"}<//>`}
