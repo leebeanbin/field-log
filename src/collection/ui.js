@@ -33,7 +33,7 @@
     return ReactDOM.createPortal(html`
       <${Sheet} id="collectSheet" onClose=${onClose} title="수집 확인" desc=${`${dayLabel(date)} · 지금까지 모인 시간`}
         footer=${html`<${SheetFoot} onCancel=${onClose}
-          danger=${items.length > 0 && html`<${Button} id="cClear" variant="destructive-outline" size="lg" onClick=${() => { onSave([], "수집 기록을 모두 지웠습니다"); onClose(); }}>전체 지우기<//>`}
+          danger=${items.length > 0 && html`<${Button} id="cClear" variant="ghost" size="sm" className="text-destructive" onClick=${() => { onSave([], "수집 기록을 모두 지웠습니다"); onClose(); }}>전체 지우기<//>`}
           primary=${html`<${Button} id="cOk" size="lg" onClick=${save}>저장<//>`} />`}>
         <${SheetSection} id="cAtT" title="확인한 시각">
           <${TimeField} id="cAt" label="수집 확인 시각" value=${t} onChange=${(v) => v && setT(v)} />

@@ -236,7 +236,7 @@
             <${RowBody} lead=${html`<${Mark} icon=${r.icon} tone="text-foreground" />`} title=${r.title} meta=${r.meta} extra=${r.extra}
               value=${html`<span className="flex items-center gap-1"><span className="text-right"><span key=${String(r.say)} className="num-in block text-base font-bold tabular-nums">${r.value}</span>${r.sub && html`<span className="block text-xs font-medium text-muted-foreground">${r.sub}</span>`}</span>${html`<${Icon} n="chevron" size=${16} className="text-muted-foreground" />`}</span>`} />
           </button>
-          ${r.k === "analysis" && isToday && onCollect && html`<button id="flowCollect" type="button" onClick=${onCollect} aria-haspopup="dialog" aria-label="수집 확인 넣기"
+          ${r.k === "analysis" && isToday && onCollect && html`<button id="flowCollect" type="button" onClick=${onCollect} aria-haspopup="dialog" aria-label="수집 확인 넣기" aria-keyshortcuts="C" title="수집 확인 (C)"
             className="flex w-16 shrink-0 flex-col items-center justify-center gap-1 border-l text-xs font-medium text-primary hover:bg-tonal focus-visible:bg-tonal"><${Icon} n="plus" size=${18} />수집</button>`}
         </li>`)}</ul><//>
         <${NumberWarn} s=${s} onWork=${onWork} onIssues=${() => onTab("act")} />
@@ -509,7 +509,7 @@
 
     useEffect(() => { const id = setInterval(() => { if (document.visibilityState === "visible") setTick((x) => x + 1); }, 60000); return () => clearInterval(id); }, []);
     useEffect(() => {
-      const on = () => setOnline(true), off = () => setOnline(false);
+      const on = () => { setOnline(true); R.retry?.(); }, off = () => setOnline(false);
       // Coming back to the tab after a while: refresh "now"-based values (live hours, today chip).
       const vis = () => { if (document.visibilityState === "visible") setTick((x) => x + 1); };
       window.addEventListener("online", on); window.addEventListener("offline", off); document.addEventListener("visibilitychange", vis);
@@ -583,12 +583,14 @@
       R.days = new Map(R.days).set(date, next);
       setDays(R.days);
       const ref = R.col("days").doc(date);
-      R.saveChain = R.saveChain.then(() => known ? ref.update({ ...patch, updatedAt: at }).catch((e) => { if (e?.code === "not_found") return ref.set(next); throw e; }) : ref.set(next)).then(() => { setRetry(null); return true; })
+      R.saveChain = R.saveChain.then(() => known ? ref.update({ ...patch, updatedAt: at }).catch((e) => { if (e?.code === "not_found") return ref.set(next); throw e; }) : ref.set(next)).then(() => { setRetry(null); R.retry = null; return true; })
         .catch((e) => {
           // The screen must not show what the server does not have: put the day back (unless something newer came in).
           if (R.days.get(date) === next) { const m = new Map(R.days); if (prevDoc) m.set(date, prevDoc); else m.delete(date); R.days = m; setDays(m); }
-          setBanner(`${dayLabel(date)} 기록이 저장되지 않아 화면을 되돌렸습니다. 연결을 확인하고 [다시 저장]을 눌러 주세요.${e?.message ? ` (${String(e.message).slice(0, 80)})` : ""}`);
-          setRetry(() => () => { setBanner(""); setRetry(null); return saveDay(date, patch); });
+          console.warn("saveDay", date, e);
+          setBanner(`${dayLabel(date)} 기록이 저장되지 않아 화면을 되돌렸습니다. 연결을 확인하고 [다시 저장]을 눌러 주세요.`);
+          const again = () => { setBanner(""); setRetry(null); R.retry = null; return saveDay(date, patch); };
+          R.retry = again; setRetry(() => again);
           return false;
         });
       return R.saveChain;
@@ -1020,10 +1022,10 @@
           </div>`}
         </header>
         <main id="main" tabIndex="-1" className="grid grid-cols-1 gap-5 outline-none">
-        ${!online && html`<div id="offline" role="status" className="flex items-center gap-3 rounded-2xl bg-card px-4 py-3 text-sm font-medium"><${Icon} n="alert" size=${16} />오프라인입니다. 연결되면 다시 저장해 주세요.</div>`}
+        ${!online && html`<div id="offline" role="status" className="flex items-center gap-3 rounded-2xl bg-card px-4 py-3 text-sm font-medium"><${Icon} n="alert" size=${16} />오프라인입니다. 이 사이 저장하지 못한 기록은 연결되면 저절로 다시 저장합니다.</div>`}
         ${banner && html`<div id="banner" role=${retry ? "alert" : "status"} className="grid gap-2 rounded-2xl bg-warning-container px-4 py-3 text-sm font-medium text-warning-on">
           <p className="flex items-start gap-3"><${Icon} n="alert" size=${16} className="mt-1 shrink-0" /><span className="min-w-0">${banner}</span></p>
-          ${retry && html`<div className="flex justify-end gap-2"><${Button} id="bannerClose" variant="ghost" size="sm" onClick=${() => { setBanner(""); setRetry(null); }}>닫기<//><${Button} id="bannerRetry" size="sm" onClick=${() => retry()}>다시 저장<//></div>`}</div>`}
+          ${retry && html`<div className="flex justify-end gap-2"><${Button} id="bannerClose" variant="ghost" size="sm" onClick=${() => { setBanner(""); setRetry(null); R.retry = null; }}>닫기<//><${Button} id="bannerRetry" size="sm" onClick=${() => retry()}>다시 저장<//></div>`}</div>`}
         ${team.length > 0 && html`<p id="teamLive" role="status" className="flex items-center gap-2 rounded-xl bg-secondary px-4 py-3 text-sm"><${Icon} n="loader" size=${16} className="spin" />다른 기기에서 처리 중: ${team.map((t) => `${t.who} ${t.n}장`).join(" · ")}</p>`}
         <div id="queue" aria-live="polite" className=${queue.length ? "grid gap-2" : "absolute h-0 w-0 overflow-hidden"}>${[...queue.filter((q) => q.pin), ...queue.filter((q) => !q.pin)].map((q) => html`<${QueueItem} key=${q.id} q=${q} />`)}</div>
 
