@@ -314,7 +314,8 @@
   // The goal analysis answers two questions, each with one verdict line and three numbers: will today's target be
   // reached at the current pace (시간당 수집 now vs. what the rest of today needs), and will the deadline be met.
   // The day-by-day plan stays one tap away.
-  function GoalBody({ g, today, todaySt, tw, cRows, onDay, onCollect, onSettings }) {
+  // 목표 분석 pieces, placed by the 분석 tab: GoalToday (오늘 at the current pace), GoalDeadline (마감까지), PastTable.
+  function goalParts(g) {
     // Phone: one row per number (name and note on the left, the value on the right) so "2시간 43분" never breaks across
     // lines; from 640px the three sit side by side as tiles (critique 2 F16).
     const Tile = ({ k, v, sub, id }) => html`<div className=${TILE}><dt className="text-xs font-medium text-muted-foreground">${k}</dt><dd id=${id} className=${TILE_V}>${v}</dd>${sub && html`<dd className="text-xs text-muted-foreground">${sub}</dd>`}</div>`;
@@ -330,10 +331,13 @@
       else if (g.paceShort === 0) today_ = [true, `지금 속도면 ${hhmmOf(Math.round(g.paceEta))}쯤 채움`];
       else today_ = [false, `지금 속도면 ${hm(g.paceShort)} 부족`];
     }
-    return html`
-      <div id="goalBody" className="grid gap-6">
-        <p className="text-sm text-muted-foreground">목표 ${hm(g.goal)} · ${rules}</p>
-        ${today_ && html`<${SheetSection} id="gsTodayT" title="오늘">
+    return { Tile, Verdict, rules, today_ };
+  }
+
+  function GoalToday({ g, todaySt, tw, onCollect }) {
+    const { Tile, Verdict, today_ } = goalParts(g), cur = g.cur;
+    if (!today_) return "";
+    return html`<section id="gsTodayT" aria-label="오늘 목표" className="grid gap-3">
           <${Verdict} id="gsTodayV" ok=${today_[0]}>${today_[1]}<//>
           <dl className=${TILES}>
             <${Tile} id="gsTodayTarget" k="남은 양" v=${hm(g.todayLeft || 0)} sub=${`목표 ${hm(g.todayTarget)}`} />
@@ -342,10 +346,14 @@
           </dl>
           <${TodayChart} g=${g} cps=${todaySt.cps || []} w=${tw} />
           <${Button} variant="secondary" className="justify-self-start" onClick=${onCollect}><${Icon} n="plus" size=${16} />수집 확인<//>
-        <//>`}
+        </section>`;
+  }
 
-        <${SheetSection} id="gsProjT" title="마감까지">
-          ${g.remain === 0 ? html`<${Verdict} id="gsProj" ok=${true}>목표를 채웠습니다<//>`
+  function GoalDeadline({ g, today, verdict = true }) {
+    const { Tile, Verdict, today_ } = goalParts(g);
+    return html`
+        <section id="gsProjT" aria-label="마감까지" className="grid gap-3">
+          ${!verdict ? "" : g.remain === 0 ? html`<${Verdict} id="gsProj" ok=${true}>목표를 채웠습니다<//>`
             : g.projected != null ? html`<${Verdict} id="gsProj" ok=${g.onTrack}>${g.onTrack ? `지금 속도면 ${g.finish ? short(g.finish) + "에 " : ""}달성` : `지금 속도면 ${hm(g.goal - g.projected)} 부족`}<//>`
             : html`<p id="gsProj" className="text-sm text-muted-foreground">수집이 쌓이면 나옵니다</p>`}
           ${/* 오늘 is short but the deadline is on track (or the other way round): say why both are true (critique F14). */""}
@@ -353,9 +361,11 @@
             ? "오늘 몫은 못 채워도, 지난 날들의 하루 평균만큼 모으면 마감 전에 채웁니다. 오늘 모자란 만큼은 남은 날의 하루 몫에 더해집니다."
             : "오늘 몫은 채워도, 지난 날들의 하루 평균으로는 마감까지 모자랍니다. 남은 날에 평소보다 더 모아야 합니다."}</p>`}
           <dl className=${TILES}>
-            <${Tile} k="누적" v=${hm(g.total)} sub=${`${Math.round(Math.min(1, g.total / g.goal) * 100)}%`} />
-            <${Tile} k="남은 양" v=${hm(g.remain)} sub=${`${g.n}일`} />
-            <${Tile} k="하루 필요" v=${g.perDay != null ? hm(Math.round(g.perDay)) : "—"} sub=${g.pace != null ? `최근 ${hm(Math.round(g.pace))}` : ""} />
+            ${/* In the 분석 tab the summary above already says 누적: here the comparison that matters is need vs. recent pace. */""}
+            ${verdict ? html`<${Tile} k="누적" v=${hm(g.total)} sub=${`${Math.round(Math.min(1, g.total / g.goal) * 100)}%`} />` : html`<${Tile} k="남은 양" v=${hm(g.remain)} sub=${`남은 날 ${g.n}일`} />`}
+            ${verdict ? html`<${Tile} k="남은 양" v=${hm(g.remain)} sub=${`${g.n}일`} />` : ""}
+            <${Tile} k="하루 필요" v=${g.perDay != null ? hm(Math.round(g.perDay)) : "—"} sub=${verdict && g.pace != null ? `최근 ${hm(Math.round(g.pace))}` : "남은 양 ÷ 남은 날"} />
+            ${!verdict && html`<${Tile} k="최근 하루 평균" v=${g.pace != null ? hm(Math.round(g.pace)) : "—"} sub=${g.pace != null && g.perDay != null ? (g.pace >= g.perDay ? html`<span className="text-success">필요보다 ${hm(Math.round(g.pace - g.perDay))} 많음</span>` : html`<span className="text-warning">필요보다 ${hm(Math.round(g.perDay - g.pace))} 적음</span>`) : ""} />`}
           </dl>
           <details className="group rounded-xl bg-card px-3">
             <summary className="hit flex cursor-pointer list-none items-center justify-between py-3 text-sm font-semibold">날짜별 계획<${Icon} n="chevron" size=${16} className="transition-transform group-open:rotate-90" /></summary>
@@ -370,15 +380,17 @@
               </table>
             </div>
           </details>
-        <//>
-        ${(() => {
-          // What each day so far collected, with its speed: the prior hours, every worked day up to today, and the total.
+        </section>`;
+  }
+
+  // Every day so far with its speed and 합계 — the detail behind 일자별 효율, folded.
+  function PastTable({ g, cRows, today, onDay }) {
+    // What each day so far collected, with its speed: the prior hours, every worked day up to today, and the total.
           const rows = (cRows || []).filter((x) => x.d <= today && (x.collect != null || x.work != null));
           if (!rows.length && !g.prior) return "";
           const top = Math.max(1, ...rows.map((x) => x.collect || 0));
-          // Folded by default: 일자별 수집·효율 already shows the days; this table is the detail with 합계.
           return html`<details id="gsPastT" className="group rounded-xl bg-background px-4 py-3">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold">지금까지 날짜별 · 합계 ${hm(g.total)}<${Icon} n="chevron" size=${16} className="shrink-0 transition-transform group-open:rotate-90" /></summary>
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold">날짜별 표 · 합계 ${hm(g.total)}<${Icon} n="chevron" size=${16} className="shrink-0 transition-transform group-open:rotate-90" /></summary>
             <div className="no-swipe mt-2 overflow-x-auto" tabIndex="0" aria-label="날짜별 수집 기록">
               <table className="w-full text-sm">
                 <caption className="sr-only">날짜별로 모은 수집 시간, 시간당 수집, 효율과 합계</caption>
@@ -395,7 +407,4 @@
               </table>
             </div>
           </details>`;
-        })()}
-        <div className="pb-2"><${Button} variant="ghost" className="-ml-2" onClick=${onSettings}><${Icon} n="settings" size=${16} />목표 바꾸기<//></div>
-      </div>`;
   }

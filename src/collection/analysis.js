@@ -3,23 +3,21 @@
   // the time the numbers are as of close the page.
   // A section folds to its header (title + the one-line lead, which carries its key number). The open/closed state is
   // remembered per section on this device; the 목차 chips open a folded section before scrolling to it.
-  const ASection = ({ id, title, lead, action, children, open = true, onToggle }) => html`
-    <section aria-labelledby=${id} className="an-sec scroll-mt-14 rounded-2xl bg-card" data-sec=${id}>
+  // Leads never break inside a duration ("4시간 / 10분"): a no-break space between its parts.
+  const nb = (t) => (typeof t === "string" ? t.replace(/(\d+시간) (\d+분)/g, "$1\u00a0$2") : t);
+  const ASection = ({ id, title, lead, action, children, open = true, onToggle, full }) => html`
+    <section aria-labelledby=${id} className=${cn("an-sec scroll-mt-14 rounded-2xl bg-card", full && "an-full")} data-sec=${id}>
       <header className="flex items-start justify-between gap-3 px-4 pb-3 pt-4">
         <div className="min-w-0 flex-1">
           <h2 id=${id} className="text-[1.375rem] font-semibold leading-7 tracking-tight">${onToggle
             ? html`<button type="button" className="hit flex w-full items-center justify-between gap-2 text-left" aria-expanded=${open} aria-controls=${id + "B"} onClick=${onToggle}>${title}<${Icon} n="chevron" size=${18} className=${cn("shrink-0 text-muted-foreground transition-transform", open ? "-rotate-90" : "rotate-90")} /></button>`
             : title}</h2>
-          ${lead && html`<p className="mt-1 text-sm text-muted-foreground">${lead}</p>`}
+          ${lead && html`<p className="mt-1 text-sm text-muted-foreground">${nb(lead)}</p>`}
         </div>${open && action}
       </header>
       ${open && html`<div id=${id + "B"} className="grid gap-4 border-t px-4 pb-4 pt-4">${children}</div>`}
     </section>`;
 
-  const Kpi = ({ id, k, v, sub, tone, term }) => html`<div className="lift min-w-0 rounded-2xl bg-background px-4 py-3">
-    <dt className="text-xs font-medium text-muted-foreground">${term ? html`<${Term} t=${term} label=${k} className="block" />` : k}</dt>
-    <dd id=${id} className=${cn("mt-1 text-2xl font-bold leading-none tabular-nums tracking-tight", tone)}><span key=${String(v)} className="num-in">${v}</span></dd>
-    ${sub && html`<dd className="mt-2 text-xs text-muted-foreground">${sub}</dd>`}</div>`;
 
   // Burn-up: 누적 수집 against the straight path to the goal, with each 수집 범위 변경 as a numbered line on its day.
   function CumChart({ series, start, prior, goal, deadline, changes, today }) {
@@ -84,12 +82,19 @@
     const asOf = `${short(today)} ${nowHM()}`;
     const lead1 = goal ? `목표 ${hm(goal)} 중 ${Math.round(Math.min(1, total / goal) * 100)}% · 수집한 날 ${S.days}일` : `수집한 날 ${S.days}일`;
     const nowScope = scopeNow(changes).filter((s) => !s.out).map((s) => s.scenario);
-    // 목차 (no 01–06 numbers: the order carries nothing): the six sections as chips that scroll to each one (the page is long on a phone).
-    const toc = [["anKpiT", "지표"], ["anCumT", "추이"], ["anGoalT", "전망"], ["anDaysT", "일자별"], ["anScopeT", "범위"], ["anIssueT", "이슈"]];
-    // Phone: the long sections (전망 · 일자별 · 범위 · 이슈) start folded; wide screens show everything. Remembered per device.
+    // Where the goal path says we should be by the end of today (the dashed line in 목표까지): ahead or behind it.
+    const deadline = g?.deadline || trip.goalDate;
+    const expected = goal > 0 && deadline && deadline >= today ? prior + (goal - prior) * Math.min(1, (dayGap(start, today) + 1) / Math.max(1, dayGap(start, deadline) + 1)) : null;
+    const gap = expected != null ? Math.round(total - expected) : null;
+    const best = past.filter((r) => r.eff != null).reduce((a, r) => (!a || r.eff > a.eff ? r : a), null);
+    const verdict = !g ? null : g.remain === 0 ? [true, "목표를 채웠습니다"] : g.projected != null ? (g.onTrack ? [true, `지금 속도면 ${g.finish ? short(g.finish) + "에 " : "마감 전에 "}달성`] : [false, `지금 속도면 ${hm(g.goal - g.projected)} 부족`]) : null;
+    const nOpen = issues.filter((x) => issueSpan(x).open).length;
+    // 목차: the order is the reading order — are we on track, how is efficiency moving, why, then one day, then scope.
+    const toc = [["anKpiT", "요약"], ["anCumT", "목표"], ["anDaysT", "일자별"], ["anIssueT", "이슈"], ["anDayT", "하루"], ["anScopeT", "범위"]];
+    // Phone: 하루 흐름 and 수집 범위 start folded (오늘 tab already shows today's pace); wide screens show everything.
     const wide = typeof matchMedia === "function" && matchMedia("(min-width: 1024px)").matches;
     const [openMap, setOpenMap] = useState(() => { try { const v = JSON.parse(localStorage.getItem("anOpen") || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } });
-    const DEF = { anKpiT: true, anCumT: true, anGoalT: wide, anDaysT: wide, anScopeT: wide, anIssueT: wide };
+    const DEF = { anCumT: true, anDaysT: true, anIssueT: true, anDayT: wide, anScopeT: wide };
     const isOpen = (id) => openMap[id] ?? DEF[id];
     const setOpen = (id, v) => setOpenMap((m) => { const n = { ...m, [id]: v }; try { localStorage.setItem("anOpen", JSON.stringify(n)); } catch {} return n; });
     const fold = (id) => ({ open: isOpen(id), onToggle: () => setOpen(id, !isOpen(id)) });
@@ -101,73 +106,117 @@
       return () => io.disconnect();
     }, []);
     const jump = (id) => {
-      if (!isOpen(id)) setOpen(id, true);
+      if (id !== "anKpiT" && !isOpen(id)) setOpen(id, true);
       requestAnimationFrame(() => { const el = document.getElementById(id); if (!el) return; window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 64, behavior: "smooth" }); setCur(id); });
     };
+    // One number per row on a phone (label left, value right), three across from 640px: the same tile vocabulary as 목표까지.
+    const Stat = ({ id, k, term, v, sub, tone }) => html`<div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-3 sm:block sm:px-4 sm:py-1">
+      <dt className="text-xs font-medium text-muted-foreground">${term ? html`<${Term} t=${term} label=${k} className="block" />` : k}</dt>
+      <dd id=${id} className=${cn("col-start-2 row-span-2 row-start-1 whitespace-nowrap text-right text-[1.0625rem] font-bold tabular-nums sm:mt-1 sm:text-left sm:text-2xl", tone)}><span key=${String(v)} className="num-in">${v}</span></dd>
+      ${sub && html`<dd className="mt-0.5 text-xs text-muted-foreground">${sub}</dd>`}</div>`;
+    const day1 = past[0]?.d;
     return html`<div id="tab-analysis" className="grid grid-cols-1 gap-3">
       <nav id="anToc" aria-label="분석 목차" className="no-bar no-swipe fade-x sticky z-20 -mx-4 overflow-x-auto bg-background/95 px-4 pr-6 backdrop-blur" style=${{ top: "env(safe-area-inset-top, 0px)" }}>
         <ol className="flex w-max gap-2 py-2">${toc.map(([id, label]) => html`<li key=${id}><button type="button" onClick=${() => jump(id)} aria-current=${cur === id ? "location" : undefined}
           className=${cn("hit inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs", cur === id ? "bg-tonal font-bold text-tonal-foreground" : "bg-card font-medium hover:bg-accent")}>${label}</button></li>`)}</ol>
       </nav>
-      <${ASection} id="anKpiT" title="핵심 지표" lead=${lead1}>
-        <dl className="grid grid-cols-2 gap-2">
-          <${Kpi} id="anTotal" k="누적 수집" v=${hm(total)} sub=${goal ? `목표 ${hm(goal)} · ${Math.round(Math.min(1, total / goal) * 100)}%` : prior ? `이전 ${hm(prior)} 포함` : ""} />
-          <${Kpi} id="anEff" term="효율" k="평균 효율" v=${pctStr(S.eff)} tone=${effTone} sub=${html`<span id="anRecent">${recent.eff == null ? "수집 ÷ 순수 업무" : `최근 3일 ${pctStr(recent.eff)} · ${recentDiff === 0 ? "평균과 같음" : `${Math.abs(recentDiff)}%p ${recentDiff > 0 ? "높음" : "낮음"}`}`}</span>`} />
-          <${Kpi} id="anRate" term="시간당 수집" k="시간당 수집" v=${perHr(S.rate)} sub="근무 1시간에 모은 분 · 멈춘 시간 포함" />
-          <${Kpi} id="anIssue" term="이슈로 멈춘 시간" k="이슈로 멈춘 시간" v=${hm(S.issue)} tone=${S.issue ? "text-foreground" : "text-muted-foreground"} sub=${S.work ? `근무의 ${Math.round((S.issue / S.work) * 100)}%` : "근무 기록 없음"} />
-        </dl>
+
+      ${/* 요약: the one answer first (how far, ahead or behind the path, will it make the deadline), then three numbers. */""}
+      <section aria-labelledby="anKpiT" className="an-sec an-full scroll-mt-14 rounded-2xl bg-card px-4 pb-2 pt-4" data-sec="anKpiT">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="anKpiT" className="text-[1.375rem] font-semibold leading-7 tracking-tight">출장 요약</h2>
+          <span className="text-xs text-muted-foreground tabular-nums">${day1 ? `${dayGap(day1, today) + 1}일차 · ` : ""}수집한 날 ${S.days}일</span>
+        </div>
+        <div id="anKpiTB" className="mt-3 grid gap-3">
+          <p className="flex flex-wrap items-baseline gap-x-2"><span id="anTotal" className="text-[1.625rem] font-bold leading-8 tracking-tight tabular-nums">${hm(total)}</span>
+            ${goal > 0 && html`<span className="text-base font-semibold text-muted-foreground tabular-nums">/ ${hm(goal)} · ${Math.round(Math.min(1, total / goal) * 100)}%</span>`}
+            ${!goal && prior > 0 && html`<span className="text-sm text-muted-foreground">이전 ${hm(prior)} 포함</span>`}</p>
+          ${goal > 0 && html`<div className="grid gap-1.5">
+            <div className="relative h-2.5 rounded-full bg-secondary" role="img" aria-label=${`목표의 ${Math.round(Math.min(1, total / goal) * 100)}%${gap != null ? `, 목표 경로보다 ${hm(Math.abs(gap))} ${gap >= 0 ? "앞섬" : "뒤처짐"}` : ""}`}>
+              <span className="absolute inset-y-0 left-0 rounded-full bg-brand" style=${{ width: Math.min(100, (total / goal) * 100) + "%" }} />
+              ${expected != null && html`<span className="absolute -inset-y-1 w-0.5 rounded bg-foreground" style=${{ left: `calc(${Math.min(100, (expected / goal) * 100)}% - 1px)` }} />`}
+            </div>
+            ${gap != null && html`<p id="anPath" className="text-xs text-muted-foreground"><span className="inline-block h-2.5 w-0.5 rounded bg-foreground align-middle" /> 오늘까지 목표 경로 ${hm(Math.round(expected))} · <b className=${cn("font-bold", gap >= 0 ? "text-success" : "text-warning")}>${gap >= 0 ? `${hm(gap)} 앞섬` : `${hm(-gap)} 뒤처짐`}</b></p>`}
+          </div>`}
+          ${verdict && html`<p id="anVerdict" className=${cn("flex items-center gap-2 text-base font-bold", verdict[0] ? "text-success" : "text-warning")}><${Icon} n=${verdict[0] ? "check" : "alert"} size=${18} sw=${2.4} />${verdict[1]}</p>`}
+          ${!g && html`<${Button} id="goalSetup2" variant="secondary" className="justify-self-start" onClick=${onSettings}>목표 정하기<//>`}
+          <dl className="grid divide-y border-t sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:py-3 sm:[&>div:first-child]:pl-0">
+            <${Stat} id="anEff" term="효율" k="평균 효율" v=${pctStr(S.eff)} tone=${effTone}
+              sub=${html`<span id="anRecent">${recent.eff == null ? "수집 ÷ 순수 업무" : html`최근 3일 ${pctStr(recent.eff)} · <span className=${recentDiff > 0 ? "text-success" : recentDiff < 0 ? "text-warning" : ""}>${recentDiff === 0 ? "평균과 같음" : `${Math.abs(recentDiff)}%p ${recentDiff > 0 ? "높음" : "낮음"}`}</span>`}</span>`} />
+            <${Stat} id="anRate" term="시간당 수집" k="시간당 수집" v=${perHr(S.rate)} sub="근무 1시간에 모은 분" />
+            <${Stat} id="anIssue" term="이슈로 멈춘 시간" k="이슈로 멈춘 시간" v=${hm(S.issue)} tone=${S.issue ? "" : "text-muted-foreground"} sub=${S.work ? `근무의 ${Math.round((S.issue / S.work) * 100)}%` : "근무 기록 없음"} />
+          </dl>
+        </div>
+      </section>
+
+      <${ASection} id="anCumT" ...${fold("anCumT")} title="목표까지" lead=${g ? `목표 ${hm(g.goal)} · ${short(g.deadline)}${g.endTime ? ` ${g.endTime}` : ""}까지${g.offDays.length ? ` · ${g.offDays.map(short).join(", ")} 제외` : ""}` : changes.length ? `범위 변경 ${changes.length}건` : "누적 수집"}
+        action=${g && html`<${Button} variant="ghost" size="sm" className="-mr-2 shrink-0" onClick=${onSettings}><${Icon} n="settings" size=${16} />목표<//>`}>
+        <${CumChart} series=${series} start=${start} prior=${prior} goal=${goal} deadline=${deadline} changes=${changes} today=${today} />
+        ${g && html`<${GoalDeadline} g=${g} today=${today} verdict=${false} />`}
       <//>
-      <${ASection} id="anCumT" title="누적 수집 추이" lead=${changes.length ? `①~ 범위 변경 ${changes.length}건` : "목표 경로와 실제"}>
-        <${CumChart} series=${series} start=${start} prior=${prior} goal=${goal} deadline=${g?.deadline || trip.goalDate} changes=${changes} today=${today} />
+
+      <${ASection} id="anDaysT" ...${fold("anDaysT")} title="일자별 효율" lead=${past.length ? `${S.days}일 · 평균 ${pctStr(S.eff)}${best ? ` · 가장 높은 날 ${short(best.d)} ${pctStr(best.eff)}` : ""}` : "기록이 쌓이면 나옵니다"}>
+        <${CollectChart} id="collectChart" rows=${cRows} sel=${day} onDay=${(d) => { onDay(d); if (!isOpen("anDayT")) setOpen("anDayT", true); }} />
+        ${bestIv && html`<div id="anBest" className="grid gap-0.5 rounded-xl bg-background px-3 py-2 text-sm">
+          <p className="flex items-center justify-between gap-2"><${Term} t="가장 좋았던 구간" label="가장 좋았던 구간" /><b className="text-base tabular-nums">${pctStr(bestIv.ieff)}</b></p>
+          <p className="text-xs text-muted-foreground tabular-nums">${ivLabel(bestIv)} · 시간당 ${perHr(bestIv.irate)}</p></div>`}
+        ${g && html`<${PastTable} g=${g} cRows=${cRows} today=${today} onDay=${onDay} />`}
       <//>
-      <${ASection} id="anGoalT" ...${fold("anGoalT")} title="목표 달성 전망" lead=${!g ? "목표를 정하면 나옵니다" : g.remain === 0 ? "목표를 채웠습니다." : g.projected != null ? (g.onTrack ? "지금 속도면 마감 전에 달성" : `지금 속도면 ${hm(g.goal - g.projected)} 부족`) : "수집이 쌓이면 나옵니다."}>
-        ${g ? html`<${GoalBody} g=${g} today=${today} todaySt=${todaySt} tw=${tw} cRows=${cRows} onDay=${onDay} onCollect=${onCollect} onSettings=${onSettings} />`
-          : html`<${Button} id="goalSetup2" variant="secondary" className="justify-self-start" onClick=${onSettings}>목표 정하기<//>`}
-      <//>
-      <${ASection} id="anDaysT" ...${fold("anDaysT")} title="일자별 수집·효율" lead=${past.length ? `${past.length}일 · 효율 ${pctStr(S.eff)} · 시간당 ${perHr(S.rate)}` : "기록이 쌓이면 나옵니다"}>
-        <${CollectChart} id="collectChart" rows=${cRows} sel=${day} onDay=${onDay} />
-        ${bestIv && html`<p id="anBest" className="text-sm"><span className="font-bold">가장 좋았던 구간</span> <span className="tabular-nums">${pctStr(bestIv.ieff)} · ${ivLabel(bestIv)} · 시간당 ${perHr(bestIv.irate)}</span><${Term} t="가장 좋았던 구간" /></p>`}
-        ${slow.length > 0 && html`<div id="anSlow" className="grid gap-3 rounded-xl bg-warning-container px-4 py-3 text-warning-on">
-          <div><h3 className="text-sm font-bold">효율 저하 요인<${Term} t="효율 저하 요인" /></h3><p className="text-xs">늦춘 이슈(작업은 계속) · 이슈 전 3일 효율과 비교</p></div>
-          <ul className="grid gap-3 text-sm">${slow.map((x) => { const m = slowImpact(cRows, x, today), open = issueSpan(x).open; return html`<li key=${x.id} className="anSlowItem grid gap-2 rounded-lg bg-background/70 px-3 py-3 text-foreground">
-            <button type="button" onClick=${() => onIssue(x)} className="hit -mx-1 rounded px-1 text-left">
-              <span className="font-semibold tabular-nums">${short(x.date)}${open ? "~ 진행 중" : m.end !== x.date ? "~" + short(m.end) : ""}</span> · ${x.text}</button>
-            ${m.during ? html`<dl className="grid grid-cols-3 gap-2 text-center">
-              <div><dt className="text-xs text-muted-foreground">이슈 전${m.nB ? ` ${m.nB}일` : ""}</dt><dd className="text-base font-bold tabular-nums">${m.before ? pctStr(m.before.eff) : "—"}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">${open ? "지금까지" : "이슈 동안"} ${m.nD}일</dt><dd className="text-base font-bold tabular-nums">${pctStr(m.during.eff)}</dd>${m.drop != null && html`<dd className=${cn("whitespace-nowrap text-xs font-medium tabular-nums", m.drop < 0 ? "text-destructive" : "text-success")}>${pp(m.drop)}</dd>`}</div>
-              <div><dt className="text-xs text-muted-foreground">${open ? "끝난 뒤" : `끝난 뒤${m.after ? ` ${m.after.days}일` : ""}`}</dt><dd className="text-base font-bold tabular-nums">${m.after ? pctStr(m.after.eff) : "—"}</dd></div>
-            </dl>
-            <p className="text-xs text-muted-foreground">${[m.lost ? `이슈 전 효율이었다면 약 ${hm(m.lost)} 더 수집` : "", m.best ? `이슈 동안 가장 좋았던 구간 ${ivLabel(m.best)} ${pctStr(m.best.ieff)} · 시간당 ${perHr(m.best.irate)}` : ""].filter(Boolean).join(" · ") || "수집 확인이 쌓이면 구간 수치가 나옵니다"}</p>`
+
+      <${ASection} id="anIssueT" ...${fold("anIssueT")} title="이슈와 저하 요인" lead=${issues.length ? `${issues.length}건${nOpen ? ` · 진행 중 ${nOpen}` : ""} · 멈춘 시간 ${hm(S.issue)}` : "없음"}
+        action=${issues.length > 0 && html`<${Button} variant="ghost" size="sm" className="-mr-2 shrink-0" onClick=${onIssues}>이슈 보기<//>`}>
+        ${kinds.length > 0 && html`<ul id="anKinds" className="grid gap-2">${kinds.map(([k, n]) => html`<li key=${k} className="flex items-center gap-3 text-sm">
+          <span className="w-20 shrink-0 truncate font-medium">${k}</span>
+          <span aria-hidden="true" className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-secondary"><span className="block h-full rounded-full" style=${{ width: (n / kinds[0][1]) * 100 + "%", background: kindColor(k) }} /></span>
+          <span className="w-8 shrink-0 text-right tabular-nums">${n}건</span></li>`)}</ul>`}
+        ${slow.length > 0 && html`<div id="anSlow" className="grid gap-1">
+          <h3 className="flex items-center text-base font-semibold">효율 저하 요인<${Term} t="효율 저하 요인" /></h3>
+          <p className="text-xs text-muted-foreground">늦춘 이슈(작업은 계속)마다 이슈 전 3일과 이슈 동안의 효율</p>
+          <ul className="mt-1 divide-y">${slow.map((x) => { const m = slowImpact(cRows, x, today), open = issueSpan(x).open; return html`<li key=${x.id} className="anSlowItem grid gap-2 py-3">
+            <button type="button" onClick=${() => onIssue(x)} className="hit -mx-1 flex items-start gap-2 rounded px-1 text-left text-sm">
+              <span className="min-w-0 flex-1"><span className="font-semibold tabular-nums">${short(x.date)}${!open && m.end !== x.date ? "~" + short(m.end) : ""}</span> · ${x.text}</span>
+              ${open && html`<span className="shrink-0 rounded-full bg-warning-container px-2 py-0.5 text-xs font-bold text-warning-on">진행 중</span>`}</button>
+            ${m.during ? html`<div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
+              <${SlowBars} m=${m} open=${open} />
+              <span className=${cn("text-right text-base font-bold tabular-nums", m.drop == null ? "text-muted-foreground" : m.drop < 0 ? "text-destructive" : "text-success")}>${m.drop != null ? pp(m.drop) : "—"}</span>
+            </div>
+            ${(m.lost || m.best) && html`<p className="text-xs text-muted-foreground">${[m.lost ? `이슈 전 효율이었다면 약 ${hm(m.lost)} 더 수집` : "", m.best ? `이슈 동안 가장 좋았던 구간 ${ivLabel(m.best)} ${pctStr(m.best.ieff)}` : ""].filter(Boolean).join(" · ")}</p>`}`
               : html`<p className="text-xs text-muted-foreground">이 이슈 기간에 수집한 날이 아직 없습니다</p>`}
             ${x.updates.length > 0 && html`<p className="text-xs"><span className="font-bold">최근 조치</span> ${x.updates[x.updates.length - 1].date !== x.date ? short(x.updates[x.updates.length - 1].date) + " " : ""}${x.updates[x.updates.length - 1].time} · ${x.updates[x.updates.length - 1].text}</p>`}
           </li>`; })}</ul>
         </div>`}
+        ${!issues.length && html`<p className="text-sm text-muted-foreground">이슈가 없습니다.</p>`}
+      <//>
+
+      <${ASection} id="anDayT" ...${fold("anDayT")} title="하루 흐름" lead=${`${day === today ? "오늘" : short(day)} · ${daySt.eff != null ? `효율 ${pctStr(daySt.eff)}` : "수집 입력 전"}${daySt.asOf ? ` · ${daySt.asOf} 기준` : ""}`}
+        action=${html`<div className="-mr-2 flex shrink-0 items-center" role="group" aria-label="하루 흐름 날짜">
+          <${Button} id="anFlowPrev" variant="ghost" size="icon" className="h-10 w-10 rounded-full" aria-label="전날" disabled=${!past.length || day <= past[0].d} onClick=${() => onDay(addDays(day, -1))}><${Icon} n="chevron" size=${16} className="rotate-180" /><//>
+          ${day !== today && html`<${Button} id="anFlowToday" variant="secondary" size="sm" className="h-9 rounded-full" onClick=${() => onDay(today)}>오늘<//>`}
+          <${Button} id="anFlowNext" variant="ghost" size="icon" className="h-10 w-10 rounded-full" aria-label="다음날" disabled=${day >= today} onClick=${() => onDay(addDays(day, 1))}><${Icon} n="chevron" size=${16} /><//>
+        </div>`}>
+        ${day === today && g && html`<${GoalToday} g=${g} todaySt=${todaySt} tw=${tw} onCollect=${onCollect} />`}
         <div className="grid gap-2">
-          ${/* The day shown here is said and changed here, so nobody has to remember a date picked on another tab. */""}
-          <div className="flex items-center justify-between gap-2">
-            <h3 id="anFlowT" className="text-sm font-bold">${day === today ? "오늘" : short(day)} 효율 흐름</h3>
-            <div className="flex items-center gap-1" role="group" aria-label="효율 흐름 날짜">
-              <${Button} id="anFlowPrev" variant="ghost" size="icon" className="h-9 w-9 rounded-full" aria-label="전날" disabled=${!past.length || day <= past[0].d} onClick=${() => onDay(addDays(day, -1))}><${Icon} n="chevron" size=${16} className="rotate-180" /><//>
-              ${day !== today && html`<${Button} id="anFlowToday" variant="secondary" size="sm" className="h-9 rounded-full" onClick=${() => onDay(today)}>오늘<//>`}
-              <${Button} id="anFlowNext" variant="ghost" size="icon" className="h-9 w-9 rounded-full" aria-label="다음날" disabled=${day >= today} onClick=${() => onDay(addDays(day, 1))}><${Icon} n="chevron" size=${16} /><//>
-            </div>
-          </div>
+          <h3 id="anFlowT" className="text-base font-semibold">${day === today ? "오늘" : short(day)} 효율 흐름</h3>
           <${Formula} s=${daySt} />
           <${CheckpointPanel} cps=${daySt.cps} onAdd=${onCollect} />
         </div>
       <//>
+
       <${ASection} id="anScopeT" ...${fold("anScopeT")} title="수집 범위" lead=${changes.length ? `변경 ${changes.length}건 · 지금 수집: ${nowScope.join(", ") || "—"}` : "변경 없음"}>
         <${ScopePanel} changes=${changes} onOpen=${onChange} onAdd=${onAddChange} />
       <//>
-      <${ASection} id="anIssueT" ...${fold("anIssueT")} title="이슈" lead=${issues.length ? `${issues.length}건 · 멈춘 시간 ${hm(S.issue)}` : "없음"}
-        action=${issues.length > 0 && html`<${Button} variant="ghost" size="sm" className="-mr-2 shrink-0" onClick=${onIssues}>이슈 보기<//>`}>
-        ${kinds.length > 0 && html`<ul id="anKinds" className="grid gap-2">${kinds.map(([k, n]) => html`<li key=${k} className="flex items-center gap-3 text-sm">
-          <span className="w-20 shrink-0 truncate font-semibold">${k}</span>
-          <span aria-hidden="true" className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-secondary"><span className="block h-full rounded-full" style=${{ width: (n / kinds[0][1]) * 100 + "%", background: kindColor(k) }} /></span>
-          <span className="w-8 shrink-0 text-right tabular-nums">${n}건</span></li>`)}</ul>`}
-      <//>
       <footer className="grid gap-1 px-1 pb-2 text-xs text-muted-foreground">
-        <details className="group"><summary className="flex cursor-pointer list-none items-center gap-1">계산 방식 · <span className="tabular-nums">${asOf}</span> 기준<${Icon} n="chevron" size=${16} className="shrink-0 transition-transform group-open:rotate-90" /></summary><p className="mt-1">효율 = 수집 ÷ 순수 업무(근무 − 이슈로 멈춘 시간, 근무는 휴게를 뺀 시간) · 시간당 = 수집 ÷ 근무 · 범위 변경은 이슈 시간에 넣지 않음</p></details>
+        <details className="group"><summary className="flex cursor-pointer list-none items-center gap-1">계산 방식 · <span className="tabular-nums">${asOf}</span> 기준<${Icon} n="chevron" size=${16} className="shrink-0 transition-transform group-open:rotate-90" /></summary><p className="mt-1">효율 = 수집 ÷ 순수 업무(근무 − 이슈로 멈춘 시간, 근무는 휴게를 뺀 시간) · 시간당 = 수집 ÷ 근무 · 범위 변경은 이슈 시간에 넣지 않음 · 목표 경로 = 첫날부터 마감까지 같은 양씩</p></details>
       </footer>
     </div>`;
+  }
+
+  // 효율 저하 요인 at a glance: 이슈 전 / 동안 / 뒤 as three thin bars on one scale, the number at each bar's end.
+  function SlowBars({ m, open }) {
+    const rows = [["이슈 전" + (m.nB ? ` ${m.nB}일` : ""), m.before?.eff, "bg-muted-foreground/50"], [(open ? "지금까지" : "이슈 동안") + ` ${m.nD}일`, m.during?.eff, "bg-warning"], ...(open ? [] : [[`끝난 뒤${m.after ? ` ${m.after.days}일` : ""}`, m.after?.eff, "bg-brand"]])];
+    const top = Math.max(1, ...rows.map((r) => r[1] || 0));
+    return html`<dl className="grid gap-1">${rows.map(([k, v, tone]) => html`<div key=${k} className="grid grid-cols-[4.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 text-xs">
+      <dt className="truncate text-muted-foreground">${k}</dt>
+      <span aria-hidden="true" className="h-2 rounded-full bg-secondary"><span className=${cn("block h-full rounded-full", tone)} style=${{ width: v != null ? (v / top) * 100 + "%" : 0 }} /></span>
+      <dd className="text-right font-semibold tabular-nums">${v != null ? pctStr(v) : "—"}</dd></div>`)}</dl>`;
   }
