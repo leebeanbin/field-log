@@ -4,7 +4,7 @@
 
 해외 현장 팀(3명)이 출장 중에 실제로 쓴 휴대폰 장부입니다. 영수증, 출퇴근, 현장 이슈, 수집 효율, 보고서를 한 화면에서 처리합니다.
 팀원의 요청을 받아 **7일 동안 55번 고쳐 내놓았고**(2026-12-17 ~ 12-23), 버전마다 요청 · 판단 · 확인을 커밋과 문서에 남겼습니다.
-계산은 단위 테스트 82개와 변이 테스트 73개, 화면은 브라우저 테스트 27종과 iPhone·Mac Safari·VoiceOver 교차검증으로 확인하고, push마다 CI가 돌립니다.
+계산은 단위 테스트 84개와 변이 테스트 73개, 화면은 브라우저 테스트 28종과 iPhone·Mac Safari·VoiceOver 교차검증으로 확인하고, push마다 CI가 돌립니다.
 
 **▶ 데모: https://leebeanbin.github.io/field-log/** — 로그인 없이 열립니다. 지어낸 데이터만 들어 있습니다.
 **▶ 사례 연구: https://leebeanbin.github.io/field-log/case-study/** — 문제, 55개 버전의 요청과 판단, 검증, 한계를 한 페이지로.
@@ -92,10 +92,10 @@ cd harness && npm ci && npm test
 
 | 종류 | 수 | 명령 |
 |---|---|---|
-| 계산 단위 테스트 (게시하는 HTML에서 함수를 그대로 꺼내 검사, 1초 안) | 82 | `npm run test:unit` |
+| 계산 단위 테스트 (게시하는 HTML에서 함수를 그대로 꺼내 검사, 1초 안) | 84 | `npm run test:unit` |
 | 영수증 폴더 도구 (잠금 · 원자적 쓰기 · 동시성) | 13 | `npm run test:tools` |
 | 변이 테스트 (계산 규칙마다 심은 실수를 모두 잡는지) | 73/73 | `npm run test:mutate` |
-| 브라우저 테스트 (iPhone 15 크기, 공개 데모 포함) | 27 | `npm run test:browser` |
+| 브라우저 테스트 (iPhone 15 크기, 공개 데모 포함) | 28 | `npm run test:browser` |
 | 교차검증 (1분 단위 독립 계산 ↔ 크롬·iPhone Safari·Mac Safari 화면 ↔ VoiceOver 트리) | — | `npm run crosscheck` |
 
 `npm run verify`가 위를 모두 순서대로 돌립니다. 보고서 초안 단계는 실제 Claude CLI를 부르므로, CLI가 없으면 `SKIP_CLAUDE=1`로 건너뜁니다. Safari와 VoiceOver 대조는 macOS에서만 돕니다.
