@@ -539,10 +539,15 @@
     const saveDay = (date, patch) => {
       const db = R.db;
       if (!db) { setBanner("저장소에 연결되지 않았습니다."); return Promise.resolve(false); }
-      const next = { ...(R.days.get(date) || {}), ...patch, updatedAt: new Date().toISOString() };
+      // Only the fields this change touches go to the server (update), so two phones saving the same day at once
+      // keep each other's fields — a whole-doc set() from one phone's cached copy used to erase what the other had
+      // just saved (a lost 출근 time). A day nobody has saved yet is created with set().
+      const at = new Date().toISOString(), known = R.days.has(date);
+      const next = { ...(R.days.get(date) || {}), ...patch, updatedAt: at };
       R.days = new Map(R.days).set(date, next);
       setDays(R.days);
-      R.saveChain = R.saveChain.then(() => R.col("days").doc(date).set(next)).then(() => true)
+      const ref = R.col("days").doc(date);
+      R.saveChain = R.saveChain.then(() => known ? ref.update({ ...patch, updatedAt: at }).catch((e) => { if (e?.code === "not_found") return ref.set(next); throw e; }) : ref.set(next)).then(() => true)
         .catch((e) => { setBanner("저장하지 못했습니다: " + (e?.message || "")); return false; });
       return R.saveChain;
     };
