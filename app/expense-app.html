@@ -145,15 +145,10 @@ input.switch:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset
   #tab-day > * { grid-column: 1 / -1; }
   #tab-day > .d-left { grid-column: 1; display: grid; gap: 1.25rem; }
   #tab-day > .d-flow { grid-column: 2; }
-  #tab-act { grid-template-columns: minmax(0, 1fr) 19rem; align-items: start; column-gap: 1.25rem; }
-  #tab-act > * { grid-column: 1 / -1; }
-  #tab-act > #recView { grid-column: 1; }
-  #tab-act:has(#tab-money) > #recView { grid-column: 1 / -1; }
-  #tab-act > :nth-child(2):not(#tab-money) { grid-column: 1; }
-  #tab-act > :nth-child(3) { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 4.5rem; }
-  #tab-money { grid-template-columns: 19rem minmax(0, 1fr); align-items: start; column-gap: 1.25rem; }
-  #tab-money > * { grid-column: 2; }
-  #tab-money > :first-child { grid-column: 1; grid-row: 1 / span 3; position: sticky; top: 4.5rem; }
+  /* 기록: 왼쪽 한 줄(한도 경비 → 타임라인), 오른쪽은 업무 일지가 위에 붙어 따라옴 */
+  #tab-act { grid-template-columns: minmax(0, 1fr) 19rem; align-items: start; column-gap: 1.25rem; grid-auto-flow: row dense; }
+  #tab-act > * { grid-column: 1; }
+  #tab-act > #logCard { grid-column: 2; grid-row: 1 / span 4; position: sticky; top: 4.5rem; }
   #tab-analysis { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; column-gap: 1.25rem; row-gap: 1.25rem; }
   #tab-analysis > nav, #tab-analysis > footer, #tab-analysis > .an-full { grid-column: 1 / -1; } /* 요약 full width; the rest pair up: 목표까지 · 일자별, 이슈 · 하루 흐름 */
   #tab-analysis #cumChart { max-height: 20rem; }
