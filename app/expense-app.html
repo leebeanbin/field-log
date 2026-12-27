@@ -3445,9 +3445,10 @@ ${mail.body}` : ""}`;
   }
 
   // 휴게 예약 바꾸기: windows, and whether the change is for this day only or from this day on.
-  function PlanSheet({ date, w, own, onSave, onClose }) {
+  function PlanSheet({ date, w, own, lead = true, onSave, onClose }) {
     const [list, setList] = useState(() => (w.breakPlan || []).map((b) => ({ ...b })));
-    const [scope, setScope] = useState(own ? "today" : "keep");
+    // "계속" changes the trip's settings (팀장 only); a 팀원 changes this one day.
+    const [scope, setScope] = useState(own || !lead ? "today" : "keep");
     const [msg, setMsg] = useState(["", ""]);
     const [busy, setBusy] = useState(false);
     const put = (i, k, v) => setList(list.map((b, j) => (j === i ? { ...b, [k]: v } : b)));
@@ -3479,9 +3480,10 @@ ${mail.body}` : ""}`;
         <//>
         <${SheetSection} id="planScopeT" title="언제부터">
           <div role="radiogroup" aria-labelledby="planScopeT" className="grid gap-2">
-            ${radio("keep", `${dayLabel(date)}부터 계속`, "앞으로 매일 이 예약을 씁니다. 지난 날의 근무 시간은 바뀌지 않습니다.")}
+            ${lead && radio("keep", `${dayLabel(date)}부터 계속`, "앞으로 매일 이 예약을 씁니다. 지난 날의 근무 시간은 바뀌지 않습니다.")}
             ${radio("today", `${dayLabel(date)}만`, "이날만 바꾸고, 다음 날부터는 원래 예약으로 돌아갑니다.")}
           </div>
+          ${!lead && html`<p id="planLeadNote" className="text-sm text-muted-foreground">앞으로 계속 쓰는 예약은 팀장이 바꿉니다.</p>`}
         <//>
         <${Msg} m=${msg} />
       <//>`, document.body);
@@ -3968,7 +3970,7 @@ ${mail.body}` : ""}`;
   // 수집 확인: at any moment, note the collection time gathered so far. Each check gets its own efficiency
   // (so far, and since the previous check); the latest check is the day's 수집.
 
-  function CollectSheet({ date, w, issues, log, legacy, onSave, onClose }) {
+  function CollectSheet({ date, w, issues, log, legacy, lead, onSave, onClose }) {
     const isToday = date === todayStr();
     // A day total saved before checks existed is only the starting value; the first check replaces it.
     const items = log || [];
@@ -3995,7 +3997,7 @@ ${mail.body}` : ""}`;
     return ReactDOM.createPortal(html`
       <${Sheet} id="collectSheet" onClose=${onClose} title="수집 확인" desc=${`${dayLabel(date)} · 지금까지 모인 시간`}
         footer=${html`<${SheetFoot} onCancel=${onClose}
-          danger=${items.length > 0 && html`<${Button} id="cClear" variant="ghost" size="sm" className="text-destructive" onClick=${() => { onSave([], "수집 기록을 모두 지웠습니다"); onClose(); }}>전체 지우기<//>`}
+          danger=${lead && items.length > 0 && html`<${Button} id="cClear" variant="ghost" size="sm" className="text-destructive" onClick=${() => { onSave([], "수집 기록을 모두 지웠습니다", { clear: true }); onClose(); }}>전체 지우기<//>`}
           primary=${html`<${Button} id="cOk" size="lg" onClick=${save}>저장<//>`} />`}>
         <${SheetSection} id="cAtT" title="확인한 시각">
           <${TimeField} id="cAt" label="수집 확인 시각" value=${t} onChange=${(v) => v && setT(v)} />
@@ -5369,7 +5371,7 @@ ${mail.body}` : ""}`;
     </li>`;
   }
 
-  function MessagingSheet({ rows, poll, log, auto, can, busyN, me, ledgerN, onPoll, onAct, onAuto, onManualMail, onManual, onPerms, onClose }) {
+  function MessagingSheet({ rows, poll, log, auto, can, lead = true, busyN, me, ledgerN, onPoll, onAct, onAuto, onManualMail, onManual, onPerms, onClose }) {
     const now = Date.now();
     const h = mailHealth(rows, { now, auto, can, poll, busy: busyN });
     const [f, setF] = useState(h.issues ? "확인 필요" : "전체");
@@ -5397,7 +5399,8 @@ ${mail.body}` : ""}`;
             <${Stage} id="stProducer" n="1" title="메일함 확인" sub="생산 · 이 기기" level=${h.producer.level} detail=${h.producer.text}>
               ${poll && !poll.err && html`<p className="text-xs text-muted-foreground">지난 확인: 메일 ${poll.rows || 0}통 중 새 메일 ${poll.fresh || 0}통</p>`}
               <div className="flex flex-wrap gap-2">
-                ${!auto && html`<${Button} id="msgAutoOn" size="sm" className="rounded-full" onClick=${() => act("auto")}>자동 가져오기 켜기<//>`}
+                ${!auto && !lead && html`<p id="msgAutoLead" className="text-xs text-muted-foreground">자동 가져오기는 팀장이 켭니다.</p>`}
+                ${!auto && lead && html`<${Button} id="msgAutoOn" size="sm" className="rounded-full" onClick=${() => act("auto")}>자동 가져오기 켜기<//>`}
                 ${auto && poll?.err && onPerms && html`<${Button} id="msgPerms" size="sm" variant="secondary" className="rounded-full" onClick=${onPerms}>Gmail 연결 확인<//>`}
                 ${(h.producer.level !== "ok" || !auto) && onManualMail && html`<${Button} id="msgManualMail" size="sm" variant="ghost" className="rounded-full" onClick=${onManualMail}>메일에서 직접 고르기<//>`}
               </div>
@@ -6235,10 +6238,11 @@ ${mail.body}` : ""}`;
 
     // ---------- writes ----------
     // 휴게 예약 바꾸기: "today" → this day only; "keep" → from this day on (earlier days keep the plan they had).
+    // "keep" writes the trip's settings: 팀장 only (a 팀원 gets "today"); a refused write is said, not swallowed.
     const savePlan = async (date, list, scope) => {
-      if (scope === "today") { saveDay(date, { breakPlan: list }); say(list.length ? `${dayLabel(date)}만 휴게 예약: ${planText(list)}` : `${dayLabel(date)}은 휴게 예약 없이`); return; }
+      if (scope === "today" || !lead) { saveDay(date, { breakPlan: list }); say(list.length ? `${dayLabel(date)}만 휴게 예약: ${planText(list)}` : `${dayLabel(date)}은 휴게 예약 없이`); return; }
       const plans = [...trip.breakPlans.filter((p) => p.from < date), { from: date, list }];
-      await R.cfgRef().update({ breakPlans: plans });
+      try { await R.cfgRef().update({ breakPlans: plans }); } catch (e) { setBanner(saveErr(e)); throw e; }
       if (Array.isArray(days.get(date)?.breakPlan)) saveDay(date, { breakPlan: null });
       say(list.length ? `휴게 예약 ${planText(list)} · ${dayLabel(date)}부터 계속` : `휴게 예약을 껐습니다 · ${dayLabel(date)}부터`);
     };
@@ -6557,7 +6561,7 @@ ${mail.body}` : ""}`;
         try { const res = await R.mcp.callTool(GMAIL, "search_threads", { query: mailQ, pageSize: 50, view: "THREAD_VIEW_MINIMAL" }); const n = R.onMailRows(mailRows(res.payload)); return n ? `새 메일 ${n}통을 큐에 넣고 있습니다` : "새 메일이 없습니다"; }
         catch (e) { setMailPoll({ at: new Date().toISOString(), err: mailErr(e) }); throw new Error(mailErr(e)); }
       }
-      if (k === "auto") { try { await R.cfgRef().update({ mailAuto: true }); } catch (e) { throw new Error(saveErr(e)); } return "자동 가져오기를 켰습니다"; }
+      if (k === "auto") { if (!lead) throw new Error("자동 가져오기는 팀장이 켭니다."); try { await R.cfgRef().update({ mailAuto: true }); } catch (e) { throw new Error(saveErr(e)); } return "자동 가져오기를 켰습니다"; }
       if (k === "apply") { R.intake.submitQueued([m]); return "이 기기에서 반영합니다"; }
       if (k === "applyAll") { R.intake.submitQueued(m.list); return `${m.list.length}건을 이 기기에서 반영합니다`; }
       if (k === "retry") { // back through the producer: the queue row goes, the mail is read again from this mailbox
@@ -6815,7 +6819,7 @@ ${mail.body}` : ""}`;
       ${sheet?.type === "quick" && html`<${QuickSheet} key=${sheet.key} noRead=${noRead} onClose=${closeSheet} onFiles=${enqueue} onIssue=${() => openIssue(null)} onChange=${() => openChange(null)} onNote=${() => openNote(null)} onManual=${() => openReceipt(null)}
         onCollect=${() => setSheet({ type: "collect", key: Date.now() })} onInterim=${lead && day === t ? () => setSheet({ type: "interim", key: Date.now() }) : null}
         onMail=${caps.mail && caps.sample ? () => setSheet({ type: "mail", key: Date.now() }) : null} />`}
-      ${sheet?.type === "msg" && html`<${MessagingSheet} key=${sheet.key} rows=${[...mailq.values()]} poll=${mailPoll} log=${mailLog} auto=${trip.mailAuto} can=${caps.mail && caps.sample}
+      ${sheet?.type === "msg" && html`<${MessagingSheet} key=${sheet.key} rows=${[...mailq.values()]} poll=${mailPoll} log=${mailLog} auto=${trip.mailAuto} can=${caps.mail && caps.sample} lead=${lead}
         busyN=${R.intake.state().running} me=${lastPayer} ledgerN=${[...receipts.values()].filter((x) => x.gmailId).length} onAct=${msgAct}
         onManualMail=${caps.mail && caps.sample ? () => setSheet({ type: "mail", key: Date.now() }) : null} onManual=${() => openReceipt(null)}
         onPerms=${window.claude?.use ? async () => { try { await (await window.claude.use("permissions"))?.manage(); } catch {} } : null} onClose=${closeSheet} />`}
@@ -6825,7 +6829,7 @@ ${mail.body}` : ""}`;
         onSave=${(notes, msg) => { saveDay(sheet.date, { notes }); say(msg); }} onClose=${closeSheet} />`}
       ${sheet?.type === "change" && html`<${ChangeSheet} key=${sheet.key} init=${sheet} scenarios=${[...new Set(changeList.map((c) => c.scenario).filter(Boolean))]} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "plan" && html`<${PlanSheet} key=${sheet.key} date=${sheet.date} w=${workOf(rDays.get(sheet.date) || [], days.get(sheet.date), trip, sheet.date)}
-        own=${Array.isArray(days.get(sheet.date)?.breakPlan)} onSave=${(list, scope) => savePlan(sheet.date, list, scope)} onClose=${() => setSheet(null)} />`}
+        own=${Array.isArray(days.get(sheet.date)?.breakPlan)} lead=${lead} onSave=${(list, scope) => savePlan(sheet.date, list, scope)} onClose=${() => setSheet(null)} />`}
       ${sheet?.type === "end" && html`<${EndSheet} key=${sheet.key} date=${sheet.date} isToday=${sheet.date === shiftDay} doc=${days.get(sheet.date)} list=${rDays.get(sheet.date) || []} trip=${trip}
         weekOther=${weekOther(sheet.date)} suggest=${sheet.suggest} onClose=${closeSheet}
         onCollect=${() => { setSel(sheet.date); setSheet({ type: "collect", key: Date.now() }); }}
@@ -6849,8 +6853,8 @@ ${mail.body}` : ""}`;
             <span className="block text-xs text-muted-foreground tabular-nums">${mailWhen(x.at)}에 기록${x.reason ? ` · 이유: ${x.reason}` : ""}</span></li>`)}</ul>
         <//>`}
       <//>`}
-      ${sheet?.type === "collect" && html`<${CollectSheet} key=${sheet.key} date=${day} w=${w} issues=${issueList} log=${days.get(day)?.collectLog} legacy=${days.get(day)?.collect ?? null}
-        onSave=${(log, text) => { const cp = checkpoints(day, w, issueList, log); saveUndo(day, { collectLog: log, collect: cp.length ? cp[cp.length - 1].m : null }, text); }} onClose=${closeSheet} />`}
+      ${sheet?.type === "collect" && html`<${CollectSheet} key=${sheet.key} date=${day} w=${w} issues=${issueList} log=${days.get(day)?.collectLog} legacy=${days.get(day)?.collect ?? null} lead=${lead}
+        onSave=${(log, text, o) => { if (o?.clear && !lead) { say("수집 기록 전체 지우기는 팀장만 할 수 있습니다"); return; } const cp = checkpoints(day, w, issueList, log); saveUndo(day, { collectLog: log, collect: cp.length ? cp[cp.length - 1].m : null }, text); }} onClose=${closeSheet} />`}
       ${sheet?.type === "search" && html`<${SearchSheet} key=${sheet.key} init=${sheet} ctx=${ctx} receipts=${receipts} issues=${issues} days=${days} notesIdx=${notesIdx} issueMap=${issueMap} onNote=${(n) => openNote(n.i, [], { date: n.date })} onClose=${closeSheet}
         onDay=${(d) => { setSel(d); goTab("act"); }} />`}
     <//>`;

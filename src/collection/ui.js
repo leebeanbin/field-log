@@ -6,7 +6,7 @@
   // 수집 확인: at any moment, note the collection time gathered so far. Each check gets its own efficiency
   // (so far, and since the previous check); the latest check is the day's 수집.
 
-  function CollectSheet({ date, w, issues, log, legacy, onSave, onClose }) {
+  function CollectSheet({ date, w, issues, log, legacy, lead, onSave, onClose }) {
     const isToday = date === todayStr();
     // A day total saved before checks existed is only the starting value; the first check replaces it.
     const items = log || [];
@@ -33,7 +33,7 @@
     return ReactDOM.createPortal(html`
       <${Sheet} id="collectSheet" onClose=${onClose} title="수집 확인" desc=${`${dayLabel(date)} · 지금까지 모인 시간`}
         footer=${html`<${SheetFoot} onCancel=${onClose}
-          danger=${items.length > 0 && html`<${Button} id="cClear" variant="ghost" size="sm" className="text-destructive" onClick=${() => { onSave([], "수집 기록을 모두 지웠습니다"); onClose(); }}>전체 지우기<//>`}
+          danger=${lead && items.length > 0 && html`<${Button} id="cClear" variant="ghost" size="sm" className="text-destructive" onClick=${() => { onSave([], "수집 기록을 모두 지웠습니다", { clear: true }); onClose(); }}>전체 지우기<//>`}
           primary=${html`<${Button} id="cOk" size="lg" onClick=${save}>저장<//>`} />`}>
         <${SheetSection} id="cAtT" title="확인한 시각">
           <${TimeField} id="cAt" label="수집 확인 시각" value=${t} onChange=${(v) => v && setT(v)} />

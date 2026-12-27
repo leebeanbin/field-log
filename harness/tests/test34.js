@@ -87,6 +87,17 @@ const esc = (p) => p.keyboard.press("Escape").then(() => sleep(400));
     const li = await store(p, "issues/iLead");
     check(li.text === "그리퍼 교체 대기" && li.by === "u_lead" && li.updates.at(-1)?.text === "업체 오후 도착 예정" && li.updates.at(-1)?.by === "u_m1", "S5 진행 기록만 더해짐(내용·넣은 사람 그대로, 메모엔 u_m1)");
     check(li.updates.length === 3 && li.updates[0].text === "팀장: 업체 연락함" && li.updates[1].text === "팀장: 부품 출발", "S5 서버의 지금 목록에 한 줄만 덧붙임(팀장 메모 둘 다 남음)");
+    // S5b 팀장만: 휴게 예약 '계속'·자동 가져오기 켜기·수집 전체 지우기 / 서버 거절은 배너로
+    await p.evaluate(() => { window.__db.seed("config/trip", { ...window.__store.get("config/trip"), breakPlans: [{ from: "2026-12-21", list: [{ s: "17:00", e: "17:30" }] }] }); window.__db.seed("days/2026-12-21", { start: "08:30", breaks: [], collectLog: [{ t: "11:00", m: 60 }] }); }); await sleep(600);
+    await p.click("#planChip"); await p.waitForSelector("#planSheet");
+    check(!(await p.locator('#planSheet input[value="keep"]').count()) && await p.locator('#planSheet input[value="today"]').isChecked() && await p.locator("#planLeadNote").count(), "S5b 휴게 예약: 팀원은 '오늘만'(계속 없음)");
+    await p.click("#planSave"); await sleep(600);
+    check(Array.isArray((await store(p, "days/2026-12-21")).breakPlan) && (await store(p, "config/trip")).breakPlans[0].list[0].s === "17:00", "S5b 팀원의 휴게 예약은 그날 문서에만(출장 설정 그대로)");
+    const refused = await p.evaluate(async () => { try { await (await window.claude.use("db")).doc("config/trip").update({ mailAuto: true }); return false; } catch (e) { return e.code; } });
+    check(refused === "invalid_argument", "S5b mock 규칙: 팀원의 config 쓰기는 거절(invalid_argument)");
+    await p.click("#addBtn"); await sleep(400); await p.click("#collectQuick"); await sleep(500);
+    check(await p.locator("#collectSheet").count() && !(await p.locator("#cClear").count()), "S5b 수집 확인: 팀원에게 [전체 지우기] 없음");
+    await esc(p);
     await p.close();
   }
 
@@ -127,6 +138,11 @@ const esc = (p) => p.keyboard.press("Escape").then(() => sleep(400));
     await esc(L.p);
     await L.p.locator("#timeline button", { hasText: "Taco Bar" }).first().click(); await sleep(600);
     check(await L.p.locator("#fSubmit").count() && await L.p.locator("#fDelete").count(), "팀장: 팀원 영수증도 고치고 지움");
+    await esc(L.p);
+    await L.p.evaluate(() => window.__db.seed("days/2026-12-21", { start: "08:30", collectLog: [{ t: "11:00", m: 60 }] }));
+    await L.p.click('[data-tab="day"]'); await sleep(500);
+    await L.p.click("#addBtn"); await sleep(400); await L.p.click("#collectQuick"); await sleep(500);
+    check(await L.p.locator("#cClear").count() === 1, "팀장: 수집 확인에 [전체 지우기] 있음");
     await esc(L.p);
     await L.p.click("#settingsBtn"); await sleep(500);
     check(/팀장/.test(await L.p.innerText("#myRole")) && /기여자/.test(await L.p.innerText("#teamRoles")) && await L.p.locator("#setName").count(), "팀장: 설정에 '팀과 권한'과 출장 설정");

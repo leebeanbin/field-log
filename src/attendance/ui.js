@@ -133,9 +133,10 @@
   }
 
   // 휴게 예약 바꾸기: windows, and whether the change is for this day only or from this day on.
-  function PlanSheet({ date, w, own, onSave, onClose }) {
+  function PlanSheet({ date, w, own, lead = true, onSave, onClose }) {
     const [list, setList] = useState(() => (w.breakPlan || []).map((b) => ({ ...b })));
-    const [scope, setScope] = useState(own ? "today" : "keep");
+    // "계속" changes the trip's settings (팀장 only); a 팀원 changes this one day.
+    const [scope, setScope] = useState(own || !lead ? "today" : "keep");
     const [msg, setMsg] = useState(["", ""]);
     const [busy, setBusy] = useState(false);
     const put = (i, k, v) => setList(list.map((b, j) => (j === i ? { ...b, [k]: v } : b)));
@@ -167,9 +168,10 @@
         <//>
         <${SheetSection} id="planScopeT" title="언제부터">
           <div role="radiogroup" aria-labelledby="planScopeT" className="grid gap-2">
-            ${radio("keep", `${dayLabel(date)}부터 계속`, "앞으로 매일 이 예약을 씁니다. 지난 날의 근무 시간은 바뀌지 않습니다.")}
+            ${lead && radio("keep", `${dayLabel(date)}부터 계속`, "앞으로 매일 이 예약을 씁니다. 지난 날의 근무 시간은 바뀌지 않습니다.")}
             ${radio("today", `${dayLabel(date)}만`, "이날만 바꾸고, 다음 날부터는 원래 예약으로 돌아갑니다.")}
           </div>
+          ${!lead && html`<p id="planLeadNote" className="text-sm text-muted-foreground">앞으로 계속 쓰는 예약은 팀장이 바꿉니다.</p>`}
         <//>
         <${Msg} m=${msg} />
       <//>`, document.body);

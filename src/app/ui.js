@@ -643,10 +643,11 @@
 
     // ---------- writes ----------
     // 휴게 예약 바꾸기: "today" → this day only; "keep" → from this day on (earlier days keep the plan they had).
+    // "keep" writes the trip's settings: 팀장 only (a 팀원 gets "today"); a refused write is said, not swallowed.
     const savePlan = async (date, list, scope) => {
-      if (scope === "today") { saveDay(date, { breakPlan: list }); say(list.length ? `${dayLabel(date)}만 휴게 예약: ${planText(list)}` : `${dayLabel(date)}은 휴게 예약 없이`); return; }
+      if (scope === "today" || !lead) { saveDay(date, { breakPlan: list }); say(list.length ? `${dayLabel(date)}만 휴게 예약: ${planText(list)}` : `${dayLabel(date)}은 휴게 예약 없이`); return; }
       const plans = [...trip.breakPlans.filter((p) => p.from < date), { from: date, list }];
-      await R.cfgRef().update({ breakPlans: plans });
+      try { await R.cfgRef().update({ breakPlans: plans }); } catch (e) { setBanner(saveErr(e)); throw e; }
       if (Array.isArray(days.get(date)?.breakPlan)) saveDay(date, { breakPlan: null });
       say(list.length ? `휴게 예약 ${planText(list)} · ${dayLabel(date)}부터 계속` : `휴게 예약을 껐습니다 · ${dayLabel(date)}부터`);
     };
@@ -965,7 +966,7 @@
         try { const res = await R.mcp.callTool(GMAIL, "search_threads", { query: mailQ, pageSize: 50, view: "THREAD_VIEW_MINIMAL" }); const n = R.onMailRows(mailRows(res.payload)); return n ? `새 메일 ${n}통을 큐에 넣고 있습니다` : "새 메일이 없습니다"; }
         catch (e) { setMailPoll({ at: new Date().toISOString(), err: mailErr(e) }); throw new Error(mailErr(e)); }
       }
-      if (k === "auto") { try { await R.cfgRef().update({ mailAuto: true }); } catch (e) { throw new Error(saveErr(e)); } return "자동 가져오기를 켰습니다"; }
+      if (k === "auto") { if (!lead) throw new Error("자동 가져오기는 팀장이 켭니다."); try { await R.cfgRef().update({ mailAuto: true }); } catch (e) { throw new Error(saveErr(e)); } return "자동 가져오기를 켰습니다"; }
       if (k === "apply") { R.intake.submitQueued([m]); return "이 기기에서 반영합니다"; }
       if (k === "applyAll") { R.intake.submitQueued(m.list); return `${m.list.length}건을 이 기기에서 반영합니다`; }
       if (k === "retry") { // back through the producer: the queue row goes, the mail is read again from this mailbox
@@ -1223,7 +1224,7 @@
       ${sheet?.type === "quick" && html`<${QuickSheet} key=${sheet.key} noRead=${noRead} onClose=${closeSheet} onFiles=${enqueue} onIssue=${() => openIssue(null)} onChange=${() => openChange(null)} onNote=${() => openNote(null)} onManual=${() => openReceipt(null)}
         onCollect=${() => setSheet({ type: "collect", key: Date.now() })} onInterim=${lead && day === t ? () => setSheet({ type: "interim", key: Date.now() }) : null}
         onMail=${caps.mail && caps.sample ? () => setSheet({ type: "mail", key: Date.now() }) : null} />`}
-      ${sheet?.type === "msg" && html`<${MessagingSheet} key=${sheet.key} rows=${[...mailq.values()]} poll=${mailPoll} log=${mailLog} auto=${trip.mailAuto} can=${caps.mail && caps.sample}
+      ${sheet?.type === "msg" && html`<${MessagingSheet} key=${sheet.key} rows=${[...mailq.values()]} poll=${mailPoll} log=${mailLog} auto=${trip.mailAuto} can=${caps.mail && caps.sample} lead=${lead}
         busyN=${R.intake.state().running} me=${lastPayer} ledgerN=${[...receipts.values()].filter((x) => x.gmailId).length} onAct=${msgAct}
         onManualMail=${caps.mail && caps.sample ? () => setSheet({ type: "mail", key: Date.now() }) : null} onManual=${() => openReceipt(null)}
         onPerms=${window.claude?.use ? async () => { try { await (await window.claude.use("permissions"))?.manage(); } catch {} } : null} onClose=${closeSheet} />`}
@@ -1233,7 +1234,7 @@
         onSave=${(notes, msg) => { saveDay(sheet.date, { notes }); say(msg); }} onClose=${closeSheet} />`}
       ${sheet?.type === "change" && html`<${ChangeSheet} key=${sheet.key} init=${sheet} scenarios=${[...new Set(changeList.map((c) => c.scenario).filter(Boolean))]} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "plan" && html`<${PlanSheet} key=${sheet.key} date=${sheet.date} w=${workOf(rDays.get(sheet.date) || [], days.get(sheet.date), trip, sheet.date)}
-        own=${Array.isArray(days.get(sheet.date)?.breakPlan)} onSave=${(list, scope) => savePlan(sheet.date, list, scope)} onClose=${() => setSheet(null)} />`}
+        own=${Array.isArray(days.get(sheet.date)?.breakPlan)} lead=${lead} onSave=${(list, scope) => savePlan(sheet.date, list, scope)} onClose=${() => setSheet(null)} />`}
       ${sheet?.type === "end" && html`<${EndSheet} key=${sheet.key} date=${sheet.date} isToday=${sheet.date === shiftDay} doc=${days.get(sheet.date)} list=${rDays.get(sheet.date) || []} trip=${trip}
         weekOther=${weekOther(sheet.date)} suggest=${sheet.suggest} onClose=${closeSheet}
         onCollect=${() => { setSel(sheet.date); setSheet({ type: "collect", key: Date.now() }); }}
@@ -1257,8 +1258,8 @@
             <span className="block text-xs text-muted-foreground tabular-nums">${mailWhen(x.at)}에 기록${x.reason ? ` · 이유: ${x.reason}` : ""}</span></li>`)}</ul>
         <//>`}
       <//>`}
-      ${sheet?.type === "collect" && html`<${CollectSheet} key=${sheet.key} date=${day} w=${w} issues=${issueList} log=${days.get(day)?.collectLog} legacy=${days.get(day)?.collect ?? null}
-        onSave=${(log, text) => { const cp = checkpoints(day, w, issueList, log); saveUndo(day, { collectLog: log, collect: cp.length ? cp[cp.length - 1].m : null }, text); }} onClose=${closeSheet} />`}
+      ${sheet?.type === "collect" && html`<${CollectSheet} key=${sheet.key} date=${day} w=${w} issues=${issueList} log=${days.get(day)?.collectLog} legacy=${days.get(day)?.collect ?? null} lead=${lead}
+        onSave=${(log, text, o) => { if (o?.clear && !lead) { say("수집 기록 전체 지우기는 팀장만 할 수 있습니다"); return; } const cp = checkpoints(day, w, issueList, log); saveUndo(day, { collectLog: log, collect: cp.length ? cp[cp.length - 1].m : null }, text); }} onClose=${closeSheet} />`}
       ${sheet?.type === "search" && html`<${SearchSheet} key=${sheet.key} init=${sheet} ctx=${ctx} receipts=${receipts} issues=${issues} days=${days} notesIdx=${notesIdx} issueMap=${issueMap} onNote=${(n) => openNote(n.i, [], { date: n.date })} onClose=${closeSheet}
         onDay=${(d) => { setSel(d); goTab("act"); }} />`}
     <//>`;
