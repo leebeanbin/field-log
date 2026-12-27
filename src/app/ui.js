@@ -10,7 +10,9 @@
     const lo = Math.floor((Math.min(S ?? 1440, ...times) - 30) / 60) * 60, hi = Math.max(lo + 240, Math.ceil((Math.max(E ?? 0, ...times) + 30) / 60) * 60);
     const x = (m) => `${((Math.min(hi, Math.max(lo, m)) - lo) / (hi - lo)) * 100}%`, wd = (a, b) => `${((Math.min(hi, b) - Math.max(lo, a)) / (hi - lo)) * 100}%`;
     const span = (it) => { const a = toMin(it.time); if (a == null) return null; let b = it.endTime ? toMin(it.endTime) : isToday ? nowM : a + 5; if (b < a) b += 1440; return [a, Math.max(b, a + 3)]; };
-    const step = hi - lo > 600 ? 180 : hi - lo > 360 ? 120 : 60, ticks = [];
+    // A label every hour while it fits (up to 12 hours on the strip), every 2–3 hours on longer days; a hairline every hour either way.
+    const step = hi - lo > 1080 ? 180 : hi - lo > 720 ? 120 : 60, ticks = [], hours = [];
+    for (let m = lo; m <= hi; m += 60) hours.push(m);
     for (let m = lo; m <= hi; m += step) ticks.push(m);
     const blk = issues.filter((i) => i.blocking !== false).map(span).filter(Boolean), slow = issues.filter((i) => i.blocking === false).map(span).filter(Boolean);
     const lane = "relative h-3 overflow-hidden rounded-full bg-secondary";
@@ -39,6 +41,7 @@
       <div ...${sc.props} className="no-swipe relative grid cursor-crosshair touch-pan-y gap-2 rounded focus-visible:outline-offset-4">
         <${ScrubTip} id="dayTip" pct=${sc.pct} head=${tip?.head} rows=${tip?.rows || []} />
         ${sc.pct != null && html`<span aria-hidden="true" className="pointer-events-none absolute -bottom-1 -top-1 z-10 w-px bg-foreground" style=${{ left: sc.pct + "%" }} />`}
+        <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-[5]">${hours.map((m) => html`<span key=${m} className=${cn("absolute inset-y-0 w-px", (m - lo) % step === 0 ? "bg-foreground/25" : "bg-foreground/10")} style=${{ left: x(m) }} />`)}</span>
         <div className=${lane}>
           ${S != null && E != null && html`<span className="tl-bar absolute inset-y-0 rounded-full bg-primary/85" style=${{ left: x(S), width: wd(S, E) }} />`}
           ${(w.breaks || []).map((b, i) => { const a = toMin(b.s), e = b.e ? toMin(b.e) : isToday ? nowM : null; return a != null && e != null && html`<span key=${i} className=${cn("absolute inset-y-0 bg-background/85", b.plan && "opacity-70")} style=${{ left: x(a), width: wd(a, e) }} />`; })}
