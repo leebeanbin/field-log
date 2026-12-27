@@ -132,7 +132,7 @@
           if (passing) throw error;
           msg = { state: "dead", why: errText(error).slice(0, 120) };
         }
-        await env.qdoc(m.id).set({ ...msg, subject: String(m.subject || "").slice(0, 120), mailDate: String(m.date || ""), from: env.who() || "", at: new Date().toISOString() });
+        await env.qdoc(m.id).set({ ...msg, subject: String(m.subject || "").slice(0, 120), mailDate: String(m.date || ""), at: new Date().toISOString() });
         say("posted", { state: msg.state });
       } catch (error) {
         say("failed", { error, dead: false });
@@ -179,7 +179,7 @@
         const id = await env.save({ ...r, gmailId: q.id, ...(url ? { gmailUrl: url } : {}), ...(thread ? { gmailThread: thread, gmailAt: at } : {}), source: "gmail" }, null);
         await ack({ receiptId: id, how: "새 영수증" });
         say("saved", { id, receipt: { ...r, gmailId: q.id } });
-        env.room()?.emit("intake.saved", { what: `${r.vendor} ${money(r.cents)}`.slice(0, 80), who: q.from || env.who() || "" }).catch(() => {});
+        env.room()?.emit("intake.saved", { what: `${r.vendor} ${money(r.cents)}`.slice(0, 80), who: env.who() || "" }).catch(() => {});
       } catch (error) {
         say("failed", { error, dead: false });
       } finally {

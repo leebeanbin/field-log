@@ -191,6 +191,10 @@
           if (!attached && !file && prev.origArchived) for (const k of ["fileHash", "fileType", "origType", "origArchived", "archivedAt"]) if (prev[k]) data[k] = prev[k];
           data.createdAt = prev.createdAt || now;
           if (prev.source) data.source = prev.source;
+          // A teammate's fix request stays until the lead taps [처리함]; saving the receipt is not the answer to it.
+          if (prev.ask) data.ask = prev.ask;
+          // 스캔 확인 holds while the photo is the same one.
+          if (prev.scanChecked && !file && data.fileId === prev.fileId) data.scanChecked = true;
           await ctx.col("receipts").doc(r.id).set(data);
         } else {
           data.createdAt = now; data.source = "manual";
