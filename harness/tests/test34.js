@@ -66,9 +66,11 @@ const esc = (p) => p.keyboard.press("Escape").then(() => sleep(400));
     check(!(await p.locator("#fSubmit").count()) && !(await p.locator("#fDelete").count()) && await p.locator("#fVendor").isDisabled(), "S3 팀장 영수증: 저장·삭제 없고 칸은 잠김");
     check(/닫기/.test(await p.innerText("#receiptSheet")), "S3 [취소] 대신 [닫기]");
     // S3b 틀린 곳은 넣은 사람에게 고쳐 달라고 남김
+    await p.fill("#askAmt", "17.2x"); check(await p.locator("#askSend").isDisabled(), "S3b 맞는 금액이 숫자가 아니면 보낼 수 없음");
+    await p.fill("#askAmt", "17.20");
     await p.fill("#askText", "금액이 $17.20입니다"); await p.click("#askSend"); await sleep(700);
     const ask = (await store(p, "receipts/rLead")).ask;
-    check(ask?.text === "금액이 $17.20입니다" && ask.by === "u_m1" && (await store(p, "receipts/rLead")).cents === 1520, "S3b 고쳐 달라는 요청이 영수증에 남고 금액은 그대로");
+    check(ask?.text === "금액이 $17.20입니다" && ask.by === "u_m1" && ask.cents === 1720 && (await store(p, "receipts/rLead")).cents === 1520, "S3b 고쳐 달라는 요청(맞는 금액 포함)이 남고 금액은 그대로");
     check(!(await p.locator("#receiptSheet").count()), "S3b 남기면 창이 닫힘");
     // S4 이슈 남기기 → 내 이슈는 바로 해결 가능
     await p.click("#addBtn"); await sleep(400); await p.click("#issueBtn"); await sleep(500);
@@ -134,13 +136,26 @@ const esc = (p) => p.keyboard.press("Escape").then(() => sleep(400));
     check(await L.p.locator("#anGoalSet").count() === 1, "팀장: 분석에 목표 바꾸기 있음");
     await L.p.click('[data-tab="act"]'); await sleep(500);
     check(new RegExp(A.name + " 넣음").test(await L.p.innerText("#timeline")), "팀장: 팀원이 넣은 줄에 '이름 넣음'");
-    await L.p.evaluate(() => window.__db.seed("receipts/rAsk", { by: "u_lead", date: "2026-12-21", time: "08:10", category: "교통", purpose: "업무 이동", vendor: "Lyft", cents: 1520, payer: "", ask: { by: "u_m1", text: "금액이 $17.20입니다", at: "" } })); await sleep(600);
+    await L.p.evaluate(() => window.__db.seed("receipts/rAsk", { by: "u_lead", date: "2026-12-21", time: "08:10", category: "교통", purpose: "업무 이동", vendor: "Lyft", cents: 1520, payer: "", ask: { by: "u_m1", text: "금액이 $17.20입니다", at: "" } })); await sleep(600)
+    await L.p.click('[data-tab="day"]'); await sleep(500);
+    check(/확인할 것/.test(await L.p.innerText("#toCheck")) && /Lyft \$15\.20/.test(await L.p.innerText("#toCheck")), "팀장: 오늘에 '확인할 것' — 요청 온 영수증");
+    await L.p.click('[data-tab="act"]'); await sleep(500);;
     check(/고쳐 달라는 요청 있음/.test(await L.p.innerText("#timeline")), "팀장: 요청 있는 영수증 줄에 표시");
     await L.p.locator("#timeline button", { hasText: "Lyft" }).first().click(); await sleep(600);
     check(new RegExp(A.name + "의 요청 · 금액이 \\$17.20").test(await L.p.innerText("#askNote")), "팀장: 영수증 창 위에 누가 무엇을 요청했는지");
     await L.p.click("#askDone"); await sleep(600);
     check(!(await L.p.evaluate(() => window.__store.get("receipts/rAsk"))).ask, "팀장: [처리함]이면 요청이 지워짐");
     await esc(L.p);
+    // 맞는 금액이 있는 요청: 팀장이 한 번에 고침
+    await L.p.evaluate(() => window.__db.seed("receipts/rAsk2", { by: "u_lead", date: "2026-12-21", time: "08:40", category: "교통", purpose: "업무 이동", vendor: "Waymo", cents: 1100, payer: "", ask: { by: "u_m1", text: "", cents: 1250, at: "2026-12-21T09:00:00Z" } })); await sleep(600);
+    await L.p.click('[data-tab="day"]'); await sleep(500);
+    await L.p.locator("#toCheck button", { hasText: "Waymo" }).click(); await sleep(600);
+    check(/\$11\.00 → \$12\.50/.test(await L.p.innerText("#askAmtNote")), "팀장: 요청 금액 $11.00 → $12.50");
+    await L.p.click("#askApply"); await sleep(700);
+    const a2 = await L.p.evaluate(() => window.__store.get("receipts/rAsk2"));
+    check(a2.cents === 1250 && !a2.ask, "팀장: [이 금액으로 고치기] → 금액이 바뀌고 요청은 지워짐");
+    check(!(await L.p.locator("#toCheck").count()), "팀장: 확인할 것이 다 끝나면 카드가 사라짐");
+    await L.p.click('[data-tab="act"]'); await sleep(500);
     await L.p.locator("#timeline button", { hasText: "Taco Bar" }).first().click(); await sleep(600);
     check(await L.p.locator("#fSubmit").count() && await L.p.locator("#fDelete").count(), "팀장: 팀원 영수증도 고치고 지움");
     await esc(L.p);

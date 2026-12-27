@@ -159,6 +159,20 @@
   // Everyday words people search with, per category: "택시" found nothing while every ride was saved as Uber (a tester).
   const CAT_WORDS = { 교통: "택시 차 차비 교통비 우버 리프트 이동", 식비: "밥 식사 아침 점심 저녁 커피 카페 음식", 숙박: "호텔 숙소 방", 기타: "" };
 
+  // 확인할 것 (PM review: a teammate's fix request showed only on that receipt, so the lead never saw it):
+  // every open request, oldest first, each opening its receipt.
+  function ToCheck({ asks, nameOf, onOpen }) {
+    if (!asks.length) return null;
+    return html`<section id="toCheck" aria-labelledby="toCheckT" className="grid gap-2 rounded-2xl bg-warning-container px-4 py-3 text-warning-on">
+      <h2 id="toCheckT" className="flex items-center gap-2 text-sm font-semibold"><${Icon} n="flag" size=${16} />확인할 것 ${asks.length}건</h2>
+      <ul className="grid">${asks.map((r) => html`<li key=${r.id}><button type="button" id=${"toCheck-" + r.id} onClick=${() => onOpen(r)} aria-haspopup="dialog"
+        className="flex min-h-11 w-full items-center gap-3 rounded-lg text-left text-sm hover:bg-[hsl(var(--foreground)/0.05)]">
+        <span className="min-w-0 flex-1"><span className="block truncate"><b className="font-semibold">${nameOf(r.ask.by)}</b> · ${short(r.date)} ${r.vendor || "영수증"} ${money(r.cents)}${r.ask.cents && r.ask.cents !== r.cents ? ` → ${money(r.ask.cents)}` : ""}</span>
+          ${r.ask.text && html`<span className="block truncate opacity-80">${r.ask.text}</span>`}</span>
+        <${Icon} n="chevron" size=${15} className="shrink-0 opacity-60" /></button></li>`)}</ul>
+    </section>`;
+  }
+
   function TeamWelcome({ name, onDismiss, onHelp }) {
     const steps = [["receipt", "영수증", "＋ › 영수증 촬영 (사진이면 알아서 채움)"],
       ["flag", "막힌 일", "＋ › 이슈 남기기, 풀리면 ‘해결’"],
@@ -537,7 +551,8 @@
             next.set(d.id, { by: String(x.by || "").slice(0, 80), date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", purpose: PURPOSES.includes(x.purpose) ? x.purpose : "", arrive: /^\d{2}:\d{2}$/.test(String(x.arrive || "")) ? x.arrive : "", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: okType(x.fileType), fileHash: typeof x.fileHash === "string" ? x.fileHash : "",
               origId: x.origId ? String(x.origId) : "", origType: okType(x.origType), origArchived: x.origArchived === true, archivedAt: String(x.archivedAt || ""),
               gmailUrl: mailLink(x.gmailUrl), gmailThread: String(x.gmailThread || ""), gmailAt: String(x.gmailAt || ""), createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "", ...(x.scanChecked === true ? { scanChecked: true } : {}),
-              ...(x.ask && x.ask.text ? { ask: { by: String(x.ask.by || "").slice(0, 80), text: String(x.ask.text).slice(0, 200), at: String(x.ask.at || "") } } : {}) });
+              ...(x.ask && (x.ask.text || x.ask.cents) ? { ask: { by: String(x.ask.by || "").slice(0, 80), text: String(x.ask.text || "").slice(0, 200), at: String(x.ask.at || ""),
+                ...(Number.isInteger(x.ask.cents) && x.ask.cents > 0 && x.ask.cents <= 1e7 ? { cents: x.ask.cents } : {}) } } : {}) });
           }
           setReceipts(next);
         }, (err) => { done = true; clearTimeout(timer); setLoaded(true); setBanner("영수증을 불러오지 못했습니다: " + (err?.message || "")); }),
@@ -974,7 +989,14 @@
       // Same day, same category, within an hour: four testers adding a lunch saw a 3-person lunch already there and
       // wondered whether it was the same meal. Shown, never blocking.
       nearby: (date, time, cat) => { const m = toMin(time); return m == null ? [] : (rDays.get(date) || []).filter((x) => x.category === cat && toMin(x.time) != null && Math.abs(toMin(x.time) - m) <= 60).slice(0, 3); },
-      askFix: async (id, text) => { await R.col("receipts").doc(id).update({ ask: text ? { by: R.me || "", text: text.slice(0, 200), at: new Date().toISOString() } : null }); say(text ? "고쳐 달라는 요청을 남겼습니다. 팀장 화면의 이 영수증에 보입니다." : "요청을 처리함으로 표시했습니다."); },
+      // A fix request may carry the right amount (testers: "let me say what it should be"); the lead applies it in one tap.
+      askApply: async (id) => {
+        const r = R.receipts.get(id); if (!r?.ask?.cents) return;
+        const back = { cents: r.cents, ask: r.ask };
+        await R.col("receipts").doc(id).update({ cents: r.ask.cents, ask: null });
+        say(`${r.vendor || "영수증"} ${money(back.cents)} → ${money(r.ask.cents)}로 고쳤습니다`, () => R.col("receipts").doc(id).update(back));
+      },
+      askFix: async (id, text, cents) => { await R.col("receipts").doc(id).update({ ask: text || cents ? { by: R.me || "", text: (text || "").slice(0, 200), at: new Date().toISOString(), ...(cents ? { cents } : {}) } : null }); say(text ? "고쳐 달라는 요청을 남겼습니다. 팀장 화면의 이 영수증에 보입니다." : "요청을 처리함으로 표시했습니다."); },
       toast: say, members: payers, lastPayer: () => (payers.includes(lastPayer) ? lastPayer : me.name && payers.includes(me.name) ? me.name : ""), setLastPayer,
       vendors: [...new Set([...receipts.values()].map((r) => r.vendor).filter((v) => v && v !== "업체 미확인"))].sort(),
     };
@@ -1178,6 +1200,7 @@
         ${tab === "day" && html`
           <div id="tab-day" className="grid grid-cols-1 gap-5">
             ${me.known && !lead && !welcomed && html`<${TeamWelcome} name=${me.name} onDismiss=${() => { setWelcomed(true); try { localStorage.setItem("welcome:member", "1"); } catch {} }} onHelp=${() => setSheet({ type: "help", key: Date.now() })} />`}
+            ${lead && me.known && html`<${ToCheck} asks=${[...receipts.entries()].filter(([, r]) => r.ask).map(([id, r]) => ({ id, ...r })).sort((a, b) => (a.ask.at < b.ask.at ? -1 : 1))} nameOf=${nameOf} onOpen=${(r) => openReceipt(r)} />`}
             ${missedDay && html`<${MissedCard} date=${missedDay} w=${workOf(rDays.get(missedDay) || [], days.get(missedDay), trip, missedDay)} suggest=${suggestEnd(missedDay)} onFill=${() => openEnd(missedDay, suggestEnd(missedDay))} />`}
             ${!(day === shiftDay && openShift(day, w)) && html`<${WorkSummary} w=${w} isToday=${day === t} date=${day} weekTotal=${week.reduce((a, x) => a + (x.m || 0), 0)} onOpen=${openWork} />`}
             <div className="d-left min-w-0">

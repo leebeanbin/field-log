@@ -133,11 +133,17 @@
   function AskFix({ r, ctx, onDone }) {
     const mineAsk = r.ask && r.ask.by === ctx.me;
     const [text, setText] = useState(mineAsk ? r.ask.text : "");
+    const [amt, setAmt] = useState(mineAsk && r.ask.cents ? amountStr(r.ask.cents) : "");
     const [busy, setBusy] = useState(false);
-    const send = async () => { if (!text.trim() || busy) return; setBusy(true); try { await ctx.askFix(r.id, text.trim()); onDone(); } catch { ctx.toast?.("요청을 남기지 못했습니다. 다시 눌러 주세요."); setBusy(false); } };
+    const cents = /^\d+(\.\d{1,2})?$/.test(amt.trim()) ? Math.round(parseFloat(amt) * 100) : null;
+    const amtBad = amt.trim() !== "" && !(cents > 0 && cents <= 1e7);
+    const ok = (text.trim() || (cents && !amtBad)) && !amtBad;
+    const send = async () => { if (!ok || busy) return; setBusy(true); try { await ctx.askFix(r.id, text.trim(), cents && cents !== r.cents ? cents : null); onDone(); } catch { ctx.toast?.("요청을 남기지 못했습니다. 다시 눌러 주세요."); setBusy(false); } };
     return html`<${SheetSection} id="rsAsk" title="틀린 곳이 있으면">
       <${Field} label="넣은 사람에게 남길 말" htmlFor="askText"><${Input} id="askText" maxLength="200" autoComplete="off" placeholder="예: 금액이 $17.20입니다" value=${text} onChange=${(e) => setText(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") { e.preventDefault(); send(); } }} /><//>
-      <${Button} id="askSend" type="button" variant="secondary" disabled=${!text.trim() || busy} onClick=${send}><${Icon} n="pen" size=${17} />${mineAsk ? "요청 고치기" : "고쳐 달라고 남기기"}<//>
+      <${Field} label=${`맞는 금액 (${CFG.currency}, 선택)`} htmlFor="askAmt" hint=${amtBad ? "금액을 숫자로 넣어 주세요 (예: 17.20)" : `지금 ${money(r.cents)} · 넣으면 팀장이 한 번에 고칠 수 있습니다`}>
+        <${Input} id="askAmt" inputMode="decimal" autoComplete="off" placeholder=${amountStr(r.cents)} value=${amt} aria-invalid=${amtBad ? "true" : undefined} onChange=${(e) => setAmt(e.target.value)} /><//>
+      <${Button} id="askSend" type="button" variant="secondary" disabled=${!ok || busy} onClick=${send}><${Icon} n="pen" size=${17} />${mineAsk ? "요청 고치기" : "고쳐 달라고 남기기"}<//>
     <//>`;
   }
 
@@ -228,8 +234,14 @@
           ${ro && ctx.askFix && html`<${AskFix} r=${r} ctx=${ctx} onDone=${onClose} />`}
           ${!ro && editing && r.ask && html`<div id="askNote" role="status" className="flex items-start gap-3 rounded-xl bg-warning-container px-4 py-3 text-sm text-warning-container-foreground">
             <${Icon} n="flag" size=${17} className="mt-0.5 shrink-0" />
-            <p className="min-w-0 flex-1 leading-5"><b className="font-semibold">${ctx.nameOf ? ctx.nameOf(r.ask.by) : "팀원"}의 요청</b> · ${r.ask.text}</p>
-            <${Button} id="askDone" type="button" size="sm" variant="outline" className="shrink-0" onClick=${() => ctx.askFix(r.id, "")}>처리함<//>
+            <div className="grid min-w-0 flex-1 gap-2">
+              <p className="leading-5"><b className="font-semibold">${ctx.nameOf ? ctx.nameOf(r.ask.by) : "팀원"}의 요청</b>${r.ask.text ? ` · ${r.ask.text}` : ""}</p>
+              ${r.ask.cents && r.ask.cents !== r.cents && html`<p id="askAmtNote" className="tabular-nums">금액 ${money(r.cents)} → <b className="font-semibold">${money(r.ask.cents)}</b></p>`}
+              <div className="flex flex-wrap gap-2">
+                ${r.ask.cents && r.ask.cents !== r.cents && ctx.askApply && html`<${Button} id="askApply" type="button" size="sm" onClick=${async () => { await ctx.askApply(r.id); onClose(); }}>이 금액으로 고치기<//>`}
+                <${Button} id="askDone" type="button" size="sm" variant="outline" onClick=${() => ctx.askFix(r.id, "")}>처리함<//>
+              </div>
+            </div>
           </div>`}
           ${viewable && html`<${SheetSection} id="rsView" title="영수증"><${ReceiptView} r=${r} attached=${attached} ctx=${ctx} /><//>`}
           <fieldset disabled=${ro} className="contents">
