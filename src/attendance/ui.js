@@ -492,12 +492,16 @@
         </section>`}
         ${/* The day's 효율 is measured at the last 수집 확인; one from hours ago makes it look low (critique F6). */""}
         ${(() => {
-          const log = doc?.collectLog || []; if (!onCollect || bad || !log.length) return null;
+          // PM review: the day was closed and the report sent with a stale 수집 (or none). Ask once more here.
+          const log = doc?.collectLog || []; if (!onCollect || bad || base.type === "휴무") return null;
           const S = toMin(base.start), key = (t) => { const m = toMin(t); return m < S ? m + 1440 : m; };
-          const last = log.map((c) => c.t).sort((a, b) => key(a) - key(b)).pop(), gap = key(end) - key(last);
-          return gap > 30 && html`<div id="endCollect" className="flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 py-3 text-sm">
-            <span className="min-w-0 flex-1">마지막 수집 확인이 <b className="tabular-nums">${last}</b>입니다. 퇴근 전에 한 번 더 넣으면 오늘 효율이 퇴근 시각 기준으로 맞춰집니다.</span>
-            <${Button} id="endCollectBtn" variant="secondary" size="sm" onClick=${onCollect}>수집 확인<//></div>`;
+          const last = log.map((c) => c.t).sort((a, b) => key(a) - key(b)).pop(), gap = last ? key(end) - key(last) : null;
+          if (last && !(gap > 30)) return null;
+          return html`<div id="endCollect" role="note" className="flex flex-wrap items-center gap-3 rounded-xl bg-warning-container px-4 py-3 text-sm text-warning-on">
+            <span className="min-w-0 flex-1 text-pretty">${last
+              ? html`마지막 수집 확인이 <b className="tabular-nums">${last}</b>입니다. 그 뒤 <b className="tabular-nums">${hm(gap)}</b>은 수집 기록 없이 남고, 효율은 ${last}까지로 셉니다.`
+              : "오늘 수집을 아직 넣지 않았습니다. 이대로면 보고서에 '입력 안 함'으로 나갑니다."}</span>
+            <${Button} id="endCollectBtn" variant="secondary" size="sm" onClick=${onCollect}>${last ? "지금 수집 넣기" : "수집 넣기"}<//></div>`;
         })()}
         ${late && !bad && html`<${Field} label="늦게 넣는 이유 (선택)" htmlFor="endNote">
           <${Textarea} id="endNote" rows="2" value=${note} placeholder="예: 퇴근 버튼을 깜빡함" onInput=${(e) => setNote(e.target.value)} />
