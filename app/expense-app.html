@@ -2346,7 +2346,7 @@ ${mail.body}` : ""}`;
           if (passing) throw error;
           msg = { state: "dead", why: errText(error).slice(0, 120) };
         }
-        await env.qdoc(m.id).set({ ...msg, subject: String(m.subject || "").slice(0, 120), mailDate: String(m.date || ""), from: env.who() || "", at: new Date().toISOString() });
+        await env.qdoc(m.id).set({ ...msg, subject: String(m.subject || "").slice(0, 120), mailDate: String(m.date || ""), at: new Date().toISOString() });
         say("posted", { state: msg.state });
       } catch (error) {
         say("failed", { error, dead: false });
@@ -2393,7 +2393,7 @@ ${mail.body}` : ""}`;
         const id = await env.save({ ...r, gmailId: q.id, ...(url ? { gmailUrl: url } : {}), ...(thread ? { gmailThread: thread, gmailAt: at } : {}), source: "gmail" }, null);
         await ack({ receiptId: id, how: "새 영수증" });
         say("saved", { id, receipt: { ...r, gmailId: q.id } });
-        env.room()?.emit("intake.saved", { what: `${r.vendor} ${money(r.cents)}`.slice(0, 80), who: q.from || env.who() || "" }).catch(() => {});
+        env.room()?.emit("intake.saved", { what: `${r.vendor} ${money(r.cents)}`.slice(0, 80), who: env.who() || "" }).catch(() => {});
       } catch (error) {
         say("failed", { error, dead: false });
       } finally {
@@ -3004,6 +3004,10 @@ ${mail.body}` : ""}`;
           if (!attached && !file && prev.origArchived) for (const k of ["fileHash", "fileType", "origType", "origArchived", "archivedAt"]) if (prev[k]) data[k] = prev[k];
           data.createdAt = prev.createdAt || now;
           if (prev.source) data.source = prev.source;
+          // A teammate's fix request stays until the lead taps [처리함]; saving the receipt is not the answer to it.
+          if (prev.ask) data.ask = prev.ask;
+          // 스캔 확인 holds while the photo is the same one.
+          if (prev.scanChecked && !file && data.fileId === prev.fileId) data.scanChecked = true;
           await ctx.col("receipts").doc(r.id).set(data);
         } else {
           data.createdAt = now; data.source = "manual";
@@ -6003,7 +6007,7 @@ ${mail.body}` : ""}`;
             const x = d.data() || {};
             next.set(d.id, { by: String(x.by || "").slice(0, 80), date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", purpose: PURPOSES.includes(x.purpose) ? x.purpose : "", arrive: /^\d{2}:\d{2}$/.test(String(x.arrive || "")) ? x.arrive : "", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), fileHash: typeof x.fileHash === "string" ? x.fileHash : "",
               origId: x.origId ? String(x.origId) : "", origType: String(x.origType || ""), origArchived: x.origArchived === true, archivedAt: String(x.archivedAt || ""),
-              gmailUrl: mailLink(x.gmailUrl), gmailThread: String(x.gmailThread || ""), gmailAt: String(x.gmailAt || ""), createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "",
+              gmailUrl: mailLink(x.gmailUrl), gmailThread: String(x.gmailThread || ""), gmailAt: String(x.gmailAt || ""), createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "", ...(x.scanChecked === true ? { scanChecked: true } : {}),
               ...(x.ask && x.ask.text ? { ask: { by: String(x.ask.by || "").slice(0, 80), text: String(x.ask.text).slice(0, 200), at: String(x.ask.at || "") } } : {}) });
           }
           setReceipts(next);
@@ -6015,8 +6019,8 @@ ${mail.body}` : ""}`;
             const x = d.data() || {};
             const v = { log: String(x.log || ""), plan: String(x.plan || "") };
             if (TYPES.includes(x.type)) v.type = x.type;
-            if (hasStr(x.start)) v.start = x.start;
-            if (hasStr(x.end)) v.end = x.end;
+            if (/^\d{2}:\d{2}$/.test(x.start || "")) v.start = x.start;
+            if (/^\d{2}:\d{2}$/.test(x.end || "")) v.end = x.end;
             for (const k of ["startBy", "endBy"]) if (x[k]) v[k] = String(x[k]).slice(0, 80);
             if (Number.isFinite(Number(x.collect)) && x.collect !== "" && x.collect != null) v.collect = Math.max(0, Math.round(Number(x.collect)));
             if (Array.isArray(x.collectLog)) v.collectLog = x.collectLog.filter((c) => c && /^\d{2}:\d{2}$/.test(c.t) && Number.isFinite(Number(c.m))).map((c) => ({ t: c.t, m: Math.max(0, Math.round(Number(c.m))) }));
@@ -6024,7 +6028,7 @@ ${mail.body}` : ""}`;
             if (Array.isArray(x.notes)) v.notes = normNotes(x.notes);
             if (Array.isArray(x.breaks)) v.breaks = x.breaks.filter((b) => b && /^\d{2}:\d{2}$/.test(b.s)).map((b) => ({ s: b.s, e: /^\d{2}:\d{2}$/.test(b.e || "") ? b.e : "" }));
             // 수정 기록: what changed, when, and the reason given for a late entry.
-            if (Array.isArray(x.edits)) v.edits = x.edits.filter((e) => e && e.what).slice(-30).map((e) => ({ at: String(e.at || ""), what: String(e.what).slice(0, 120), ...(e.by ? { by: String(e.by).slice(0, 80) } : {}), ...(e.reason ? { reason: String(e.reason).slice(0, 200) } : {}), ...(e.late ? { late: true } : {}) }));
+            if (Array.isArray(x.edits)) v.edits = x.edits.filter((e) => e && e.what).slice(-500).map((e) => ({ at: String(e.at || ""), what: String(e.what).slice(0, 120), ...(e.by ? { by: String(e.by).slice(0, 80) } : {}), ...(e.reason ? { reason: String(e.reason).slice(0, 200) } : {}), ...(e.late ? { late: true } : {}) }));
             next.set(d.id, v);
           }
           R.days = next; setDays(next);
@@ -6051,7 +6055,7 @@ ${mail.body}` : ""}`;
             const legacyDone = x.endTime === undefined;
             const blocking = x.blocking !== false; // 작업이 멈춘 이슈만 이슈 시간으로 셉니다 (기본: 멈춤) // made before issues had an end: the team closed these without a time
             next.set(d.id, { by: String(x.by || "").slice(0, 80), date, time: /^\d{2}:\d{2}$/.test(time) ? time : "", endDate, endTime, legacyDone, blocking, star: x.star === true, kind: String(x.kind || "기타").slice(0, 20), text: String(x.text || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: String(x.createdAt || ""),
-              updates: Array.isArray(x.updates) ? x.updates.filter((u) => u && u.text).map((u) => ({ date: String(u.date || date), time: String(u.time || ""), text: String(u.text) })) : [],
+              updates: Array.isArray(x.updates) ? x.updates.filter((u) => u && u.text).map((u) => ({ date: String(u.date || date), time: String(u.time || ""), text: String(u.text), ...(u.by ? { by: String(u.by).slice(0, 80) } : {}) })) : [],
               // 관련 문서 (트러블슈팅 글, 보고서): https links only, kept through edits.
               docs: Array.isArray(x.docs) ? x.docs.filter((d) => d && /^https:\/\//.test(String(d.url || ""))).slice(0, 10).map((d) => ({ title: String(d.title || d.url).slice(0, 80), url: String(d.url) })) : [] });
           }
@@ -6059,7 +6063,7 @@ ${mail.body}` : ""}`;
         }),
         db.collection(base + "reports").onSnapshot((qs) => {
           const next = new Map();
-          for (const d of qs.docs) { const x = d.data() || {}; next.set(d.id, { text: String(x.text || ""), notes: String(x.notes || ""), source: String(x.source || "edited"), base: String(x.base || ""), claudeText: String(x.claudeText || ""),
+          for (const d of qs.docs) { const x = d.data() || {}; next.set(d.id, { text: String(x.text || ""), notes: String(x.notes || ""), source: String(x.source || "edited"), base: String(x.base || ""), claudeText: String(x.claudeText || ""), ...(/^\d{4}-\d{2}-\d{2}T/.test(String(x.sentAt || "")) ? { sentAt: String(x.sentAt) } : {}),
             ...(x.kind === "doc" ? { kind: "doc", id: d.id, title: String(x.title || "문서").slice(0, 80), date: /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || "")) ? x.date : "", url: /^https:\/\//.test(String(x.url || "")) ? String(x.url) : "", issues: Array.isArray(x.issues) ? x.issues.map(String).slice(0, 20) : [] } : {}) }); }
           setReports(next);
         }),
