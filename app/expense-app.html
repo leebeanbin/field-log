@@ -4174,9 +4174,9 @@ ${mail.body}` : ""}`;
           <p className="mt-1 text-2xl font-bold tabular-nums"><span id="goalTotal">${hm(g.total)}</span><span className="text-base font-semibold text-muted-foreground"> / ${hm(g.goal)} · ${Math.round(pct * 100)}%</span></p>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary" aria-hidden="true"><div className="g-fill h-full rounded-full" style=${{ width: pct * 100 + "%" }} /></div>
           ${g.todayCounts && g.todayTarget > 0 && html`<p id="goalToday" className="mt-3 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 rounded-xl bg-background px-3 py-3 text-sm">
-            <span className="whitespace-nowrap">오늘 <b className="tabular-nums">${hm(g.soFar)}</b><span className="text-muted-foreground"> / ${hm(g.todayTarget)}</span></span>
+            <span className="whitespace-nowrap">오늘 몫 <b className="tabular-nums">${hm(g.soFar)}</b><span className="text-muted-foreground"> / ${hm(g.todayTarget)}</span></span>
             ${g.todayLeft > 0
-              ? g.dayDone ? html`<span className="text-muted-foreground">남은 양 ${hm(g.todayLeft)} · 내일로</span>` : g.paceEta != null ? html`<span className="text-muted-foreground">${hhmmOf(Math.round(g.paceEta))}쯤 채움</span>` : g.paceShort ? html`<b className="whitespace-nowrap text-warning">지금 속도면 ${hm(g.paceShort)} 부족</b>` : ""
+              ? g.dayDone ? html`<span className="text-muted-foreground">남은 양 ${hm(g.todayLeft)} · 내일로</span>` : g.paceEta != null ? html`<span className="text-muted-foreground">${hhmmOf(Math.round(g.paceEta))}쯤 채움</span>` : g.paceShort ? html`<b className="whitespace-nowrap text-warning">지금 속도면 오늘 ${hm(g.paceShort)} 모자람</b>` : ""
               : html`<b className="text-success">달성</b>`}</p>`}
           ${g.remain === 0 && html`<p className="mt-3 text-sm font-bold text-success">목표를 채웠습니다.</p>`}
         </button>
