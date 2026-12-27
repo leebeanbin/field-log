@@ -3556,7 +3556,7 @@ ${mail.body}` : ""}`;
       if (def && def < (w.breakMin || 0)) tip = `휴게 ${hm(def)}을 미리 뺐고, 퇴근 때 기본 휴게 ${hm(w.breakMin)}을 뺍니다`;
       big = html`<span id="wTimer">${hm(worked)}</span>`;
       // Say up front what clock-out will take off (testers saw 5h52 here, then 5h22 in the 퇴근 sheet, and felt cheated).
-      small = def ? `${prevDay ? "어제 " : ""}${w.start}~ · ${def < (w.breakMin || 0) ? `퇴근 때 휴게 ${hm(w.breakMin)} 뺌` : `휴게 ${hm(def)} 뺌`}` : `근무 · ${prevDay ? "어제 " : ""}${w.start} 출근`;
+      small = def ? `${prevDay ? "어제 " : ""}${w.start}~ · 휴게 ${hm(def)} 뺌${def < (w.breakMin || 0) ? ` · 퇴근 땐 ${hm(w.breakMin)}` : ""}` : `근무 · ${prevDay ? "어제 " : ""}${w.start} 출근`;
     }
     else { big = hm(worked); small = `근무 완료 · ${w.start}–${w.end}`; }
     // One team day: when someone else pressed 출근, say who (the day is the team's, so anyone may press it).
