@@ -3412,7 +3412,7 @@ ${mail.body}` : ""}`;
     let big, sub;
     if (w.state === "휴무") { big = "휴무"; sub = "근무 시간과 초과근무에 넣지 않습니다."; }
     else if (live) {
-      big = html`<span id="wTimer">${hms(sofar, w.state === "break" ? 0 : nowS)}</span>`;
+      big = html`<span id="wsTimer">${hms(sofar, w.state === "break" ? 0 : nowS)}</span>`;
       const left = w.std - sofar;
       sub = w.state === "break" && w.onBreak.plan ? `예약 휴게 ${w.onBreak.s}부터 ${hm(Math.max(0, (nowM - toMin(w.onBreak.s) + 1440) % 1440))}째 · 예약 끝에 근무로 돌아갑니다`
         : w.state === "break" ? `${w.onBreak.s}부터 휴게 ${hm(Math.max(0, (nowM - toMin(w.onBreak.s) + 1440) % 1440))}째 · 근무 시간은 멈춰 있습니다`
@@ -3441,26 +3441,26 @@ ${mail.body}` : ""}`;
             <h2 id="workT" className="text-base font-bold leading-snug">${isToday ? "오늘 근무" : "근무"}</h2>
             <p className="mt-1 text-sm text-muted-foreground">${dayLabel(date)}${w.type !== "근무" ? " · " + w.type + "일" : ""}</p>
           </div>
-          <${Badge} variant=${stTone} icon=${stIcon} className=${cn("mt-1", live && w.state === "working" && "[&>svg]:animate-pulse")}><span id="wState">${stLabel}</span><//>
+          <${Badge} variant=${stTone} icon=${stIcon} className=${cn("mt-1", live && w.state === "working" && "[&>svg]:animate-pulse")}><span id="wsState">${stLabel}</span><//>
         </div>
 
         <div className="grid gap-4 px-4 pb-4 pt-2">
           <div>
-            ${big != null && html`<p id="wHours" className=${cn("text-[2.5rem] font-bold leading-tight tracking-tight tabular-nums", typeof big === "string" && HANGUL.test(big) && "font-sans", w.state === "break" && "text-muted-foreground")}>${big}</p>`}
-            <p id="wSub" className="text-sm text-muted-foreground">${sub}</p>
+            ${big != null && html`<p id="wsHours" className=${cn("text-[2.5rem] font-bold leading-tight tracking-tight tabular-nums", typeof big === "string" && HANGUL.test(big) && "font-sans", w.state === "break" && "text-muted-foreground")}>${big}</p>`}
+            <p id="wsSub" className="text-sm text-muted-foreground">${sub}</p>
             ${w.state === "done" && w.type === "근무" && html`<div className="mt-2">${w.over ? html`<${Badge} variant="warning">연장 ${hm(w.over)}<//>` : html`<${Badge} variant="success">기준 ${hm(w.std)} 안에서 마침<//>`}</div>`}
           </div>
 
           ${w.state !== "휴무" && w.start && html`<${DayBar} w=${w} nowM=${nowM} />`}
 
-          ${isToday && w.state === "before" && html`<${Button} id="startNow" size="lg" className="h-12 w-full text-base" onClick=${act.start}><${Icon} n="clock" size=${20} />출근하기<//>`}
+          ${isToday && w.state === "before" && html`<${Button} id="wsStart" size="lg" className="h-12 w-full text-base" onClick=${act.start}><${Icon} n="clock" size=${20} />출근하기<//>`}
           ${isToday && w.state === "working" && html`<div className="grid grid-cols-[2fr_3fr] gap-2">
-            <${Button} id="breakNow" variant="secondary" size="lg" className="h-12" onClick=${act.breakStart}><${Icon} n="pause" size=${18} />휴게 시작<//>
-            <${Button} id="endNow" size="lg" className="h-12 text-base" onClick=${act.end}><${Icon} n="home" size=${20} />퇴근하기<//>
+            <${Button} id="wsBreak" variant="secondary" size="lg" className="h-12" onClick=${act.breakStart}><${Icon} n="pause" size=${18} />휴게 시작<//>
+            <${Button} id="wsEnd" size="lg" className="h-12 text-base" onClick=${act.end}><${Icon} n="home" size=${20} />퇴근하기<//>
           </div>`}
           ${isToday && w.state === "break" && html`<div className="grid grid-cols-[3fr_2fr] gap-2">
-            <${Button} id="breakEndNow" size="lg" className="h-12 text-base" onClick=${act.breakEnd}><${Icon} n="clock" size=${20} />휴게 끝내기<//>
-            <${Button} id="endNow" variant="secondary" size="lg" className="h-12" onClick=${act.end}><${Icon} n="home" size=${18} />퇴근하기<//>
+            <${Button} id="wsBreakEnd" size="lg" className="h-12 text-base" onClick=${act.breakEnd}><${Icon} n="clock" size=${20} />휴게 끝내기<//>
+            <${Button} id="wsEnd" variant="secondary" size="lg" className="h-12" onClick=${act.end}><${Icon} n="home" size=${18} />퇴근하기<//>
           </div>`}
         </div>
 
