@@ -3872,7 +3872,7 @@ ${mail.body}` : ""}`;
     const save = () => {
       if (before && m < before.m) { setMsg([`${before.t}에 이미 ${hm(before.m)} 모였습니다. 누적 시간은 그보다 적을 수 없습니다.`, "err"]); document.getElementById("cHour")?.focus(); return; }
       if (after && m > after.m) { setMsg([`${after.t} 확인(${hm(after.m)})보다 많습니다. 시각이나 시간을 확인해 주세요.`, "err"]); document.getElementById("cHour")?.focus(); return; }
-      onSave([...others, { t, m }], `수집 ${hm(m)} 기록 (${t} 기준)${preview?.eff != null ? ` · 효율 ${pctStr(preview.eff)}` : ""}`);
+      onSave([...others, { t, m }], `수집 ${hm(m)} 기록${preview?.eff != null && preview.pure ? ` · ${t}까지 순수 업무 ${hm(preview.pure)} 중 ${pctStr(preview.eff)}` : ` (${t} 기준)`}`);
       onClose();
     };
     const chip = (label, v, aria) => html`<button key=${aria || label} type="button" aria-label=${aria} aria-pressed=${m === v} onClick=${() => setM(v)}
@@ -5745,7 +5745,7 @@ ${mail.body}` : ""}`;
         value: html`<span id="kMoney" className=${lim && free > lim ? "text-destructive" : ""}>${money(free)}</span>`, sub: lim ? `한도 ${money(lim)}` : "한도 없음",
         extra: lim ? bar(free / lim, free > lim ? "bg-destructive stripes" : free >= lim * 0.8 ? "bg-warning" : "bg-primary") : null, say: `한도 경비 ${money(free)}${lim ? ` / ${money(lim)}` : ""}` },
       { k: "analysis", icon: "chart", title: "수집·효율", meta: s.collect != null ? `수집 ${hm(s.collect)}${s.asOf ? ` · ${s.asOf} 확인` : ""}` : "수집 입력 전",
-        value: html`<span id="kEff" className=${effTone}>${pctStr(s.eff)}</span>`, sub: isToday ? "오늘 효율" : "그날 효율", extra: s.eff != null ? bar(s.eff, "bg-primary") : null,
+        value: html`<span id="kEff" className=${effTone}>${pctStr(s.eff)}</span>`, sub: s.asOf ? `${s.asOf}까지 효율` : isToday ? "오늘 효율" : "그날 효율", extra: s.eff != null ? bar(s.eff, "bg-primary") : null,
         say: `수집 ${s.collect != null ? hm(s.collect) : "입력 안 함"}, 효율 ${pctStr(s.eff)}` },
       ...(mail ? [{ k: "mail", icon: "mail", title: "메일 가져오기", meta: mail.issues ? [mail.counts.dead && `실패 ${mail.counts.dead}건`, mail.counts.stuck && `멈춤 ${mail.counts.stuck}건`, mail.producer.level === "err" && "메일함 확인 실패"].filter(Boolean).join(" · ") : mail.producer.text,
         value: html`<span className=${mail.level === "err" ? "text-destructive" : mail.level === "warn" ? "text-warning" : "text-success"}>${mail.issues ? "확인 필요" : mail.producer.level === "off" ? "꺼짐" : "정상"}</span>`, say: "메일 가져오기 상태" }] : []),
