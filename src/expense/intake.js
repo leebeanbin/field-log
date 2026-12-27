@@ -33,6 +33,10 @@
       const say = (type, extra = {}) => env.bus.emit(type, { job: job.id, batch: job.batch, name: job.file.name, ...extra });
       say("received");
       // Files dropped while the page is still connecting (storage, Claude) wait for it instead of failing.
+      // 보안: 형식(허용 목록)과 크기는 파일을 읽거나 해시하기 전에 봄. 걸리면 올리지 않음.
+      const refused = fileRefusal(job.file);
+      if (refused) return say("failed", { error: Object.assign(new Error(refused), { code: "bad_file" }) });
+      const kind = fileKind(job.file);
       await env.ready?.();
       const hash = await fileHash(job.file);
       const hit = hash && [...env.receipts().entries()].find(([, x]) => x.fileHash === hash);
@@ -40,7 +44,7 @@
         // The original of a receipt whose original was moved to the Mac: put it back and link it again.
         const [rid, have] = hit;
         if (have.origArchived && !have.origId && env.relink) {
-          try { await env.ready?.(); const up = await env.assets().upload(job.file, { type: job.file.type || undefined }); await env.relink(rid, up); return say("relinked", { receipt: have }); }
+          try { await env.ready?.(); const up = await env.assets().upload(job.file, { type: kind }); await env.relink(rid, up); return say("relinked", { receipt: have }); }
           catch (error) { return say("failed", { error }); }
         }
         return say("duplicate", { receipt: have });
@@ -58,8 +62,8 @@
           env.room()?.emit("intake.claim", { file: job.file.name.slice(0, 80), who: env.who() || "" }).catch(() => {});
         }
         say("claimed");
-        const isPdf = job.file.type === "application/pdf" || /\.pdf$/i.test(job.file.name);
-        uploading = env.assets() ? env.assets().upload(job.file, { type: job.file.type || (isPdf ? "application/pdf" : undefined) }).catch(() => null) : Promise.resolve(null);
+        const isPdf = kind === "application/pdf";
+        uploading = env.assets() ? env.assets().upload(job.file, { type: kind }).catch(() => null) : Promise.resolve(null);
         let r = null, cached = false;
         if (db && hash) {
           const c = await db.doc(`cache/${hash}`).get().catch(() => null);
@@ -196,7 +200,10 @@
       if (!running && !queue.length) env.bus.emit("idle");
     }
     return {
-      submit(files) {
+      submit(all) {
+        // 보안: 한 번에 DROP_MAX개까지(저장 공간·Claude 사용량). 넘는 것은 받지 않고 몇 개인지 알림.
+        const files = [...all].slice(0, DROP_MAX);
+        if (all.length > DROP_MAX) env.bus.emit("too_many", { max: DROP_MAX, left: all.length - DROP_MAX });
         const batch = files.length > 1 ? ++batches : null;
         if (batch) env.bus.emit("batch", { batch, total: files.length });
         for (const file of files) queue.push({ id: ++jobs, batch, file });

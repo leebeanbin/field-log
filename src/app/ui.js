@@ -519,8 +519,8 @@
           const next = new Map();
           for (const d of qs.docs) {
             const x = d.data() || {};
-            next.set(d.id, { by: String(x.by || "").slice(0, 80), date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", purpose: PURPOSES.includes(x.purpose) ? x.purpose : "", arrive: /^\d{2}:\d{2}$/.test(String(x.arrive || "")) ? x.arrive : "", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), fileHash: typeof x.fileHash === "string" ? x.fileHash : "",
-              origId: x.origId ? String(x.origId) : "", origType: String(x.origType || ""), origArchived: x.origArchived === true, archivedAt: String(x.archivedAt || ""),
+            next.set(d.id, { by: String(x.by || "").slice(0, 80), date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", purpose: PURPOSES.includes(x.purpose) ? x.purpose : "", arrive: /^\d{2}:\d{2}$/.test(String(x.arrive || "")) ? x.arrive : "", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: okType(x.fileType), fileHash: typeof x.fileHash === "string" ? x.fileHash : "",
+              origId: x.origId ? String(x.origId) : "", origType: okType(x.origType), origArchived: x.origArchived === true, archivedAt: String(x.archivedAt || ""),
               gmailUrl: mailLink(x.gmailUrl), gmailThread: String(x.gmailThread || ""), gmailAt: String(x.gmailAt || ""), createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "", ...(x.scanChecked === true ? { scanChecked: true } : {}),
               ...(x.ask && x.ask.text ? { ask: { by: String(x.ask.by || "").slice(0, 80), text: String(x.ask.text).slice(0, 200), at: String(x.ask.at || "") } } : {}) });
           }
@@ -568,7 +568,7 @@
             const endDate = endTime && /^\d{4}-\d{2}-\d{2}$/.test(String(x.endDate || "")) ? String(x.endDate) : endTime ? date : "";
             const legacyDone = x.endTime === undefined;
             const blocking = x.blocking !== false; // 작업이 멈춘 이슈만 이슈 시간으로 셉니다 (기본: 멈춤) // made before issues had an end: the team closed these without a time
-            next.set(d.id, { by: String(x.by || "").slice(0, 80), date, time: /^\d{2}:\d{2}$/.test(time) ? time : "", endDate, endTime, legacyDone, blocking, star: x.star === true, kind: String(x.kind || "기타").slice(0, 20), text: String(x.text || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: String(x.createdAt || ""),
+            next.set(d.id, { by: String(x.by || "").slice(0, 80), date, time: /^\d{2}:\d{2}$/.test(time) ? time : "", endDate, endTime, legacyDone, blocking, star: x.star === true, kind: String(x.kind || "기타").slice(0, 20), text: String(x.text || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: okType(x.fileType), createdAt: String(x.createdAt || ""),
               updates: Array.isArray(x.updates) ? x.updates.filter((u) => u && u.text).map((u) => ({ date: String(u.date || date), time: String(u.time || ""), text: String(u.text), ...(u.by ? { by: String(u.by).slice(0, 80) } : {}) })) : [],
               // 관련 문서 (트러블슈팅 글, 보고서): https links only, kept through edits.
               docs: Array.isArray(x.docs) ? x.docs.filter((d) => d && /^https:\/\//.test(String(d.url || ""))).slice(0, 10).map((d) => ({ title: String(d.title || d.url).slice(0, 80), url: String(d.url) })) : [] });
@@ -721,7 +721,7 @@
       const { box, ...rest } = r;
       const data = { ...rest, payer, source: rest.source || "auto", createdAt: now, updatedAt: now };
       if (r.category === "교통" && !r.purpose) { const dd = R.days.get(r.date), p = ridePurpose(r, [...(dd?.breaks || []), ...planFor(r.date, R.trip, dd)]); if (p) data.purpose = p; }
-      const f = stored?.fileId ? stored : stored ? { fileId: stored.id, fileType: stored.contentType } : null;
+      const f = stored?.fileId ? stored : stored ? { fileId: stored.id, fileType: okType(stored.contentType) } : null;
       if (f) Object.assign(data, f);
       const ref = await R.col("receipts").add(data);
       markFresh(ref.id); setSel(r.date);
@@ -768,7 +768,7 @@
         receipts: () => R.receipts, room: () => R.room, me: () => R.holder, who: () => R.lastPayer || "", trust: () => R.trip.mailTrust, save: (r, u) => R.saveAuto(r, u), mcp: () => R.mcp, qdoc: (id) => R.col("mailq").doc(id),
         supersede: (id, patch) => R.col("receipts").doc(id).update({ ...patch, updatedAt: new Date().toISOString() }),
         linkMail: (id, gmailId, url) => R.col("receipts").doc(id).update({ gmailId, ...(url ? { gmailUrl: url } : {}), updatedAt: new Date().toISOString() }),
-        relink: (id, up) => R.col("receipts").doc(id).update({ origId: up.id, origType: up.contentType, origArchived: false, updatedAt: new Date().toISOString() }) });
+        relink: (id, up) => R.col("receipts").doc(id).update({ origId: up.id, origType: okType(up.contentType), origArchived: false, updatedAt: new Date().toISOString() }) });
       R.bus.on("*", (m) => R.onIntake?.(m));
     }
     // 메일 스케줄러 (src/expense/mailwatch.js): while this trip has 자동 가져오기 on, new receipt mails go to the intake.
@@ -809,6 +809,7 @@
       const close = { label: "닫기", variant: "ghost", onClick: () => qDel(qid) };
       switch (m.type) {
         case "batch": R.batches.set(m.batch, batchOf(m.total)); break;
+        case "too_many": { const id = ++R.qid; setQueue((q) => [{ id, kind: "err", head: `한 번에 ${m.max}개까지 받습니다`, sub: `나머지 ${m.left}개는 받지 않았습니다. 나눠서 다시 넣어 주세요.`, actions: [{ label: "닫기", variant: "ghost", onClick: () => qDel(id) }] }, ...q]); break; }
         case "received": R.jobQ.set(m.job, qAdd(m.name)); break;
         case "posted": qDel(qid); b?.bump(m.state === "dead" ? "err" : "saved"); break; // handed to the central queue
         case "duplicate":
@@ -852,9 +853,10 @@
           // Background mail work stays quiet: a passing error is tried again at the next poll.
           if (m.mail) { qDel(qid); b?.bump("err"); R.mailSeen.delete(m.mail); break; }
           b?.bump("err");
+          if (m.error?.code === "bad_file") { qSet(qid, { kind: "err", head: "올리지 않은 파일입니다", sub: errText(m.error) + " · " + m.name, actions: [close] }); break; }
           const upload = m.upload;
           qSet(qid, { kind: "err", head: "자동으로 읽지 못했습니다", sub: errText(m.error) + " · " + m.name, actions: [
-            close, { label: "직접 입력", onClick: () => openReceipt(null, upload ? { fileId: upload.id, fileType: upload.contentType } : null) },
+            close, { label: "직접 입력", onClick: () => openReceipt(null, upload ? { fileId: upload.id, fileType: okType(upload.contentType) } : null) },
           ] });
           break;
         }

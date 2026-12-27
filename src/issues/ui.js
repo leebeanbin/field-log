@@ -64,7 +64,7 @@
     const startMs = time ? Date.parse(`${date}T${time}`) : NaN;
     const elapsed = startMs <= Date.now() ? Math.round((Date.now() - startMs) / 60000) : null;
     const [file, setFile] = useState(null);
-    const [keep, setKeep] = useState(x.fileId ? { fileId: x.fileId, fileType: x.fileType } : null);
+    const [keep, setKeep] = useState(x.fileId ? { fileId: x.fileId, fileType: okType(x.fileType) } : null);
     const [preview, setPreview] = useState(x.fileId ? blobUrl(x.fileId) : "");
     const [msg, setMsg] = useState(["", ""]);
     const [busy, setBusy] = useState(false);
@@ -75,7 +75,8 @@
     const textRef = useRef(text); textRef.current = text;
     useEffect(() => () => { if (preview.startsWith("blob:")) URL.revokeObjectURL(preview); }, [preview]);
     useEffect(() => () => ctx.stopMic("issue"), []);
-    const pick = (fs) => { setFile(fs[0]); setPreview(URL.createObjectURL(fs[0])); };
+    // 보안: 현장 사진은 사진 형식만(허용 목록), 15MB까지.
+    const pick = (fs) => { const f = fs[0], no = !f ? "" : !isPhoto(fileKind(f)) ? "사진(JPG·PNG·WebP·HEIC)만 붙일 수 있습니다." : fileRefusal(f); if (no) { setMsg([no, "err"]); return; } if (f) { setFile(f); setPreview(URL.createObjectURL(f)); } };
     const save = async () => {
       if (!text.trim() && !file && !keep) { setBad(["isText"]); setMsg(["내용을 한 줄 적거나 사진을 붙여 주세요.", "err"]); document.getElementById("isText")?.focus(); return; }
       if (!date) { setBad(["isDate"]); setMsg(["날짜를 넣어 주세요.", "err"]); document.getElementById("isDate")?.focus(); return; }
@@ -97,8 +98,10 @@
         if (file) {
           setMsg(["사진 올리는 중…", ""]);
           const blob = await imageToJpeg(file);
-          const up = await ctx.assets().upload(blob, { type: blob.type || "image/jpeg" });
-          data.fileId = up.id; data.fileType = up.contentType;
+          const t = okType(blob.type) || fileKind(file);
+          if (!isPhoto(t)) throw new Error("사진(JPG·PNG·WebP·HEIC)만 붙일 수 있습니다.");
+          const up = await ctx.assets().upload(blob, { type: t });
+          data.fileId = up.id; data.fileType = okType(up.contentType) || t;
         } else if (keep) { data.fileId = keep.fileId; data.fileType = keep.fileType || ""; }
         if (editing) { data.createdAt = ctx.issue(x.id)?.createdAt || now; await ctx.col("issues").doc(x.id).set(data); }
         else { data.createdAt = now; await ctx.col("issues").add(data); }
@@ -192,7 +195,7 @@
         ${!ro && (ctx.hasAssets || preview) && html`<${SheetSection} id="isPhotoT" title="사진" hint="(선택)">
           <div className="flex items-center gap-3">
             ${preview && html`<img id="isImg" src=${preview} alt="첨부한 사진" className="h-20 w-20 rounded-xl border object-cover" />`}
-            ${ctx.hasAssets && html`<${FileButton} id="isFile" accept="image/*" label="현장 사진 첨부" onFiles=${pick}><${Icon} n="camera" size=${17} /><span id="isPhotoLabel">${preview ? "사진 바꾸기" : "사진 첨부"}</span><//>`}
+            ${ctx.hasAssets && html`<${FileButton} id="isFile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" label="현장 사진 첨부" onFiles=${pick}><${Icon} n="camera" size=${17} /><span id="isPhotoLabel">${preview ? "사진 바꾸기" : "사진 첨부"}</span><//>`}
             ${preview && html`<${Button} id="isPhotoDel" variant="ghost" onClick=${() => { setFile(null); setKeep(null); setPreview(""); }}>사진 빼기<//>`}
           </div>
         <//>`}

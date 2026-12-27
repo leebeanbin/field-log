@@ -2166,6 +2166,29 @@ ${mail.body}` : ""}`;
   // proves it holds every one of them with the same bytes (보관 확인 코드). Dropping an original back re-links it.
   const SCAN = { max: 1600, webp: 0.6, jpeg: 0.7, keepBelow: 0.5, margin: 0.02 };
   const isPhoto = (type) => /^image\/(jpeg|png|webp|heic|heif)$/i.test(type || "");
+  // 보안: 받는 파일은 영수증 사진과 PDF뿐(허용 목록). SVG·HTML 같은 것은 /_blob/ 링크로 열면 스크립트가 돌 수 있어
+  // 올리지도, 보기 링크나 <img>로 보여 주지도 않음. 올릴 때는 이 목록의 형식을 그대로 붙여, 저장소가 그 형식으로 내줌.
+  const FILE_OK = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"];
+  const FILE_EXT_TYPE = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", heic: "image/heic", heif: "image/heif", pdf: "application/pdf" };
+  const FILE_MAX_BYTES = 15 * 1024 * 1024; // 한 파일
+  const DROP_MAX = 50; // 한 번에 끌어 놓는 파일 수
+  // A stored or reported type, kept only when it is on the list ("image/jpg" is the same as image/jpeg); anything else → "".
+  const okType = (t) => { const s = String(t || "").trim().toLowerCase(); return s === "image/jpg" ? "image/jpeg" : FILE_OK.includes(s) ? s : ""; };
+  // A picked or dropped file's type on the list: the type the browser gave, or (when it gave none, as some phones do
+  // for HEIC) the one its extension names. "" = not a receipt file.
+  function fileKind(file) {
+    const t = String(file?.type || "");
+    if (t) return okType(t);
+    const m = /\.([a-z0-9]+)$/i.exec(String(file?.name || ""));
+    return m ? FILE_EXT_TYPE[m[1].toLowerCase()] || "" : "";
+  }
+  // "" when the file may be taken in; otherwise why not, to show the person. Checked before the file is read or hashed.
+  function fileRefusal(file) {
+    if (!fileKind(file)) return "받지 않는 파일 형식입니다. 영수증 사진(JPG·PNG·WebP·HEIC)이나 PDF만 올릴 수 있습니다.";
+    if (!(Number(file?.size) > 0)) return "빈 파일입니다.";
+    if (Number(file.size) > FILE_MAX_BYTES) return "파일이 너무 큽니다. 한 파일은 15MB까지 올릴 수 있습니다.";
+    return "";
+  }
   // Keep a scan only when it is clearly smaller than the original (screenshots are often smaller as they are).
   const keepScan = (origBytes, scanBytes) => scanBytes > 0 && scanBytes < origBytes * SCAN.keepBelow;
   // Claude's box around the paper, [x0, y0, x1, y1] as fractions of the photo; anything odd → no crop.
@@ -2204,12 +2227,15 @@ ${mail.body}` : ""}`;
   // Upload a photo as scan + original (or the file alone when no scan is worth keeping).
   // → { fileId, fileType, origId?, origType?, bytes } for the receipt; original upload can be passed in if already started.
   async function storeReceiptFile(assets, file, { box, original } = {}) {
-    const up = original || await assets.upload(file, { type: file.type || undefined });
-    if (!isPhoto(up.contentType || file.type)) return { fileId: up.id, fileType: up.contentType };
+    const kind = fileKind(file);
+    if (!original) { const no = fileRefusal(file); if (no) throw Object.assign(new Error(no), { code: "bad_file" }); }
+    const up = original || await assets.upload(file, { type: kind });
+    const upType = okType(up.contentType) || kind;
+    if (!isPhoto(upType)) return { fileId: up.id, fileType: upType };
     const scan = await makeScan(file, box);
-    if (!scan || !keepScan(file.size, scan.size)) return { fileId: up.id, fileType: up.contentType };
+    if (!scan || !keepScan(file.size, scan.size)) return { fileId: up.id, fileType: upType };
     const s = await assets.upload(new File([scan], "scan." + (scan.type === "image/webp" ? "webp" : "jpg"), { type: scan.type }), { type: scan.type });
-    return { fileId: s.id, fileType: s.contentType, origId: up.id, origType: up.contentType };
+    return { fileId: s.id, fileType: okType(s.contentType) || okType(scan.type), origId: up.id, origType: upType };
   }
 
   // 보관 확인 코드: the same 8 characters on the Mac and in the app when both hold the same originals for the same
@@ -2257,6 +2283,10 @@ ${mail.body}` : ""}`;
       const say = (type, extra = {}) => env.bus.emit(type, { job: job.id, batch: job.batch, name: job.file.name, ...extra });
       say("received");
       // Files dropped while the page is still connecting (storage, Claude) wait for it instead of failing.
+      // 보안: 형식(허용 목록)과 크기는 파일을 읽거나 해시하기 전에 봄. 걸리면 올리지 않음.
+      const refused = fileRefusal(job.file);
+      if (refused) return say("failed", { error: Object.assign(new Error(refused), { code: "bad_file" }) });
+      const kind = fileKind(job.file);
       await env.ready?.();
       const hash = await fileHash(job.file);
       const hit = hash && [...env.receipts().entries()].find(([, x]) => x.fileHash === hash);
@@ -2264,7 +2294,7 @@ ${mail.body}` : ""}`;
         // The original of a receipt whose original was moved to the Mac: put it back and link it again.
         const [rid, have] = hit;
         if (have.origArchived && !have.origId && env.relink) {
-          try { await env.ready?.(); const up = await env.assets().upload(job.file, { type: job.file.type || undefined }); await env.relink(rid, up); return say("relinked", { receipt: have }); }
+          try { await env.ready?.(); const up = await env.assets().upload(job.file, { type: kind }); await env.relink(rid, up); return say("relinked", { receipt: have }); }
           catch (error) { return say("failed", { error }); }
         }
         return say("duplicate", { receipt: have });
@@ -2282,8 +2312,8 @@ ${mail.body}` : ""}`;
           env.room()?.emit("intake.claim", { file: job.file.name.slice(0, 80), who: env.who() || "" }).catch(() => {});
         }
         say("claimed");
-        const isPdf = job.file.type === "application/pdf" || /\.pdf$/i.test(job.file.name);
-        uploading = env.assets() ? env.assets().upload(job.file, { type: job.file.type || (isPdf ? "application/pdf" : undefined) }).catch(() => null) : Promise.resolve(null);
+        const isPdf = kind === "application/pdf";
+        uploading = env.assets() ? env.assets().upload(job.file, { type: kind }).catch(() => null) : Promise.resolve(null);
         let r = null, cached = false;
         if (db && hash) {
           const c = await db.doc(`cache/${hash}`).get().catch(() => null);
@@ -2420,7 +2450,10 @@ ${mail.body}` : ""}`;
       if (!running && !queue.length) env.bus.emit("idle");
     }
     return {
-      submit(files) {
+      submit(all) {
+        // 보안: 한 번에 DROP_MAX개까지(저장 공간·Claude 사용량). 넘는 것은 받지 않고 몇 개인지 알림.
+        const files = [...all].slice(0, DROP_MAX);
+        if (all.length > DROP_MAX) env.bus.emit("too_many", { max: DROP_MAX, left: all.length - DROP_MAX });
         const batch = files.length > 1 ? ++batches : null;
         if (batch) env.bus.emit("batch", { batch, total: files.length });
         for (const file of files) queue.push({ id: ++jobs, batch, file });
@@ -2684,7 +2717,7 @@ ${mail.body}` : ""}`;
     const startMs = time ? Date.parse(`${date}T${time}`) : NaN;
     const elapsed = startMs <= Date.now() ? Math.round((Date.now() - startMs) / 60000) : null;
     const [file, setFile] = useState(null);
-    const [keep, setKeep] = useState(x.fileId ? { fileId: x.fileId, fileType: x.fileType } : null);
+    const [keep, setKeep] = useState(x.fileId ? { fileId: x.fileId, fileType: okType(x.fileType) } : null);
     const [preview, setPreview] = useState(x.fileId ? blobUrl(x.fileId) : "");
     const [msg, setMsg] = useState(["", ""]);
     const [busy, setBusy] = useState(false);
@@ -2695,7 +2728,8 @@ ${mail.body}` : ""}`;
     const textRef = useRef(text); textRef.current = text;
     useEffect(() => () => { if (preview.startsWith("blob:")) URL.revokeObjectURL(preview); }, [preview]);
     useEffect(() => () => ctx.stopMic("issue"), []);
-    const pick = (fs) => { setFile(fs[0]); setPreview(URL.createObjectURL(fs[0])); };
+    // 보안: 현장 사진은 사진 형식만(허용 목록), 15MB까지.
+    const pick = (fs) => { const f = fs[0], no = !f ? "" : !isPhoto(fileKind(f)) ? "사진(JPG·PNG·WebP·HEIC)만 붙일 수 있습니다." : fileRefusal(f); if (no) { setMsg([no, "err"]); return; } if (f) { setFile(f); setPreview(URL.createObjectURL(f)); } };
     const save = async () => {
       if (!text.trim() && !file && !keep) { setBad(["isText"]); setMsg(["내용을 한 줄 적거나 사진을 붙여 주세요.", "err"]); document.getElementById("isText")?.focus(); return; }
       if (!date) { setBad(["isDate"]); setMsg(["날짜를 넣어 주세요.", "err"]); document.getElementById("isDate")?.focus(); return; }
@@ -2717,8 +2751,10 @@ ${mail.body}` : ""}`;
         if (file) {
           setMsg(["사진 올리는 중…", ""]);
           const blob = await imageToJpeg(file);
-          const up = await ctx.assets().upload(blob, { type: blob.type || "image/jpeg" });
-          data.fileId = up.id; data.fileType = up.contentType;
+          const t = okType(blob.type) || fileKind(file);
+          if (!isPhoto(t)) throw new Error("사진(JPG·PNG·WebP·HEIC)만 붙일 수 있습니다.");
+          const up = await ctx.assets().upload(blob, { type: t });
+          data.fileId = up.id; data.fileType = okType(up.contentType) || t;
         } else if (keep) { data.fileId = keep.fileId; data.fileType = keep.fileType || ""; }
         if (editing) { data.createdAt = ctx.issue(x.id)?.createdAt || now; await ctx.col("issues").doc(x.id).set(data); }
         else { data.createdAt = now; await ctx.col("issues").add(data); }
@@ -2812,7 +2848,7 @@ ${mail.body}` : ""}`;
         ${!ro && (ctx.hasAssets || preview) && html`<${SheetSection} id="isPhotoT" title="사진" hint="(선택)">
           <div className="flex items-center gap-3">
             ${preview && html`<img id="isImg" src=${preview} alt="첨부한 사진" className="h-20 w-20 rounded-xl border object-cover" />`}
-            ${ctx.hasAssets && html`<${FileButton} id="isFile" accept="image/*" label="현장 사진 첨부" onFiles=${pick}><${Icon} n="camera" size=${17} /><span id="isPhotoLabel">${preview ? "사진 바꾸기" : "사진 첨부"}</span><//>`}
+            ${ctx.hasAssets && html`<${FileButton} id="isFile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" label="현장 사진 첨부" onFiles=${pick}><${Icon} n="camera" size=${17} /><span id="isPhotoLabel">${preview ? "사진 바꾸기" : "사진 첨부"}</span><//>`}
             ${preview && html`<${Button} id="isPhotoDel" variant="ghost" onClick=${() => { setFile(null); setKeep(null); setPreview(""); }}>사진 빼기<//>`}
           </div>
         <//>`}
@@ -2917,9 +2953,9 @@ ${mail.body}` : ""}`;
   // 영수증 보기 (v55): the receipt itself inside the sheet, not only behind a link that leaves the app — a photo whole,
   // a PDF drawn page by page with pdf.js (first 3 pages), a mail receipt's text read again from Gmail. Mail is untrusted:
   // it is shown only as text (never markup), and only the mailbox's owner can read it (others keep the Gmail link).
-  const canView = (attached, r, ctx) => attached ? /^(image\/|application\/pdf$)/.test(attached.fileType || "") : !!(r.gmailId && ctx.hasMail);
+  const canView = (attached, r, ctx) => attached ? !!okType(attached.fileType) : !!(r.gmailId && ctx.hasMail);
   function ReceiptView({ r, attached, ctx }) {
-    const type = attached?.fileType || "", id = attached?.fileId || "", mailId = !attached && r.gmailId ? r.gmailId : "";
+    const type = okType(attached?.fileType), id = attached?.fileId || "", mailId = !attached && r.gmailId ? r.gmailId : "";
     const [pdf, setPdf] = useState({ pages: null, err: "" });
     const [mail, setMail] = useState({ m: null, err: "" });
     useEffect(() => {
@@ -2941,7 +2977,7 @@ ${mail.body}` : ""}`;
       ctx.readMail(mailId).then((m) => !gone && setMail({ m, err: "" }), (e) => !gone && setMail({ m: null, err: e?.code === "tool_error" ? "이 메일은 받은 사람의 앱에서만 열립니다." : "메일을 읽지 못했습니다." }));
       return () => { gone = true; };
     }, [mailId, ctx.hasMail]);
-    if (type.startsWith("image/")) return html`<a id="rvImg" href=${blobUrl(id)} target="_blank" rel="noopener" className="block"><img src=${blobUrl(id)} alt="영수증 사진" className="mx-auto max-h-[70vh] w-full rounded-xl border bg-white object-contain" /></a>`;
+    if (isPhoto(type)) return html`<a id="rvImg" href=${blobUrl(id)} target="_blank" rel="noopener" className="block"><img src=${blobUrl(id)} alt="영수증 사진" className="mx-auto max-h-[70vh] w-full rounded-xl border bg-white object-contain" /></a>`;
     if (type === "application/pdf") return html`<div id="rvPdf" className="grid gap-2" aria-busy=${!pdf.pages && !pdf.err}>
       ${pdf.pages ? pdf.pages.map((u, i) => html`<img key=${u} src=${u} alt=${`영수증 PDF ${i + 1}쪽`} className="w-full rounded-xl border bg-white" />`)
         : pdf.err ? html`<p className="text-sm text-muted-foreground">${pdf.err}</p>` : html`<div className="skel h-64 rounded-xl" />`}</div>`;
@@ -2977,11 +3013,14 @@ ${mail.body}` : ""}`;
     const [note, setNote] = useState(r.note || "");
     const [payer, setPayer] = useState(editing ? r.payer || "" : ctx.lastPayer());
     const [file, setFile] = useState(null);
-    const attached = init.file || (r.fileId ? { fileId: r.fileId, fileType: r.fileType } : null);
+    // 보안: 저장된 형식은 허용 목록으로만 읽음. 목록 밖이면 보기 링크도 그림도 만들지 않음.
+    const attached0 = init.file || (r.fileId ? { fileId: r.fileId, fileType: r.fileType } : null);
+    const attached = attached0 && { ...attached0, fileType: okType(attached0.fileType) };
     const [msg, setMsg] = useState(["", ""]);
     const [busy, setBusy] = useState(false);
     const [bad, setBad] = useState([]);
     const inv = (k) => bad.includes(k) ? { "aria-invalid": "true", "aria-describedby": "fMsg" } : {};
+    const pickFile = (fs) => { const f = fs[0], no = f ? fileRefusal(f) : ""; if (no) { setFile(null); setMsg([no, "err"]); return; } setFile(f || null); if (f) setMsg(["", ""]); };
     const save = async () => {
       const amt = parseFloat(amount);
       const miss = [!date && ["fDate", "날짜"], !vendor.trim() && ["fVendor", "업체"], !(amt >= 0) && ["fAmount", "금액"]].filter(Boolean);
@@ -3034,7 +3073,7 @@ ${mail.body}` : ""}`;
       try { await ref.delete(); onClose(); ctx.toast(`${r.vendor} ${money(r.cents)} 삭제했습니다`, prev && (() => ref.set(prev))); }
       catch (e) { setMsg(["삭제하지 못했습니다: " + (e?.message || ""), "err"]); }
     };
-    const isImg = attached && /^image\//.test(attached.fileType || "");
+    const isImg = attached && isPhoto(attached.fileType);
     // With the receipt to look at, open on it: no field takes focus (that scrolled the sheet past it and raised the keyboard).
     const viewable = canView(attached, r, ctx);
     return html`
@@ -3077,18 +3116,18 @@ ${mail.body}` : ""}`;
             <${Field} label="메모" htmlFor="fNote"><${Input} id="fNote" maxLength="80" autoComplete="off" placeholder="예: 3명 저녁 · 종이 영수증" value=${note} onChange=${(e) => setNote(e.target.value)} /><//>
             ${attached
               ? html`<div id="fileLine" className="flex min-h-11 items-center justify-between gap-3 text-sm">
-                  <span className="inline-flex items-center gap-2 font-semibold"><${Icon} n=${isImg ? "image" : "file"} size=${18} />${attached.fileType === "application/pdf" ? "영수증 PDF 첨부됨" : "영수증 사진 첨부됨"}</span>
+                  <span className="inline-flex items-center gap-2 font-semibold"><${Icon} n=${isImg ? "image" : "file"} size=${18} />${attached.fileType === "application/pdf" ? "영수증 PDF 첨부됨" : isImg ? "영수증 사진 첨부됨" : "파일 첨부됨"}</span>
                   <span className="flex items-center gap-3">
-                    <a href=${blobUrl(attached.fileId)} target="_blank" rel="noopener" className="font-semibold text-brand underline underline-offset-4">${r.origId || r.origArchived ? "스캔본" : "보기"}</a>
-                    ${r.origId && html`<a id="fOrig" href=${blobUrl(r.origId)} target="_blank" rel="noopener" className="font-semibold text-brand underline underline-offset-4">원본 보기</a>`}
+                    ${attached.fileType ? html`<a href=${blobUrl(attached.fileId)} target="_blank" rel="noopener" className="font-semibold text-brand underline underline-offset-4">${r.origId || r.origArchived ? "스캔본" : "보기"}</a>` : html`<span className="text-muted-foreground">열 수 없는 형식</span>`}
+                    ${r.origId && okType(r.origType) && html`<a id="fOrig" href=${blobUrl(r.origId)} target="_blank" rel="noopener" className="font-semibold text-brand underline underline-offset-4">원본 보기</a>`}
                   </span></div>
                   ${r.gmailUrl && html`<a id="fMail" href=${r.gmailUrl} target="_blank" rel="noopener" className="text-sm font-semibold text-brand underline underline-offset-4">메일 원본 보기</a>`}
                   ${r.origArchived && html`<p id="fOrigMac" className="text-xs text-muted-foreground">원본은 Mac의 영수증 폴더에 보관했습니다${r.archivedAt ? ` (${r.archivedAt.slice(0, 10)})` : ""}. 원본 파일을 다시 끌어 놓으면 앱에 다시 연결됩니다.</p>`}`
               : r.origArchived ? html`<p id="fOrigGone" className="text-sm text-muted-foreground">원본은 ${r.gmailUrl ? html`<a href=${r.gmailUrl} target="_blank" rel="noopener" className="font-semibold text-brand underline underline-offset-4">메일</a>과 ` : ""}Mac의 영수증 폴더에 있습니다${r.archivedAt ? ` (${r.archivedAt.slice(0, 10)} 보관)` : ""}.</p>`
               : r.gmailUrl ? html`<a id="fMail" href=${r.gmailUrl} target="_blank" rel="noopener" className="text-sm font-semibold text-brand underline underline-offset-4">메일 원본 보기</a>`
               : ctx.hasAssets && html`<div className="flex flex-wrap items-center gap-2">
-                  <${FileButton} id="fCam" accept="image/*" capture="environment" label="영수증 사진 찍기" onFiles=${(fs) => setFile(fs[0])}><${Icon} n="camera" size=${17} />사진 찍기<//>
-                  <${FileButton} id="fFile" accept="image/*,application/pdf" label="영수증 파일 고르기" onFiles=${(fs) => setFile(fs[0])}><${Icon} n="file" size=${17} />파일 고르기<//>
+                  <${FileButton} id="fCam" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" capture="environment" label="영수증 사진 찍기" onFiles=${pickFile}><${Icon} n="camera" size=${17} />사진 찍기<//>
+                  <${FileButton} id="fFile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" label="영수증 파일 고르기" onFiles=${pickFile}><${Icon} n="file" size=${17} />파일 고르기<//>
                   <span id="fFileName" className="min-w-0 flex-1 truncate text-sm text-muted-foreground">${file ? file.name : ""}</span>
                 </div>`}
           <//>
@@ -3105,7 +3144,7 @@ ${mail.body}` : ""}`;
       <${Icon} n="download" size=${22} />
       <span className="font-semibold text-foreground">영수증 PDF·사진을 여기로 끌어 놓기</span>
       <span className="text-xs">여러 개 · 중복은 건너뜀</span>
-      <input type="file" multiple accept="image/*,application/pdf" className="sr-only" onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) onFiles(fs); }} />
+      <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" className="sr-only" onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) onFiles(fs); }} />
     </label>`;
 
   function QueueItem({ q }) {
@@ -6015,8 +6054,8 @@ ${mail.body}` : ""}`;
           const next = new Map();
           for (const d of qs.docs) {
             const x = d.data() || {};
-            next.set(d.id, { by: String(x.by || "").slice(0, 80), date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", purpose: PURPOSES.includes(x.purpose) ? x.purpose : "", arrive: /^\d{2}:\d{2}$/.test(String(x.arrive || "")) ? x.arrive : "", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), fileHash: typeof x.fileHash === "string" ? x.fileHash : "",
-              origId: x.origId ? String(x.origId) : "", origType: String(x.origType || ""), origArchived: x.origArchived === true, archivedAt: String(x.archivedAt || ""),
+            next.set(d.id, { by: String(x.by || "").slice(0, 80), date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", purpose: PURPOSES.includes(x.purpose) ? x.purpose : "", arrive: /^\d{2}:\d{2}$/.test(String(x.arrive || "")) ? x.arrive : "", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: okType(x.fileType), fileHash: typeof x.fileHash === "string" ? x.fileHash : "",
+              origId: x.origId ? String(x.origId) : "", origType: okType(x.origType), origArchived: x.origArchived === true, archivedAt: String(x.archivedAt || ""),
               gmailUrl: mailLink(x.gmailUrl), gmailThread: String(x.gmailThread || ""), gmailAt: String(x.gmailAt || ""), createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "", ...(x.scanChecked === true ? { scanChecked: true } : {}),
               ...(x.ask && x.ask.text ? { ask: { by: String(x.ask.by || "").slice(0, 80), text: String(x.ask.text).slice(0, 200), at: String(x.ask.at || "") } } : {}) });
           }
@@ -6064,7 +6103,7 @@ ${mail.body}` : ""}`;
             const endDate = endTime && /^\d{4}-\d{2}-\d{2}$/.test(String(x.endDate || "")) ? String(x.endDate) : endTime ? date : "";
             const legacyDone = x.endTime === undefined;
             const blocking = x.blocking !== false; // 작업이 멈춘 이슈만 이슈 시간으로 셉니다 (기본: 멈춤) // made before issues had an end: the team closed these without a time
-            next.set(d.id, { by: String(x.by || "").slice(0, 80), date, time: /^\d{2}:\d{2}$/.test(time) ? time : "", endDate, endTime, legacyDone, blocking, star: x.star === true, kind: String(x.kind || "기타").slice(0, 20), text: String(x.text || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: String(x.createdAt || ""),
+            next.set(d.id, { by: String(x.by || "").slice(0, 80), date, time: /^\d{2}:\d{2}$/.test(time) ? time : "", endDate, endTime, legacyDone, blocking, star: x.star === true, kind: String(x.kind || "기타").slice(0, 20), text: String(x.text || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: okType(x.fileType), createdAt: String(x.createdAt || ""),
               updates: Array.isArray(x.updates) ? x.updates.filter((u) => u && u.text).map((u) => ({ date: String(u.date || date), time: String(u.time || ""), text: String(u.text), ...(u.by ? { by: String(u.by).slice(0, 80) } : {}) })) : [],
               // 관련 문서 (트러블슈팅 글, 보고서): https links only, kept through edits.
               docs: Array.isArray(x.docs) ? x.docs.filter((d) => d && /^https:\/\//.test(String(d.url || ""))).slice(0, 10).map((d) => ({ title: String(d.title || d.url).slice(0, 80), url: String(d.url) })) : [] });
@@ -6217,7 +6256,7 @@ ${mail.body}` : ""}`;
       const { box, ...rest } = r;
       const data = { ...rest, payer, source: rest.source || "auto", createdAt: now, updatedAt: now };
       if (r.category === "교통" && !r.purpose) { const dd = R.days.get(r.date), p = ridePurpose(r, [...(dd?.breaks || []), ...planFor(r.date, R.trip, dd)]); if (p) data.purpose = p; }
-      const f = stored?.fileId ? stored : stored ? { fileId: stored.id, fileType: stored.contentType } : null;
+      const f = stored?.fileId ? stored : stored ? { fileId: stored.id, fileType: okType(stored.contentType) } : null;
       if (f) Object.assign(data, f);
       const ref = await R.col("receipts").add(data);
       markFresh(ref.id); setSel(r.date);
@@ -6264,7 +6303,7 @@ ${mail.body}` : ""}`;
         receipts: () => R.receipts, room: () => R.room, me: () => R.holder, who: () => R.lastPayer || "", trust: () => R.trip.mailTrust, save: (r, u) => R.saveAuto(r, u), mcp: () => R.mcp, qdoc: (id) => R.col("mailq").doc(id),
         supersede: (id, patch) => R.col("receipts").doc(id).update({ ...patch, updatedAt: new Date().toISOString() }),
         linkMail: (id, gmailId, url) => R.col("receipts").doc(id).update({ gmailId, ...(url ? { gmailUrl: url } : {}), updatedAt: new Date().toISOString() }),
-        relink: (id, up) => R.col("receipts").doc(id).update({ origId: up.id, origType: up.contentType, origArchived: false, updatedAt: new Date().toISOString() }) });
+        relink: (id, up) => R.col("receipts").doc(id).update({ origId: up.id, origType: okType(up.contentType), origArchived: false, updatedAt: new Date().toISOString() }) });
       R.bus.on("*", (m) => R.onIntake?.(m));
     }
     // 메일 스케줄러 (src/expense/mailwatch.js): while this trip has 자동 가져오기 on, new receipt mails go to the intake.
@@ -6305,6 +6344,7 @@ ${mail.body}` : ""}`;
       const close = { label: "닫기", variant: "ghost", onClick: () => qDel(qid) };
       switch (m.type) {
         case "batch": R.batches.set(m.batch, batchOf(m.total)); break;
+        case "too_many": { const id = ++R.qid; setQueue((q) => [{ id, kind: "err", head: `한 번에 ${m.max}개까지 받습니다`, sub: `나머지 ${m.left}개는 받지 않았습니다. 나눠서 다시 넣어 주세요.`, actions: [{ label: "닫기", variant: "ghost", onClick: () => qDel(id) }] }, ...q]); break; }
         case "received": R.jobQ.set(m.job, qAdd(m.name)); break;
         case "posted": qDel(qid); b?.bump(m.state === "dead" ? "err" : "saved"); break; // handed to the central queue
         case "duplicate":
@@ -6348,9 +6388,10 @@ ${mail.body}` : ""}`;
           // Background mail work stays quiet: a passing error is tried again at the next poll.
           if (m.mail) { qDel(qid); b?.bump("err"); R.mailSeen.delete(m.mail); break; }
           b?.bump("err");
+          if (m.error?.code === "bad_file") { qSet(qid, { kind: "err", head: "올리지 않은 파일입니다", sub: errText(m.error) + " · " + m.name, actions: [close] }); break; }
           const upload = m.upload;
           qSet(qid, { kind: "err", head: "자동으로 읽지 못했습니다", sub: errText(m.error) + " · " + m.name, actions: [
-            close, { label: "직접 입력", onClick: () => openReceipt(null, upload ? { fileId: upload.id, fileType: upload.contentType } : null) },
+            close, { label: "직접 입력", onClick: () => openReceipt(null, upload ? { fileId: upload.id, fileType: okType(upload.contentType) } : null) },
           ] });
           break;
         }

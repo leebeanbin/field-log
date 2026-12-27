@@ -64,3 +64,23 @@ test("pdf.js: integrity를 붙여 불러오고, 모든 getDocument에 isEvalSupp
   const ver = [...html.matchAll(/ajax\/libs\/pdf\.js\/([\d.]+)\//g)].map((m) => m[1]);
   assert.equal(new Set(ver).size, 1, "스크립트와 worker가 같은 버전");
 });
+
+// 보안(v64): 받는 파일은 영수증 사진과 PDF뿐, 한 파일 15MB, 형식은 읽을 때도 허용 목록으로.
+test("fileRefusal: 사진·PDF만 받고 SVG·HTML·그 밖은 거절, 15MB 넘으면 거절", () => {
+  const f = (type, size = 1000, name = "x") => ({ type, size, name });
+  for (const t of ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf", "IMAGE/PNG"]) assert.equal(c.fileRefusal(f(t)), "", t);
+  for (const t of ["image/svg+xml", "text/html", "application/xhtml+xml", "text/xml", "application/zip", "image/gif", "application/octet-stream"]) assert.match(c.fileRefusal(f(t)), /받지 않는 파일 형식/, t);
+  assert.equal(c.fileRefusal(f("", 1000, "IMG_0001.HEIC")), "", "형식이 비면 확장자로");
+  assert.match(c.fileRefusal(f("", 1000, "x.svg")), /형식/);
+  assert.match(c.fileRefusal(f("", 1000, "x.html")), /형식/);
+  assert.match(c.fileRefusal(f("image/svg+xml", 1000, "x.png")), /형식/, "이름이 .png여도 형식이 SVG면 거절");
+  assert.match(c.fileRefusal(f("image/jpeg", c.FILE_MAX_BYTES + 1)), /15MB/);
+  assert.equal(c.fileRefusal(f("image/jpeg", c.FILE_MAX_BYTES)), "");
+  assert.match(c.fileRefusal(f("image/jpeg", 0)), /빈 파일/);
+  assert.equal(c.DROP_MAX, 50);
+});
+
+test("okType: 저장된 형식은 허용 목록으로만 읽음", () => {
+  eq(["image/png", "application/pdf", " Image/JPEG ", "image/jpg"].map(c.okType), ["image/png", "application/pdf", "image/jpeg", "image/jpeg"]);
+  eq(["image/svg+xml", "text/html", "", null, undefined, "image/png; charset=x", "application/pdf\n"].map(c.okType), ["", "", "", "", "", "", "application/pdf"]);
+});
