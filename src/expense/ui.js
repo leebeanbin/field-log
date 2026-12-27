@@ -225,7 +225,7 @@
           <//>
           ${ctx.members.length > 0 && html`<${SheetSection} id="rsPayer" title="결제한 사람"><${Chips} id="payerSeg" label="결제한 사람" value=${payer} options=${ctx.members} onChange=${setPayer} /><//>`}
           <${SheetSection} id="rsMore" title="메모와 영수증" hint="(선택)">
-            <${Field} label="메모" htmlFor="fNote"><${Input} id="fNote" maxLength="80" autoComplete="off" placeholder="예: 3명 저녁" value=${note} onChange=${(e) => setNote(e.target.value)} /><//>
+            <${Field} label="메모" htmlFor="fNote"><${Input} id="fNote" maxLength="80" autoComplete="off" placeholder="예: 3명 저녁 · 종이 영수증" value=${note} onChange=${(e) => setNote(e.target.value)} /><//>
             ${attached
               ? html`<div id="fileLine" className="flex min-h-11 items-center justify-between gap-3 text-sm">
                   <span className="inline-flex items-center gap-2 font-semibold"><${Icon} n=${isImg ? "image" : "file"} size=${18} />${attached.fileType === "application/pdf" ? "영수증 PDF 첨부됨" : "영수증 사진 첨부됨"}</span>

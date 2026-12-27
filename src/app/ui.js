@@ -394,6 +394,7 @@
     const mine = (r) => lead || (!!me.id && r?.by === me.id);
     const nameOf = (id) => (id ? (id === me.id ? "나" : names.get(id) || "팀원") : "");
     const trip = trips.get(tripId) || trips.get("main") || DEFAULT_TRIP;
+    const payers = me.name && !trip.members.includes(me.name) ? [...trip.members, me.name] : trip.members;
     applyCfg(trip);
     const [loaded, setLoaded] = useState(false);
     const [banner, setBanner] = useState("");
@@ -426,6 +427,7 @@
 
     // Long-lived handles that async callbacks read without re-subscribing.
     const R = useRef({ db: null, assets: null, sample: null, img: null, dict: null, dictTarget: null, chain: Promise.resolve(), saveChain: Promise.resolve(), qid: 0 }).current;
+    R.payers = payers; R.meName = me.name;
     R.receipts = receipts; R.issues = issues; R.changesM = changes; R.days = days; R.trip = trip; R.lastPayer = lastPayer;
     // One toast at a time. A toast with 되돌리기 keeps its 10 seconds: a plain notice that arrives meanwhile (a teammate's
     // receipt) waits for it instead of covering the button. 되돌리기 says how it went (되돌렸습니다 / 다시 시도).
@@ -699,7 +701,7 @@
     // stored: { fileId, fileType, origId?, origType? } from storeReceiptFile, or a bare upload result.
     async function saveAuto(r, stored) {
       const now = new Date().toISOString();
-      const payer = R.trip.members.includes(R.lastPayer) ? R.lastPayer : "";
+      const payer = R.payers.includes(R.lastPayer) ? R.lastPayer : R.meName && R.payers.includes(R.meName) ? R.meName : "";
       const { box, ...rest } = r;
       const data = { ...rest, payer, source: rest.source || "auto", createdAt: now, updatedAt: now };
       if (r.category === "교통" && !r.purpose) { const dd = R.days.get(r.date), p = ridePurpose(r, [...(dd?.breaks || []), ...planFor(r.date, R.trip, dd)]); if (p) data.purpose = p; }
@@ -848,7 +850,7 @@
       if (!R.db) throw new Error("저장소에 연결되지 않았습니다.");
       const now = new Date().toISOString(), ids = [];
       for (const l of links) await R.col("receipts").doc(l.id).update({ gmailId: l.gmailId, ...(l.gmailUrl ? { gmailUrl: l.gmailUrl } : {}), updatedAt: now });
-      const payer = R.trip.members.includes(R.lastPayer) ? R.lastPayer : "";
+      const payer = R.payers.includes(R.lastPayer) ? R.lastPayer : R.meName && R.payers.includes(R.meName) ? R.meName : "";
       for (const r of list) { const ref = await R.col("receipts").add({ ...r, payer, source: "gmail", createdAt: now, updatedAt: now }); ids.push(ref.id); markFresh(ref.id); }
       if (list[0]) setSel(list[0].date);
       if (!ids.length) { say(`메일 원본 ${links.length}건을 연결했습니다`); return; }
@@ -920,7 +922,9 @@
       },
       saved: (id, date) => { markFresh(id); setSel(date); },
       issueSaved: (date) => setSel(date), openMsg: () => setSheet({ type: "msg", key: Date.now() }),
-      toast: say, members: trip.members, lastPayer: () => (trip.members.includes(lastPayer) ? lastPayer : ""), setLastPayer,
+      // 결제한 사람: the trip's names, plus mine when the lead hasn't listed me (every tester looked for their own name first).
+      // A new receipt starts on the last payer picked on this device, else on me.
+      toast: say, members: payers, lastPayer: () => (payers.includes(lastPayer) ? lastPayer : me.name && payers.includes(me.name) ? me.name : ""), setLastPayer,
       vendors: [...new Set([...receipts.values()].map((r) => r.vendor).filter((v) => v && v !== "업체 미확인"))].sort(),
     };
     const closeSheet = () => setSheet(null);
