@@ -1140,7 +1140,7 @@
             <${MoneyCard} date=${day} list=${list} trip=${trip} compact onOpen=${() => setRecView("money")} />
             ${noRead && html`<${NoRead} />`}
             <${DayTimeline} date=${day} w=${w} isToday=${day === t} receipts=${list} issues=${dayIssues} changes=${dayChanges} onChange=${openChange} notes=${dayNotes} issueMap=${issueMap} onNote=${openNote} carried=${carried} fresh=${fresh} onReceipt=${(r) => openReceipt(r)} onIssue=${openIssue} onAddIssue=${() => openIssue(null)} onAddMore=${() => setSheet({ type: "quick", key: Date.now() })}
-              moneyPanel=${html`<div id="tab-money" className="grid">
+              moneyPanel=${html`<div id="tab-money" className="grid min-w-0 [&>*]:min-w-0">
                 <${DropZone} id="dropMoney" className="wide-only mx-4 mb-3" onFiles=${enqueue} />
                 <${ReceiptList} embedded list=${list} loaded=${loaded} fresh=${fresh} onOpen=${(r) => openReceipt(r)} onManual=${() => openReceipt(null)} />
               </div>`} />
