@@ -2752,6 +2752,13 @@ ${mail.body}` : ""}`;
               ? html`<${Button} id="isReopen" variant="ghost" size="sm" className="-mr-2" onClick=${() => { setDone(false); setEndDate(""); setEndTime(""); }}><${Icon} n="undo" size=${16} />진행 중으로<//>`
               : html`<${Button} id="isResolve" variant="secondary" size="sm" onClick=${() => markDone(true)}><${Icon} n="check" size=${16} sw=${2.6} />${editing ? "해결로 표시" : "이미 해결됨"}<//>`}
           </div>
+          ${/* "11시쯤 20분 멈췄다": the length in one tap instead of opening the end time (four of four first-time testers). */""}
+          ${time && !x.legacyDone && html`<div id="isLen" role="group" aria-label="걸린 시간" className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-muted-foreground">걸린 시간</span>
+            ${[10, 20, 30, 60].map((d) => { const m = toMin(time) + d, on = done && endDate === (m >= 1440 ? addDays(date, 1) : date) && toMin(endTime) === m % 1440;
+              return html`<button key=${d} type="button" aria-pressed=${on} onClick=${() => { setDone(true); setEndDate(m >= 1440 ? addDays(date, 1) : date); setEndTime(`${pad2(Math.floor((m % 1440) / 60))}:${pad2(m % 60)}`); }}
+                className=${cn("hit h-9 rounded-full px-3 text-sm font-medium", on ? "bg-tonal text-tonal-foreground" : "bg-secondary text-secondary-foreground hover:bg-accent")}>${d < 60 ? d + "분" : "1시간"}</button>`; })}
+          </div>`}
           ${done && html`<div className="grid grid-cols-2 gap-3">
             <${Field} label="끝난 날짜" htmlFor="isEndDate"><${Input} id="isEndDate" ...${inv("isEndDate")} type="date" min=${date} value=${endDate} onChange=${(e) => setEndDate(e.target.value)} /><//>
             <${Field} label="끝난 시각" htmlFor="isEndTime"><${TimeField} id="isEndTime" invalid=${bad.includes("isEndTime")} describedBy="isMsg" label="이슈 끝난 시각" value=${endTime} onChange=${setEndTime} /><//>
