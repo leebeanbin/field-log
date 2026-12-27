@@ -8,6 +8,8 @@
 // - Data lives in the page's memory: anything typed is gone on reload, and nothing leaves the browser.
 // - Claude (receipt reading, report drafts), Gmail and the live team room are off; the app shows them as unavailable.
 // - Downloads (Word report, ZIP, CSV) save through the browser.
+// - This device's settings (tab, 글자 크기, 결제자 …) are kept under "fieldlog:"-prefixed localStorage keys: the Pages
+//   origin is shared with the owner's other Pages sites, whose plain keys ("tab", "trip") must not mix with these.
 //
 // Usage: node tools/site.js [outDir]   (default: site/)
 const fs = require("fs");
@@ -31,6 +33,15 @@ const clock = `(() => {
     static now() { return Real.now() + off; }
   }
   window.Date = DemoDate;
+  // Prefixed localStorage (see the top of tools/site.js); reads and writes go to the real storage under "fieldlog:".
+  try {
+    const ls = window.localStorage, P = "fieldlog:";
+    const store = { getItem: (k) => ls.getItem(P + k), setItem: (k, v) => ls.setItem(P + k, v), removeItem: (k) => ls.removeItem(P + k),
+      key: (i) => Object.keys(ls).filter((k) => k.startsWith(P)).map((k) => k.slice(P.length))[i] ?? null,
+      clear: () => Object.keys(ls).filter((k) => k.startsWith(P)).forEach((k) => ls.removeItem(k)),
+      get length() { return Object.keys(ls).filter((k) => k.startsWith(P)).length; } };
+    Object.defineProperty(window, "localStorage", { configurable: true, get: () => store });
+  } catch {}
 })();`;
 
 const demo = `(() => {

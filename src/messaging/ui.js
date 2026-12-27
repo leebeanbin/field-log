@@ -55,7 +55,7 @@
     </li>`;
   }
 
-  function MessagingSheet({ rows, poll, log, auto, can, busyN, me, ledgerN, onPoll, onAct, onAuto, onManualMail, onManual, onPerms, onClose }) {
+  function MessagingSheet({ rows, poll, log, auto, can, lead = true, busyN, me, ledgerN, onPoll, onAct, onAuto, onManualMail, onManual, onPerms, onClose }) {
     const now = Date.now();
     const h = mailHealth(rows, { now, auto, can, poll, busy: busyN });
     const [f, setF] = useState(h.issues ? "확인 필요" : "전체");
@@ -83,7 +83,8 @@
             <${Stage} id="stProducer" n="1" title="메일함 확인" sub="생산 · 이 기기" level=${h.producer.level} detail=${h.producer.text}>
               ${poll && !poll.err && html`<p className="text-xs text-muted-foreground">지난 확인: 메일 ${poll.rows || 0}통 중 새 메일 ${poll.fresh || 0}통</p>`}
               <div className="flex flex-wrap gap-2">
-                ${!auto && html`<${Button} id="msgAutoOn" size="sm" className="rounded-full" onClick=${() => act("auto")}>자동 가져오기 켜기<//>`}
+                ${!auto && !lead && html`<p id="msgAutoLead" className="text-xs text-muted-foreground">자동 가져오기는 팀장이 켭니다.</p>`}
+                ${!auto && lead && html`<${Button} id="msgAutoOn" size="sm" className="rounded-full" onClick=${() => act("auto")}>자동 가져오기 켜기<//>`}
                 ${auto && poll?.err && onPerms && html`<${Button} id="msgPerms" size="sm" variant="secondary" className="rounded-full" onClick=${onPerms}>Gmail 연결 확인<//>`}
                 ${(h.producer.level !== "ok" || !auto) && onManualMail && html`<${Button} id="msgManualMail" size="sm" variant="ghost" className="rounded-full" onClick=${onManualMail}>메일에서 직접 고르기<//>`}
               </div>

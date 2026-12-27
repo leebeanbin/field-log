@@ -6,6 +6,29 @@
   // proves it holds every one of them with the same bytes (보관 확인 코드). Dropping an original back re-links it.
   const SCAN = { max: 1600, webp: 0.6, jpeg: 0.7, keepBelow: 0.5, margin: 0.02 };
   const isPhoto = (type) => /^image\/(jpeg|png|webp|heic|heif)$/i.test(type || "");
+  // 보안: 받는 파일은 영수증 사진과 PDF뿐(허용 목록). SVG·HTML 같은 것은 /_blob/ 링크로 열면 스크립트가 돌 수 있어
+  // 올리지도, 보기 링크나 <img>로 보여 주지도 않음. 올릴 때는 이 목록의 형식을 그대로 붙여, 저장소가 그 형식으로 내줌.
+  const FILE_OK = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"];
+  const FILE_EXT_TYPE = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", heic: "image/heic", heif: "image/heif", pdf: "application/pdf" };
+  const FILE_MAX_BYTES = 15 * 1024 * 1024; // 한 파일
+  const DROP_MAX = 50; // 한 번에 끌어 놓는 파일 수
+  // A stored or reported type, kept only when it is on the list ("image/jpg" is the same as image/jpeg); anything else → "".
+  const okType = (t) => { const s = String(t || "").trim().toLowerCase(); return s === "image/jpg" ? "image/jpeg" : FILE_OK.includes(s) ? s : ""; };
+  // A picked or dropped file's type on the list: the type the browser gave, or (when it gave none, as some phones do
+  // for HEIC) the one its extension names. "" = not a receipt file.
+  function fileKind(file) {
+    const t = String(file?.type || "");
+    if (t) return okType(t);
+    const m = /\.([a-z0-9]+)$/i.exec(String(file?.name || ""));
+    return m ? FILE_EXT_TYPE[m[1].toLowerCase()] || "" : "";
+  }
+  // "" when the file may be taken in; otherwise why not, to show the person. Checked before the file is read or hashed.
+  function fileRefusal(file) {
+    if (!fileKind(file)) return "받지 않는 파일 형식입니다. 영수증 사진(JPG·PNG·WebP·HEIC)이나 PDF만 올릴 수 있습니다.";
+    if (!(Number(file?.size) > 0)) return "빈 파일입니다.";
+    if (Number(file.size) > FILE_MAX_BYTES) return "파일이 너무 큽니다. 한 파일은 15MB까지 올릴 수 있습니다.";
+    return "";
+  }
   // Keep a scan only when it is clearly smaller than the original (screenshots are often smaller as they are).
   const keepScan = (origBytes, scanBytes) => scanBytes > 0 && scanBytes < origBytes * SCAN.keepBelow;
   // Claude's box around the paper, [x0, y0, x1, y1] as fractions of the photo; anything odd → no crop.
@@ -44,12 +67,15 @@
   // Upload a photo as scan + original (or the file alone when no scan is worth keeping).
   // → { fileId, fileType, origId?, origType?, bytes } for the receipt; original upload can be passed in if already started.
   async function storeReceiptFile(assets, file, { box, original } = {}) {
-    const up = original || await assets.upload(file, { type: file.type || undefined });
-    if (!isPhoto(up.contentType || file.type)) return { fileId: up.id, fileType: up.contentType };
+    const kind = fileKind(file);
+    if (!original) { const no = fileRefusal(file); if (no) throw Object.assign(new Error(no), { code: "bad_file" }); }
+    const up = original || await assets.upload(file, { type: kind });
+    const upType = okType(up.contentType) || kind;
+    if (!isPhoto(upType)) return { fileId: up.id, fileType: upType };
     const scan = await makeScan(file, box);
-    if (!scan || !keepScan(file.size, scan.size)) return { fileId: up.id, fileType: up.contentType };
+    if (!scan || !keepScan(file.size, scan.size)) return { fileId: up.id, fileType: upType };
     const s = await assets.upload(new File([scan], "scan." + (scan.type === "image/webp" ? "webp" : "jpg"), { type: scan.type }), { type: scan.type });
-    return { fileId: s.id, fileType: s.contentType, origId: up.id, origType: up.contentType };
+    return { fileId: s.id, fileType: okType(s.contentType) || okType(scan.type), origId: up.id, origType: upType };
   }
 
   // 보관 확인 코드: the same 8 characters on the Mac and in the app when both hold the same originals for the same

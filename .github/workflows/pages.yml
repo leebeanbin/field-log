@@ -1,8 +1,12 @@
 name: demo
 
 # 공개 데모(GitHub Pages): 게시 파일과 같은 앱에 지어낸 데모 데이터만 넣은 정적 페이지입니다. tools/site.js 참고.
+# main의 test 워크플로가 통과한 뒤에만 배포합니다(개인정보 검사가 실패한 커밋은 데모로 나가지 않음).
+# 배포 전에 여기서도 개인정보 검사와 게시 파일 검사를 한 번 더 돌립니다.
 on:
-  push:
+  workflow_run:
+    workflows: [test]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -18,9 +22,13 @@ concurrency:
 jobs:
   build:
     name: 데모 페이지 만들기
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # test가 확인한 바로 그 커밋 (workflow_run의 기본 checkout은 지금의 main)
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -28,6 +36,10 @@ jobs:
           cache-dependency-path: harness/package-lock.json
       - run: npm ci
         working-directory: harness
+      - name: 공개물 개인정보 검사 (메일·카드·연락처·실제 이름)
+        run: node tools/privacy/check.js
+        env:
+          PRIVACY_KEY: ${{ secrets.PRIVACY_KEY }}
       - name: 게시 파일이 src/와 같은지
         run: node tools/build.js --check
       - run: node tools/site.js site

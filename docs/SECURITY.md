@@ -21,7 +21,7 @@
 - **엑셀 수식:** CSV 칸이 `=`, `+`, `-`, `@`, 탭, CR로 시작하면 앞에 `'`를 붙여 글자로 둡니다(`-12.50` 같은 숫자는 그대로).
 - **경로 탈출:** ZIP·CSV의 파일 경로는 검사한 날짜·시각·분류와 `safeName`을 거친 이름만 씁니다. Mac 도구는 한 번 더, 절대 경로·`..`·숨김·특수 폴더를 가리키는 경로를 건너뜁니다(`safeRel`).
 - **DB 권한(v50):** 첫 출장의 설정 `config/trip`은 편집자(Editor) 이상만 씁니다(`db.rules`: `config` write `admin`). 기록(영수증·이슈·특이사항·큐)은 지금처럼 기여자(Contributor) 이상. 거절되면 "출장 설정은 편집자만 바꿀 수 있습니다"로 알립니다. 규칙 경로에 와일드카드가 없어, 두 번째 출장부터의 설정(`trips/<id>`)은 기록과 같은 경로 아래라 따로 잠그지 못합니다.
-- **팀장·팀원(v63, 2026-12-27):** claude.ai 공유 권한을 역할로 씁니다(주인·편집자 = 팀장, 기여자 = 팀원, `user` 능력, 이름은 저장하지 않고 id만). 기록마다 넣은 사람 `by`·고친 사람 `updBy`, 출퇴근은 `startBy`·`endBy`. 팀원이 남의 기록을 고치고 지우는 것은 화면에서 막고, 서버는 `config`에 더해 `reports`·`templates`도 `admin`(편집자 이상)만 씁니다. 기록(영수증·이슈·근무·범위)은 팀이 함께 쓰므로 `interact` 그대로이며, 행마다 주인을 서버가 가리려면 사람별 경로로 옮겨야 합니다(하지 않음).
+- **팀장·팀원(v63, 2026-12-27):** claude.ai 공유 권한을 역할로 씁니다(주인·편집자 = 팀장, 기여자 = 팀원, `user` 능력, 이름은 저장하지 않고 id만). 기록마다 넣은 사람 `by`·고친 사람 `updBy`, 출퇴근은 `startBy`·`endBy`. 팀원이 남의 기록을 고치고 지우는 것은 화면에서 막고, 서버는 `config`에 더해 `reports`·`templates`도 `admin`(편집자 이상)만 씁니다. **이 서버 잠금은 첫 출장에만 걸립니다.** 두 번째 출장부터의 설정·보고서·양식(`trips/<id>`, `trips/<id>/reports`, `trips/<id>/templates`)은 기록과 같은 `trips` 경로 아래라 기여자도 쓸 수 있고, 화면에서만 막습니다(아래 "두 번째 출장의 설정을 서버에서 잠그는 안"). 기록(영수증·이슈·근무·범위)은 팀이 함께 쓰므로 `interact` 그대로이며, 행마다 주인을 서버가 가리려면 사람별 경로로 옮겨야 합니다(하지 않음).
 - **읽기 잠금(v54.1, 2026-12-23):** 장부 링크가 공개로 열려 있으면, 로그인한 누구나 링크만으로 영수증·근무·이슈를 읽을 수 있었습니다(가장 낮은 권한 `view`로 직접 확인). 그래서 모든 기록 경로(`config`·`receipts`·`days`·`issues`·`changes`·`mailq`·`reports`·`templates`·`trips`·`cache`·`intake`)의 읽기를 `interact`(기여자) 이상으로 올렸습니다. 공개 링크로 온 사람은 빈 장부만 보고, 초대한 팀원과 소유자는 그대로 씁니다. 바꾼 뒤 `view`로 다시 읽어 0건인 것을 확인했습니다. 포트폴리오로 보여 줄 때는 지어낸 데이터의 공개 데모(GitHub Pages)를 씁니다.
 - **메일 링크의 계정 주소(v55):** Gmail이 주는 링크에는 `authuser=<메일함 주소>`가 붙어 있어, 공유 장부에 팀원의 메일 주소가 남았습니다. 저장·표시하는 모든 곳에서 `mailLink`로 빼고, 이미 저장된 59건도 정리했습니다. 메일 본문은 저장하지 않고 열 때마다 글자로만 읽습니다(D36).
 - **외부 스크립트:** React, ReactDOM, htm은 버전을 고정하고 integrity(SRI)로 바이트까지 고정합니다. CDN에서 파일이 바뀌면 브라우저가 실행하지 않습니다. Tailwind는 v50부터 빌드할 때 CSS로 만들어 넣으므로 스크립트를 받지 않습니다(`tools/tailwind.config.js`, 3.4.17, postcss 8.5.34).
@@ -30,6 +30,23 @@
 ## 남은 것
 
 - **GitHub 캐시:** 기록을 다시 쓰기 전의 커밋(메일 계정 이름이 있던 것)은 해시를 알면 GitHub에서 한동안 열릴 수 있습니다. 완전히 없애려면 GitHub 지원에 캐시 삭제를 요청합니다.
+
+## 두 번째 출장의 설정을 서버에서 잠그는 안 (결정 전)
+
+지금 규칙은 최상위 경로 단위로만 걸리고 와일드카드가 없습니다. 그래서 `trips/<id>`(설정)와 `trips/<id>/receipts`(기록)를 다르게 잠글 수 없습니다. 데이터는 옮기지 않았고, 화면 안내만 "첫 출장만"으로 고쳤습니다. 옮긴다면 이렇게 합니다.
+
+1. **새 최상위 경로 세 개**를 만들고 쓰기를 `admin`으로 둡니다. 읽기는 다른 경로처럼 `interact`입니다.
+   - `tripcfg/<tripId>`: 지금의 `trips/<tripId>` 문서(설정)
+   - `tripreports/<tripId>__<reportId>`: 지금의 `trips/<tripId>/reports/<reportId>`
+   - `triptemplates/<tripId>__<templateId>`: 지금의 `trips/<tripId>/templates/<templateId>`
+2. **규칙 줄**(지금 `config`·`reports`·`templates`와 같은 모양):
+   - `tripcfg`: read `interact`, write `admin`
+   - `tripreports`: read `interact`, write `admin`
+   - `triptemplates`: read `interact`, write `admin`
+   - `trips`는 기록용으로 read·write `interact` 그대로 둡니다. 다만 새 출장 만들기가 `trips/<id>` 문서를 쓰지 않게 해야 합니다(출장 목록은 `tripcfg`에서 읽음).
+3. **코드:** `R.cfgRef()`(src/app/ui.js), 출장 목록 구독과 새 출장 만들기(src/trip/ui.js), 보고서·양식 경로(src/reporting/ui.js)를 새 경로로 바꿉니다. 기록(`trips/<id>/receipts|days|issues|changes`)은 그대로입니다.
+4. **옮기기:** 팀장 화면에서 한 번, `trips/<id>` 설정과 하위 `reports`·`templates`를 새 경로로 복사하고 확인한 뒤 옛 문서를 지웁니다. 옮기는 동안에는 둘 다 읽고 새 경로를 우선합니다.
+5. **확인:** `harness/mock.js`의 역할 규칙(`LEAD_ONLY`)에 세 경로를 더하고, 팀원(`mock:as=m1`)으로 두 번째 출장 설정 저장이 거절되는지 브라우저 테스트로 봅니다.
 
 ## 공개 저장소의 기록 (v50)
 

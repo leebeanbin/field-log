@@ -33,6 +33,10 @@
       const say = (type, extra = {}) => env.bus.emit(type, { job: job.id, batch: job.batch, name: job.file.name, ...extra });
       say("received");
       // Files dropped while the page is still connecting (storage, Claude) wait for it instead of failing.
+      // 보안: 형식(허용 목록)과 크기는 파일을 읽거나 해시하기 전에 봄. 걸리면 올리지 않음.
+      const refused = fileRefusal(job.file);
+      if (refused) return say("failed", { error: Object.assign(new Error(refused), { code: "bad_file" }) });
+      const kind = fileKind(job.file);
       await env.ready?.();
       const hash = await fileHash(job.file);
       const hit = hash && [...env.receipts().entries()].find(([, x]) => x.fileHash === hash);
@@ -40,7 +44,7 @@
         // The original of a receipt whose original was moved to the Mac: put it back and link it again.
         const [rid, have] = hit;
         if (have.origArchived && !have.origId && env.relink) {
-          try { await env.ready?.(); const up = await env.assets().upload(job.file, { type: job.file.type || undefined }); await env.relink(rid, up); return say("relinked", { receipt: have }); }
+          try { await env.ready?.(); const up = await env.assets().upload(job.file, { type: kind }); await env.relink(rid, up); return say("relinked", { receipt: have }); }
           catch (error) { return say("failed", { error }); }
         }
         return say("duplicate", { receipt: have });
@@ -48,7 +52,7 @@
       if (hash && inflight.has(hash)) return say("duplicate", { inflight: true });
       if (hash) inflight.set(hash, job.id);
       const db = env.db();
-      let uploading = Promise.resolve(null), held = false, saved = false;
+      let uploading = Promise.resolve(null), upErr = null, held = false, saved = false;
       try {
         if (db && hash) {
           // `at` stamps the mark so storage upkeep can tell a leftover (from a closed page) from a live one.
@@ -58,12 +62,15 @@
           env.room()?.emit("intake.claim", { file: job.file.name.slice(0, 80), who: env.who() || "" }).catch(() => {});
         }
         say("claimed");
-        const isPdf = job.file.type === "application/pdf" || /\.pdf$/i.test(job.file.name);
-        uploading = env.assets() ? env.assets().upload(job.file, { type: job.file.type || (isPdf ? "application/pdf" : undefined) }).catch(() => null) : Promise.resolve(null);
+        const isPdf = kind === "application/pdf";
+        // An upload that fails is kept as its error: the receipt is still saved, but the screen says it has no file.
+        uploading = env.assets() ? env.assets().upload(job.file, { type: kind }).catch((e) => { upErr = e || new Error("upload"); return null; }) : Promise.resolve(null);
         let r = null, cached = false;
         if (db && hash) {
           const c = await db.doc(`cache/${hash}`).get().catch(() => null);
-          if (c?.exists && c.data()?.r) { r = c.data().r; cached = true; }
+          // 보안: 캐시는 누구나 쓸 수 있는 자리 → 새로 읽은 것과 같은 검사(checkQueued)를 거친 칸만. 맞지 않으면 다시 읽음.
+          const hitR = c?.exists ? checkQueued(c.data()?.r) : null;
+          if (hitR) { r = hitR; cached = true; }
         }
         if (!r) {
           if (!env.sample() || !env.img()) throw Object.assign(new Error("이 화면에서는 자동 분석을 쓸 수 없습니다."), { code: "no_reader" });
@@ -76,12 +83,12 @@
         say("read", { cached, receipt: r });
         const upload = await uploading;
         const dup = findDuplicate(env.receipts(), r);
-        if (dup) return say("review", { receipt: r, upload, dup, file: job.file });
+        if (dup) return say("review", { receipt: r, upload, dup, file: job.file, ...(upErr ? { noFile: errText(upErr) } : {}) });
         // A photo is kept as a scan (shown, read) + the original (원본) — src/expense/files.js.
         const stored = upload ? await storeReceiptFile(env.assets(), job.file, { box: r.box, original: upload }).catch(() => ({ fileId: upload.id, fileType: upload.contentType })) : null;
         const id = await env.save(r, stored);
         saved = true;
-        say("saved", { id, receipt: r });
+        say("saved", { id, receipt: r, ...(upErr ? { noFile: errText(upErr) } : {}) });
         env.room()?.emit("intake.saved", { what: `${r.vendor} ${money(r.cents)}`.slice(0, 80), who: env.who() || "" }).catch(() => {});
       } catch (error) {
         say("failed", { error, upload: await uploading });
@@ -126,13 +133,13 @@
           if (!body) throw Object.assign(new Error("본문이 비어 있습니다."), { code: "empty" });
           const r = withArrive(normalize(await withRetry(() => env.sample().json(buildPrompt(0, { subject: String(p.subject || m.subject || ""), date: String(p.date || m.date || ""), body }), { modelTier: "default" }), retry)), body);
           const url = mailLink(p.viewUrl);
-          msg = { state: "new", r, url, thread: String(p.threadId || ""), mailAt: String(p.date || m.date || "") };
+          msg = { state: "new", r, url, thread: mailThread(p.threadId), mailAt: mailTime(p.date || m.date) };
         } catch (error) {
           const passing = RETRY_CODES.has(error?.code) || ["needs_reauth", "server_not_connected", "not_granted", "rate_limited", "no_reader"].includes(error?.code);
           if (passing) throw error;
           msg = { state: "dead", why: errText(error).slice(0, 120) };
         }
-        await env.qdoc(m.id).set({ ...msg, subject: String(m.subject || "").slice(0, 120), mailDate: String(m.date || ""), from: env.who() || "", at: new Date().toISOString() });
+        await env.qdoc(m.id).set({ ...msg, subject: String(m.subject || "").slice(0, 120), mailDate: String(m.date || ""), at: new Date().toISOString() });
         say("posted", { state: msg.state });
       } catch (error) {
         say("failed", { error, dead: false });
@@ -161,11 +168,11 @@
         if (have) { await ack({ receiptId: have[0], how: "있음" }); return say("duplicate", { receipt: have[1] }); }
         // Uber sends a second mail in the same thread when a tip or a fare change lands (same order, same time):
         // the newer mail replaces the amount of the receipt the first one made, instead of adding another.
-        const thread = cur.data().thread || "", at = cur.data().mailAt || "";
+        const thread = mailThread(cur.data().thread), at = mailTime(cur.data().mailAt);
         const same = thread && [...env.receipts().entries()].find(([, x]) => x.gmailThread === thread && x.vendor === r.vendor && x.date === r.date && x.time === r.time);
         if (same) {
           const [rid, x] = same;
-          if (at > (x.gmailAt || "")) {
+          if (at && at > mailTime(x.gmailAt)) {
             await env.supersede(rid, { cents: r.cents, note: r.note || x.note || "", gmailId: q.id, ...(url ? { gmailUrl: url } : {}), gmailAt: at });
             await ack({ receiptId: rid, how: "최신 메일로 금액 바꿈", was: x.cents });
             return say("superseded", { receipt: { ...x, cents: r.cents }, was: x.cents });
@@ -179,7 +186,7 @@
         const id = await env.save({ ...r, gmailId: q.id, ...(url ? { gmailUrl: url } : {}), ...(thread ? { gmailThread: thread, gmailAt: at } : {}), source: "gmail" }, null);
         await ack({ receiptId: id, how: "새 영수증" });
         say("saved", { id, receipt: { ...r, gmailId: q.id } });
-        env.room()?.emit("intake.saved", { what: `${r.vendor} ${money(r.cents)}`.slice(0, 80), who: q.from || env.who() || "" }).catch(() => {});
+        env.room()?.emit("intake.saved", { what: `${r.vendor} ${money(r.cents)}`.slice(0, 80), who: env.who() || "" }).catch(() => {});
       } catch (error) {
         say("failed", { error, dead: false });
       } finally {
@@ -196,7 +203,10 @@
       if (!running && !queue.length) env.bus.emit("idle");
     }
     return {
-      submit(files) {
+      submit(all) {
+        // 보안: 한 번에 DROP_MAX개까지(저장 공간·Claude 사용량). 넘는 것은 받지 않고 몇 개인지 알림.
+        const files = [...all].slice(0, DROP_MAX);
+        if (all.length > DROP_MAX) env.bus.emit("too_many", { max: DROP_MAX, left: all.length - DROP_MAX });
         const batch = files.length > 1 ? ++batches : null;
         if (batch) env.bus.emit("batch", { batch, total: files.length });
         for (const file of files) queue.push({ id: ++jobs, batch, file });

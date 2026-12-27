@@ -230,9 +230,8 @@
       catch (e) { setEx({ busy: "", msg: dlErr(e) }); }
     };
     const saveCsv = () => {
-      const csv = receiptsCsv(st.rows);
-      if (downloads) return save("csv", base + "_경비내역.csv", csv);
-      copy(csv.replace(/^\uFEFF/, "").replace(/,/g, "\t"), "csv"); setEx({ busy: "", msg: ["표를 복사했습니다. 엑셀이나 시트에 붙여 넣으세요.", "ok"] });
+      if (downloads) return save("csv", base + "_경비내역.csv", receiptsCsv(st.rows));
+      copy(receiptsTsv(st.rows), "csv"); setEx({ busy: "", msg: ["표를 복사했습니다. 엑셀이나 시트에 붙여 넣으세요.", "ok"] });
     };
     const saveTxt = () => save("txt", base + "_보고서.txt", reportText(st, trip, range));
     const saveZip = async () => {
@@ -361,7 +360,7 @@
   // assembled from the records (formalText); Claude can polish it or rewrite it into the chosen 양식. Saves as Word.
   async function docText(file) {
     if (/pdf/i.test(file.type) || /\.pdf$/i.test(file.name)) {
-      const pdfjs = await loadPdfJs(), doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise, out = [];
+      const pdfjs = await loadPdfJs(), doc = await pdfjs.getDocument({ ...PDF_OPTS, data: await file.arrayBuffer() }).promise, out = [];
       for (let i = 1; i <= Math.min(doc.numPages, 60); i++) out.push((await (await doc.getPage(i)).getTextContent()).items.map((t) => t.str + (t.hasEOL ? "\n" : "")).join(""));
       return out.join("\n");
     }

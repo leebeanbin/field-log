@@ -108,7 +108,7 @@ Field Log is a phone-first expense and work log that a three-person field team u
 
 이 저장소에는 실제 출장의 사람 이름, 연락처, 카드 정보, 원본 영수증이 없습니다. 화면 캡처, 데모, 테스트 데이터는 모두 지어낸 값입니다.
 
-push마다 CI가, 커밋마다 pre-commit 훅이 `tools/privacy/check.js`로 이것을 확인합니다(개인 메일·계정 링크·카드 끝자리·휴대폰 번호, 실제 이름은 키 해시로). 훅 켜기: `git config core.hooksPath .githooks`
+push마다 CI가, 커밋마다 pre-commit 훅이, 커밋 메시지는 commit-msg 훅이, push 전에는 pre-push 훅이 push할 커밋의 파일과 메시지를 `tools/privacy/check.js`로 확인합니다(개인 메일·계정 링크·카드 끝자리·휴대폰 번호, 실제 이름은 키 해시로). 데모 배포는 test가 통과한 커밋만 합니다. 훅 켜기: `git config core.hooksPath .githooks`
 
 ## 라이선스
 

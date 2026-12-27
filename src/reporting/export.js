@@ -5,6 +5,13 @@
     if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s;
     return /[\x22,\n\r]/.test(s) ? `"${s.replace(/\x22/g, '""')}"` : s; // \x22 = " (kept out of regexes for the test loader)
   };
+  // The same guard for a copied table (TSV, pasted into Excel or Sheets): tabs and line breaks inside a cell become
+  // spaces (so a cell can't split into two, the second starting with =), and a cell that starts — after spaces — with
+  // = + - @ or a quote (which would open a quoted cell across tabs) gets a leading '. Plain numbers stay numbers.
+  const tsvCell = (v) => {
+    const s = String(v ?? "").replace(/[\t\r\n]+/g, " ");
+    return /^\s*[=+\-@\x22]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s) ? "'" + s : s;
+  };
 
   const safeName = (s) => String(s || "").replace(/[\\/:*?"<>|\s]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "영수증";
 
@@ -21,13 +28,17 @@
     return `${d}/${c}/${d}_${t}_${vendorName(r.vendor)}${purposeOf(r) ? "_" + purposeOf(r).replace(/\s/g, "") : ""}_${amountStr(r.cents)}${CFG.currency}.${EXT[r.origType || r.fileType] || "bin"}`; // named after the original
   }
 
-  function receiptsCsv(rows) {
+  // The expense table, one array per line (head first): the CSV file and the copied TSV are made from the same cells.
+  function receiptsTable(rows) {
     // id and 파일 지문 let tools/receipts match each row to its file on disk.
-    const L = [["날짜", "시각", "구분", "용도", "하루 한도", "업체", `금액(${CFG.currency})`, "결제자", "메모", "첨부", "id", "파일 지문"].join(",")];
+    const L = [["날짜", "시각", "구분", "용도", "하루 한도", "업체", `금액(${CFG.currency})`, "결제자", "메모", "첨부", "id", "파일 지문"]];
     for (const { list } of rows) for (const r of list)
-      L.push([r.date, r.time, r.category, purposeOf(r), isFree(r) ? "포함" : "실비", r.vendor, amountStr(r.cents), r.payer, r.note, r.fileId || r.origArchived ? receiptPath(r) : "", r.id || "", r.fileHash || ""].map(csvCell).join(","));
-    return "\uFEFF" + L.join("\r\n") + "\r\n";
+      L.push([r.date, r.time, r.category, purposeOf(r), isFree(r) ? "포함" : "실비", r.vendor, amountStr(r.cents), r.payer, r.note, r.fileId || r.origArchived ? receiptPath(r) : "", r.id || "", r.fileHash || ""]);
+    return L;
   }
+  const receiptsCsv = (rows) => "\uFEFF" + receiptsTable(rows).map((l) => l.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  // 보안: 복사용 표는 칸마다 tsvCell로 (완성된 CSV의 ,를 탭으로 바꾸면 따옴표 안의 , 뒤가 새 칸이 되어 수식 방어가 깨짐).
+  const receiptsTsv = (rows) => receiptsTable(rows).map((l) => l.map(tsvCell).join("\t")).join("\n") + "\n";
 
   // Minimal stored (uncompressed) ZIP writer: receipts are already-compressed JPG/PDF, so deflate would gain little.
   const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();

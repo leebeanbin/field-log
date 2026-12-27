@@ -94,9 +94,9 @@
   // 영수증 보기 (v55): the receipt itself inside the sheet, not only behind a link that leaves the app — a photo whole,
   // a PDF drawn page by page with pdf.js (first 3 pages), a mail receipt's text read again from Gmail. Mail is untrusted:
   // it is shown only as text (never markup), and only the mailbox's owner can read it (others keep the Gmail link).
-  const canView = (attached, r, ctx) => attached ? /^(image\/|application\/pdf$)/.test(attached.fileType || "") : !!(r.gmailId && ctx.hasMail);
+  const canView = (attached, r, ctx) => attached ? !!okType(attached.fileType) : !!(r.gmailId && ctx.hasMail);
   function ReceiptView({ r, attached, ctx }) {
-    const type = attached?.fileType || "", id = attached?.fileId || "", mailId = !attached && r.gmailId ? r.gmailId : "";
+    const type = okType(attached?.fileType), id = attached?.fileId || "", mailId = !attached && r.gmailId ? r.gmailId : "";
     const [pdf, setPdf] = useState({ pages: null, err: "" });
     const [mail, setMail] = useState({ m: null, err: "" });
     useEffect(() => {
@@ -118,7 +118,7 @@
       ctx.readMail(mailId).then((m) => !gone && setMail({ m, err: "" }), (e) => !gone && setMail({ m: null, err: e?.code === "tool_error" ? "이 메일은 받은 사람의 앱에서만 열립니다." : "메일을 읽지 못했습니다." }));
       return () => { gone = true; };
     }, [mailId, ctx.hasMail]);
-    if (type.startsWith("image/")) return html`<a id="rvImg" href=${blobUrl(id)} target="_blank" rel="noopener" className="block"><img src=${blobUrl(id)} alt="영수증 사진" className="mx-auto max-h-[70vh] w-full rounded-xl border bg-white object-contain" /></a>`;
+    if (isPhoto(type)) return html`<a id="rvImg" href=${blobUrl(id)} target="_blank" rel="noopener" className="block"><img src=${blobUrl(id)} alt="영수증 사진" className="mx-auto max-h-[70vh] w-full rounded-xl border bg-white object-contain" /></a>`;
     if (type === "application/pdf") return html`<div id="rvPdf" className="grid gap-2" aria-busy=${!pdf.pages && !pdf.err}>
       ${pdf.pages ? pdf.pages.map((u, i) => html`<img key=${u} src=${u} alt=${`영수증 PDF ${i + 1}쪽`} className="w-full rounded-xl border bg-white" />`)
         : pdf.err ? html`<p className="text-sm text-muted-foreground">${pdf.err}</p>` : html`<div className="skel h-64 rounded-xl" />`}</div>`;
@@ -154,11 +154,14 @@
     const [note, setNote] = useState(r.note || "");
     const [payer, setPayer] = useState(editing ? r.payer || "" : ctx.lastPayer());
     const [file, setFile] = useState(null);
-    const attached = init.file || (r.fileId ? { fileId: r.fileId, fileType: r.fileType } : null);
+    // 보안: 저장된 형식은 허용 목록으로만 읽음. 목록 밖이면 보기 링크도 그림도 만들지 않음.
+    const attached0 = init.file || (r.fileId ? { fileId: r.fileId, fileType: r.fileType } : null);
+    const attached = attached0 && { ...attached0, fileType: okType(attached0.fileType) };
     const [msg, setMsg] = useState(["", ""]);
     const [busy, setBusy] = useState(false);
     const [bad, setBad] = useState([]);
     const inv = (k) => bad.includes(k) ? { "aria-invalid": "true", "aria-describedby": "fMsg" } : {};
+    const pickFile = (fs) => { const f = fs[0], no = f ? fileRefusal(f) : ""; if (no) { setFile(null); setMsg([no, "err"]); return; } setFile(f || null); if (f) setMsg(["", ""]); };
     const save = async () => {
       const amt = parseFloat(amount);
       const miss = [!date && ["fDate", "날짜"], !vendor.trim() && ["fVendor", "업체"], !(amt >= 0) && ["fAmount", "금액"]].filter(Boolean);
@@ -191,6 +194,10 @@
           if (!attached && !file && prev.origArchived) for (const k of ["fileHash", "fileType", "origType", "origArchived", "archivedAt"]) if (prev[k]) data[k] = prev[k];
           data.createdAt = prev.createdAt || now;
           if (prev.source) data.source = prev.source;
+          // A teammate's fix request stays until the lead taps [처리함]; saving the receipt is not the answer to it.
+          if (prev.ask) data.ask = prev.ask;
+          // 스캔 확인 holds while the photo is the same one.
+          if (prev.scanChecked && !file && data.fileId === prev.fileId) data.scanChecked = true;
           await ctx.col("receipts").doc(r.id).set(data);
         } else {
           data.createdAt = now; data.source = "manual";
@@ -198,7 +205,7 @@
         }
         ctx.saved(id, date); onClose();
         ctx.toast(editing ? "저장했습니다" : `${vendor.trim()} ${money(Math.round(amt * 100))} 추가했습니다`);
-      } catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || "알 수 없는 오류"), "err"]); }
+      } catch (e) { setMsg([isQuota(e) ? QUOTA_MSG : "저장하지 못했습니다: " + (e?.message || "알 수 없는 오류"), "err"]); }
       finally { setBusy(false); }
     };
     // One tap deletes; the toast offers 되돌리기 for a few seconds instead of a confirm step.
@@ -207,7 +214,7 @@
       try { await ref.delete(); onClose(); ctx.toast(`${r.vendor} ${money(r.cents)} 삭제했습니다`, prev && (() => ref.set(prev))); }
       catch (e) { setMsg(["삭제하지 못했습니다: " + (e?.message || ""), "err"]); }
     };
-    const isImg = attached && /^image\//.test(attached.fileType || "");
+    const isImg = attached && isPhoto(attached.fileType);
     // With the receipt to look at, open on it: no field takes focus (that scrolled the sheet past it and raised the keyboard).
     const viewable = canView(attached, r, ctx);
     return html`
@@ -250,18 +257,18 @@
             <${Field} label="메모" htmlFor="fNote"><${Input} id="fNote" maxLength="80" autoComplete="off" placeholder="예: 3명 저녁 · 종이 영수증" value=${note} onChange=${(e) => setNote(e.target.value)} /><//>
             ${attached
               ? html`<div id="fileLine" className="flex min-h-11 items-center justify-between gap-3 text-sm">
-                  <span className="inline-flex items-center gap-2 font-semibold"><${Icon} n=${isImg ? "image" : "file"} size=${18} />${attached.fileType === "application/pdf" ? "영수증 PDF 첨부됨" : "영수증 사진 첨부됨"}</span>
+                  <span className="inline-flex items-center gap-2 font-semibold"><${Icon} n=${isImg ? "image" : "file"} size=${18} />${attached.fileType === "application/pdf" ? "영수증 PDF 첨부됨" : isImg ? "영수증 사진 첨부됨" : "파일 첨부됨"}</span>
                   <span className="flex items-center gap-3">
-                    <a href=${blobUrl(attached.fileId)} target="_blank" rel="noopener" className="font-semibold text-brand underline underline-offset-4">${r.origId || r.origArchived ? "스캔본" : "보기"}</a>
-                    ${r.origId && html`<a id="fOrig" href=${blobUrl(r.origId)} target="_blank" rel="noopener" className="font-semibold text-brand underline underline-offset-4">원본 보기</a>`}
+                    ${attached.fileType ? html`<a href=${blobUrl(attached.fileId)} target="_blank" rel="noopener" className="font-semibold text-brand underline underline-offset-4">${r.origId || r.origArchived ? "스캔본" : "보기"}</a>` : html`<span className="text-muted-foreground">열 수 없는 형식</span>`}
+                    ${r.origId && okType(r.origType) && html`<a id="fOrig" href=${blobUrl(r.origId)} target="_blank" rel="noopener" className="font-semibold text-brand underline underline-offset-4">원본 보기</a>`}
                   </span></div>
                   ${r.gmailUrl && html`<a id="fMail" href=${r.gmailUrl} target="_blank" rel="noopener" className="text-sm font-semibold text-brand underline underline-offset-4">메일 원본 보기</a>`}
                   ${r.origArchived && html`<p id="fOrigMac" className="text-xs text-muted-foreground">원본은 Mac의 영수증 폴더에 보관했습니다${r.archivedAt ? ` (${r.archivedAt.slice(0, 10)})` : ""}. 원본 파일을 다시 끌어 놓으면 앱에 다시 연결됩니다.</p>`}`
               : r.origArchived ? html`<p id="fOrigGone" className="text-sm text-muted-foreground">원본은 ${r.gmailUrl ? html`<a href=${r.gmailUrl} target="_blank" rel="noopener" className="font-semibold text-brand underline underline-offset-4">메일</a>과 ` : ""}Mac의 영수증 폴더에 있습니다${r.archivedAt ? ` (${r.archivedAt.slice(0, 10)} 보관)` : ""}.</p>`
               : r.gmailUrl ? html`<a id="fMail" href=${r.gmailUrl} target="_blank" rel="noopener" className="text-sm font-semibold text-brand underline underline-offset-4">메일 원본 보기</a>`
               : ctx.hasAssets && html`<div className="flex flex-wrap items-center gap-2">
-                  <${FileButton} id="fCam" accept="image/*" capture="environment" label="영수증 사진 찍기" onFiles=${(fs) => setFile(fs[0])}><${Icon} n="camera" size=${17} />사진 찍기<//>
-                  <${FileButton} id="fFile" accept="image/*,application/pdf" label="영수증 파일 고르기" onFiles=${(fs) => setFile(fs[0])}><${Icon} n="file" size=${17} />파일 고르기<//>
+                  <${FileButton} id="fCam" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" capture="environment" label="영수증 사진 찍기" onFiles=${pickFile}><${Icon} n="camera" size=${17} />사진 찍기<//>
+                  <${FileButton} id="fFile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" label="영수증 파일 고르기" onFiles=${pickFile}><${Icon} n="file" size=${17} />파일 고르기<//>
                   <span id="fFileName" className="min-w-0 flex-1 truncate text-sm text-muted-foreground">${file ? file.name : ""}</span>
                 </div>`}
           <//>
@@ -278,7 +285,7 @@
       <${Icon} n="download" size=${22} />
       <span className="font-semibold text-foreground">영수증 PDF·사진을 여기로 끌어 놓기</span>
       <span className="text-xs">여러 개 · 중복은 건너뜀</span>
-      <input type="file" multiple accept="image/*,application/pdf" className="sr-only" onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) onFiles(fs); }} />
+      <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" className="sr-only" onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) onFiles(fs); }} />
     </label>`;
 
   function QueueItem({ q }) {

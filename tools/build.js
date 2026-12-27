@@ -22,6 +22,22 @@ for (const d of fs.readdirSync(path.join(ROOT, "src"), { withFileTypes: true }))
 const stray = onDisk.filter((f) => !listed.has(f));
 if (stray.length) { console.error("src files not in the build order: " + stray.join(", ")); process.exit(1); }
 const body = ORDER.map((f) => `  // ━━━━━━━━━━ src/${f} ━━━━━━━━━━\n${src(f)}`).join("\n\n");
+// Safety checks for the one-scope join (a reviewer's point: a second top-level `function fmt` silently replaces the
+// first, a second `const` blanks the page, and nothing said so).
+// 1. Every top-level name (two-space indent) is declared once across all files.
+const seen = new Map(), clash = [];
+for (const f of ORDER) for (const m of src(f).matchAll(/^  (?:async )?(?:function\*?|const|let|class) ([A-Za-z_$][\w$]*)/gm)) {
+  if (seen.has(m[1]) && seen.get(m[1]) !== f) clash.push(`${m[1]} (${seen.get(m[1])} · ${f})`); else if (seen.has(m[1])) clash.push(`${m[1]} (twice in ${f})`); seen.set(m[1], f);
+}
+if (clash.length) { console.error("top-level names declared more than once: " + clash.join(", ")); process.exit(1); }
+// 2. The joined code parses (a syntax error otherwise shows up only as a blank page in the browser).
+try { new (require("vm").Script)(`(function(){\n${body}\n})`, { filename: "app-body.js" }); } catch (e) { console.error("the joined app does not parse: " + e.message); process.exit(1); }
+// 3. A fixed id written in two places: two of them on screen at once breaks getElementById, aria references and tests.
+//    Listed, not fatal (most pairs never render together); known pairs that do are fixed in the source.
+const ids = new Map();
+for (const f of ORDER) for (const m of src(f).matchAll(/\bid="([A-Za-z][\w-]*)"/g)) ids.set(m[1], [...(ids.get(m[1]) || []), f]);
+const dupIds = [...ids].filter(([, fs]) => fs.length > 1);
+if (process.env.IDS) console.log("ids written more than once: " + dupIds.map(([k, fs]) => `${k}×${fs.length}`).join(", "));
 // Tailwind: scan exactly what goes into the page (page.html + every src file) and inline the CSS it needs, minified.
 // Same version the play CDN served (3.4.17), from harness/node_modules (npm ci there first).
 const need = (m) => require(path.join(ROOT, "harness", "node_modules", m));

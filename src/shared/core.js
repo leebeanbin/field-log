@@ -49,8 +49,11 @@
 
   const blobUrl = (id) => "/_blob/" + encodeURIComponent(id);
 
+  // 저장 공간(파일·DB)이 가득 찬 오류: 원인과 고칠 사람을 알려 줌. 같은 일을 되풀이하지 않게.
+  const isQuota = (e) => e?.code === "quota_exceeded" || e?.code === "resource_exhausted";
+  const QUOTA_MSG = "저장 공간이 가득 찼습니다. 팀장이 설정 › 저장 공간에서 정리해야 저장할 수 있습니다.";
   // A write the page's access rules refuse comes back as invalid_argument (출장 설정 is editors-only, docs/SECURITY.md).
-  const saveErr = (e) => (e?.code === "invalid_argument" || e?.code === "permission_denied" ? "출장 설정은 편집자(Editor)만 바꿀 수 있습니다. 공유한 사람에게 편집 권한을 부탁하세요." : "저장하지 못했습니다: " + (e?.message || ""));
+  const saveErr = (e) => isQuota(e) ? QUOTA_MSG : (e?.code === "invalid_argument" || e?.code === "permission_denied" ? "출장 설정은 편집자(Editor)만 바꿀 수 있습니다. 공유한 사람에게 편집 권한을 부탁하세요." : "저장하지 못했습니다: " + (e?.message || ""));
   const hasStr = (v) => typeof v === "string" && v !== "";
 
   // 이슈 시간: minutes of the day's work span covered by at least one work-stopping issue (overlapping issues counted once;

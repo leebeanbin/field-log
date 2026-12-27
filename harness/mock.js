@@ -5,13 +5,21 @@
   let idn = 0;
   const notify = () => setTimeout(() => listeners.forEach((fn) => fn()), 0);
   const snap = (p) => ({ id: p.split("/").pop(), exists: store.has(p), data: () => (store.has(p) ? JSON.parse(JSON.stringify(store.get(p))) : undefined), metadata: { fromCache: false, hasPendingWrites: false } });
+  // Write refusals, like the runtime's db rules (invalid_argument):
+  // - window.__deny = "config" refuses every write (set, update, add, delete) at or under that path;
+  // - the role rules (docs/SECURITY.md): config, reports and templates take writes from the 팀장 (owner/editor) only,
+  //   so a 기여자 (mock:as m1 / m2) is refused there. Later trips (trips/<id>/…) are not locked, as in the real rules.
+  const LEAD_ONLY = ["config", "reports", "templates"];
+  const refuse = (p) => {
+    if (window.__deny && (p + "/").startsWith(window.__deny + "/")) throw { code: "invalid_argument", message: "denied" };
+    if (!who().canEdit && !who().isOwner && LEAD_ONLY.includes(p.split("/")[0])) throw { code: "invalid_argument", message: "denied by rule: " + p.split("/")[0] + " needs admin" };
+  };
   const docRef = (p) => ({
     id: p.split("/").pop(), path: p,
     get: async () => snap(p),
-    // window.__deny = "config" makes writes at or under that path fail like a db rule refusal (invalid_argument).
-    set: async (d) => { if (window.__deny && (p + "/").startsWith(window.__deny + "/")) throw { code: "invalid_argument", message: "denied" }; store.set(p, JSON.parse(JSON.stringify(d))); notify(); },
-    update: async (d) => { if (window.__deny && (p + "/").startsWith(window.__deny + "/")) throw { code: "invalid_argument", message: "denied" }; store.set(p, { ...(store.get(p) || {}), ...d }); notify(); },
-    delete: async () => { store.delete(p); notify(); },
+    set: async (d) => { refuse(p); store.set(p, JSON.parse(JSON.stringify(d))); notify(); },
+    update: async (d) => { refuse(p); if (!store.has(p)) throw { code: "invalid_argument", message: "update needs an existing document" }; store.set(p, { ...store.get(p), ...d }); notify(); }, // like the runtime: update never creates
+    delete: async () => { refuse(p); store.delete(p); notify(); },
     onSnapshot(next) { const fn = () => next(snap(p)); listeners.add(fn); fn(); return () => listeners.delete(fn); },
     // Cooperative lease, like the runtime's: set-if-not-busy, renewable by the same holder, expires on its own.
     // Leases are shared between pages of one browser through localStorage so two "viewers" can contend.
@@ -30,7 +38,7 @@
     path: c,
     doc: (id) => docRef(c + "/" + (id || "auto" + ++idn)),
     get: async () => { const docs = [...store.keys()].filter((k) => k.startsWith(c + "/") && k.split("/").length === c.split("/").length + 1).map(snap); return { docs, size: docs.length, empty: !docs.length, metadata: { fromCache: false } }; },
-    add: async (d) => { const id = "auto" + ++idn; store.set(c + "/" + id, JSON.parse(JSON.stringify(d))); notify(); return docRef(c + "/" + id); },
+    add: async (d) => { const id = "auto" + ++idn; refuse(c + "/" + id); store.set(c + "/" + id, JSON.parse(JSON.stringify(d))); notify(); return docRef(c + "/" + id); },
     onSnapshot(next) {
       const fn = () => {
         const docs = [...store.keys()].filter((k) => k.startsWith(c + "/") && k.split("/").length === c.split("/").length + 1).map(snap);
@@ -125,21 +133,23 @@
     const peer = Math.random().toString(36).slice(2, 10), bc = new BroadcastChannel("mock-room");
     const ons = new Map(), peerFns = new Set(), peers = new Map();
     let mine = {};
-    const me = (sameTab) => ({ peer, by: null, isMe: true, sameTab, kind: "viewer", guest: false });
+    // by = the sender's user id, as the runtime gives it (who() is defined below, so it is read late).
+    const myId = () => { try { return who().id; } catch { return null; } };
+    const me = (sameTab) => ({ peer, by: myId(), isMe: true, sameTab, kind: "viewer", guest: false });
     const tellPeers = (joined = [], left = [], updated = []) => { const all = [...peers.values()]; peerFns.forEach((f) => f({ peers: all, joined, left, updated })); };
     bc.onmessage = ({ data: m }) => {
-      if (m.t === "emit") for (const f of ons.get(m.topic) || []) f({ topic: m.topic, data: m.data, peer: m.peer, by: null, isMe: false, sameTab: false, kind: "viewer", guest: false });
+      if (m.t === "emit") for (const f of ons.get(m.topic) || []) f({ topic: m.topic, data: m.data, peer: m.peer, by: m.by || null, isMe: false, sameTab: false, kind: "viewer", guest: false });
       if (m.t === "presence" || m.t === "hello") {
-        const was = peers.has(m.peer), p = { peer: m.peer, by: null, isMe: false, sameTab: false, kind: "viewer", guest: false, presence: m.presence, updatedAt: Date.now() };
+        const was = peers.has(m.peer), p = { peer: m.peer, by: m.by || null, isMe: false, sameTab: false, kind: "viewer", guest: false, presence: m.presence, updatedAt: Date.now() };
         peers.set(m.peer, p); tellPeers(was ? [] : [p], [], was ? [p] : []);
-        if (m.t === "hello") bc.postMessage({ t: "presence", peer, presence: mine });
+        if (m.t === "hello") bc.postMessage({ t: "presence", peer, by: myId(), presence: mine });
       }
     };
     bc.postMessage({ t: "hello", peer, presence: mine });
     return {
-      async emit(topic, data) { (window.__roomSent = window.__roomSent || []).push({ topic, data }); bc.postMessage({ t: "emit", topic, data, peer }); for (const f of ons.get(topic) || []) f({ topic, data, ...me(true) }); },
+      async emit(topic, data) { (window.__roomSent = window.__roomSent || []).push({ topic, data }); bc.postMessage({ t: "emit", topic, data, peer, by: myId() }); for (const f of ons.get(topic) || []) f({ topic, data, ...me(true) }); },
       on(topic, fn) { const s = ons.get(topic) || new Set(); s.add(fn); ons.set(topic, s); return () => s.delete(fn); },
-      async presence(patch) { mine = { ...mine, ...patch }; for (const k in mine) if (mine[k] === null) delete mine[k]; bc.postMessage({ t: "presence", peer, presence: mine }); },
+      async presence(patch) { mine = { ...mine, ...patch }; for (const k in mine) if (mine[k] === null) delete mine[k]; bc.postMessage({ t: "presence", peer, by: myId(), presence: mine }); },
       peers: () => [...peers.values()],
       onPeers(fn) { peerFns.add(fn); return () => peerFns.delete(fn); },
       connected: () => true,

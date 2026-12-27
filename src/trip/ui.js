@@ -7,7 +7,7 @@
       <p id="myRole" className="rounded-xl bg-tonal px-4 py-3 text-tonal-foreground"><b className="font-bold">${ctx.meName || "나"}</b> · 이 장부에서 <b className="font-bold">${ctx.lead ? "팀장" : "팀원"}</b>입니다</p>
       <dl className="grid gap-2">${R2.map(([k, role, can]) => html`<div key=${k} className=${cn("grid gap-0.5 rounded-xl px-4 py-3", (ctx.lead ? "팀장" : "팀원") === k ? "bg-card ring-1 ring-primary/30" : "bg-card")}>
         <dt className="font-semibold">${k} <span className="text-xs font-normal text-muted-foreground">claude.ai 공유 권한 ${role}</span></dt><dd className="text-muted-foreground">${can}</dd></div>`)}</dl>
-      ${ctx.lead ? html`<p className="text-xs leading-5 text-muted-foreground">초대는 claude.ai에서 이 장부를 연 화면의 <b className="font-semibold text-foreground">공유</b> 메뉴에서 합니다. 함께 기록할 사람은 <b className="font-semibold text-foreground">기여자</b>, 함께 관리할 사람은 <b className="font-semibold text-foreground">편집자</b>로 넣어 주세요. 기록마다 누가 넣었는지 남고, 팀원이 남의 기록을 고치는 것은 이 화면에서 막습니다(출장 설정과 보고서·양식은 서버도 팀장만 받습니다).</p>`
+      ${ctx.lead ? html`<p className="text-xs leading-5 text-muted-foreground">초대는 claude.ai에서 이 장부를 연 화면의 <b className="font-semibold text-foreground">공유</b> 메뉴에서 합니다. 함께 기록할 사람은 <b className="font-semibold text-foreground">기여자</b>, 함께 관리할 사람은 <b className="font-semibold text-foreground">편집자</b>로 넣어 주세요. 기록마다 누가 넣었는지 남고, 팀원이 남의 기록을 고치는 것은 이 화면에서 막습니다(첫 출장의 설정과 보고서·양식은 서버도 팀장만 받습니다. 두 번째 출장부터는 이 화면에서만 막습니다).</p>`
         : html`<p className="text-xs leading-5 text-muted-foreground">출장 설정·목표·보고서는 팀장이 맡습니다. 바꿀 것이 있으면 팀장에게 말해 주세요.</p>`}
     </div>`;
   }

@@ -1,0 +1,3 @@
+#!/bin/sh
+# 켜기: git config core.hooksPath .githooks — 커밋 메시지에 실제 이름·메일·카드·연락처가 없는지 봅니다.
+exec node tools/privacy/check.js --msg "$1"

@@ -384,12 +384,16 @@
     const [dbReady, setDbReady] = useState(false);
     // 팀장 = the owner or an editor (출장 설정·목표·보고, anyone's records); 팀원 = a contributor (adds records, changes only
     // their own). No user capability here (demo, an older host) = one person running everything, so 팀장.
-    const [me, setMe] = useState({ id: null, lead: true, name: "", known: false });
+    // Until the role arrives nobody is 팀장 (a 팀원 never sees 팀장 screens for a moment); screens that would move a
+    // 팀원 away from something (the 보고 tab, the welcome) wait for known.
+    const [me, setMe] = useState({ id: null, lead: false, name: "", known: false });
     const [names, setNames] = useState(() => new Map());
     useEffect(() => { (async () => {
-      const u = await window.claude?.use?.("user"); if (!u) return;
-      R.user = u; const v = await u.me(); R.me = v.id || null;
-      setMe({ id: v.id || null, lead: !!(v.isOwner || v.canEdit), name: v.name || "", known: true });
+      const u = await Promise.resolve(window.claude?.use?.("user")).catch(() => null);
+      if (!u) { setMe((m) => ({ ...m, lead: true, known: true })); return; }
+      R.user = u;
+      try { const v = await u.me(); R.me = v.id || null; setMe({ id: v.id || null, lead: !!(v.isOwner || v.canEdit), name: v.name || "", known: true }); }
+      catch { setMe((m) => ({ ...m, known: true })); } // role unknown: stays 팀원 here; the server still decides what it takes
     })(); }, []);
     const lead = me.lead;
     const [welcomed, setWelcomed] = useState(() => { try { return localStorage.getItem("welcome:member") === "1"; } catch { return false; } });
@@ -486,8 +490,19 @@
         Promise.resolve(window.claude?.use?.("room")).then((room) => {
           R.room = room || null;
           if (!room) return;
-          room.on("intake.saved", (m) => { if (!m.isMe) say(`${String(m.data?.who || "팀원").slice(0, 20)}님이 영수증을 넣었습니다 · ${String(m.data?.what || "").slice(0, 60)}`); });
-          room.onPeers(({ peers }) => setTeam(peers.filter((p) => !p.isMe && Number(p.presence?.intake) > 0).map((p) => ({ peer: p.peer, who: String(p.presence.who || "팀원").slice(0, 20), n: Math.min(999, Number(p.presence.intake)) }))));
+          // The name is the runtime's sender id (m.by / p.by) looked up in the profiles, never the free `who` text the
+          // sender wrote (anyone viewing could put any name there); no id → "팀원". A guest's message is not shown.
+          const nameFor = async (by) => {
+            if (!by || !R.user) return "팀원";
+            try { const ps = await R.user.profiles([by]); return String(ps?.[by]?.name || "팀원").slice(0, 20); } catch { return "팀원"; }
+          };
+          room.on("intake.saved", async (m) => { if (m.isMe || m.guest) return; const who = await nameFor(m.by); say(`${who}님이 영수증을 넣었습니다 · ${String(m.data?.what || "").slice(0, 60)}`); });
+          let peersN = 0;
+          room.onPeers(async ({ peers }) => {
+            const n = ++peersN, busy = peers.filter((p) => !p.isMe && !p.guest && Number(p.presence?.intake) > 0);
+            const list = await Promise.all(busy.map(async (p) => ({ peer: p.peer, who: await nameFor(p.by), n: Math.min(999, Number(p.presence.intake)) })));
+            if (n === peersN) setTeam(list);
+          });
         }).catch(() => {});
         R.assets = await window.claude?.use?.("assets");
         R.sample = await window.claude?.use?.("sample");
@@ -519,9 +534,9 @@
           const next = new Map();
           for (const d of qs.docs) {
             const x = d.data() || {};
-            next.set(d.id, { by: String(x.by || "").slice(0, 80), date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", purpose: PURPOSES.includes(x.purpose) ? x.purpose : "", arrive: /^\d{2}:\d{2}$/.test(String(x.arrive || "")) ? x.arrive : "", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), fileHash: typeof x.fileHash === "string" ? x.fileHash : "",
-              origId: x.origId ? String(x.origId) : "", origType: String(x.origType || ""), origArchived: x.origArchived === true, archivedAt: String(x.archivedAt || ""),
-              gmailUrl: mailLink(x.gmailUrl), gmailThread: String(x.gmailThread || ""), gmailAt: String(x.gmailAt || ""), createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "",
+            next.set(d.id, { by: String(x.by || "").slice(0, 80), date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", purpose: PURPOSES.includes(x.purpose) ? x.purpose : "", arrive: /^\d{2}:\d{2}$/.test(String(x.arrive || "")) ? x.arrive : "", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: okType(x.fileType), fileHash: typeof x.fileHash === "string" ? x.fileHash : "",
+              origId: x.origId ? String(x.origId) : "", origType: okType(x.origType), origArchived: x.origArchived === true, archivedAt: String(x.archivedAt || ""),
+              gmailUrl: mailLink(x.gmailUrl), gmailThread: String(x.gmailThread || ""), gmailAt: String(x.gmailAt || ""), createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "", ...(x.scanChecked === true ? { scanChecked: true } : {}),
               ...(x.ask && x.ask.text ? { ask: { by: String(x.ask.by || "").slice(0, 80), text: String(x.ask.text).slice(0, 200), at: String(x.ask.at || "") } } : {}) });
           }
           setReceipts(next);
@@ -533,8 +548,8 @@
             const x = d.data() || {};
             const v = { log: String(x.log || ""), plan: String(x.plan || "") };
             if (TYPES.includes(x.type)) v.type = x.type;
-            if (hasStr(x.start)) v.start = x.start;
-            if (hasStr(x.end)) v.end = x.end;
+            if (/^\d{2}:\d{2}$/.test(x.start || "")) v.start = x.start;
+            if (/^\d{2}:\d{2}$/.test(x.end || "")) v.end = x.end;
             for (const k of ["startBy", "endBy"]) if (x[k]) v[k] = String(x[k]).slice(0, 80);
             if (Number.isFinite(Number(x.collect)) && x.collect !== "" && x.collect != null) v.collect = Math.max(0, Math.round(Number(x.collect)));
             if (Array.isArray(x.collectLog)) v.collectLog = x.collectLog.filter((c) => c && /^\d{2}:\d{2}$/.test(c.t) && Number.isFinite(Number(c.m))).map((c) => ({ t: c.t, m: Math.max(0, Math.round(Number(c.m))) }));
@@ -542,7 +557,7 @@
             if (Array.isArray(x.notes)) v.notes = normNotes(x.notes);
             if (Array.isArray(x.breaks)) v.breaks = x.breaks.filter((b) => b && /^\d{2}:\d{2}$/.test(b.s)).map((b) => ({ s: b.s, e: /^\d{2}:\d{2}$/.test(b.e || "") ? b.e : "" }));
             // 수정 기록: what changed, when, and the reason given for a late entry.
-            if (Array.isArray(x.edits)) v.edits = x.edits.filter((e) => e && e.what).slice(-30).map((e) => ({ at: String(e.at || ""), what: String(e.what).slice(0, 120), ...(e.by ? { by: String(e.by).slice(0, 80) } : {}), ...(e.reason ? { reason: String(e.reason).slice(0, 200) } : {}), ...(e.late ? { late: true } : {}) }));
+            if (Array.isArray(x.edits)) v.edits = x.edits.filter((e) => e && e.what).slice(-500).map((e) => ({ at: String(e.at || ""), what: String(e.what).slice(0, 120), ...(e.by ? { by: String(e.by).slice(0, 80) } : {}), ...(e.reason ? { reason: String(e.reason).slice(0, 200) } : {}), ...(e.late ? { late: true } : {}) }));
             next.set(d.id, v);
           }
           R.days = next; setDays(next);
@@ -568,8 +583,8 @@
             const endDate = endTime && /^\d{4}-\d{2}-\d{2}$/.test(String(x.endDate || "")) ? String(x.endDate) : endTime ? date : "";
             const legacyDone = x.endTime === undefined;
             const blocking = x.blocking !== false; // 작업이 멈춘 이슈만 이슈 시간으로 셉니다 (기본: 멈춤) // made before issues had an end: the team closed these without a time
-            next.set(d.id, { by: String(x.by || "").slice(0, 80), date, time: /^\d{2}:\d{2}$/.test(time) ? time : "", endDate, endTime, legacyDone, blocking, star: x.star === true, kind: String(x.kind || "기타").slice(0, 20), text: String(x.text || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), createdAt: String(x.createdAt || ""),
-              updates: Array.isArray(x.updates) ? x.updates.filter((u) => u && u.text).map((u) => ({ date: String(u.date || date), time: String(u.time || ""), text: String(u.text) })) : [],
+            next.set(d.id, { by: String(x.by || "").slice(0, 80), date, time: /^\d{2}:\d{2}$/.test(time) ? time : "", endDate, endTime, legacyDone, blocking, star: x.star === true, kind: String(x.kind || "기타").slice(0, 20), text: String(x.text || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: okType(x.fileType), createdAt: String(x.createdAt || ""),
+              updates: Array.isArray(x.updates) ? x.updates.filter((u) => u && u.text).map((u) => ({ date: String(u.date || date), time: String(u.time || ""), text: String(u.text), ...(u.by ? { by: String(u.by).slice(0, 80) } : {}) })) : [],
               // 관련 문서 (트러블슈팅 글, 보고서): https links only, kept through edits.
               docs: Array.isArray(x.docs) ? x.docs.filter((d) => d && /^https:\/\//.test(String(d.url || ""))).slice(0, 10).map((d) => ({ title: String(d.title || d.url).slice(0, 80), url: String(d.url) })) : [] });
           }
@@ -577,7 +592,7 @@
         }),
         db.collection(base + "reports").onSnapshot((qs) => {
           const next = new Map();
-          for (const d of qs.docs) { const x = d.data() || {}; next.set(d.id, { text: String(x.text || ""), notes: String(x.notes || ""), source: String(x.source || "edited"), base: String(x.base || ""), claudeText: String(x.claudeText || ""),
+          for (const d of qs.docs) { const x = d.data() || {}; next.set(d.id, { text: String(x.text || ""), notes: String(x.notes || ""), source: String(x.source || "edited"), base: String(x.base || ""), claudeText: String(x.claudeText || ""), ...(/^\d{4}-\d{2}-\d{2}T/.test(String(x.sentAt || "")) ? { sentAt: String(x.sentAt) } : {}),
             ...(x.kind === "doc" ? { kind: "doc", id: d.id, title: String(x.title || "문서").slice(0, 80), date: /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || "")) ? x.date : "", url: /^https:\/\//.test(String(x.url || "")) ? String(x.url) : "", issues: Array.isArray(x.issues) ? x.issues.map(String).slice(0, 20) : [] } : {}) }); }
           setReports(next);
         }),
@@ -643,10 +658,11 @@
 
     // ---------- writes ----------
     // 휴게 예약 바꾸기: "today" → this day only; "keep" → from this day on (earlier days keep the plan they had).
+    // "keep" writes the trip's settings: 팀장 only (a 팀원 gets "today"); a refused write is said, not swallowed.
     const savePlan = async (date, list, scope) => {
-      if (scope === "today") { saveDay(date, { breakPlan: list }); say(list.length ? `${dayLabel(date)}만 휴게 예약: ${planText(list)}` : `${dayLabel(date)}은 휴게 예약 없이`); return; }
+      if (scope === "today" || !lead) { saveDay(date, { breakPlan: list }); say(list.length ? `${dayLabel(date)}만 휴게 예약: ${planText(list)}` : `${dayLabel(date)}은 휴게 예약 없이`); return; }
       const plans = [...trip.breakPlans.filter((p) => p.from < date), { from: date, list }];
-      await R.cfgRef().update({ breakPlans: plans });
+      try { await R.cfgRef().update({ breakPlans: plans }); } catch (e) { setBanner(saveErr(e)); throw e; }
       if (Array.isArray(days.get(date)?.breakPlan)) saveDay(date, { breakPlan: null });
       say(list.length ? `휴게 예약 ${planText(list)} · ${dayLabel(date)}부터 계속` : `휴게 예약을 껐습니다 · ${dayLabel(date)}부터`);
     };
@@ -658,18 +674,29 @@
       // just saved (a lost 출근 time). A day nobody has saved yet is created with set().
       if (R.me && Array.isArray(patch?.edits)) patch = { ...patch, edits: patch.edits.map((e) => (e && !e.by && e.at > (R.days.get(date)?.edits?.at(-1)?.at || "") ? { ...e, by: R.me } : e)) };
       if (R.me && patch && ("start" in patch || "end" in patch)) patch = { ...patch, ...("start" in patch ? { startBy: patch.start ? R.me : "" } : {}), ...("end" in patch ? { endBy: patch.end ? R.me : "" } : {}) };
-      const at = new Date().toISOString(), known = R.days.has(date);
+      const at = new Date().toISOString();
       const prevDoc = R.days.get(date);
       const next = { ...(R.days.get(date) || {}), ...patch, updatedAt: at };
       R.days = new Map(R.days).set(date, next);
       setDays(R.days);
       const ref = R.col("days").doc(date);
-      R.saveChain = R.saveChain.then(() => known ? ref.update({ ...patch, updatedAt: at }).catch((e) => { if (e?.code === "not_found") return ref.set(next); throw e; }) : ref.set(next)).then(() => { setRetry(null); R.retry = null; return true; })
+      // Always merge (update) first, whatever this phone has cached: the day may exist on the server before its
+      // snapshot reaches this phone (first open, trip switch), and a set() from here would erase the other phones'
+      // fields (backend review: two 출근 presses at once in the morning). update() never creates, so only when the
+      // server says the day isn't there is it created — from this change alone, never from the cached copy.
+      const body = { ...patch, updatedAt: at };
+      const write = () => ref.update(body).catch(async (e) => {
+        if (e?.code !== "invalid_argument" && e?.code !== "not_found") throw e;
+        const snap = await ref.get().catch(() => null);
+        if (snap?.exists) return ref.update(body); // created by someone else meanwhile, or another cause: try once more
+        return ref.set(Object.fromEntries(Object.entries(body).filter(([, v]) => v !== null && v !== undefined)));
+      });
+      R.saveChain = R.saveChain.then(write).then(() => { setRetry(null); R.retry = null; return true; })
         .catch((e) => {
           // The screen must not show what the server does not have: put the day back (unless something newer came in).
           if (R.days.get(date) === next) { const m = new Map(R.days); if (prevDoc) m.set(date, prevDoc); else m.delete(date); R.days = m; setDays(m); }
           console.warn("saveDay", date, e);
-          setBanner(`${dayLabel(date)} 기록이 저장되지 않아 화면을 되돌렸습니다. 연결을 확인하고 [다시 저장]을 눌러 주세요.`);
+          setBanner(isQuota(e) ? `${dayLabel(date)} 기록이 저장되지 않아 화면을 되돌렸습니다. ${QUOTA_MSG}` : `${dayLabel(date)} 기록이 저장되지 않아 화면을 되돌렸습니다. 연결을 확인하고 [다시 저장]을 눌러 주세요.`);
           const again = () => { setBanner(""); setRetry(null); R.retry = null; return saveDay(date, patch); };
           R.retry = again; setRetry(() => again);
           return false;
@@ -710,13 +737,14 @@
       const { box, ...rest } = r;
       const data = { ...rest, payer, source: rest.source || "auto", createdAt: now, updatedAt: now };
       if (r.category === "교통" && !r.purpose) { const dd = R.days.get(r.date), p = ridePurpose(r, [...(dd?.breaks || []), ...planFor(r.date, R.trip, dd)]); if (p) data.purpose = p; }
-      const f = stored?.fileId ? stored : stored ? { fileId: stored.id, fileType: stored.contentType } : null;
+      const f = stored?.fileId ? stored : stored ? { fileId: stored.id, fileType: okType(stored.contentType) } : null;
       if (f) Object.assign(data, f);
       const ref = await R.col("receipts").add(data);
       markFresh(ref.id); setSel(r.date);
       return ref.id;
     }
-    function showSaved(qid, r, id) {
+    // noFile: why the file did not go up (the receipt is saved without it) — never a plain "저장됨" then.
+    function showSaved(qid, r, id, noFile) {
       const edit = () => { const x = R.receipts.get(id); openReceipt(x ? { id, ...x } : { id, ...r }); };
       const undo = async () => {
         try {
@@ -728,6 +756,10 @@
       if (r.vendor === "업체 미확인") {
         qSet(qid, { kind: "dup", head: `${money(r.cents)} 저장됨 · 업체명을 넣어 주세요`, sub: describe(r) + " · 영수증에 가게 이름이 없습니다",
           actions: [{ label: "되돌리기", variant: "ghost", onClick: undo }, { label: "업체명 입력", onClick: () => { edit(); qDel(qid); } }] });
+        return;
+      }
+      if (noFile) {
+        qSet(qid, { kind: "dup", head: `${r.vendor} ${money(r.cents)} 파일 없이 저장됨`, sub: `영수증 파일을 올리지 못했습니다: ${noFile} · ${describe(r)}`, actions: [{ label: "되돌리기", variant: "ghost", onClick: undo }, { label: "닫기", variant: "secondary", onClick: () => qDel(qid) }] });
         return;
       }
       qSet(qid, { kind: "ok", head: `${r.vendor} ${money(r.cents)} 저장됨`, sub: describe(r), actions: [{ label: "되돌리기", variant: "ghost", onClick: undo }, { label: "수정", variant: "secondary", onClick: edit }] });
@@ -757,7 +789,7 @@
         receipts: () => R.receipts, room: () => R.room, me: () => R.holder, who: () => R.lastPayer || "", trust: () => R.trip.mailTrust, save: (r, u) => R.saveAuto(r, u), mcp: () => R.mcp, qdoc: (id) => R.col("mailq").doc(id),
         supersede: (id, patch) => R.col("receipts").doc(id).update({ ...patch, updatedAt: new Date().toISOString() }),
         linkMail: (id, gmailId, url) => R.col("receipts").doc(id).update({ gmailId, ...(url ? { gmailUrl: url } : {}), updatedAt: new Date().toISOString() }),
-        relink: (id, up) => R.col("receipts").doc(id).update({ origId: up.id, origType: up.contentType, origArchived: false, updatedAt: new Date().toISOString() }) });
+        relink: (id, up) => R.col("receipts").doc(id).update({ origId: up.id, origType: okType(up.contentType), origArchived: false, updatedAt: new Date().toISOString() }) });
       R.bus.on("*", (m) => R.onIntake?.(m));
     }
     // 메일 스케줄러 (src/expense/mailwatch.js): while this trip has 자동 가져오기 on, new receipt mails go to the intake.
@@ -798,6 +830,7 @@
       const close = { label: "닫기", variant: "ghost", onClick: () => qDel(qid) };
       switch (m.type) {
         case "batch": R.batches.set(m.batch, batchOf(m.total)); break;
+        case "too_many": { const id = ++R.qid; setQueue((q) => [{ id, kind: "err", head: `한 번에 ${m.max}개까지 받습니다`, sub: `나머지 ${m.left}개는 받지 않았습니다. 나눠서 다시 넣어 주세요.`, actions: [{ label: "닫기", variant: "ghost", onClick: () => qDel(id) }] }, ...q]); break; }
         case "received": R.jobQ.set(m.job, qAdd(m.name)); break;
         case "posted": qDel(qid); b?.bump(m.state === "dead" ? "err" : "saved"); break; // handed to the central queue
         case "duplicate":
@@ -811,18 +844,18 @@
         case "retry": qSet(qid, { head: `분석 중… 다시 시도 ${m.attempt}` }); break;
         case "read": if (m.cached) qSet(qid, { sub: `${m.name} · 저장해 둔 분석 결과를 씁니다` }); break;
         case "review": {
-          const { receipt: r, upload, dup, file } = m;
+          const { receipt: r, upload, dup, file, noFile } = m;
           // Skipping removes the file just uploaded, so no orphan is left in storage.
           const done = () => { b?.skips.delete(qid); b?.bump(); };
           const skip = () => { if (upload) R.assets?.delete(upload.id).catch(() => {}); qDel(qid); done(); };
           if (b) { b.skips.set(qid, skip); b.dup++; b.done++; b.bump(); }
           qSet(qid, { kind: "dup", head: "이미 있는 영수증 같습니다", sub: `${r.vendor} ${money(r.cents)} · ${describe(r)} · 있는 것: ${dup.time || "시각 없음"} ${dup.vendor}`, actions: [
             { label: "건너뛰기", variant: "ghost", onClick: skip },
-            { label: "그래도 추가", onClick: async () => { try { const st = upload && file ? await storeReceiptFile(R.assets, file, { box: r.box, original: upload }).catch(() => upload) : upload; showSaved(qid, r, await saveAuto(r, st)); if (b) { b.dup--; b.saved++; } done(); } catch (e) { qSet(qid, { kind: "err", head: "저장하지 못했습니다", sub: e?.message || "", actions: [] }); } } },
+            { label: "그래도 추가", onClick: async () => { try { const st = upload && file ? await storeReceiptFile(R.assets, file, { box: r.box, original: upload }).catch(() => upload) : upload; showSaved(qid, r, await saveAuto(r, st), noFile); if (b) { b.dup--; b.saved++; } done(); } catch (e) { qSet(qid, { kind: "err", head: "저장하지 못했습니다", sub: errText(e), actions: [] }); } } },
           ] });
           break;
         }
-        case "saved": showSaved(qid, m.receipt, m.id); b?.bump("saved"); break;
+        case "saved": showSaved(qid, m.receipt, m.id, m.noFile); b?.bump("saved"); break;
         case "superseded":
           qSet(qid, { kind: "ok", head: "같은 주문의 새 메일로 금액을 바꿨습니다", sub: `${m.receipt.vendor} ${money(m.was)} → ${money(m.receipt.cents)} (팁·요금 변경)`, actions: [close] });
           setTimeout(() => qDel(qid), 15000);
@@ -841,9 +874,12 @@
           // Background mail work stays quiet: a passing error is tried again at the next poll.
           if (m.mail) { qDel(qid); b?.bump("err"); R.mailSeen.delete(m.mail); break; }
           b?.bump("err");
+          if (m.error?.code === "bad_file") { qSet(qid, { kind: "err", head: "올리지 않은 파일입니다", sub: errText(m.error) + " · " + m.name, actions: [close] }); break; }
           const upload = m.upload;
-          qSet(qid, { kind: "err", head: "자동으로 읽지 못했습니다", sub: errText(m.error) + " · " + m.name, actions: [
-            close, { label: "직접 입력", onClick: () => openReceipt(null, upload ? { fileId: upload.id, fileType: upload.contentType } : null) },
+          // 닫기 = 이 파일은 쓰지 않음: 방금 올린 파일을 지워 저장 공간에 남지 않게. 직접 입력을 고르면 그 파일을 붙임.
+          const drop = { ...close, onClick: () => { if (upload) R.assets?.delete(upload.id).catch(() => {}); qDel(qid); } };
+          qSet(qid, { kind: "err", head: isQuota(m.error) ? "저장하지 못했습니다" : "자동으로 읽지 못했습니다", sub: errText(m.error) + " · " + m.name, actions: [
+            drop, { label: "직접 입력", onClick: () => openReceipt(null, upload ? { fileId: upload.id, fileType: okType(upload.contentType) } : null) },
           ] });
           break;
         }
@@ -945,7 +981,7 @@
         try { const res = await R.mcp.callTool(GMAIL, "search_threads", { query: mailQ, pageSize: 50, view: "THREAD_VIEW_MINIMAL" }); const n = R.onMailRows(mailRows(res.payload)); return n ? `새 메일 ${n}통을 큐에 넣고 있습니다` : "새 메일이 없습니다"; }
         catch (e) { setMailPoll({ at: new Date().toISOString(), err: mailErr(e) }); throw new Error(mailErr(e)); }
       }
-      if (k === "auto") { try { await R.cfgRef().update({ mailAuto: true }); } catch (e) { throw new Error(saveErr(e)); } return "자동 가져오기를 켰습니다"; }
+      if (k === "auto") { if (!lead) throw new Error("자동 가져오기는 팀장이 켭니다."); try { await R.cfgRef().update({ mailAuto: true }); } catch (e) { throw new Error(saveErr(e)); } return "자동 가져오기를 켰습니다"; }
       if (k === "apply") { R.intake.submitQueued([m]); return "이 기기에서 반영합니다"; }
       if (k === "applyAll") { R.intake.submitQueued(m.list); return `${m.list.length}건을 이 기기에서 반영합니다`; }
       if (k === "retry") { // back through the producer: the queue row goes, the mail is read again from this mailbox
@@ -986,7 +1022,7 @@
     // On the header (title and date row) a swipe still moves between days. Inputs, dialogs and wide tables that can
     // scroll sideways keep the gesture for themselves.
     const pagerRef = useRef(null), sw = useRef(null), slideIn = useRef(0), pageRef = useRef(null);
-    useEffect(() => { if (!lead && tab === "report") setTab("day"); }, [lead, tab]);
+    useEffect(() => { if (me.known && !lead && tab === "report") setTab("day"); }, [me.known, lead, tab]);
     useEffect(() => {
       if (!R.user) return;
       const ids = new Set();
@@ -1136,7 +1172,7 @@
         <div id="pager" ref=${pagerRef} className="pager grid grid-cols-1 gap-5">
         ${tab === "day" && html`
           <div id="tab-day" className="grid grid-cols-1 gap-5">
-            ${!lead && !welcomed && html`<${TeamWelcome} name=${me.name} onDismiss=${() => { setWelcomed(true); try { localStorage.setItem("welcome:member", "1"); } catch {} }} onHelp=${() => setSheet({ type: "help", key: Date.now() })} />`}
+            ${me.known && !lead && !welcomed && html`<${TeamWelcome} name=${me.name} onDismiss=${() => { setWelcomed(true); try { localStorage.setItem("welcome:member", "1"); } catch {} }} onHelp=${() => setSheet({ type: "help", key: Date.now() })} />`}
             ${missedDay && html`<${MissedCard} date=${missedDay} w=${workOf(rDays.get(missedDay) || [], days.get(missedDay), trip, missedDay)} suggest=${suggestEnd(missedDay)} onFill=${() => openEnd(missedDay, suggestEnd(missedDay))} />`}
             ${!(day === shiftDay && openShift(day, w)) && html`<${WorkSummary} w=${w} isToday=${day === t} date=${day} weekTotal=${week.reduce((a, x) => a + (x.m || 0), 0)} onOpen=${openWork} />`}
             <div className="d-left min-w-0">
@@ -1166,7 +1202,7 @@
           changes=${changeList} issues=${issueList} onDay=${(d) => setSel(d)} onCollect=${() => setSheet({ type: "collect", key: Date.now() })}
           onSettings=${lead ? () => setSheet({ type: "settings", key: Date.now() }) : null} onChange=${openChange} onAddChange=${() => openChange(null)} onIssues=${() => goTab("act")} onIssue=${openIssue} />`}
 
-        ${tab === "report" && html`
+        ${tab === "report" && lead && html`
           <div id="tab-report" className="grid grid-cols-1 gap-3">
             <${Segmented} id="rMode" className="flex" label="보고 종류" value=${rMode === "trip" ? "기간 보고" : rMode === "formal" ? "용역 보고서" : rMode === "docs" ? "현장 문서" : "일일 보고"} options=${["일일 보고", "기간 보고", "용역 보고서", "현장 문서"]}
               onChange=${(v) => setRMode(v === "기간 보고" ? "trip" : v === "용역 보고서" ? "formal" : v === "현장 문서" ? "docs" : "daily")} />
@@ -1186,7 +1222,7 @@
       <nav id="tabs" aria-label="주요 메뉴">
         <div className=${cn("relative mx-auto grid h-[4.5rem] max-w-xl items-center px-1", lead ? "grid-cols-4" : "grid-cols-3")}>
           ${[["day", "오늘", "home"], ["act", "기록", "list"], ["analysis", "분석", "chart"], ["report", "보고", "file"]].filter(([k]) => lead || k !== "report").map(([k, label, icon]) => html`
-            <button key=${k} type="button" data-tab=${k} aria-current=${tab === k ? "page" : undefined} onClick=${() => { if (tab === k) window.scrollTo({ top: 0, behavior: "smooth" }); else slideIn.current = Math.sign(TABS.indexOf(k) - TABS.indexOf(tab)); setTab(k); }}
+            <button key=${k} type="button" data-tab=${k} aria-current=${tab === k ? "page" : undefined} onClick=${() => { if (k === "day" && sel !== t) setSel(t); /* the tab says 오늘: three of three testers came back from 12/20 in 기록 and read yesterday's money as today's */ if (tab === k) window.scrollTo({ top: 0, behavior: "smooth" }); else slideIn.current = Math.sign(TABS.indexOf(k) - TABS.indexOf(tab)); setTab(k); }}
               className=${cn("group flex h-full flex-col items-center justify-center gap-1 text-xs transition-colors", tab === k ? "font-bold text-foreground" : "font-medium text-muted-foreground")}>
               <span className=${cn("tab-pill grid h-8 w-16 place-items-center rounded-full transition-colors duration-200", tab === k ? "bg-tonal text-tonal-foreground" : "group-hover:bg-accent")}>
                 <${Icon} n=${icon} size=${24} sw=${tab === k ? 2.4 : 2} fill=${tab === k} /></span>${label}</button>`)}
@@ -1203,7 +1239,7 @@
       ${sheet?.type === "quick" && html`<${QuickSheet} key=${sheet.key} noRead=${noRead} onClose=${closeSheet} onFiles=${enqueue} onIssue=${() => openIssue(null)} onChange=${() => openChange(null)} onNote=${() => openNote(null)} onManual=${() => openReceipt(null)}
         onCollect=${() => setSheet({ type: "collect", key: Date.now() })} onInterim=${lead && day === t ? () => setSheet({ type: "interim", key: Date.now() }) : null}
         onMail=${caps.mail && caps.sample ? () => setSheet({ type: "mail", key: Date.now() }) : null} />`}
-      ${sheet?.type === "msg" && html`<${MessagingSheet} key=${sheet.key} rows=${[...mailq.values()]} poll=${mailPoll} log=${mailLog} auto=${trip.mailAuto} can=${caps.mail && caps.sample}
+      ${sheet?.type === "msg" && html`<${MessagingSheet} key=${sheet.key} rows=${[...mailq.values()]} poll=${mailPoll} log=${mailLog} auto=${trip.mailAuto} can=${caps.mail && caps.sample} lead=${lead}
         busyN=${R.intake.state().running} me=${lastPayer} ledgerN=${[...receipts.values()].filter((x) => x.gmailId).length} onAct=${msgAct}
         onManualMail=${caps.mail && caps.sample ? () => setSheet({ type: "mail", key: Date.now() }) : null} onManual=${() => openReceipt(null)}
         onPerms=${window.claude?.use ? async () => { try { await (await window.claude.use("permissions"))?.manage(); } catch {} } : null} onClose=${closeSheet} />`}
@@ -1213,7 +1249,7 @@
         onSave=${(notes, msg) => { saveDay(sheet.date, { notes }); say(msg); }} onClose=${closeSheet} />`}
       ${sheet?.type === "change" && html`<${ChangeSheet} key=${sheet.key} init=${sheet} scenarios=${[...new Set(changeList.map((c) => c.scenario).filter(Boolean))]} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "plan" && html`<${PlanSheet} key=${sheet.key} date=${sheet.date} w=${workOf(rDays.get(sheet.date) || [], days.get(sheet.date), trip, sheet.date)}
-        own=${Array.isArray(days.get(sheet.date)?.breakPlan)} onSave=${(list, scope) => savePlan(sheet.date, list, scope)} onClose=${() => setSheet(null)} />`}
+        own=${Array.isArray(days.get(sheet.date)?.breakPlan)} lead=${lead} onSave=${(list, scope) => savePlan(sheet.date, list, scope)} onClose=${() => setSheet(null)} />`}
       ${sheet?.type === "end" && html`<${EndSheet} key=${sheet.key} date=${sheet.date} isToday=${sheet.date === shiftDay} doc=${days.get(sheet.date)} list=${rDays.get(sheet.date) || []} trip=${trip}
         weekOther=${weekOther(sheet.date)} suggest=${sheet.suggest} onClose=${closeSheet}
         onCollect=${() => { setSel(sheet.date); setSheet({ type: "collect", key: Date.now() }); }}
@@ -1237,8 +1273,8 @@
             <span className="block text-xs text-muted-foreground tabular-nums">${mailWhen(x.at)}에 기록${x.reason ? ` · 이유: ${x.reason}` : ""}</span></li>`)}</ul>
         <//>`}
       <//>`}
-      ${sheet?.type === "collect" && html`<${CollectSheet} key=${sheet.key} date=${day} w=${w} issues=${issueList} log=${days.get(day)?.collectLog} legacy=${days.get(day)?.collect ?? null}
-        onSave=${(log, text) => { const cp = checkpoints(day, w, issueList, log); saveUndo(day, { collectLog: log, collect: cp.length ? cp[cp.length - 1].m : null }, text); }} onClose=${closeSheet} />`}
+      ${sheet?.type === "collect" && html`<${CollectSheet} key=${sheet.key} date=${day} w=${w} issues=${issueList} log=${days.get(day)?.collectLog} legacy=${days.get(day)?.collect ?? null} lead=${lead}
+        onSave=${(log, text, o) => { if (o?.clear && !lead) { say("수집 기록 전체 지우기는 팀장만 할 수 있습니다"); return; } const cp = checkpoints(day, w, issueList, log); saveUndo(day, { collectLog: log, collect: cp.length ? cp[cp.length - 1].m : null }, text); }} onClose=${closeSheet} />`}
       ${sheet?.type === "search" && html`<${SearchSheet} key=${sheet.key} init=${sheet} ctx=${ctx} receipts=${receipts} issues=${issues} days=${days} notesIdx=${notesIdx} issueMap=${issueMap} onNote=${(n) => openNote(n.i, [], { date: n.date })} onClose=${closeSheet}
         onDay=${(d) => { setSel(d); goTab("act"); }} />`}
     <//>`;

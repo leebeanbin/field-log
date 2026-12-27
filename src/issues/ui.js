@@ -64,7 +64,7 @@
     const startMs = time ? Date.parse(`${date}T${time}`) : NaN;
     const elapsed = startMs <= Date.now() ? Math.round((Date.now() - startMs) / 60000) : null;
     const [file, setFile] = useState(null);
-    const [keep, setKeep] = useState(x.fileId ? { fileId: x.fileId, fileType: x.fileType } : null);
+    const [keep, setKeep] = useState(x.fileId ? { fileId: x.fileId, fileType: okType(x.fileType) } : null);
     const [preview, setPreview] = useState(x.fileId ? blobUrl(x.fileId) : "");
     const [msg, setMsg] = useState(["", ""]);
     const [busy, setBusy] = useState(false);
@@ -75,7 +75,8 @@
     const textRef = useRef(text); textRef.current = text;
     useEffect(() => () => { if (preview.startsWith("blob:")) URL.revokeObjectURL(preview); }, [preview]);
     useEffect(() => () => ctx.stopMic("issue"), []);
-    const pick = (fs) => { setFile(fs[0]); setPreview(URL.createObjectURL(fs[0])); };
+    // 보안: 현장 사진은 사진 형식만(허용 목록), 15MB까지.
+    const pick = (fs) => { const f = fs[0], no = !f ? "" : !isPhoto(fileKind(f)) ? "사진(JPG·PNG·WebP·HEIC)만 붙일 수 있습니다." : fileRefusal(f); if (no) { setMsg([no, "err"]); return; } if (f) { setFile(f); setPreview(URL.createObjectURL(f)); } };
     const save = async () => {
       if (!text.trim() && !file && !keep) { setBad(["isText"]); setMsg(["내용을 한 줄 적거나 사진을 붙여 주세요.", "err"]); document.getElementById("isText")?.focus(); return; }
       if (!date) { setBad(["isDate"]); setMsg(["날짜를 넣어 주세요.", "err"]); document.getElementById("isDate")?.focus(); return; }
@@ -87,9 +88,16 @@
       setBusy(true);
       try {
         const now = new Date().toISOString();
-        const ups = follow.trim() ? [...updates, { date: todayStr(), time: nowHM(), text: follow.trim(), ...(ctx.me ? { by: ctx.me } : {}) }] : updates;
+        const add = { date: todayStr(), time: nowHM(), text: follow.trim(), ...(ctx.me ? { by: ctx.me } : {}) };
+        const ups = follow.trim() ? [...updates, add] : updates;
         if (ro) { // only the 진행 기록 changes; the rest of someone else's issue stays as they wrote it
-          if (follow.trim()) await ctx.col("issues").doc(x.id).update({ updates: ups });
+          // Only the new line is added, onto the list the server has now: this screen's copy may be old, and a 팀원
+          // must never drop someone else's 진행 기록 (a whole-list write from here could).
+          if (follow.trim()) {
+            const ref = ctx.col("issues").doc(x.id), cur = await ref.get();
+            const now0 = cur?.exists ? cur.data()?.updates : null;
+            await ref.update({ updates: [...(Array.isArray(now0) ? now0 : x.updates || []), add] });
+          }
           onClose(); ctx.toast(follow.trim() ? "진행 기록을 더했습니다" : "바뀐 것이 없습니다"); return;
         }
         const keepLegacy = done && x.legacyDone && !endTime; // still no end time: leave the fields out so it stays 해결
@@ -97,14 +105,16 @@
         if (file) {
           setMsg(["사진 올리는 중…", ""]);
           const blob = await imageToJpeg(file);
-          const up = await ctx.assets().upload(blob, { type: blob.type || "image/jpeg" });
-          data.fileId = up.id; data.fileType = up.contentType;
+          const t = okType(blob.type) || fileKind(file);
+          if (!isPhoto(t)) throw new Error("사진(JPG·PNG·WebP·HEIC)만 붙일 수 있습니다.");
+          const up = await ctx.assets().upload(blob, { type: t });
+          data.fileId = up.id; data.fileType = okType(up.contentType) || t;
         } else if (keep) { data.fileId = keep.fileId; data.fileType = keep.fileType || ""; }
         if (editing) { data.createdAt = ctx.issue(x.id)?.createdAt || now; await ctx.col("issues").doc(x.id).set(data); }
         else { data.createdAt = now; await ctx.col("issues").add(data); }
         ctx.issueSaved(date); onClose();
         ctx.toast(done && !x.endTime && !x.legacyDone ? `해결로 기록했습니다${span?.mins != null ? ` · ${hm(span.mins)} 걸림` : ""}` : editing ? (follow.trim() ? "진행 기록을 더했습니다" : "저장했습니다") : "이슈를 남겼습니다");
-      } catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || "알 수 없는 오류"), "err"]); }
+      } catch (e) { setMsg([isQuota(e) ? QUOTA_MSG : "저장하지 못했습니다: " + (e?.message || "알 수 없는 오류"), "err"]); }
       finally { setBusy(false); }
     };
     const del = async () => {
@@ -167,7 +177,7 @@
             ${updates.map((u, i) => html`<li key=${i} className="flex min-h-11 items-center gap-3 text-sm">
               <span className="w-11 shrink-0 font-semibold tabular-nums text-muted-foreground">${u.date !== x.date ? short(u.date) : u.time}</span>
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">${u.text}</span>
-              <button type="button" aria-label=${"진행 기록 지우기: " + u.text} className="hit grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-destructive" onClick=${() => setUpdates(updates.filter((_, j) => j !== i))}><${Icon} n="x" size=${15} /></button>
+              ${!ro && html`<button type="button" aria-label=${"진행 기록 지우기: " + u.text} className="hit grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-destructive" onClick=${() => setUpdates(updates.filter((_, j) => j !== i))}><${Icon} n="x" size=${15} /></button>`}
             </li>`)}
           </ol>`}
           <label htmlFor="isFollow" className="sr-only">진행 기록 추가</label><${Input} id="isFollow" value=${follow} maxLength="160" onChange=${(e) => setFollow(e.target.value)} placeholder="예: 14시 조립 완료, 오후부터 사용" />
@@ -192,7 +202,7 @@
         ${!ro && (ctx.hasAssets || preview) && html`<${SheetSection} id="isPhotoT" title="사진" hint="(선택)">
           <div className="flex items-center gap-3">
             ${preview && html`<img id="isImg" src=${preview} alt="첨부한 사진" className="h-20 w-20 rounded-xl border object-cover" />`}
-            ${ctx.hasAssets && html`<${FileButton} id="isFile" accept="image/*" label="현장 사진 첨부" onFiles=${pick}><${Icon} n="camera" size=${17} /><span id="isPhotoLabel">${preview ? "사진 바꾸기" : "사진 첨부"}</span><//>`}
+            ${ctx.hasAssets && html`<${FileButton} id="isFile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" label="현장 사진 첨부" onFiles=${pick}><${Icon} n="camera" size=${17} /><span id="isPhotoLabel">${preview ? "사진 바꾸기" : "사진 첨부"}</span><//>`}
             ${preview && html`<${Button} id="isPhotoDel" variant="ghost" onClick=${() => { setFile(null); setKeep(null); setPreview(""); }}>사진 빼기<//>`}
           </div>
         <//>`}
