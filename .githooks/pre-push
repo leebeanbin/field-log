@@ -1,0 +1,4 @@
+#!/bin/sh
+# 켜기: git config core.hooksPath .githooks — push할 커밋마다 바뀐 파일과 커밋 메시지를 공개 전에 검사합니다.
+# git이 표준 입력으로 주는 범위("<local ref> <local sha> <remote ref> <remote sha>")를 그대로 넘깁니다.
+exec node tools/privacy/check.js --push
