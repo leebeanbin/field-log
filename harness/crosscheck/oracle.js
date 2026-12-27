@@ -4,7 +4,7 @@
 // disagree, one of them is wrong and the report says on which day and which number.
 // Rules (docs/CALCULATIONS.md): 근무 = 출근~퇴근 − 휴게 (no break recorded → the trip's default break, once the day is
 // closed); 이슈 = minutes covered by a work-stopping issue, outside recorded breaks, counted on the day it started or
-// ended (or when it starts inside the shift); 순수 = 근무 − 이슈; 효율 = 수집 ÷ 순수; 시간당 = 수집 ÷ 근무.
+// ended (or when it starts inside the shift); 순수 = 근무 − 이슈; 수집률 = 수집 ÷ 순수; 시간당 = 수집 ÷ 근무.
 // Until a day is closed, the numbers are taken at its last 수집 확인.
 
 const MIN = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ""); return m ? +m[1] * 60 + +m[2] : null; };
@@ -47,12 +47,14 @@ function oracleDay(d, doc, { trip, issues, receipts, now, today }) {
   const closed = E != null;
   // Window to measure: the whole closed day, or up to the last check (capped at 퇴근).
   // Window: a closed day whole; otherwise up to the last check; a live day without checks up to now.
+  // v65 (docs/CALCULATIONS.md §수집률): with a 수집 확인, 수집률 and 시간당 are measured at the last one, closed day or not.
   let to;
-  if (closed) to = E;
-  else if (last) to = later(last.t);
+  if (last) to = closed ? Math.min(later(last.t), E) : later(last.t);
+  else if (closed) to = E;
   else if (live) to = now;
   else return out; // a past day left without 퇴근 and no check: its length is unknown
-  const asOfCheck = !closed && !!last;
+  const asOfCheck = !!last;
+  const whole = closed && to === E;
   const paint = (lo, hi) => {
     let brk = 0, iss = 0;
     const inBreak = (m) => breaks.some(([a, b]) => m >= a && m < (b ?? hi));
@@ -76,9 +78,13 @@ function oracleDay(d, doc, { trip, issues, receipts, now, today }) {
   if (span <= 0) return { ...out, work: 0, pure: 0 };
   const { brk, iss } = paint(S, to);
   let breakMin = brk;
-  if (!breaks.length && closed) breakMin = Math.min(Number(trip.breakMin) || 0, E - S);
+  // No break recorded: the trip's default break — whole once the day is measured to 퇴근, otherwise only the part due by
+  // then (none before 4 h, 30 min by 4 h 30 m, the second half from 8 h 30 m), so the number never goes backwards.
+  const due = (m) => (m < 240 ? 0 : m < 510 ? Math.min(30, m - 240) : 30 + Math.min(30, m - 510));
+  if (!breaks.length && whole) breakMin = Math.min(Number(trip.breakMin) || 0, E - S);
+  else if (!breaks.length && !(doc.breakPlan || []).length) breakMin = Math.min(Number(trip.breakMin) || 0, due(span));
   // A closed day measured whole: recorded breaks are the sum of their own lengths.
-  if (breaks.length && closed) breakMin = (doc.breaks || []).filter((b) => b.e).reduce((a, b) => a + Math.max(0, later(b.e) - later(b.s)), 0);
+  if (breaks.length && whole) breakMin = (doc.breaks || []).filter((b) => b.e).reduce((a, b) => a + Math.max(0, later(b.e) - later(b.s)), 0);
   const work = Math.max(0, Math.round(span - breakMin));
   const issue = Math.min(work, iss);
   const pure = Math.max(0, work - issue);
