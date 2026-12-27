@@ -4525,7 +4525,7 @@ ${mail.body}` : ""}`;
 
       <div className="an-col">
       <${ASection} id="anCumT" ...${fold("anCumT")} title="목표까지" lead=${g ? `목표 ${hm(g.goal)} · ${short(g.deadline)}${g.endTime ? ` ${g.endTime}` : ""}까지${g.offDays.length ? ` · ${g.offDays.map(short).join(", ")} 제외` : ""}` : changes.length ? `범위 변경 ${changes.length}건` : "누적 수집"}
-        action=${g && onSettings && html`<${Button} variant="ghost" size="sm" className="-mr-2 shrink-0" onClick=${onSettings}><${Icon} n="settings" size=${16} />목표<//>`}>
+        action=${g && onSettings && html`<${Button} id="anGoalSet" variant="ghost" size="sm" className="-mr-2 shrink-0" onClick=${onSettings}><${Icon} n="settings" size=${16} />목표<//>`}>
         <${CumChart} series=${series} start=${start} prior=${prior} goal=${goal} deadline=${deadline} changes=${changes} today=${today} pathAt=${pathAt} />
         ${g && html`<${GoalDeadline} g=${g} today=${today} verdict=${false} />`}
       <//>
