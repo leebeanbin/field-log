@@ -156,6 +156,9 @@
 
   // 도움말: how to move around, and what the numbers mean.
   // 팀원's first visit: the four things they do here, each named as the control they will press. Shown once.
+  // Everyday words people search with, per category: "택시" found nothing while every ride was saved as Uber (a tester).
+  const CAT_WORDS = { 교통: "택시 차 차비 교통비 우버 리프트 이동", 식비: "밥 식사 아침 점심 저녁 커피 카페 음식", 숙박: "호텔 숙소 방", 기타: "" };
+
   function TeamWelcome({ name, onDismiss, onHelp }) {
     const steps = [["receipt", "영수증", "＋ › 영수증 촬영 (사진이면 알아서 채움)"],
       ["flag", "막힌 일", "＋ › 이슈 남기기, 풀리면 ‘해결’"],
@@ -306,7 +309,7 @@
       const iss = [...issues].map(([id, x]) => ({ id, ...x })).sort(byDate).map((x) => { const s = issueSpan(x); return { x, open: s.open,
         hay: prepHay([x.text, x.kind, ...x.updates.map((u) => u.text), ...(notesIdx.byIssue.get(x.id) || []).map((n) => `${n.kind} ${n.text}`), dateWords(x.date), x.endDate && dateWords(x.endDate), x.time, x.endTime, s.open ? "진행중 미해결" : "해결 완료", "이슈", x.star && "중요 별표"].join(" ")) }; });
       const rec = [...receipts].map(([id, r]) => ({ id, ...r })).sort(byDate).map((r) => ({ x: r,
-        hay: prepHay([r.vendor, r.category, r.note, r.payer, money(r.cents), amountStr(r.cents), dateWords(r.date), r.time, isFree(r) ? "한도" : "실비", "영수증", ...(notesIdx.byReceipt.get(r.id) || []).map((n) => n.text)].join(" ")) }));
+        hay: prepHay([r.vendor, r.category, CAT_WORDS[r.category] || "", r.purpose || "", r.note, r.payer, money(r.cents), amountStr(r.cents), dateWords(r.date), r.time, isFree(r) ? "한도" : "실비", "영수증", ...(notesIdx.byReceipt.get(r.id) || []).map((n) => n.text)].join(" ")) }));
       const logs = [...days].flatMap(([d, v]) => [["오늘 한 일", v.log], ["내일 할 일", v.plan]].flatMap(([k, txt]) => lines(txt).map((line, i) => ({ id: d + k + i, d, k, line }))))
         .sort((a, b) => b.d.localeCompare(a.d)).map((x) => ({ x, hay: prepHay([x.line, x.k, dateWords(x.d), "업무일지"].join(" ")) }));
       const notes = notesIdx.all.slice().reverse().sort((a, b) => (b.star === true) - (a.star === true)).map((n) => ({ x: n,
