@@ -140,6 +140,9 @@
   // 근로기준법 54조: 4시간 근무에 30분, 8시간 근무에 1시간 이상 휴게. span = 출근~퇴근(휴게 포함) minutes.
   // The smallest break b in {0, 30, 60} with (span − b) needing no more than b.
   const legalBreak = (span) => (span < 240 ? 0 : span < 510 ? 30 : 60);
+  // The break the law has made due so far, taken off minute by minute (data review: taking 30 min at once at 4:00
+  // made the live hours jump back from 3:59 to 3:30). The hours stand still while the break is due, never go back.
+  const breakDue = (m) => (m < 240 ? 0 : m < 510 ? Math.min(30, m - 240) : 30 + Math.min(30, m - 510));
 
   // Minutes worked between 22:00 and 06:00 (야간), breaks taken out. e may pass midnight (+1440).
   function nightMin(s, e, breaks = []) {
@@ -185,5 +188,5 @@
   // comes off as the law makes a break due (근로기준법 54조, legalBreak: 30 min from 4 h on, the whole default from
   // 8 h 30 on), not all at once in the morning, so the running hours and 효율 are not overstated before anyone has
   // rested, and a full day does not drop by an hour at clock-out. With a 휴게 예약 the planned breaks count as they come.
-  function liveDefault(w, now = nowMin()) { const m = liveWork(w, now); return m == null || w.breaks.length || (w.breakPlan || []).length ? 0 : Math.min(w.breakMin || 0, legalBreak(m)); }
+  function liveDefault(w, now = nowMin()) { const m = liveWork(w, now); return m == null || w.breaks.length || (w.breakPlan || []).length ? 0 : Math.min(w.breakMin || 0, breakDue(m)); }
   function liveNet(w, now = nowMin()) { const m = liveWork(w, now); return m == null ? null : m - liveDefault(w, now); }

@@ -12,7 +12,10 @@
     for (const b of w.breaks) { const p = fix(b.s), q = b.e ? fix(b.e) : E; brk += Math.max(0, Math.min(q, E) - Math.max(p, S)); }
     brk /= 60000;
     if (!w.breaks.length && endAbs != null && E >= endAbs) brk = w.breakUsed || 0;
-    else if (!w.breaks.length && endAbs == null && !(w.breakPlan || []).length) brk = Math.min(Number(w.breakMin) || 0, legalBreak((E - S) / 60000));
+    // A closed day measured at a 수집 확인 before 퇴근: the default break as it was due at that time, the same figure
+    // the screen showed while the day ran (so the 효율 at a check does not change when the day is closed).
+    else if (!w.breaks.length && endAbs != null && w.breakDefault) brk = Math.min(w.breakUsed || 0, breakDue((E - S) / 60000));
+    else if (!w.breaks.length && endAbs == null && !(w.breakPlan || []).length) brk = Math.min(Number(w.breakMin) || 0, breakDue((E - S) / 60000));
     const work = Math.max(0, Math.round((E - S) / 60000 - brk));
     const issue = Math.min(work, issueMinutesIn(S, E, issues, d, breakIv(d, w, E)));
     return { work, issue, pure: Math.max(0, work - issue) };
@@ -51,9 +54,14 @@
     const issue = fromLast ? last.issue : work != null ? Math.min(work, issueMinutes(d, w, issues)) : 0;
     const pure = work != null ? Math.max(0, work - issue) : null;
     const c = last ? last.m : Number.isFinite(collect) ? collect : null;
-    const eff = last && !closed ? last.eff : c != null && pure ? c / pure : null;
-    // 시간당 수집 = 수집 ÷ 근무, measured at the same moment as 효율 (the last check until the day is closed).
-    const rWork = last && !closed ? last.work : work, rPure = last && !closed ? last.pure : pure;
+    // 효율 is always measured at the last 수집 확인, closed day or not (data review: it used to switch to the whole day
+    // at 퇴근, so 100% at the last check read 42% after 퇴근 with nothing new entered). The 순수 업무 after the last
+    // check is not left out silently: unrec says how much of the closed day has no 수집 recorded.
+    const at_ = last && last.pure != null;
+    const eff = at_ ? last.eff : c != null && pure ? c / pure : null;
+    // 시간당 수집 = 수집 ÷ 근무, measured at the same moment as 효율.
+    const rWork = at_ ? last.work : work, rPure = at_ ? last.pure : pure;
+    const unrec = closed && at_ && pure != null ? Math.max(0, pure - last.pure) : 0;
     const rate = c != null && rWork ? c / rWork : null;
     const tiny = issues.filter((x) => x.date === d && x.blocking !== false && x.time && x.endTime && (issueSpan(x).mins ?? 9) <= 1).length;
     // Numbers that may be off, so the screen can say so. untimed: work-stopping issues left out for lack of a start or
@@ -69,7 +77,7 @@
     const carried = d === todayStr() ? blk.filter((x) => x.date < d && x.time && issueSpan(x).open).length : 0;
     const breakGuess = closed && w.breakDefault && w.breakUsed > 0 && issue > 0;
     const breakLive = live && !w.breaks.length && (work || 0) >= 240;
-    return { d, work, issue, pure, collect: c, eff, rate, rWork, rPure, live, cps, asOf: last && !closed ? last.t : null, noEnd, tiny, untimed, carried, breakGuess, breakLive };
+    return { d, work, issue, pure, collect: c, eff, rate, rWork, rPure, live, cps, asOf: at_ ? last.t : null, unrec, noEnd, tiny, untimed, carried, breakGuess, breakLive };
   }
 
   const sumStats = (rows) => {

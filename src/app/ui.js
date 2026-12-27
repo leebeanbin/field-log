@@ -287,7 +287,7 @@
           ${r.k === "analysis" && isToday && onCollect && html`<button id="flowCollect" type="button" onClick=${onCollect} aria-haspopup="dialog" aria-label="수집 확인 넣기" aria-keyshortcuts="C" title="수집 확인 (C)"
             className="flex w-16 shrink-0 flex-col items-center justify-center gap-1 border-l text-xs font-medium text-primary hover:bg-tonal focus-visible:bg-tonal"><${Icon} n="plus" size=${18} />수집</button>`}
         </li>`)}</ul><//>
-        <${NumberWarn} s=${s} onWork=${onWork} onIssues=${() => onTab("act")} />
+        <${NumberWarn} s=${s} onWork=${onWork} onIssues=${() => onTab("act")} onCollect=${onCollect} />
       </section>`;
   }
 

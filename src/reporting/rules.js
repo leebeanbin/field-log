@@ -34,7 +34,12 @@
     const done = lines(w.log), plan = lines(w.plan);
     L.push("", "■ 오늘 한 일", ...(done.length ? done.map((x) => "- " + x) : ["- (기록 없음)"]));
     if (cs && cs.work != null) {
-      L.push("", `■ 수집: ${cs.collect != null ? hm(cs.collect) : "(입력 안 함)"} · 순수 업무 ${hm(cs.pure)} (근무 ${hm(cs.work)} − 이슈 ${hm(cs.issue)}) · 효율 ${pctStr(cs.eff)} · 시간당 ${perHr(cs.rate)}${cs.asOf ? ` (${cs.asOf} 기준)` : ""}`);
+      // 효율 and its 순수 업무 are the same moment's numbers: the last 수집 확인 when there is one (designer review: the
+      // report put the whole day's 순수 업무 next to the efficiency measured at the last check).
+      const rp = cs.rPure ?? cs.pure, rw = cs.rWork ?? cs.work;
+      L.push("", `■ 수집: ${cs.collect != null ? hm(cs.collect) : "(입력 안 함)"} · 효율 ${pctStr(cs.eff)} · 시간당 ${perHr(cs.rate)}`,
+        `- ${cs.asOf ? cs.asOf + "까지 " : ""}순수 업무 ${hm(rp)} (근무 ${hm(rw)} − 이슈 ${hm(Math.max(0, rw - rp))})`);
+      if (cs.unrec >= 1) L.push(`- ${cs.asOf} 이후 순수 업무 ${hm(cs.unrec)}은 수집 기록 없음 (하루 전체 순수 업무 ${hm(cs.pure)})`);
       (cs.cps || []).forEach((c, i) => L.push(`- ${c.t} 누적 ${hm(c.m)} · 효율 ${pctStr(c.eff)}${i && c.ieff != null ? ` · ${cs.cps[i - 1].t} 이후 ${pctStr(c.ieff)}` : ""}`));
     }
     L.push("", `■ 이슈 ${di.length ? di.length + "건" : "없음"}`, ...di.flatMap((x) => issueLines(x, false)));

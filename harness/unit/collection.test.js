@@ -29,12 +29,24 @@ test("수집 확인: 확인 시각 기준 효율과 직전 이후 효율 (CALCUL
   assert.equal(open.asOf, "10:00");
 });
 
-test("수집 확인: 끝난 날은 하루 전체로 다시 계산", () => {
+test("수집 확인: 끝난 날도 효율은 마지막 확인 시각 기준, 그 뒤 순수 업무는 '기록 없음'으로 (v65)", () => {
   const w = day({ start: "07:45", end: "17:00" }); // 9:15 − 1:00 = 8:15
   const s = c.dayStats(D, w, [iss(D, "09:15", "12:00")], null, [{ t: "10:00", m: 95 }, { t: "16:30", m: 240 }]);
-  assert.equal(s.asOf, null);
-  assert.equal(s.pure, 495 - 165); // 8:15 − 2:45
-  assert.equal(s.eff, 240 / 330);
+  assert.equal(s.asOf, "16:30");
+  assert.equal(s.pure, 495 - 165); // 하루 전체 순수 업무 8:15 − 2:45 = 5:30
+  // 16:30까지: 8:45 − 그때까지 생긴 휴게 45분 = 8:00, − 이슈 2:45 = 5:15
+  assert.equal(s.cps[1].pure, 315);
+  assert.equal(s.eff, 240 / 315);
+  assert.equal(s.unrec, 15); // 16:30 이후 순수 업무 15분은 수집 기록 없음
+});
+
+test("퇴근해도 마지막 확인 시각의 효율은 그대로 (v65, 데이터 검토: 100% → 42%)", () => {
+  const issues = [iss(D, "10:00", "10:30")];
+  const log = [{ t: "12:00", m: 150 }];
+  const open = c.dayStats(D, day({ start: "09:00" }), issues, null, log); // 끝나지 않은 날(퇴근 전)
+  const done = c.dayStats(D, day({ start: "09:00", end: "20:00" }), issues, null, log);
+  assert.equal(c.pctStr(done.eff), c.pctStr(open.eff));
+  assert.ok(done.unrec > 0);
 });
 
 // 목표: 12/30 18:00까지 80시간, 12/25 제외, 이전 수집 23:11 + 12/17 수집 1:00. 오늘은 12/18(금).
