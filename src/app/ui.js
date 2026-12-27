@@ -157,20 +157,18 @@
   // 도움말: how to move around, and what the numbers mean.
   // 팀원's first visit: the four things they do here, each named as the control they will press. Shown once.
   function TeamWelcome({ name, onDismiss, onHelp }) {
-    const steps = [["receipt", "영수증을 받으면", "아래 ＋ › 영수증 촬영. 사진 한 장이면 가게·금액·시각을 읽어 채웁니다."],
-      ["flag", "일이 막히면", "＋ › 이슈 남기기. 풀리면 그 이슈의 ‘해결’을 누릅니다."],
-      ["chart", "수집한 만큼", "＋ › 수집 확인에 지금까지 모은 시간을 넣습니다."],
-      ["clock", "출근·휴게·퇴근", "아래 막대에서. 팀이 하루 하나를 같이 쓰고, 누가 눌렀는지 남습니다."]];
+    const steps = [["receipt", "영수증", "＋ › 영수증 촬영 (사진이면 알아서 채움)"],
+      ["flag", "막힌 일", "＋ › 이슈 남기기, 풀리면 ‘해결’"],
+      ["chart", "수집", "＋ › 수집 확인에 모은 시간"],
+      ["clock", "출퇴근·휴게", "아래 막대 (팀이 같이 씀)"]];
     return html`<section id="teamWelcome" aria-labelledby="twT" className="grid gap-3 rounded-2xl bg-tonal px-4 py-4 text-tonal-foreground">
-      <h2 id="twT" className="text-lg font-bold">${name ? name + "님, " : ""}이렇게 쓰면 됩니다</h2>
+      ${/* The dismiss sits in the title row: on a short phone with big text the card's foot is under the dock. */""}
+      <div className="flex items-start justify-between gap-3"><h2 id="twT" className="text-lg font-bold">${name ? name + "님, " : ""}이렇게 쓰면 됩니다</h2>
+        <${Button} id="twOk" size="sm" className="shrink-0" onClick=${onDismiss}>알겠어요<//></div>
       <ol className="grid gap-3">${steps.map(([icon, k, v]) => html`<li key=${k} className="flex items-start gap-3">
         <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-card text-foreground"><${Icon} n=${icon} size=${17} /></span>
-        <span className="min-w-0 text-sm leading-5"><b className="font-semibold">${k}</b> · ${v}</span></li>`)}</ol>
-      <p className="text-xs leading-5 opacity-90">내가 넣은 기록은 내가 고치고, 다른 사람이 넣은 기록은 볼 수 있습니다. 출장 설정과 보고서는 팀장이 맡습니다.</p>
-      <div className="flex flex-wrap gap-2">
-        <${Button} id="twOk" onClick=${onDismiss}>알겠어요<//>
-        <${Button} id="twHelp" variant="ghost" onClick=${onHelp}>도움말<//>
-      </div>
+        <span className="min-w-0 pt-1 text-sm leading-5"><b className="font-semibold">${k}</b> · ${v}</span></li>`)}</ol>
+      <p className="text-xs leading-5 opacity-90">내 기록은 내가 고치고, 남의 기록은 볼 수 있습니다. 설정·보고서는 팀장 몫. <button id="twHelp" type="button" className="hit font-semibold underline underline-offset-4" onClick=${onHelp}>도움말</button></p>
     </section>`;
   }
 
@@ -215,7 +213,7 @@
         <div className="grid gap-3">
           <h3 className="text-base font-bold">영수증</h3>
           ${noRead && html`<${NoRead} />`}
-          <${DropZone} id="dropQuick" onFiles=${pick} />
+          <${DropZone} id="dropQuick" className="wide-only" onFiles=${pick} />
           <${Group}><ul className="divide-y">
             ${file("upCam", { accept: "image/*", capture: "environment", "aria-label": "영수증 촬영" }, body("camera", "text-foreground", "영수증 촬영", "카메라로 바로 찍기"))}
             ${file("upFile", { accept: "image/*,application/pdf", multiple: true, "aria-label": "영수증 사진 또는 PDF 올리기" }, body("image", "text-foreground", "사진·PDF에서 고르기", "여러 장 한 번에 · Uber PDF 가능"))}
