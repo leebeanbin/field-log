@@ -43,5 +43,6 @@
   // 보고서 문서(일일·기간 보고, 자동 초안, 고친 요청, 관련 문서) → 앱이 쓰는 모양.
   const normReportDoc = (id, x) => ({ text: String(x.text || ""), notes: String(x.notes || ""), source: String(x.source || "edited"), base: String(x.base || ""), claudeText: String(x.claudeText || ""), ...(/^\d{4}-\d{2}-\d{2}T/.test(String(x.sentAt || "")) ? { sentAt: String(x.sentAt) } : {}),
     ...(x.auto === true ? { auto: true, autoAt: String(x.autoAt || "") } : {}),
+    ...(/^\d{4}-\d{2}-\d{2}T/.test(String(x.seenAt || "")) ? { seenAt: String(x.seenAt) } : {}),
     ...(Array.isArray(x.revs) ? { revs: x.revs.filter((r) => r && r.ask).slice(-30).map((r) => ({ at: String(r.at || ""), ask: String(r.ask).slice(0, 200) })) } : {}),
     ...(x.kind === "doc" ? { kind: "doc", id, title: String(x.title || "문서").slice(0, 80), date: /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || "")) ? x.date : "", url: String(x.url || "").startsWith("https://") ? String(x.url) : "", issues: Array.isArray(x.issues) ? x.issues.map(String).slice(0, 20) : [] } : {}) });

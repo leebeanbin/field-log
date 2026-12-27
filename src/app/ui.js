@@ -174,13 +174,15 @@
   }
 
   // 아침 확인 (v65): the morning after, the lead sees the last unsent daily report — drafted at 퇴근 — and opens it to
-  // read, change with Claude, and send. Gone once it is copied or shared (sentAt).
+  // read, change with Claude, and send. Gone once opened (seenAt) or sent (sentAt).
+  // The whole card is the way in (no separate buttons to choose between): tapping it opens that day's report, and
+  // once opened it does not come back. The arrow and "눌러서 확인" say it can be pressed.
   function MorningReport({ d, rep, onOpen }) {
-    return html`<section id="morningReport" aria-labelledby="morningReportT" className="grid gap-2 rounded-2xl border border-[hsl(var(--brand)/0.35)] bg-[hsl(var(--brand)/0.07)] px-4 py-3">
-      <h2 id="morningReportT" className="flex items-center gap-2 text-sm font-semibold"><${Icon} n="sparkles" size=${16} />${short(d)} 일일 보고 · 보내기 전 확인</h2>
-      <p className="text-sm text-muted-foreground">${rep.source === "claude" ? "퇴근할 때 Claude가 초안을 써 두었습니다." : "퇴근할 때 기록으로 초안을 만들어 두었습니다."} 읽어 보고 고친 뒤 보내세요.</p>
-      <${Button} id="morningOpen" className="justify-self-start" onClick=${onOpen}><${Icon} n="pen" size=${17} />확인하고 고치기<//>
-    </section>`;
+    return html`<button id="morningReport" type="button" onClick=${onOpen} aria-describedby="morningReportD"
+      className="group grid gap-1 rounded-2xl border border-[hsl(var(--brand)/0.35)] bg-[hsl(var(--brand)/0.07)] px-4 py-3 text-left transition-colors hover:bg-[hsl(var(--brand)/0.12)] active:scale-[.99]">
+      <span className="flex items-center gap-2 text-sm font-semibold"><${Icon} n="sparkles" size=${16} /><span className="min-w-0 flex-1">${short(d)} 일일 보고 · 보내기 전 확인</span><${Icon} n="chevron" size=${18} className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" /></span>
+      <span id="morningReportD" className="text-sm text-muted-foreground">${rep.source === "claude" ? "퇴근할 때 Claude가 초안을 써 두었습니다." : "퇴근할 때 기록으로 초안을 만들어 두었습니다."} 눌러서 읽고 고친 뒤 보내세요.</span>
+    </button>`;
   }
 
   function TeamWelcome({ name, onDismiss, onHelp }) {
@@ -1223,8 +1225,13 @@
             ${me.known && !lead && !welcomed && html`<${TeamWelcome} name=${me.name} onDismiss=${() => { setWelcomed(true); try { localStorage.setItem("welcome:member", "1"); } catch {} }} onHelp=${() => setSheet({ type: "help", key: Date.now() })} />`}
             ${(() => {
               if (!lead || !me.known || day !== t) return null;
-              const d = dates.filter((x) => x < t && x >= addDays(t, -3)).reverse().find((x) => reports.get("d-" + x)?.text && !reports.get("d-" + x)?.sentAt);
-              return d && html`<${MorningReport} d=${d} rep=${reports.get("d-" + d)} onOpen=${() => { setSel(d); setRMode("daily"); goTab("report"); }} />`;
+              // Only the last day worked before today, only a draft the app made, once: opening it marks it seen
+              // (사용자: "알림이 사라지질 않는데?" — it used to walk back through every unsent day, so it never went away).
+              const d = dates.filter((x) => x < t && x >= addDays(t, -3) && days.get(x)?.end).pop();
+              const rep = d && reports.get("d-" + d);
+              if (!rep?.auto || rep.sentAt || rep.seenAt || R.seen?.has(d)) return null;
+              const seen = () => { (R.seen ||= new Set()).add(d); R.col("reports").doc("d-" + d).update({ seenAt: new Date().toISOString() }).catch(() => {}); setTick((x) => x + 1); };
+              return html`<${MorningReport} d=${d} rep=${rep} onOpen=${() => { seen(); setSel(d); setRMode("daily"); goTab("report"); }} />`;
             })()}
             ${lead && me.known && html`<${ToCheck} asks=${[...receipts.entries()].filter(([, r]) => r.ask).map(([id, r]) => ({ id, ...r })).sort((a, b) => (a.ask.at < b.ask.at ? -1 : 1))} nameOf=${nameOf} onOpen=${(r) => openReceipt(r)} />`}
             ${missedDay && html`<${MissedCard} date=${missedDay} w=${workOf(rDays.get(missedDay) || [], days.get(missedDay), trip, missedDay)} suggest=${suggestEnd(missedDay)} onFill=${() => openEnd(missedDay, suggestEnd(missedDay))} />`}
