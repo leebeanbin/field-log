@@ -635,7 +635,8 @@
     const st = useMemo(() => ({ ...tripStats(rDays, iDays, days, trip, dates), cRows }), [rDays, iDays, days, trip, dates, cRows]);
     const inRange = (d) => !range || (d >= range.from && d <= range.to);
     const stR = useMemo(() => range ? { ...tripStats(rDays, iDays, days, trip, dates.filter(inRange)), cRows: cRows.filter((r) => inRange(r.d)) } : st, [st, range]);
-    const dayN = dates[0] && dates[0] <= t ? Math.round((Date.parse(t) - Date.parse(dates[0])) / 864e5) + 1 : 0;
+    // 몇 일차 of the day on screen (it used today's number for every day: 12/20 and 12/21 were both 5일차).
+    const dayN = dates[0] && dates[0] <= day ? Math.round((Date.parse(day) - Date.parse(dates[0])) / 864e5) + 1 : 0;
 
     // ---------- writes ----------
     // 휴게 예약 바꾸기: "today" → this day only; "keep" → from this day on (earlier days keep the plan they had).
