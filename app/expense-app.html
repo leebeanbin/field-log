@@ -2891,7 +2891,7 @@ ${mail.body}` : ""}`;
                 : html`<div className="flex min-h-11 items-center justify-between bg-secondary/50 px-4 text-xs font-medium text-muted-foreground">${head}</div>`}
               ${!shut && html`<${List}>${rows.map((r) => html`<li key=${r.id}><${ListRow} className=${cn("row", fresh.has(r.id) && "flash")} onClick=${() => onOpen(r)}
                 lead=${html`<${CatMark} cat=${r.category} />`} title=${r.vendor}
-                meta=${[purposeOf(r) || r.category, r.time, r.payer && "결제: " + r.payer, r.note, r.flag && "특이사항: " + r.flag, byOther(act, r)].filter(Boolean).join(" · ") + (r.fileId ? " · 첨부" : "")} value=${money(r.cents)} /></li>`)}<//>`}
+                meta=${[purposeOf(r) || r.category, r.time, r.payer && "결제: " + r.payer, r.note, r.flag && "특이사항: " + r.flag, byOther(act, r), r.ask && "고쳐 달라는 요청 있음"].filter(Boolean).join(" · ") + (r.fileId ? " · 첨부" : "")} value=${money(r.cents)} /></li>`)}<//>`}
             </div>`; })}
       <//>`;
   }
@@ -2931,6 +2931,19 @@ ${mail.body}` : ""}`;
       ${mail.m ? html`<p className="text-sm font-semibold">${mail.m.subject}</p><pre className="max-h-[50vh] overflow-auto whitespace-pre-wrap break-words font-sans text-sm text-muted-foreground">${mailView(mail.m.body)}</pre>`
         : mail.err ? html`<p className="text-sm text-muted-foreground">${mail.err}</p>` : html`<div className="skel h-40 rounded-xl" />`}</div>`;
     return null;
+  }
+
+  // A 팀원 can't edit someone else's receipt; instead of only [닫기], one line for whoever can (four of four
+  // first-time testers looked for this and ended up messaging the lead instead).
+  function AskFix({ r, ctx, onDone }) {
+    const mineAsk = r.ask && r.ask.by === ctx.me;
+    const [text, setText] = useState(mineAsk ? r.ask.text : "");
+    const [busy, setBusy] = useState(false);
+    const send = async () => { if (!text.trim() || busy) return; setBusy(true); try { await ctx.askFix(r.id, text.trim()); onDone(); } catch { ctx.toast?.("요청을 남기지 못했습니다. 다시 눌러 주세요."); setBusy(false); } };
+    return html`<${SheetSection} id="rsAsk" title="틀린 곳이 있으면">
+      <${Field} label="넣은 사람에게 남길 말" htmlFor="askText"><${Input} id="askText" maxLength="200" autoComplete="off" placeholder="예: 금액이 $17.20입니다" value=${text} onChange=${(e) => setText(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") { e.preventDefault(); send(); } }} /><//>
+      <${Button} id="askSend" type="button" variant="secondary" disabled=${!text.trim() || busy} onClick=${send}><${Icon} n="pen" size=${17} />${mineAsk ? "요청 고치기" : "고쳐 달라고 남기기"}<//>
+    <//>`;
   }
 
   function ReceiptSheet({ init, onClose, ctx }) {
@@ -3010,6 +3023,12 @@ ${mail.body}` : ""}`;
           primary=${!ro && html`<${Button} id="fSubmit" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${save}>${busy && html`<${Icon} n="loader" className="spin" />`}${editing ? "저장" : "추가"}<//>`} />`}>
         <form className="grid gap-6" onSubmit=${(e) => { e.preventDefault(); save(); }}>
           ${ro && html`<${OwnerNote} by=${r.by} ctx=${ctx} />`}
+          ${ro && ctx.askFix && html`<${AskFix} r=${r} ctx=${ctx} onDone=${onClose} />`}
+          ${!ro && editing && r.ask && html`<div id="askNote" role="status" className="flex items-start gap-3 rounded-xl bg-warning-container px-4 py-3 text-sm text-warning-container-foreground">
+            <${Icon} n="flag" size=${17} className="mt-0.5 shrink-0" />
+            <p className="min-w-0 flex-1 leading-5"><b className="font-semibold">${ctx.nameOf ? ctx.nameOf(r.ask.by) : "팀원"}의 요청</b> · ${r.ask.text}</p>
+            <${Button} id="askDone" type="button" size="sm" variant="outline" className="shrink-0" onClick=${() => ctx.askFix(r.id, "")}>처리함<//>
+          </div>`}
           ${viewable && html`<${SheetSection} id="rsView" title="영수증"><${ReceiptView} r=${r} attached=${attached} ctx=${ctx} /><//>`}
           <fieldset disabled=${ro} className="contents">
           <${SheetSection} id="rsCat" title="분류"><${Chips} id="catSeg" label="분류" value=${cat} options=${CATS} onChange=${(v) => v && setCat(v)} /><//>
@@ -5555,7 +5574,7 @@ ${mail.body}` : ""}`;
     const row = ({ k, x }) => k === "n" ? html`<li key=${"n" + x.i} className="tl-in"><${NoteRow} n=${x} receipts=${receipts} issueMap=${issueMap} onOpen=${() => onNote(x.i)} /></li>` : k === "c" ? html`<li key=${"c" + x.id} className="tl-in"><${ChangeRow} c=${x} onOpen=${onChange} time /></li>` : k === "r"
       ? html`<li key=${"r" + x.id} className="tl-in"><${ListRow} className=${cn("ti", fresh.has(x.id) && "flash")} onClick=${() => onReceipt(x)}
           lead=${html`<span className="w-11 shrink-0 text-xs font-medium tabular-nums text-muted-foreground">${x.time || "—"}</span><${CatMark} cat=${x.category} small />`}
-          title=${x.vendor} meta=${[isFree(x) ? x.category : x.category + " 실비", x.arrive && `${x.arrive} 도착`, x.note, x.flag && "특이사항 있음", byOther(act, x)].filter(Boolean).join(" · ")} value=${money(x.cents)} /></li>`
+          title=${x.vendor} meta=${[isFree(x) ? x.category : x.category + " 실비", x.arrive && `${x.arrive} 도착`, x.note, x.flag && "특이사항 있음", byOther(act, x), x.ask && "고쳐 달라는 요청 있음"].filter(Boolean).join(" · ")} value=${money(x.cents)} /></li>`
       : html`<li key=${"i" + x.id} className="tl-in"><${IssueRow} x=${x} onOpen=${onIssue} time /></li>`;
     return html`
       <${Fold} id="tlCard" title="타임라인" desc=${desc || "영수증과 이슈가 시간순으로 쌓입니다"} open=${open} onToggle=${setOpen}
@@ -5969,7 +5988,8 @@ ${mail.body}` : ""}`;
             const x = d.data() || {};
             next.set(d.id, { by: String(x.by || "").slice(0, 80), date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", purpose: PURPOSES.includes(x.purpose) ? x.purpose : "", arrive: /^\d{2}:\d{2}$/.test(String(x.arrive || "")) ? x.arrive : "", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), fileHash: typeof x.fileHash === "string" ? x.fileHash : "",
               origId: x.origId ? String(x.origId) : "", origType: String(x.origType || ""), origArchived: x.origArchived === true, archivedAt: String(x.archivedAt || ""),
-              gmailUrl: mailLink(x.gmailUrl), gmailThread: String(x.gmailThread || ""), gmailAt: String(x.gmailAt || ""), createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "" });
+              gmailUrl: mailLink(x.gmailUrl), gmailThread: String(x.gmailThread || ""), gmailAt: String(x.gmailAt || ""), createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "",
+              ...(x.ask && x.ask.text ? { ask: { by: String(x.ask.by || "").slice(0, 80), text: String(x.ask.text).slice(0, 200), at: String(x.ask.at || "") } } : {}) });
           }
           setReceipts(next);
         }, (err) => { done = true; clearTimeout(timer); setLoaded(true); setBanner("영수증을 불러오지 못했습니다: " + (err?.message || "")); }),
@@ -6375,6 +6395,8 @@ ${mail.body}` : ""}`;
       issueSaved: (date) => setSel(date), openMsg: () => setSheet({ type: "msg", key: Date.now() }),
       // 결제한 사람: the trip's names, plus mine when the lead hasn't listed me (every tester looked for their own name first).
       // A new receipt starts on the last payer picked on this device, else on me.
+      // 고쳐 달라는 요청: a 팀원 who can't edit a receipt leaves one line on it; whoever can edit it clears it.
+      askFix: async (id, text) => { await R.col("receipts").doc(id).update({ ask: text ? { by: R.me || "", text: text.slice(0, 200), at: new Date().toISOString() } : null }); say(text ? "고쳐 달라는 요청을 남겼습니다. 팀장 화면의 이 영수증에 보입니다." : "요청을 처리함으로 표시했습니다."); },
       toast: say, members: payers, lastPayer: () => (payers.includes(lastPayer) ? lastPayer : me.name && payers.includes(me.name) ? me.name : ""), setLastPayer,
       vendors: [...new Set([...receipts.values()].map((r) => r.vendor).filter((v) => v && v !== "업체 미확인"))].sort(),
     };
@@ -6431,7 +6453,7 @@ ${mail.body}` : ""}`;
     useEffect(() => {
       if (!R.user) return;
       const ids = new Set();
-      for (const m of [receipts, issues, changes]) for (const r of m.values()) { if (r.by) ids.add(r.by); }
+      for (const m of [receipts, issues, changes]) for (const r of m.values()) { if (r.by) ids.add(r.by); if (r.ask?.by) ids.add(r.ask.by); for (const u of r.updates || []) if (u.by) ids.add(u.by); }
       for (const d of days.values()) { if (d.startBy) ids.add(d.startBy); if (d.endBy) ids.add(d.endBy); for (const e of d.edits || []) if (e.by) ids.add(e.by); }
       ids.delete(me.id);
       if (!ids.size) return;
