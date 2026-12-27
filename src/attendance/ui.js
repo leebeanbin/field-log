@@ -74,6 +74,23 @@
   }
 
   // One break: start and (optional while it lasts) end.
+  // The dock's 휴게 asks first: every first-time tester who had already taken a break pressed it and got a break
+  // starting now. Starting now stays one tap at the top; a break already taken opens the usual start–end sheet.
+  function BreakAsk({ now, start, end, onNow, onSave, onClose }) {
+    const [past, setPast] = useState(false);
+    // Guess the last half hour, never before 출근.
+    const from = (() => { const m = Math.max(toMin(start) ?? 0, toMin(now) - 30); return `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`; })();
+    if (past) return html`<${BreakSheet} init=${{ i: -1, s: from, e: now }} start=${start} end=${end} onSave=${onSave} onClose=${onClose} />`;
+    return ReactDOM.createPortal(html`
+      <${Sheet} id="breakAsk" onClose=${onClose} title="휴게" footer=${html`<${SheetFoot} onCancel=${onClose} />`}>
+        <div className="grid gap-3">
+          <${Button} id="breakGo" size="lg" className="h-14 justify-start gap-3 text-base" onClick=${() => { onNow(); onClose(); }}><${Icon} n="pause" size=${20} />지금부터 쉬기 <span className="font-normal opacity-80">${now}~</span><//>
+          <${Button} id="breakPast" variant="secondary" size="lg" className="h-14 justify-start gap-3 text-base" onClick=${() => setPast(true)}><${Icon} n="clock" size=${20} />이미 쉰 시간 넣기<//>
+          <p className="text-sm text-muted-foreground">쉬는 동안은 근무 시간에서 빠집니다.</p>
+        </div>
+      <//>`, document.body);
+  }
+
   function BreakSheet({ init, start, end, onSave, onDelete, onClose }) {
     const [s, setS] = useState(init.s || nowHM());
     const [e, setE] = useState(init.e || "");
@@ -88,9 +105,9 @@
       onSave({ s, e }); onClose();
     };
     return ReactDOM.createPortal(html`
-      <${Sheet} id="breakSheet" onClose=${onClose} title=${init.s ? "휴게 고치기" : "휴게 추가"} desc="쉬는 중이면 끝 시각은 비워 두기"
+      <${Sheet} id="breakSheet" onClose=${onClose} title=${init.i >= 0 ? "휴게 고치기" : "휴게 추가"} desc="쉬는 중이면 끝 시각은 비워 두기"
         footer=${html`<${SheetFoot} onCancel=${onClose}
-          danger=${init.s && html`<${Button} id="bkDel" variant="destructive-outline" size="lg" onClick=${() => { onDelete(); onClose(); }}>삭제<//>`}
+          danger=${init.i >= 0 && html`<${Button} id="bkDel" variant="destructive-outline" size="lg" onClick=${() => { onDelete(); onClose(); }}>삭제<//>`}
           primary=${html`<${Button} id="bkSave" size="lg" className="min-w-[6rem]" onClick=${save}>저장<//>`} />`}>
         <${SheetSection} id="bkT" title="휴게 시간">
           <div className="grid grid-cols-2 gap-3">
@@ -321,7 +338,7 @@
   }
 
 
-  function WorkDock({ w, onAct, onOpen, prevDay, onPlan, onAdd, busy, onReport, reported, startedBy }) {
+  function WorkDock({ w, onAct, onOpen, prevDay, onPlan, onAdd, busy, onReport, reported, startedBy, onBreak }) {
     const live = w.state === "working" || w.state === "break";
     useSecondTick(live);
     const now = new Date(), n = nowHM(), nowM = now.getHours() * 60 + now.getMinutes();
@@ -359,7 +376,7 @@
           </button>
           ${w.state === "before" && html`<button id="startNow" type="button" onClick=${() => onAct("start")} className=${primary}>${two("지금 출근", n)}</button>`}
           ${w.state === "working" && html`
-            <button id="breakNow" type="button" onClick=${() => onAct("breakStart")} className=${secondary}><${Icon} n="pause" size=${17} />휴게</button>
+            <button id="breakNow" type="button" aria-haspopup=${onBreak ? "dialog" : undefined} onClick=${() => (onBreak ? onBreak() : onAct("breakStart"))} className=${secondary}><${Icon} n="pause" size=${17} />휴게</button>
             <button id="endNow" type="button" onClick=${() => onAct("end")} className=${primary}>${two("지금 퇴근", n)}</button>`}
           ${w.state === "break" && html`
             <button id="endNow" type="button" onClick=${() => onAct("end")} className=${secondary}>퇴근</button>

@@ -63,7 +63,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // quick clock from the dock (출근 / 휴게 live there; the + sheet no longer repeats them)
   const qc = p.locator("#startNow, #breakNow").first();
   log("clock row:", await qc.innerText());
-  await qc.click(); await sleep(250);
+  await qc.click(); await sleep(250); if (await p.locator("#breakGo").count()) { await p.click("#breakGo"); await sleep(300); }
   log("toast:", await txt("#toast"), "| day doc:", await p.evaluate(() => JSON.stringify(window.__store.get("days/2026-12-17"))));
 
   // sheet drag-to-close

@@ -29,7 +29,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
 
   // 2. 다른 휴대폰이 같은 날에 업무 일지를 저장(이 화면은 아직 모름) → 여기서 휴게 시작 → 일지가 남아 있어야 함
   await p.evaluate(() => window.__store.set("days/2026-12-22", { ...window.__store.get("days/2026-12-22"), log: "다른 폰에서 쓴 일지" }));
-  await p.click("#breakNow"); await sleep(400);
+  await p.click("#breakNow"); await sleep(400); if (await p.locator("#breakGo").count()) { await p.click("#breakGo"); await sleep(300); }
   const d = await store("days/2026-12-22");
   check(d.log === "다른 폰에서 쓴 일지", "다른 휴대폰이 넣은 칸이 지워지지 않음");
   check(Array.isArray(d.breaks) && d.breaks.length === 1 && d.breaks[0].s === "15:00", "이 휴대폰의 휴게도 저장됨");

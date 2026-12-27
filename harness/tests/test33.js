@@ -45,7 +45,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
 
   // 3. 휴게 시작 저장 실패 → 화면을 되돌리고 배너에 [다시 저장] → 누르면 저장
   await p.evaluate(() => { window.__deny = "days"; });
-  await p.click("#breakNow"); await sleep(500);
+  await p.click("#breakNow"); await sleep(500); if (await p.locator("#breakGo").count()) { await p.click("#breakGo"); await sleep(300); }
   check(/저장되지 않아 화면을 되돌렸습니다/.test(await txt("#banner")) && await p.locator("#bannerRetry").count(), "배너: 이유와 [다시 저장]");
   check(await p.locator("#breakNow").count(), "화면은 휴게 전으로 되돌림");
   await p.evaluate(() => { window.__deny = ""; });

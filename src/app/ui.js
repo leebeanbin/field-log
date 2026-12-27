@@ -1172,7 +1172,7 @@
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">${toast ? toast.text : ""}</div>
 
       <div id="bottomBar" className="nav glass fixed inset-x-0 bottom-0 z-40">
-      <${WorkDock} w=${tw} startedBy=${days.get(shiftDay)?.startBy && days.get(shiftDay).startBy !== me.id ? nameOf(days.get(shiftDay).startBy) : ""} reported=${!!reports.get("d-" + shiftDay)?.sentAt} onReport=${lead && shiftDay === t ? () => { setSel(t); setRMode("daily"); goTab("report"); } : null} busy=${queue.some((q) => q.kind === "busy")} onAdd=${() => setSheet({ type: "quick", key: Date.now() })} prevDay=${shiftDay !== t} onAct=${clock} onPlan=${() => setSheet({ type: "plan", key: Date.now(), date: shiftDay })} onOpen=${() => { setSel(shiftDay); setSheet({ type: "work", key: Date.now() }); }} />
+      <${WorkDock} w=${tw} startedBy=${days.get(shiftDay)?.startBy && days.get(shiftDay).startBy !== me.id ? nameOf(days.get(shiftDay).startBy) : ""} reported=${!!reports.get("d-" + shiftDay)?.sentAt} onReport=${lead && shiftDay === t ? () => { setSel(t); setRMode("daily"); goTab("report"); } : null} busy=${queue.some((q) => q.kind === "busy")} onAdd=${() => setSheet({ type: "quick", key: Date.now() })} prevDay=${shiftDay !== t} onAct=${clock} onBreak=${() => setSheet({ type: "breakAsk", key: Date.now() })} onPlan=${() => setSheet({ type: "plan", key: Date.now(), date: shiftDay })} onOpen=${() => { setSel(shiftDay); setSheet({ type: "work", key: Date.now() }); }} />
       <nav id="tabs" aria-label="주요 메뉴">
         <div className=${cn("relative mx-auto grid h-[4.5rem] max-w-xl items-center px-1", lead ? "grid-cols-4" : "grid-cols-3")}>
           ${[["day", "오늘", "home"], ["act", "기록", "list"], ["analysis", "분석", "chart"], ["report", "보고", "file"]].filter(([k]) => lead || k !== "report").map(([k, label, icon]) => html`
@@ -1210,6 +1210,9 @@
         onSave=${async (patch) => { const d = sheet.date, back = undoOf(d, patch), ok = await saveDay(d, patch); if (ok) { setSel(d); say(`퇴근 ${patch.end} 기록했습니다 · 근무 확정`, () => saveDay(d, back)); } return ok; }} />`}
       ${sheet?.type === "trips" && html`<${TripsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "settings" && html`<${SettingsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
+      ${sheet?.type === "breakAsk" && html`<${BreakAsk} key=${sheet.key} now=${nowHM()} start=${tw.start} end=${tw.end} onClose=${closeSheet}
+        onNow=${() => clock("breakStart")}
+        onSave=${(b) => saveDay(shiftDay, { breaks: [...(tw.recBreaks || []), b].map((x) => ({ s: x.s, e: x.e || "" })) })} />`}
       ${sheet?.type === "help" && html`<${HelpSheet} key=${sheet.key} lead=${lead} onClose=${closeSheet} />`}
       ${sheet?.type === "interim" && html`<${InterimSheet} key=${sheet.key} date=${t} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)} ctx=${ctx} saved=${reports.get("i-" + t)} onClose=${closeSheet}
         build=${(at, scope) => interimText({ date: t, at, w: workOf(rDays.get(t) || [], days.get(t), trip, t), cs: todaySt, dayIssues: iDays.get(t) || [], allIssues: issueList, trip, scope, goal })} />`}
