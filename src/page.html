@@ -187,6 +187,9 @@ html, body { overscroll-behavior-x: none; } /* the app's own left/right swipe, n
 .msr::before { content: attr(data-i); }
 /* App bar and bottom dock: a solid surface container (M3), no blur; the bar gets a hairline once content scrolls under it. */
 .glass { background: hsl(var(--glass)); }
+.appbar { transition: transform .22s cubic-bezier(.2, 0, 0, 1), box-shadow .2s; }
+.appbar.away { transform: translateY(calc(-100% - env(safe-area-inset-top, 0px) - 8px)); }
+@media (prefers-reduced-motion: reduce) { .appbar { transition: none; } }
 .appbar.scrolled { box-shadow: inset 0 -1px 0 hsl(var(--border) / .7), 0 6px 24px -12px rgb(0 0 0 / .18); }
 /* The AI gradient, only on things Claude does: a gradient ring on AI buttons, the sparkles icon, the reading shimmer.
    Progress bars are solid primary (.g-fill kept as the class name). */
