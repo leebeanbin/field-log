@@ -340,8 +340,11 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 
   const blobUrl = (id) => "/_blob/" + encodeURIComponent(id);
 
+  // 저장 공간(파일·DB)이 가득 찬 오류: 원인과 고칠 사람을 알려 줌. 같은 일을 되풀이하지 않게.
+  const isQuota = (e) => e?.code === "quota_exceeded" || e?.code === "resource_exhausted";
+  const QUOTA_MSG = "저장 공간이 가득 찼습니다. 팀장이 설정 › 저장 공간에서 정리해야 저장할 수 있습니다.";
   // A write the page's access rules refuse comes back as invalid_argument (출장 설정 is editors-only, docs/SECURITY.md).
-  const saveErr = (e) => (e?.code === "invalid_argument" || e?.code === "permission_denied" ? "출장 설정은 편집자(Editor)만 바꿀 수 있습니다. 공유한 사람에게 편집 권한을 부탁하세요." : "저장하지 못했습니다: " + (e?.message || ""));
+  const saveErr = (e) => isQuota(e) ? QUOTA_MSG : (e?.code === "invalid_argument" || e?.code === "permission_denied" ? "출장 설정은 편집자(Editor)만 바꿀 수 있습니다. 공유한 사람에게 편집 권한을 부탁하세요." : "저장하지 못했습니다: " + (e?.message || ""));
   const hasStr = (v) => typeof v === "string" && v !== "";
 
   // 이슈 시간: minutes of the day's work span covered by at least one work-stopping issue (overlapping issues counted once;
@@ -2085,6 +2088,7 @@ ${mail.body}` : ""}`;
       case "image_rejected": return "이 파일은 읽을 수 없습니다. JPG나 PNG로 다시 올려 주세요.";
       case "session_expired": return "claude.ai에 다시 로그인해 주세요.";
       case "invalid_json": return "결과를 해석하지 못했습니다. 다시 올려 주세요.";
+      case "quota_exceeded": case "resource_exhausted": return QUOTA_MSG;
       default: return (e && (e.message || e.code)) || "알 수 없는 오류";
     }
   }
@@ -2302,7 +2306,7 @@ ${mail.body}` : ""}`;
       if (hash && inflight.has(hash)) return say("duplicate", { inflight: true });
       if (hash) inflight.set(hash, job.id);
       const db = env.db();
-      let uploading = Promise.resolve(null), held = false, saved = false;
+      let uploading = Promise.resolve(null), upErr = null, held = false, saved = false;
       try {
         if (db && hash) {
           // `at` stamps the mark so storage upkeep can tell a leftover (from a closed page) from a live one.
@@ -2313,7 +2317,8 @@ ${mail.body}` : ""}`;
         }
         say("claimed");
         const isPdf = kind === "application/pdf";
-        uploading = env.assets() ? env.assets().upload(job.file, { type: kind }).catch(() => null) : Promise.resolve(null);
+        // An upload that fails is kept as its error: the receipt is still saved, but the screen says it has no file.
+        uploading = env.assets() ? env.assets().upload(job.file, { type: kind }).catch((e) => { upErr = e || new Error("upload"); return null; }) : Promise.resolve(null);
         let r = null, cached = false;
         if (db && hash) {
           const c = await db.doc(`cache/${hash}`).get().catch(() => null);
@@ -2330,12 +2335,12 @@ ${mail.body}` : ""}`;
         say("read", { cached, receipt: r });
         const upload = await uploading;
         const dup = findDuplicate(env.receipts(), r);
-        if (dup) return say("review", { receipt: r, upload, dup, file: job.file });
+        if (dup) return say("review", { receipt: r, upload, dup, file: job.file, ...(upErr ? { noFile: errText(upErr) } : {}) });
         // A photo is kept as a scan (shown, read) + the original (원본) — src/expense/files.js.
         const stored = upload ? await storeReceiptFile(env.assets(), job.file, { box: r.box, original: upload }).catch(() => ({ fileId: upload.id, fileType: upload.contentType })) : null;
         const id = await env.save(r, stored);
         saved = true;
-        say("saved", { id, receipt: r });
+        say("saved", { id, receipt: r, ...(upErr ? { noFile: errText(upErr) } : {}) });
         env.room()?.emit("intake.saved", { what: `${r.vendor} ${money(r.cents)}`.slice(0, 80), who: env.who() || "" }).catch(() => {});
       } catch (error) {
         say("failed", { error, upload: await uploading });
@@ -2760,7 +2765,7 @@ ${mail.body}` : ""}`;
         else { data.createdAt = now; await ctx.col("issues").add(data); }
         ctx.issueSaved(date); onClose();
         ctx.toast(done && !x.endTime && !x.legacyDone ? `해결로 기록했습니다${span?.mins != null ? ` · ${hm(span.mins)} 걸림` : ""}` : editing ? (follow.trim() ? "진행 기록을 더했습니다" : "저장했습니다") : "이슈를 남겼습니다");
-      } catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || "알 수 없는 오류"), "err"]); }
+      } catch (e) { setMsg([isQuota(e) ? QUOTA_MSG : "저장하지 못했습니다: " + (e?.message || "알 수 없는 오류"), "err"]); }
       finally { setBusy(false); }
     };
     const del = async () => {
@@ -3064,7 +3069,7 @@ ${mail.body}` : ""}`;
         }
         ctx.saved(id, date); onClose();
         ctx.toast(editing ? "저장했습니다" : `${vendor.trim()} ${money(Math.round(amt * 100))} 추가했습니다`);
-      } catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || "알 수 없는 오류"), "err"]); }
+      } catch (e) { setMsg([isQuota(e) ? QUOTA_MSG : "저장하지 못했습니다: " + (e?.message || "알 수 없는 오류"), "err"]); }
       finally { setBusy(false); }
     };
     // One tap deletes; the toast offers 되돌리기 for a few seconds instead of a confirm step.
@@ -6215,7 +6220,7 @@ ${mail.body}` : ""}`;
           // The screen must not show what the server does not have: put the day back (unless something newer came in).
           if (R.days.get(date) === next) { const m = new Map(R.days); if (prevDoc) m.set(date, prevDoc); else m.delete(date); R.days = m; setDays(m); }
           console.warn("saveDay", date, e);
-          setBanner(`${dayLabel(date)} 기록이 저장되지 않아 화면을 되돌렸습니다. 연결을 확인하고 [다시 저장]을 눌러 주세요.`);
+          setBanner(isQuota(e) ? `${dayLabel(date)} 기록이 저장되지 않아 화면을 되돌렸습니다. ${QUOTA_MSG}` : `${dayLabel(date)} 기록이 저장되지 않아 화면을 되돌렸습니다. 연결을 확인하고 [다시 저장]을 눌러 주세요.`);
           const again = () => { setBanner(""); setRetry(null); R.retry = null; return saveDay(date, patch); };
           R.retry = again; setRetry(() => again);
           return false;
@@ -6262,7 +6267,8 @@ ${mail.body}` : ""}`;
       markFresh(ref.id); setSel(r.date);
       return ref.id;
     }
-    function showSaved(qid, r, id) {
+    // noFile: why the file did not go up (the receipt is saved without it) — never a plain "저장됨" then.
+    function showSaved(qid, r, id, noFile) {
       const edit = () => { const x = R.receipts.get(id); openReceipt(x ? { id, ...x } : { id, ...r }); };
       const undo = async () => {
         try {
@@ -6274,6 +6280,10 @@ ${mail.body}` : ""}`;
       if (r.vendor === "업체 미확인") {
         qSet(qid, { kind: "dup", head: `${money(r.cents)} 저장됨 · 업체명을 넣어 주세요`, sub: describe(r) + " · 영수증에 가게 이름이 없습니다",
           actions: [{ label: "되돌리기", variant: "ghost", onClick: undo }, { label: "업체명 입력", onClick: () => { edit(); qDel(qid); } }] });
+        return;
+      }
+      if (noFile) {
+        qSet(qid, { kind: "dup", head: `${r.vendor} ${money(r.cents)} 파일 없이 저장됨`, sub: `영수증 파일을 올리지 못했습니다: ${noFile} · ${describe(r)}`, actions: [{ label: "되돌리기", variant: "ghost", onClick: undo }, { label: "닫기", variant: "secondary", onClick: () => qDel(qid) }] });
         return;
       }
       qSet(qid, { kind: "ok", head: `${r.vendor} ${money(r.cents)} 저장됨`, sub: describe(r), actions: [{ label: "되돌리기", variant: "ghost", onClick: undo }, { label: "수정", variant: "secondary", onClick: edit }] });
@@ -6358,18 +6368,18 @@ ${mail.body}` : ""}`;
         case "retry": qSet(qid, { head: `분석 중… 다시 시도 ${m.attempt}` }); break;
         case "read": if (m.cached) qSet(qid, { sub: `${m.name} · 저장해 둔 분석 결과를 씁니다` }); break;
         case "review": {
-          const { receipt: r, upload, dup, file } = m;
+          const { receipt: r, upload, dup, file, noFile } = m;
           // Skipping removes the file just uploaded, so no orphan is left in storage.
           const done = () => { b?.skips.delete(qid); b?.bump(); };
           const skip = () => { if (upload) R.assets?.delete(upload.id).catch(() => {}); qDel(qid); done(); };
           if (b) { b.skips.set(qid, skip); b.dup++; b.done++; b.bump(); }
           qSet(qid, { kind: "dup", head: "이미 있는 영수증 같습니다", sub: `${r.vendor} ${money(r.cents)} · ${describe(r)} · 있는 것: ${dup.time || "시각 없음"} ${dup.vendor}`, actions: [
             { label: "건너뛰기", variant: "ghost", onClick: skip },
-            { label: "그래도 추가", onClick: async () => { try { const st = upload && file ? await storeReceiptFile(R.assets, file, { box: r.box, original: upload }).catch(() => upload) : upload; showSaved(qid, r, await saveAuto(r, st)); if (b) { b.dup--; b.saved++; } done(); } catch (e) { qSet(qid, { kind: "err", head: "저장하지 못했습니다", sub: e?.message || "", actions: [] }); } } },
+            { label: "그래도 추가", onClick: async () => { try { const st = upload && file ? await storeReceiptFile(R.assets, file, { box: r.box, original: upload }).catch(() => upload) : upload; showSaved(qid, r, await saveAuto(r, st), noFile); if (b) { b.dup--; b.saved++; } done(); } catch (e) { qSet(qid, { kind: "err", head: "저장하지 못했습니다", sub: errText(e), actions: [] }); } } },
           ] });
           break;
         }
-        case "saved": showSaved(qid, m.receipt, m.id); b?.bump("saved"); break;
+        case "saved": showSaved(qid, m.receipt, m.id, m.noFile); b?.bump("saved"); break;
         case "superseded":
           qSet(qid, { kind: "ok", head: "같은 주문의 새 메일로 금액을 바꿨습니다", sub: `${m.receipt.vendor} ${money(m.was)} → ${money(m.receipt.cents)} (팁·요금 변경)`, actions: [close] });
           setTimeout(() => qDel(qid), 15000);
@@ -6390,8 +6400,10 @@ ${mail.body}` : ""}`;
           b?.bump("err");
           if (m.error?.code === "bad_file") { qSet(qid, { kind: "err", head: "올리지 않은 파일입니다", sub: errText(m.error) + " · " + m.name, actions: [close] }); break; }
           const upload = m.upload;
-          qSet(qid, { kind: "err", head: "자동으로 읽지 못했습니다", sub: errText(m.error) + " · " + m.name, actions: [
-            close, { label: "직접 입력", onClick: () => openReceipt(null, upload ? { fileId: upload.id, fileType: okType(upload.contentType) } : null) },
+          // 닫기 = 이 파일은 쓰지 않음: 방금 올린 파일을 지워 저장 공간에 남지 않게. 직접 입력을 고르면 그 파일을 붙임.
+          const drop = { ...close, onClick: () => { if (upload) R.assets?.delete(upload.id).catch(() => {}); qDel(qid); } };
+          qSet(qid, { kind: "err", head: isQuota(m.error) ? "저장하지 못했습니다" : "자동으로 읽지 못했습니다", sub: errText(m.error) + " · " + m.name, actions: [
+            drop, { label: "직접 입력", onClick: () => openReceipt(null, upload ? { fileId: upload.id, fileType: okType(upload.contentType) } : null) },
           ] });
           break;
         }

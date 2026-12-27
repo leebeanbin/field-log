@@ -205,7 +205,7 @@
         }
         ctx.saved(id, date); onClose();
         ctx.toast(editing ? "저장했습니다" : `${vendor.trim()} ${money(Math.round(amt * 100))} 추가했습니다`);
-      } catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || "알 수 없는 오류"), "err"]); }
+      } catch (e) { setMsg([isQuota(e) ? QUOTA_MSG : "저장하지 못했습니다: " + (e?.message || "알 수 없는 오류"), "err"]); }
       finally { setBusy(false); }
     };
     // One tap deletes; the toast offers 되돌리기 for a few seconds instead of a confirm step.

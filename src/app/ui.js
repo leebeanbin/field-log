@@ -680,7 +680,7 @@
           // The screen must not show what the server does not have: put the day back (unless something newer came in).
           if (R.days.get(date) === next) { const m = new Map(R.days); if (prevDoc) m.set(date, prevDoc); else m.delete(date); R.days = m; setDays(m); }
           console.warn("saveDay", date, e);
-          setBanner(`${dayLabel(date)} 기록이 저장되지 않아 화면을 되돌렸습니다. 연결을 확인하고 [다시 저장]을 눌러 주세요.`);
+          setBanner(isQuota(e) ? `${dayLabel(date)} 기록이 저장되지 않아 화면을 되돌렸습니다. ${QUOTA_MSG}` : `${dayLabel(date)} 기록이 저장되지 않아 화면을 되돌렸습니다. 연결을 확인하고 [다시 저장]을 눌러 주세요.`);
           const again = () => { setBanner(""); setRetry(null); R.retry = null; return saveDay(date, patch); };
           R.retry = again; setRetry(() => again);
           return false;
@@ -727,7 +727,8 @@
       markFresh(ref.id); setSel(r.date);
       return ref.id;
     }
-    function showSaved(qid, r, id) {
+    // noFile: why the file did not go up (the receipt is saved without it) — never a plain "저장됨" then.
+    function showSaved(qid, r, id, noFile) {
       const edit = () => { const x = R.receipts.get(id); openReceipt(x ? { id, ...x } : { id, ...r }); };
       const undo = async () => {
         try {
@@ -739,6 +740,10 @@
       if (r.vendor === "업체 미확인") {
         qSet(qid, { kind: "dup", head: `${money(r.cents)} 저장됨 · 업체명을 넣어 주세요`, sub: describe(r) + " · 영수증에 가게 이름이 없습니다",
           actions: [{ label: "되돌리기", variant: "ghost", onClick: undo }, { label: "업체명 입력", onClick: () => { edit(); qDel(qid); } }] });
+        return;
+      }
+      if (noFile) {
+        qSet(qid, { kind: "dup", head: `${r.vendor} ${money(r.cents)} 파일 없이 저장됨`, sub: `영수증 파일을 올리지 못했습니다: ${noFile} · ${describe(r)}`, actions: [{ label: "되돌리기", variant: "ghost", onClick: undo }, { label: "닫기", variant: "secondary", onClick: () => qDel(qid) }] });
         return;
       }
       qSet(qid, { kind: "ok", head: `${r.vendor} ${money(r.cents)} 저장됨`, sub: describe(r), actions: [{ label: "되돌리기", variant: "ghost", onClick: undo }, { label: "수정", variant: "secondary", onClick: edit }] });
@@ -823,18 +828,18 @@
         case "retry": qSet(qid, { head: `분석 중… 다시 시도 ${m.attempt}` }); break;
         case "read": if (m.cached) qSet(qid, { sub: `${m.name} · 저장해 둔 분석 결과를 씁니다` }); break;
         case "review": {
-          const { receipt: r, upload, dup, file } = m;
+          const { receipt: r, upload, dup, file, noFile } = m;
           // Skipping removes the file just uploaded, so no orphan is left in storage.
           const done = () => { b?.skips.delete(qid); b?.bump(); };
           const skip = () => { if (upload) R.assets?.delete(upload.id).catch(() => {}); qDel(qid); done(); };
           if (b) { b.skips.set(qid, skip); b.dup++; b.done++; b.bump(); }
           qSet(qid, { kind: "dup", head: "이미 있는 영수증 같습니다", sub: `${r.vendor} ${money(r.cents)} · ${describe(r)} · 있는 것: ${dup.time || "시각 없음"} ${dup.vendor}`, actions: [
             { label: "건너뛰기", variant: "ghost", onClick: skip },
-            { label: "그래도 추가", onClick: async () => { try { const st = upload && file ? await storeReceiptFile(R.assets, file, { box: r.box, original: upload }).catch(() => upload) : upload; showSaved(qid, r, await saveAuto(r, st)); if (b) { b.dup--; b.saved++; } done(); } catch (e) { qSet(qid, { kind: "err", head: "저장하지 못했습니다", sub: e?.message || "", actions: [] }); } } },
+            { label: "그래도 추가", onClick: async () => { try { const st = upload && file ? await storeReceiptFile(R.assets, file, { box: r.box, original: upload }).catch(() => upload) : upload; showSaved(qid, r, await saveAuto(r, st), noFile); if (b) { b.dup--; b.saved++; } done(); } catch (e) { qSet(qid, { kind: "err", head: "저장하지 못했습니다", sub: errText(e), actions: [] }); } } },
           ] });
           break;
         }
-        case "saved": showSaved(qid, m.receipt, m.id); b?.bump("saved"); break;
+        case "saved": showSaved(qid, m.receipt, m.id, m.noFile); b?.bump("saved"); break;
         case "superseded":
           qSet(qid, { kind: "ok", head: "같은 주문의 새 메일로 금액을 바꿨습니다", sub: `${m.receipt.vendor} ${money(m.was)} → ${money(m.receipt.cents)} (팁·요금 변경)`, actions: [close] });
           setTimeout(() => qDel(qid), 15000);
@@ -855,8 +860,10 @@
           b?.bump("err");
           if (m.error?.code === "bad_file") { qSet(qid, { kind: "err", head: "올리지 않은 파일입니다", sub: errText(m.error) + " · " + m.name, actions: [close] }); break; }
           const upload = m.upload;
-          qSet(qid, { kind: "err", head: "자동으로 읽지 못했습니다", sub: errText(m.error) + " · " + m.name, actions: [
-            close, { label: "직접 입력", onClick: () => openReceipt(null, upload ? { fileId: upload.id, fileType: okType(upload.contentType) } : null) },
+          // 닫기 = 이 파일은 쓰지 않음: 방금 올린 파일을 지워 저장 공간에 남지 않게. 직접 입력을 고르면 그 파일을 붙임.
+          const drop = { ...close, onClick: () => { if (upload) R.assets?.delete(upload.id).catch(() => {}); qDel(qid); } };
+          qSet(qid, { kind: "err", head: isQuota(m.error) ? "저장하지 못했습니다" : "자동으로 읽지 못했습니다", sub: errText(m.error) + " · " + m.name, actions: [
+            drop, { label: "직접 입력", onClick: () => openReceipt(null, upload ? { fileId: upload.id, fileType: okType(upload.contentType) } : null) },
           ] });
           break;
         }

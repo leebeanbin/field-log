@@ -107,7 +107,7 @@
         else { data.createdAt = now; await ctx.col("issues").add(data); }
         ctx.issueSaved(date); onClose();
         ctx.toast(done && !x.endTime && !x.legacyDone ? `해결로 기록했습니다${span?.mins != null ? ` · ${hm(span.mins)} 걸림` : ""}` : editing ? (follow.trim() ? "진행 기록을 더했습니다" : "저장했습니다") : "이슈를 남겼습니다");
-      } catch (e) { setMsg(["저장하지 못했습니다: " + (e?.message || "알 수 없는 오류"), "err"]); }
+      } catch (e) { setMsg([isQuota(e) ? QUOTA_MSG : "저장하지 못했습니다: " + (e?.message || "알 수 없는 오류"), "err"]); }
       finally { setBusy(false); }
     };
     const del = async () => {

@@ -157,6 +157,7 @@ ${mail.body}` : ""}`;
       case "image_rejected": return "이 파일은 읽을 수 없습니다. JPG나 PNG로 다시 올려 주세요.";
       case "session_expired": return "claude.ai에 다시 로그인해 주세요.";
       case "invalid_json": return "결과를 해석하지 못했습니다. 다시 올려 주세요.";
+      case "quota_exceeded": case "resource_exhausted": return QUOTA_MSG;
       default: return (e && (e.message || e.code)) || "알 수 없는 오류";
     }
   }

@@ -84,3 +84,12 @@ test("okType: 저장된 형식은 허용 목록으로만 읽음", () => {
   eq(["image/png", "application/pdf", " Image/JPEG ", "image/jpg"].map(c.okType), ["image/png", "application/pdf", "image/jpeg", "image/jpeg"]);
   eq(["image/svg+xml", "text/html", "", null, undefined, "image/png; charset=x", "application/pdf\n"].map(c.okType), ["", "", "", "", "", "", "application/pdf"]);
 });
+
+test("errText·saveErr: 저장 공간이 가득 차면 그 이유와 고칠 곳을 알려 줌", () => {
+  for (const code of ["quota_exceeded", "resource_exhausted"]) {
+    assert.match(c.errText({ code, message: "raw" }), /저장 공간이 가득 찼습니다.*설정 › 저장 공간/, code);
+    assert.match(c.saveErr({ code }), /저장 공간이 가득 찼습니다/, code);
+  }
+  assert.match(c.saveErr({ code: "invalid_argument" }), /편집자/, "권한 오류는 그대로");
+  assert.equal(c.errText({ code: "x", message: "그 밖의 오류" }), "그 밖의 오류");
+});

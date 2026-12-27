@@ -52,7 +52,7 @@
       if (hash && inflight.has(hash)) return say("duplicate", { inflight: true });
       if (hash) inflight.set(hash, job.id);
       const db = env.db();
-      let uploading = Promise.resolve(null), held = false, saved = false;
+      let uploading = Promise.resolve(null), upErr = null, held = false, saved = false;
       try {
         if (db && hash) {
           // `at` stamps the mark so storage upkeep can tell a leftover (from a closed page) from a live one.
@@ -63,7 +63,8 @@
         }
         say("claimed");
         const isPdf = kind === "application/pdf";
-        uploading = env.assets() ? env.assets().upload(job.file, { type: kind }).catch(() => null) : Promise.resolve(null);
+        // An upload that fails is kept as its error: the receipt is still saved, but the screen says it has no file.
+        uploading = env.assets() ? env.assets().upload(job.file, { type: kind }).catch((e) => { upErr = e || new Error("upload"); return null; }) : Promise.resolve(null);
         let r = null, cached = false;
         if (db && hash) {
           const c = await db.doc(`cache/${hash}`).get().catch(() => null);
@@ -80,12 +81,12 @@
         say("read", { cached, receipt: r });
         const upload = await uploading;
         const dup = findDuplicate(env.receipts(), r);
-        if (dup) return say("review", { receipt: r, upload, dup, file: job.file });
+        if (dup) return say("review", { receipt: r, upload, dup, file: job.file, ...(upErr ? { noFile: errText(upErr) } : {}) });
         // A photo is kept as a scan (shown, read) + the original (원본) — src/expense/files.js.
         const stored = upload ? await storeReceiptFile(env.assets(), job.file, { box: r.box, original: upload }).catch(() => ({ fileId: upload.id, fileType: upload.contentType })) : null;
         const id = await env.save(r, stored);
         saved = true;
-        say("saved", { id, receipt: r });
+        say("saved", { id, receipt: r, ...(upErr ? { noFile: errText(upErr) } : {}) });
         env.room()?.emit("intake.saved", { what: `${r.vendor} ${money(r.cents)}`.slice(0, 80), who: env.who() || "" }).catch(() => {});
       } catch (error) {
         say("failed", { error, upload: await uploading });
