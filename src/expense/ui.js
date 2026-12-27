@@ -141,8 +141,9 @@
     const send = async () => { if (!ok || busy) return; setBusy(true); try { await ctx.askFix(r.id, text.trim(), cents && cents !== r.cents ? cents : null); onDone(); } catch { ctx.toast?.("요청을 남기지 못했습니다. 다시 눌러 주세요."); setBusy(false); } };
     return html`<${SheetSection} id="rsAsk" title="틀린 곳이 있으면">
       <${Field} label="넣은 사람에게 남길 말" htmlFor="askText"><${Input} id="askText" maxLength="200" autoComplete="off" placeholder="예: 금액이 $17.20입니다" value=${text} onChange=${(e) => setText(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") { e.preventDefault(); send(); } }} /><//>
-      <${Field} label=${`맞는 금액 (${CFG.currency}, 선택)`} htmlFor="askAmt" hint=${amtBad ? "금액을 숫자로 넣어 주세요 (예: 17.20)" : `지금 ${money(r.cents)} · 넣으면 팀장이 한 번에 고칠 수 있습니다`}>
-        <${Input} id="askAmt" inputMode="decimal" autoComplete="off" placeholder=${amountStr(r.cents)} value=${amt} aria-invalid=${amtBad ? "true" : undefined} onChange=${(e) => setAmt(e.target.value)} /><//>
+      <${Field} label=${`맞는 금액 (${CFG.currency}, 선택)`} htmlFor="askAmt">
+        <${Input} id="askAmt" inputMode="decimal" autoComplete="off" placeholder=${amountStr(r.cents)} value=${amt} aria-invalid=${amtBad ? "true" : undefined} aria-describedby="askAmtHint" onChange=${(e) => setAmt(e.target.value)} />
+        <p id="askAmtHint" className=${cn("text-sm", amtBad ? "text-destructive" : "text-muted-foreground")}>${amtBad ? "금액을 숫자로 넣어 주세요 (예: 17.20)" : `지금 ${money(r.cents)} · 넣으면 팀장이 한 번에 고칠 수 있습니다`}</p><//>
       <${Button} id="askSend" type="button" variant="secondary" disabled=${!ok || busy} onClick=${send}><${Icon} n="pen" size=${17} />${mineAsk ? "요청 고치기" : "고쳐 달라고 남기기"}<//>
     <//>`;
   }

@@ -64,6 +64,7 @@
     // window.__sampleText(prompt) → text answers a text prompt in the page (no Claude CLI); prompts are kept in __textPrompts.
     if (window.__sampleText) { (window.__textPrompts = window.__textPrompts || []).push(String(prompt)); const text = window.__sampleText(prompt); opts.onText && opts.onText({ text, delta: text }); return { text, truncated: false }; }
     const r = await fetch("/sample", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt, images: [] }) }).then((x) => x.json());
+    if (r.error || typeof r.text !== "string") throw { code: "unavailable", message: String(r.error || "no answer") };
     opts.onText && opts.onText({ text: r.text, delta: r.text });
     return { text: r.text.trim(), truncated: false };
   };

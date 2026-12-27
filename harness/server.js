@@ -50,6 +50,8 @@ http.createServer(async (req, res) => {
     res.end(SKELETON + `<script>${MOCK}</script>` + app + "</body></html>");
     return;
   }
+  // SKIP_CLAUDE: no real Claude (CI, quick local runs). The page then sees what an outage looks like.
+  if (req.url === "/sample" && req.method === "POST" && process.env.SKIP_CLAUDE) { req.resume(); res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ error: "skipped" })); return; }
   if (req.url === "/sample" && req.method === "POST") {
     let body = "";
     req.on("data", (d) => (body += d));

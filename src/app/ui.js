@@ -173,6 +173,16 @@
     </section>`;
   }
 
+  // 아침 확인 (v65): the morning after, the lead sees the last unsent daily report — drafted at 퇴근 — and opens it to
+  // read, change with Claude, and send. Gone once it is copied or shared (sentAt).
+  function MorningReport({ d, rep, onOpen }) {
+    return html`<section id="morningReport" aria-labelledby="morningReportT" className="grid gap-2 rounded-2xl border border-[hsl(var(--brand)/0.35)] bg-[hsl(var(--brand)/0.07)] px-4 py-3">
+      <h2 id="morningReportT" className="flex items-center gap-2 text-sm font-semibold"><${Icon} n="sparkles" size=${16} />${short(d)} 일일 보고 · 보내기 전 확인</h2>
+      <p className="text-sm text-muted-foreground">${rep.source === "claude" ? "퇴근할 때 Claude가 초안을 써 두었습니다." : "퇴근할 때 기록으로 초안을 만들어 두었습니다."} 읽어 보고 고친 뒤 보내세요.</p>
+      <${Button} id="morningOpen" className="justify-self-start" onClick=${onOpen}><${Icon} n="pen" size=${17} />확인하고 고치기<//>
+    </section>`;
+  }
+
   function TeamWelcome({ name, onDismiss, onHelp }) {
     const steps = [["receipt", "영수증", "＋ › 영수증 촬영 (사진이면 알아서 채움)"],
       ["flag", "막힌 일", "＋ › 이슈 남기기, 풀리면 ‘해결’"],
@@ -608,6 +618,8 @@
         db.collection(base + "reports").onSnapshot((qs) => {
           const next = new Map();
           for (const d of qs.docs) { const x = d.data() || {}; next.set(d.id, { text: String(x.text || ""), notes: String(x.notes || ""), source: String(x.source || "edited"), base: String(x.base || ""), claudeText: String(x.claudeText || ""), ...(/^\d{4}-\d{2}-\d{2}T/.test(String(x.sentAt || "")) ? { sentAt: String(x.sentAt) } : {}),
+            ...(x.auto === true ? { auto: true, autoAt: String(x.autoAt || "") } : {}),
+            ...(Array.isArray(x.revs) ? { revs: x.revs.filter((r) => r && r.ask).slice(-30).map((r) => ({ at: String(r.at || ""), ask: String(r.ask).slice(0, 200) })) } : {}),
             ...(x.kind === "doc" ? { kind: "doc", id: d.id, title: String(x.title || "문서").slice(0, 80), date: /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || "")) ? x.date : "", url: /^https:\/\//.test(String(x.url || "")) ? String(x.url) : "", issues: Array.isArray(x.issues) ? x.issues.map(String).slice(0, 20) : [] } : {}) }); }
           setReports(next);
         }),
@@ -663,6 +675,37 @@
     const cRows = useMemo(() => dates.map((d) => dayStats(d, workOf(rDays.get(d) || [], days.get(d), trip, d), issueList, days.get(d)?.collect, days.get(d)?.collectLog))
       .filter((r) => r.work != null || r.collect != null), [dates, rDays, days, trip, issueList, minuteNow]);
     const daySt = dayStats(day, w, issueList, days.get(day)?.collect, days.get(day)?.collectLog);
+
+    // 일일 보고 자동 초안 (v65, "퇴근 누름과 동시에 일일 보고를 우선 다 채우고"): the report text of any day from what
+    // is stored right now (R.days already has the 퇴근 just saved), and a draft written once — never over one the lead
+    // has already started. Reports are 팀장-only on the server, so only the lead's app writes it.
+    R.reportsNow = reports;
+    const dailyFor = (d) => {
+      const doc = R.days.get(d), m = noteOf(normNotes(doc?.notes));
+      const rl = (rDays.get(d) || []).map((r) => (m.has(r.id) ? { ...r, flag: m.get(r.id) } : r));
+      const wd = workOf(rl, doc, R.trip || trip, d);
+      return dailyText(d, wd, rl, iDays.get(d) || [], R.trip || trip, dayStats(d, wd, issueList, doc?.collect, doc?.collectLog), changeList.filter((c) => c.date === d), issueList);
+    };
+    const autoDraft = async (d, quiet) => {
+      if (!lead || !R.db || R.drafting?.has(d)) return;
+      const id = "d-" + d, have = R.reportsNow.get(id);
+      if (have?.text) return;
+      (R.drafting ||= new Set()).add(d);
+      try {
+        const base = dailyFor(d), at = new Date().toISOString();
+        let text = base, source = "record", claudeText = "";
+        if (R.sample) {
+          try {
+            const r = await R.sample(`${REPORT_PROMPT.daily}\n${REPORT_RULES}\n\n[기록]\n${base}`, { cache: false });
+            if (r?.text?.trim()) { text = claudeText = r.text.trim(); source = "claude"; }
+          } catch (e) { console.warn("autoDraft", e); }
+        }
+        if (R.reportsNow.get(id)?.text) return; // the lead started one meanwhile
+        await R.col("reports").doc(id).set({ text, notes: "", source, base, claudeText, auto: true, autoAt: at, updatedAt: at });
+        if (!quiet) say(`${dayLabel(d)} 일일 보고 초안을 만들었습니다 · ${source === "claude" ? "Claude 초안" : "기록 그대로"} · 보고 탭에서 확인`);
+      } catch (e) { console.warn("autoDraft", e); }
+      finally { R.drafting.delete(d); }
+    };
     const todaySt = day === t ? daySt : dayStats(t, workOf(rDays.get(t) || [], days.get(t), trip, t), issueList, days.get(t)?.collect, days.get(t)?.collectLog);
     const goal = goalPlan({ trip, cRows, todaySt, w: day === t ? w : workOf(rDays.get(t) || [], days.get(t), trip, t), days, today: t, nowM: new Date().getHours() * 60 + new Date().getMinutes() });
     const st = useMemo(() => ({ ...tripStats(rDays, iDays, days, trip, dates), cRows }), [rDays, iDays, days, trip, dates, cRows]);
@@ -1050,6 +1093,16 @@
     // scroll sideways keep the gesture for themselves.
     const pagerRef = useRef(null), sw = useRef(null), slideIn = useRef(0), pageRef = useRef(null);
     useEffect(() => { if (me.known && !lead && tab === "report") setTab("day"); }, [me.known, lead, tab]);
+    // Catch-up for the lead: a closed day of the last 3 with no daily report yet (퇴근 pressed by a teammate, or the
+    // app closed before the draft finished) gets its draft when the lead opens the app. Once per day per visit.
+    useEffect(() => {
+      if (!loaded || !me.known || !lead) return;
+      R.autoTried ||= new Set();
+      for (const d of dates.filter((x) => x <= t && x >= addDays(t, -3)).reverse()) {
+        if (R.autoTried.has(d) || !days.get(d)?.end || reports.get("d-" + d)?.text) continue;
+        R.autoTried.add(d); autoDraft(d, true);
+      }
+    }, [loaded, me.known, lead, days, reports]);
     useEffect(() => {
       if (!R.user) return;
       const ids = new Set();
@@ -1200,6 +1253,11 @@
         ${tab === "day" && html`
           <div id="tab-day" className="grid grid-cols-1 gap-5">
             ${me.known && !lead && !welcomed && html`<${TeamWelcome} name=${me.name} onDismiss=${() => { setWelcomed(true); try { localStorage.setItem("welcome:member", "1"); } catch {} }} onHelp=${() => setSheet({ type: "help", key: Date.now() })} />`}
+            ${(() => {
+              if (!lead || !me.known || day !== t) return null;
+              const d = dates.filter((x) => x < t && x >= addDays(t, -3)).reverse().find((x) => reports.get("d-" + x)?.text && !reports.get("d-" + x)?.sentAt);
+              return d && html`<${MorningReport} d=${d} rep=${reports.get("d-" + d)} onOpen=${() => { setSel(d); setRMode("daily"); goTab("report"); }} />`;
+            })()}
             ${lead && me.known && html`<${ToCheck} asks=${[...receipts.entries()].filter(([, r]) => r.ask).map(([id, r]) => ({ id, ...r })).sort((a, b) => (a.ask.at < b.ask.at ? -1 : 1))} nameOf=${nameOf} onOpen=${(r) => openReceipt(r)} />`}
             ${missedDay && html`<${MissedCard} date=${missedDay} w=${workOf(rDays.get(missedDay) || [], days.get(missedDay), trip, missedDay)} suggest=${suggestEnd(missedDay)} onFill=${() => openEnd(missedDay, suggestEnd(missedDay))} />`}
             ${!(day === shiftDay && openShift(day, w)) && html`<${WorkSummary} w=${w} isToday=${day === t} date=${day} weekTotal=${week.reduce((a, x) => a + (x.m || 0), 0)} onOpen=${openWork} />`}
@@ -1281,7 +1339,7 @@
       ${sheet?.type === "end" && html`<${EndSheet} key=${sheet.key} date=${sheet.date} isToday=${sheet.date === shiftDay} doc=${days.get(sheet.date)} list=${rDays.get(sheet.date) || []} trip=${trip}
         weekOther=${weekOther(sheet.date)} suggest=${sheet.suggest} onClose=${closeSheet}
         onCollect=${() => { setSel(sheet.date); setSheet({ type: "collect", key: Date.now() }); }}
-        onSave=${async (patch) => { const d = sheet.date, back = undoOf(d, patch), ok = await saveDay(d, patch); if (ok) { setSel(d); say(`퇴근 ${patch.end} 기록했습니다 · 근무 확정`, () => saveDay(d, back)); } return ok; }} />`}
+        onSave=${async (patch) => { const d = sheet.date, back = undoOf(d, patch), ok = await saveDay(d, patch); if (ok) { setSel(d); say(`퇴근 ${patch.end} 기록했습니다 · 근무 확정`, () => saveDay(d, back)); if (patch.end) autoDraft(d, true); } return ok; }} />`}
       ${sheet?.type === "trips" && html`<${TripsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "settings" && html`<${SettingsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "breakAsk" && html`<${BreakAsk} key=${sheet.key} now=${nowHM()} start=${tw.start} end=${tw.end} onClose=${closeSheet}
