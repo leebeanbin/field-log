@@ -6668,7 +6668,7 @@ ${mail.body}` : ""}`;
       <nav id="tabs" aria-label="주요 메뉴">
         <div className=${cn("relative mx-auto grid h-[4.5rem] max-w-xl items-center px-1", lead ? "grid-cols-4" : "grid-cols-3")}>
           ${[["day", "오늘", "home"], ["act", "기록", "list"], ["analysis", "분석", "chart"], ["report", "보고", "file"]].filter(([k]) => lead || k !== "report").map(([k, label, icon]) => html`
-            <button key=${k} type="button" data-tab=${k} aria-current=${tab === k ? "page" : undefined} onClick=${() => { if (tab === k) window.scrollTo({ top: 0, behavior: "smooth" }); else slideIn.current = Math.sign(TABS.indexOf(k) - TABS.indexOf(tab)); setTab(k); }}
+            <button key=${k} type="button" data-tab=${k} aria-current=${tab === k ? "page" : undefined} onClick=${() => { if (k === "day" && sel !== t) setSel(t); /* the tab says 오늘: three of three testers came back from 12/20 in 기록 and read yesterday's money as today's */ if (tab === k) window.scrollTo({ top: 0, behavior: "smooth" }); else slideIn.current = Math.sign(TABS.indexOf(k) - TABS.indexOf(tab)); setTab(k); }}
               className=${cn("group flex h-full flex-col items-center justify-center gap-1 text-xs transition-colors", tab === k ? "font-bold text-foreground" : "font-medium text-muted-foreground")}>
               <span className=${cn("tab-pill grid h-8 w-16 place-items-center rounded-full transition-colors duration-200", tab === k ? "bg-tonal text-tonal-foreground" : "group-hover:bg-accent")}>
                 <${Icon} n=${icon} size=${24} sw=${tab === k ? 2.4 : 2} fill=${tab === k} /></span>${label}</button>`)}
