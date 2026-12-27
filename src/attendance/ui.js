@@ -85,7 +85,16 @@
       <${Sheet} id="breakAsk" onClose=${onClose} title="휴게" footer=${html`<${SheetFoot} onCancel=${onClose} />`}>
         <div className="grid gap-3">
           <${Button} id="breakGo" size="lg" className="h-14 justify-start gap-3 text-base" onClick=${() => { onNow(); onClose(); }}><${Icon} n="pause" size=${20} />지금부터 쉬기 <span className="font-normal opacity-80">${now}~</span><//>
-          <${Button} id="breakPast" variant="secondary" size="lg" className="h-14 justify-start gap-3 text-base" onClick=${() => setPast(true)}><${Icon} n="clock" size=${20} />이미 쉰 시간 넣기<//>
+          ${/* 테스터 3/3: 이미 쉰 시간을 넣으려면 시각 창을 두 번 열고 세 번 저장했음 → 방금 끝난 휴게는 한 번에. */""}
+          <div id="breakJust" role="group" aria-labelledby="breakJustT" className="grid gap-2 rounded-xl border border-input p-3">
+            <p id="breakJustT" className="text-sm font-medium">방금 쉬고 왔어요 · ${now}에 끝남</p>
+            <div className="grid grid-cols-3 gap-2">${[15, 30, 60].map((d) => {
+              const m = Math.max(toMin(start) ?? 0, toMin(now) - d), s0 = `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`, ok = toMin(now) - m >= 5;
+              return html`<${Button} key=${d} id=${"breakJust" + d} variant="secondary" size="lg" className="h-12 flex-col gap-0 leading-tight" disabled=${!ok} aria-label=${`${s0}부터 ${now}까지 휴게 넣기`}
+                onClick=${() => { onSave({ s: s0, e: now }); onClose(); }}><span className="font-semibold">${d < 60 ? d + "분" : "1시간"}</span><span className="text-xs font-normal opacity-80 tabular-nums">${s0}~</span><//>`;
+            })}</div>
+          </div>
+          <${Button} id="breakPast" variant="ghost" size="lg" className="h-12 justify-start gap-3 text-base" onClick=${() => setPast(true)}><${Icon} n="clock" size=${20} />다른 시간 넣기<//>
           <p className="text-sm text-muted-foreground">쉬는 동안은 근무 시간에서 빠집니다.</p>
         </div>
       <//>`, document.body);
@@ -376,6 +385,10 @@
     const two = (label, time) => html`<span className="flex flex-col items-center leading-tight"><span className="text-xs font-medium opacity-80">${label}</span><span className="text-[0.9375rem] font-bold tabular-nums">${time}</span></span>`;
     const primary = cn(BTN_BASE, "h-12 rounded-xl bg-primary px-4 text-primary-foreground hover:bg-primary/90");
     const secondary = cn(BTN_BASE, "h-12 rounded-xl bg-secondary px-4 text-secondary-foreground hover:bg-accent");
+    // Designer review: [지금 퇴근] was the strongest button all day, next to ＋ (what people press most) and [휴게].
+    // It takes the filled style only from 30 min before the day's 기준 근무; until then ＋ is the filled one.
+    const nearEnd = w.state === "working" && worked != null && worked >= (w.std || 480) - 30;
+    const addMain = w.state === "working" && !nearEnd;
     return html`
       <section id="dock" aria-label="출퇴근 기록하기" className="border-b">
         <div className="mx-auto flex max-w-xl items-center gap-2 px-4 py-2">
@@ -391,7 +404,7 @@
           ${w.state === "before" && html`<button id="startNow" type="button" onClick=${() => onAct("start")} className=${primary}>${two("지금 출근", n)}</button>`}
           ${w.state === "working" && html`
             <button id="breakNow" type="button" aria-haspopup=${onBreak ? "dialog" : undefined} onClick=${() => (onBreak ? onBreak() : onAct("breakStart"))} className=${secondary}><${Icon} n="pause" size=${17} />휴게</button>
-            <button id="endNow" type="button" onClick=${() => onAct("end")} className=${primary}>${two("지금 퇴근", n)}</button>`}
+            <button id="endNow" type="button" onClick=${() => onAct("end")} className=${nearEnd ? primary : secondary}>${two("지금 퇴근", n)}</button>`}
           ${w.state === "break" && html`
             <button id="endNow" type="button" onClick=${() => onAct("end")} className=${secondary}>퇴근</button>
             <button id="breakEndNow" type="button" onClick=${() => onAct("breakEnd")} className=${primary}>${two("휴게 끝", n)}</button>`}
@@ -399,7 +412,7 @@
           ${w.state === "done" && (onReport && !reported ? html`<button id="dockReport" type="button" onClick=${onReport} className=${primary}><${Icon} n="share" size=${17} />일일 보고 보내기</button>`
             : html`<button type="button" onClick=${onOpen} className=${secondary}>${reported ? html`<${Icon} n="check" size=${17} />보고 보냄` : "기록 보기"}</button>`)}
           ${onAdd && html`<button id="addBtn" type="button" aria-label="기록하기: 영수증·이슈·메모" aria-haspopup="dialog" onClick=${onAdd}
-            className="fab relative grid h-12 w-12 shrink-0 place-items-center rounded-xl active:scale-95">
+            className=${cn("relative grid h-12 w-12 shrink-0 place-items-center rounded-xl active:scale-95", addMain ? "bg-primary text-primary-foreground shadow-md hover:bg-primary/90" : "fab")}>
             <${Icon} n="plus" size=${24} sw=${2.6} />
             ${busy && html`<span aria-hidden="true" className="absolute inset-0 animate-ping rounded-xl bg-brand/30" />`}
           </button>`}
