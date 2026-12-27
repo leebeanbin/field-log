@@ -95,6 +95,7 @@ const esc = (p) => p.keyboard.press("Escape").then(() => sleep(400));
     await p.click('[data-tab="analysis"]'); await sleep(700);
     check(await p.locator("#anCumT").count() && !(await p.locator("#anGoalSet").count()) && !(await p.locator("#goalSetup2").count()), "S8 분석: 목표 바꾸는 버튼 없음(보기만)");
     // S10 기록에서 지난날을 본 뒤 [오늘] 탭은 오늘로 (2차 테스터 3명이 어제 값을 오늘 것으로 읽음)
+    await p.evaluate(() => window.__db.seed("days/2026-12-20", { start: "09:00", end: "18:00" })); await sleep(500);
     await p.click('[data-tab="act"]'); await sleep(400); await p.locator("button", { hasText: "12/20" }).first().click(); await sleep(400);
     await p.click('[data-tab="day"]'); await sleep(500);
     check(/12월 21일/.test(await p.evaluate(() => document.body.innerText)), "S10 [오늘] 탭은 기록에서 고른 날과 상관없이 오늘");
