@@ -1,6 +1,6 @@
   const CATS = ["식비", "교통", "숙박", "기타"];
 
-  // What a ride was for. Every ride is settled at cost (실비) and never counts toward the daily limit; only 출퇴근 rides
+  // What a ride was for. Every ride is settled at cost (한도 밖 경비) and never counts toward the daily limit; only 출퇴근 rides
   // (or rides with no purpose set, as before) set the day's clock-in/out automatically.
   const PURPOSES = ["출퇴근", "식사 이동", "업무 이동"];
 
@@ -11,7 +11,7 @@
 
   const ridePurpose = (r, breaks) => purposeOf(r) || (r.category === "교통" && inBreak(r.time, breaks) ? "식사 이동" : "");
 
-  // 실비 by ride purpose, for settlement: [["출퇴근", cents], ["식사 이동", cents], ..., ["기타 교통", cents]] (non-zero only).
+  // 한도 밖 경비 by ride purpose, for settlement: [["출퇴근", cents], ["식사 이동", cents], ..., ["기타 교통", cents]] (non-zero only).
   function ridesBy(list) {
     const m = new Map();
     for (const r of list) if (r.category === "교통" && !isFree(r)) { const k = purposeOf(r) || "기타 교통"; m.set(k, (m.get(k) || 0) + r.cents); }
@@ -20,10 +20,10 @@
 
   const CAT_DOT = { 식비: "bg-food", 교통: "bg-ride", 숙박: "bg-brand", 기타: "bg-muted-foreground" };
 
-  // "free" = counts toward the daily limit; everything else is reimbursed at cost (실비).
+  // "free" = counts toward the daily limit; everything else is reimbursed at cost (한도 밖 경비).
   const isFree = (r) => CFG.limitCats.includes(r.category);
 
-  const costLabel = () => CATS.filter((c) => !CFG.limitCats.includes(c)).join("·") || "실비";
+  const costLabel = () => CATS.filter((c) => !CFG.limitCats.includes(c)).join("·") || "기타";
 
   const limitLabel = () => CFG.limitCats.join("·") || "한도";
 

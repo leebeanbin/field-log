@@ -2,7 +2,7 @@
 
 [![test](https://github.com/leebeanbin/field-log/actions/workflows/test.yml/badge.svg)](https://github.com/leebeanbin/field-log/actions/workflows/test.yml) [![demo](https://github.com/leebeanbin/field-log/actions/workflows/pages.yml/badge.svg)](https://leebeanbin.github.io/field-log/) [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-해외 현장 팀(3명)이 출장 중에 실제로 쓴 휴대폰 장부입니다. 영수증, 출퇴근, 현장 이슈, 수집 효율, 보고서를 한 화면에서 처리합니다.
+해외 현장 팀(3명)이 출장 중에 실제로 쓴 휴대폰 장부입니다. 영수증, 출퇴근, 현장 이슈, 수집 수집률, 보고서를 한 화면에서 처리합니다.
 팀원의 요청을 받아 **7일 동안 55번 고쳐 내놓았고**(2026-12-17 ~ 12-23), 버전마다 요청 · 판단 · 확인을 커밋과 문서에 남겼습니다.
 계산은 단위 테스트 90개와 변이 테스트 74개, 화면은 브라우저 테스트 29종과 iPhone·Mac Safari·VoiceOver 교차검증으로 확인하고, push마다 CI가 돌립니다.
 
@@ -20,7 +20,7 @@
 ## 이 저장소에서 볼 수 있는 것
 
 - **실사용에서 나온 반복:** 매 버전이 현장의 요청 하나에서 시작합니다. 요청, 바꾼 것, 판단, 확인한 방법은 [CHANGELOG](docs/CHANGELOG.md)에, 검토한 안과 대가는 [설계 결정 37개](docs/DECISIONS.md)에 있습니다.
-- **틀리면 안 되는 계산:** 경비 한도, 법정 휴게·연장·야간·주 52시간, 이슈로 멈춘 시간, 수집 효율. 규칙과 손으로 맞춘 예시는 [CALCULATIONS](docs/CALCULATIONS.md)에 있습니다. 예를 들어 자동 처리는 퇴근 시각을 **늦출 수만 있고 앞당길 수 없습니다**(v54).
+- **틀리면 안 되는 계산:** 경비 한도, 법정 휴게·연장·야간·주 52시간, 이슈로 멈춘 시간, 수집 수집률. 규칙과 손으로 맞춘 예시는 [CALCULATIONS](docs/CALCULATIONS.md)에 있습니다. 예를 들어 자동 처리는 퇴근 시각을 **늦출 수만 있고 앞당길 수 없습니다**(v54).
 - **검증을 여러 겹으로:** 손계산 → 변이(심은 실수를 테스트가 다 잡는지) → 1분 단위 독립 계산과 세 브라우저 화면 대조 → 사용 흐름. [TESTING](docs/TESTING.md)
 - **접근성과 보안:** KWCAG 2.2 항목별 구현([ACCESSIBILITY](docs/ACCESSIBILITY.md)), 메일·영수증처럼 믿을 수 없는 입력을 다루는 방법([SECURITY](docs/SECURITY.md)).
 - **런타임 위에서의 설계:** claude.ai 아티팩트(HTML 한 장)의 DB, 파일, Claude 호출, Gmail 커넥터, 실시간 방을 씁니다. 각 기능은 그 능력이 없을 때도 동작하도록 만들었습니다(데모가 그 예입니다). [ARCHITECTURE](docs/ARCHITECTURE.md)
@@ -29,8 +29,8 @@
 
 - **영수증:** 사진·PDF를 올리거나 Gmail의 영수증 메일을 가져오면 Claude가 날짜·시각·업체·금액·분류를 읽어 장부에 넣고 팀 하루 한도와 비교합니다. 같은 파일은 지문으로 한 번만 처리하고, 출퇴근·식사 이동 Uber는 용도별로 정산합니다. Uber는 내린 시각까지 읽습니다.
 - **출퇴근:** 지금 출근 → 휴게 → 지금 퇴근 → 근무 확정. 확정할 때 법정 기준을 확인하고, 퇴근 누락은 다음 날 알립니다. 교통 영수증의 도착 시각으로 출퇴근을 제안합니다.
-- **이슈와 업무 일지:** 현장 이슈를 시각·기간·진행 기록과 함께 남기고, 작업을 멈춘 이슈는 효율 계산에서 뺍니다.
-- **수집 효율:** 중간중간 적은 수집 시간으로 효율(수집 ÷ 순수 업무)과 시간당 수집을 다시 계산합니다. 기록이 모자라 숫자가 틀릴 수 있으면 알리고 고칠 곳으로 보냅니다.
+- **이슈와 업무 일지:** 현장 이슈를 시각·기간·진행 기록과 함께 남기고, 작업을 작업 멈춤 이슈는 수집률 계산에서 뺍니다.
+- **수집 수집률:** 중간중간 적은 수집 시간으로 수집률(수집 ÷ 실제 일한 시간)과 시간당 수집을 다시 계산합니다. 기록이 모자라 숫자가 틀릴 수 있으면 알리고 고칠 곳으로 보냅니다.
 - **보고:** 일일·기간 보고와 용역 보고서(Word)를 기록에서 조립하고, Claude로 초안을 다듬습니다. 마감까지 날마다 얼마를 모아야 하는지 계산합니다.
 - **영수증 폴더:** 내 Mac의 `영수증/` 폴더를 장부와 맞추고(`tools/receipts`), 정산 뒤에는 보관 확인 코드를 거쳐 원본을 옮깁니다.
 
@@ -48,7 +48,7 @@
 | [사례 연구](https://leebeanbin.github.io/field-log/case-study/) | 한 페이지 요약: 문제 · 버전별 요청과 판단 · 검증 · 측정 · 한계 (원본 [docs/case-study](docs/case-study)) |
 | [CHANGELOG](docs/CHANGELOG.md) | 0단계(폴더 정리)부터 v55까지 버전마다 요청 · 바뀐 것 · 판단 · 확인 |
 | [DECISIONS](docs/DECISIONS.md) | 설계 결정 37개: 상황, 검토한 안, 결정, 대가 |
-| [CALCULATIONS](docs/CALCULATIONS.md) | 경비·근무·출퇴근·이슈 시간·효율·목표 계산 규칙, 손으로 맞춘 예시, 틀릴 수 있을 때의 알림 |
+| [CALCULATIONS](docs/CALCULATIONS.md) | 경비·근무·출퇴근·이슈 시간·수집률·목표 계산 규칙, 손으로 맞춘 예시, 틀릴 수 있을 때의 알림 |
 | [TESTING](docs/TESTING.md) | 교차검증 워크플로, mock 런타임, 실제 기기 확인, 테스트가 찾은 버그 |
 | [ACCESSIBILITY](docs/ACCESSIBILITY.md) | KWCAG 2.2 항목별 구현과 확인 방법 |
 | [SECURITY](docs/SECURITY.md) | 믿지 않는 입력과 막는 방법 |

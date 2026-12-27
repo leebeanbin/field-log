@@ -3,12 +3,12 @@
     const lim = limitOf(trip);
     const [cls, txt] = status(free, lim);
     const tone = cls === "over" ? "bg-destructive" : cls === "warn" ? "bg-warning" : "bg-primary";
-    // 기록 탭 맨 위: 한도와 실비를 한 장에 짧게, 누르면 타임라인이 영수증만(경비 보기)으로.
+    // 기록 탭 맨 위: 한도와 한도 밖 경비를 한 장에 짧게, 누르면 타임라인이 영수증만(경비 보기)으로.
     if (compact) return html`
       <${Card} aria-labelledby="moneyTitle" id="moneyCard">
         <button type="button" id="viewMoney" onClick=${onOpen} className="grid w-full gap-2 px-4 py-3 text-left hover:bg-accent/40">
           <span className="flex items-baseline justify-between gap-3">
-            <span id="moneyTitle" className="text-sm font-semibold">한도 경비 <span className="font-medium text-muted-foreground">· ${limitLabel()}</span></span>
+            <span id="moneyTitle" className="text-sm font-semibold">한도 안 경비 <span className="font-medium text-muted-foreground">· ${limitLabel()}</span></span>
             <${Badge} variant=${cls === "over" ? "destructive" : cls === "warn" ? "warning" : "success"}>${txt}<//>
           </span>
           <span className="flex flex-wrap items-baseline gap-x-2">
@@ -18,14 +18,14 @@
           </span>
           ${lim > 0 && html`<${Progress} label="팀 하루 한도 사용률" value=${pct(free, lim)} tone=${tone} striped=${cls === "over"} />`}
           <span className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-            <span>${costLabel()} 실비 <b id="dTrans" className="font-medium tabular-nums text-foreground">${money(trans)}</b>${ridesBy(list).length > 0 ? html` <span id="dRides" className=${ridesBy(list).length > 1 ? "text-xs" : "sr-only"}>(${ridesBy(list).map(([k, c]) => `${k} ${money(c)}`).join(" · ")})</span>` : ""}</span>
+            <span>${costLabel()} 한도 밖 경비 <b id="dTrans" className="font-medium tabular-nums text-foreground">${money(trans)}</b>${ridesBy(list).length > 0 ? html` <span id="dRides" className=${ridesBy(list).length > 1 ? "text-xs" : "sr-only"}>(${ridesBy(list).map(([k, c]) => `${k} ${money(c)}`).join(" · ")})</span>` : ""}</span>
             <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-foreground">영수증 ${list.length}건<${Icon} n="chevron" size=${14} sw=${2.4} /></span>
           </span>
         </button>
       <//>`;
     return html`
       <${Card} aria-labelledby="moneyTitle">
-        <${CardHeader} id="moneyTitle" title="한도 경비" desc=${dayLabel(date) + " · " + limitLabel()}
+        <${CardHeader} id="moneyTitle" title="한도 안 경비" desc=${dayLabel(date) + " · " + limitLabel()}
           action=${html`<${Badge} variant=${cls === "over" ? "destructive" : cls === "warn" ? "warning" : "success"}>${txt}<//>`} />
         <${CardContent} className="grid gap-3">
           <div>
@@ -39,7 +39,7 @@
           </div>
           <${Separator} />
           <div className="grid gap-1">
-            <div className="flex justify-between text-sm"><span className="text-muted-foreground">${costLabel()} 실비 <span className="text-xs">(정산 · 한도 미차감)</span></span><span id="dTrans" className="font-medium tabular-nums">${money(trans)}</span></div>
+            <div className="flex justify-between text-sm"><span className="text-muted-foreground">${costLabel()} 한도 밖 경비 <span className="text-xs">(정산 · 한도 미차감)</span></span><span id="dTrans" className="font-medium tabular-nums">${money(trans)}</span></div>
             ${ridesBy(list).length > 0 && html`<p id="dRides" className="text-xs text-muted-foreground">${ridesBy(list).map(([k, c]) => `${k} ${money(c)}`).join(" · ")}</p>`}
           </div>
         <//>
@@ -49,18 +49,18 @@
   function ReceiptList({ list: every, loaded, onOpen, onManual, fresh, embedded }) {
     const act = React.useContext(IssueCtx); // who added each row (names), from the app
     const [rideOpen, setRideOpen] = useOpen("rides", false);
-    // 보기 필터: 분류 · 결제자 · 표시(특이사항 · 첨부 · 메일). Picking any opens the folded 실비 group.
+    // 보기 필터: 분류 · 결제자 · 표시(현장 메모 · 첨부 · 메일). Picking any opens the folded 한도 밖 경비 group.
     const flt = useFilter("receipts");
-    const marks = (r) => [r.flag && "특이사항", (r.fileId || r.origId) && "첨부", r.gmailId && "메일"].filter(Boolean);
+    const marks = (r) => [r.flag && "현장 메모", (r.fileId || r.origId) && "첨부", r.gmailId && "메일"].filter(Boolean);
     const fits = (r, skip) => (skip === "cat" || flt.pass("cat", r.category)) && (skip === "payer" || flt.pass("payer", r.payer || "미지정")) && (skip === "mark" || flt.pass("mark", marks(r)));
     const cnt = (g, pred) => every.filter((r) => fits(r, g) && pred(r)).length;
     const fgroups = [
       { key: "cat", label: "분류", options: CATS.map((k) => ({ k, n: cnt("cat", (r) => r.category === k), all: every.filter((r) => r.category === k).length })) },
       { key: "payer", label: "결제자", options: [...new Set(every.map((r) => r.payer || "미지정"))].sort().map((k) => ({ k, n: cnt("payer", (r) => (r.payer || "미지정") === k) })) },
-      { key: "mark", label: "표시", options: ["특이사항", "첨부", "메일"].map((k) => ({ k, n: cnt("mark", (r) => marks(r).includes(k)), all: every.filter((r) => marks(r).includes(k)).length })) },
+      { key: "mark", label: "표시", options: ["현장 메모", "첨부", "메일"].map((k) => ({ k, n: cnt("mark", (r) => marks(r).includes(k)), all: every.filter((r) => marks(r).includes(k)).length })) },
     ];
     const list = every.filter((r) => fits(r));
-    const groups = [[`한도 포함 · ${limitLabel()}`, list.filter(isFree)], [`실비 · ${costLabel()}`, list.filter((r) => !isFree(r))]].filter(([, rows]) => rows.length);
+    const groups = [[`한도 안 경비 · ${limitLabel()}`, list.filter(isFree)], [`한도 밖 경비 · ${costLabel()}`, list.filter((r) => !isFree(r))]].filter(([, rows]) => rows.length);
     const total = (rows) => money(rows.reduce((a, r) => a + r.cents, 0));
     const Wrap = embedded ? "section" : Card;
     return html`
@@ -76,9 +76,9 @@
             : loaded ? html`<${Empty}>＋로 찍거나 올리면 Claude가 읽어 저장합니다<//>`
               : html`<div aria-busy="true" aria-label="불러오는 중" className="grid gap-2 px-4 pb-4">${[0, 1, 2].map((i) => html`<div key=${i} className="flex items-center gap-3"><span className="skel h-10 w-10 !rounded-full" /><span className="grid flex-1 gap-2"><span className="skel h-3.5 w-2/3" /><span className="skel h-3 w-1/3" /></span></div>`)}</div>`)
           : groups.map(([title, rows]) => {
-            const ride = title.startsWith("실비");
+            const ride = title.startsWith("한도 밖 경비");
             const shut = ride && !rideOpen && !flt.on && !rows.some((r) => fresh.has(r.id));
-            const head = html`<span className="inline-flex items-center gap-2">${ride && html`<${Icon} n="chevron" size=${15} sw=${2.4} className=${cn("transition-transform", shut ? "" : "rotate-90")} />`}${title} · ${rows.length}건${rows.some((r) => r.flag) ? html`<span className="font-bold text-warning"> · 특이사항 ${rows.filter((r) => r.flag).length}</span>` : ""}</span><span className="tabular-nums">${total(rows)}</span>`;
+            const head = html`<span className="inline-flex items-center gap-2">${ride && html`<${Icon} n="chevron" size=${15} sw=${2.4} className=${cn("transition-transform", shut ? "" : "rotate-90")} />`}${title} · ${rows.length}건${rows.some((r) => r.flag) ? html`<span className="font-bold text-warning"> · 현장 메모 ${rows.filter((r) => r.flag).length}</span>` : ""}</span><span className="tabular-nums">${total(rows)}</span>`;
             return html`
             <div key=${title} className="border-t">
               ${ride
@@ -86,7 +86,7 @@
                 : html`<div className="flex min-h-11 items-center justify-between bg-secondary/50 px-4 text-xs font-medium text-muted-foreground">${head}</div>`}
               ${!shut && html`<${List}>${rows.map((r) => html`<li key=${r.id}><${ListRow} className=${cn("row", fresh.has(r.id) && "flash")} onClick=${() => onOpen(r)}
                 lead=${html`<${CatMark} cat=${r.category} />`} title=${r.vendor}
-                meta=${[purposeOf(r) || r.category, r.time, r.payer && "결제: " + r.payer, r.people && r.people + "명", r.paper && "종이 영수증", r.note, r.flag && "특이사항: " + r.flag, byOther(act, r), r.ask && "고쳐 달라는 요청 있음"].filter(Boolean).join(" · ") + (r.fileId ? " · 첨부" : "")} value=${money(r.cents)} /></li>`)}<//>`}
+                meta=${[purposeOf(r) || r.category, r.time, r.payer && "결제: " + r.payer, r.people && r.people + "명", r.paper && "종이 영수증", r.note, r.flag && "현장 메모: " + r.flag, byOther(act, r), r.ask && "고쳐 달라는 요청 있음"].filter(Boolean).join(" · ") + (r.fileId ? " · 첨부" : "")} value=${money(r.cents)} /></li>`)}<//>`}
             </div>`; })}
       <//>`;
   }
@@ -174,7 +174,7 @@
     const pickFile = (fs) => { const f = fs[0], no = f ? fileRefusal(f) : ""; if (no) { setFile(null); setMsg([no, "err"]); return; } setFile(f || null); if (f) setMsg(["", ""]); };
     const save = async () => {
       const amt = parseFloat(amount);
-      const miss = [!date && ["fDate", "날짜"], !vendor.trim() && ["fVendor", "업체"], !(amt >= 0) && ["fAmount", "금액"]].filter(Boolean);
+      const miss = [!date && ["fDate", "날짜"], !vendor.trim() && ["fVendor", "가게·업체"], !(amt >= 0) && ["fAmount", "금액"]].filter(Boolean);
       setBad(miss.map((m) => m[0]));
       if (miss.length) { setMsg([`${miss.map((m) => m[1]).join(", ")} 칸을 채워 주세요.${!(amt >= 0) && amount ? " 금액은 숫자로만 적습니다." : ""}`, "err"]); document.getElementById(miss[0][0])?.focus(); return; }
       const db = ctx.db();
@@ -230,7 +230,7 @@
     const viewable = canView(attached, r, ctx);
     return html`
       <${Sheet} id="receiptSheet" onClose=${onClose} title=${ro ? "영수증" : editing ? "영수증 수정" : "영수증 직접 입력"}
-        desc=${CFG.limitCats.includes(cat) ? `${limitLabel()}는 팀 하루 한도에 들어갑니다.` : `${cat}는 실비라서 하루 한도에 넣지 않습니다.`}
+        desc=${CFG.limitCats.includes(cat) ? `${limitLabel()}는 팀 하루 한도에 들어갑니다.` : `${cat}는 한도 밖 경비라서 하루 한도에 넣지 않습니다.`}
         footer=${html`<${SheetFoot} onCancel=${onClose}
           danger=${editing && !ro && html`<${Button} id="fDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
           primary=${!ro && html`<${Button} id="fSubmit" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${save}>${busy && html`<${Icon} n="loader" className="spin" />`}${editing ? "저장" : "추가"}<//>`} />`}>
@@ -262,7 +262,7 @@
             </div>
           <//>
           <${SheetSection} id="rsWhat" title="가게와 금액">
-            <${Field} label="업체" req htmlFor="fVendor"><${Input} id="fVendor" ...${inv("fVendor")} aria-required="true" list="vendorList" autoFocus=${!viewable && (!editing || r.vendor === "업체 미확인")} maxLength="60" autoComplete="off" placeholder="예: Chili's" value=${vendor} onChange=${(e) => setVendor(e.target.value)} />
+            <${Field} label="가게·업체" req htmlFor="fVendor"><${Input} id="fVendor" ...${inv("fVendor")} aria-required="true" list="vendorList" autoFocus=${!viewable && (!editing || r.vendor === "업체 미확인")} maxLength="60" autoComplete="off" placeholder="예: Chili's" value=${vendor} onChange=${(e) => setVendor(e.target.value)} />
               <datalist id="vendorList">${ctx.vendors.map((v) => html`<option key=${v} value=${v} />`)}</datalist><//>
             <${Field} label=${`금액 (${CFG.currency}, 팁·세금 포함)`} req htmlFor="fAmount"><${Input} id="fAmount" ...${inv("fAmount")} aria-required="true" autoFocus=${!viewable && editing && r.vendor !== "업체 미확인" && !r.cents} type="number" min="0" step=${CFG.dec ? "0.01" : "1"} inputMode="decimal" placeholder="0.00" value=${amount} onChange=${(e) => setAmount(e.target.value)} /><//>
           <//>

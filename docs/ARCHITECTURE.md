@@ -58,7 +58,7 @@ trips/{tripId}/receipts|days|issues|reports/{id}
 |---|---|---|---|
 | `shared/` | 공통 | 날짜·시간·돈 표시(`hm`, `money`, `short`), React 바인딩 | 버튼·카드·시트·시간 선택기·칩(`ui.js`) |
 | `trip/` | 출장 | 출장 설정 정리(`normTrip`), 기본값 | 설정, 여러 출장 |
-| `expense/` | 경비 | 팀 한도(`limitOf`, `status`), 한도 경비·실비(`sums`), 교통 용도(`purposeOf`, `ridePurpose`, `ridesBy`), 중복(`findDuplicate`, `fileHash`) | 경비 카드, 영수증 목록·입력, 메일에서 가져오기, 끌어 놓기 |
+| `expense/` | 경비 | 팀 한도(`limitOf`, `status`), 한도 안 경비·한도 밖 경비(`sums`), 교통 용도(`purposeOf`, `ridePurpose`, `ridesBy`), 중복(`findDuplicate`, `fileHash`) | 경비 카드, 영수증 목록·입력, 메일에서 가져오기, 끌어 놓기 |
 | `expense/read.js` | 영수증 읽기 | PDF·사진 → 이미지, Claude 프롬프트, 응답 검증(`normalize`), Gmail 검색 | |
 | `attendance/` | 출퇴근 | 근무(`workOf`, `liveWork`), 근무 중(`openShift`), 법정 휴게, 야간, 퇴근 누락 | 근무 위젯, 근무 확정, 휴게, 주간 막대 |
 | `issues/` | 이슈 | 이슈 기간(`issueSpan`), 이슈 시간(`issueMinutesIn`, 겹침·여러 날·자정 뒤) | 이슈 입력·목록 |
@@ -133,20 +133,20 @@ flowchart LR
 - **메시징:** 모든 동작을 이벤트로 내보냅니다(화면 출력). 또 `.events.jsonl`에 차례로 덧붙여 무엇이 언제 왜 바뀌었는지 남깁니다.
 - **캐싱:** 파일 지문은 크기와 수정 시각이 같으면 다시 계산하지 않습니다(`.manifest.json`). PDF 글자는 지문별로 `.cache/text/`에 둡니다.
 
-## 수집 범위 변경, 특이사항, 분석 탭 (v46)
+## 수집 범위 변경, 현장 메모, 분석 탭 (v46)
 
 - **수집 범위 변경(scope 도메인):** `changes/<id>` = { date, time?, scenario, item, change(추가·제외·단축·연장·변경), status(요청·수용·보류·거절), from, text }.
   - `scopeNow`는 시나리오별로 지금 걸려 있는 변경을 냅니다. 보류·거절은 범위를 바꾸지 않습니다.
 - **메시지 흐름(messaging 도메인):** 저장하는 것이 없습니다. `mailHealth(mailq 행, { 자동 여부, 읽기 가능, 이 기기의 마지막 확인 })`가 생산·큐·소비 단계의 상태(정상·주의·오류)를 내고, `msgStage`가 메시지 하나의 자리(대기·멈춤·반영·실패·되돌림)를 냅니다. 조치는 intake의 생산자(`submitMails`)와 소비자(`submitQueued`)를 다시 부릅니다.
   - `changeOrder`가 매기는 번호를 그래프, 이력, 타임라인이 같이 씁니다.
-  - 이슈가 아니라서 issueMinutes·효율과 무관합니다.
-- **특이사항:** 그날 문서 `days/<날짜>.notes = [{ t, text, refs }]`.
-  - `noteOf`가 영수증 id에서 특이사항을 찾아, 목록의 영수증에 `flag`를 붙입니다.
-  - `dailyText`가 "■ 특이사항"과 "■ 수집 범위 변경"을 씁니다.
-  - v47: `kind`(메모·원인·조치·영향)와 `issues`(관련 이슈 id)를 더했습니다. `notesIndex(days)`가 이슈→특이사항·영수증→특이사항 색인을 만들고(날짜 문서가 바뀔 때만), 이슈 줄·이슈 창·검색이 이 색인을 씁니다.
+  - 이슈가 아니라서 issueMinutes·수집률과 무관합니다.
+- **현장 메모:** 그날 문서 `days/<날짜>.notes = [{ t, text, refs }]`.
+  - `noteOf`가 영수증 id에서 현장 메모를 찾아, 목록의 영수증에 `flag`를 붙입니다.
+  - `dailyText`가 "■ 현장 메모"과 "■ 수집 범위 변경"을 씁니다.
+  - v47: `kind`(메모·원인·조치·영향)와 `issues`(관련 이슈 id)를 더했습니다. `notesIndex(days)`가 이슈→현장 메모·영수증→현장 메모 색인을 만들고(날짜 문서가 바뀔 때만), 이슈 줄·이슈 창·검색이 이 색인을 씁니다.
 - **검색:** `prepHay`로 소문자·공백 제거·초성 글을 데이터가 바뀔 때 한 번 만들고, `makeMatcher`는 그 글에서만 찾습니다.
 - **분석 탭:** `AnalysisView`가 누적(`cumSeries`), 목표(`GoalBody`, 예전 목표 창), 일자별(`CollectChart`), 범위(`ScopePanel`), 이슈를 한 화면에 모읍니다.
-- **탭 흐름:** 오늘(상태·바로 기록·한눈에) → 활동(무슨 일: 이슈·범위 변경·특이사항·영수증 시간순, 업무 일지) → 경비(돈) → 분석(숫자) → 보고(글).
+- **탭 흐름:** 오늘(상태·바로 기록·한눈에) → 활동(무슨 일: 이슈·범위 변경·현장 메모·영수증 시간순, 업무 일지) → 경비(돈) → 분석(숫자) → 보고(글).
 
 ## 휴게 예약 (v45)
 
@@ -229,15 +229,15 @@ flowchart LR
 
 | 용어 | 뜻 | 코드 |
 |---|---|---|
-| 한도 경비 | 팀 하루 한도($80 × 인원)와 비교하는 지출. 기본은 식비·기타 | `isFree`, `limitOf` |
-| 실비 | 정산은 하지만 한도에서 빠지는 지출. 기본은 교통·숙박 | `sums().trans` |
+| 한도 안 경비 | 팀 하루 한도($80 × 인원)와 비교하는 지출. 기본은 식비·기타 | `isFree`, `limitOf` |
+| 한도 밖 경비 | 정산은 하지만 한도에서 빠지는 지출. 기본은 교통·숙박 | `sums().trans` |
 | 용도 | 교통의 목적: 출퇴근 · 식사 이동 · 업무 이동 | `purposeOf`, `ridePurpose` |
 | 근무 | 출근~퇴근 − 휴게 | `workOf().worked` |
 | 휴게 | 기록한 휴게, 없으면 끝난 날에만 기본 휴게 | `breakUsed` |
-| 이슈 시간 | 작업이 멈춘 이슈가 덮은 시간. 겹침은 한 번, 휴게 안은 제외 | `issueMinutesIn` |
-| 순수 업무 | 근무 − 이슈 시간 | `dayStats().pure` |
+| 이슈 시간 | 작업 멈춤 이슈가 덮은 시간. 겹침은 한 번, 휴게 안은 제외 | `issueMinutesIn` |
+| 실제 일한 시간 | 근무 − 이슈 시간 | `dayStats().pure` |
 | 수집 확인 | 그 시각까지 모인 누적 수집 시간 기록 | `collectLog`, `checkpoints` |
-| 효율 | 수집 ÷ 순수 업무 | `eff` |
+| 수집률 | 수집 ÷ 실제 일한 시간 | `eff` |
 | 시간당 | 수집 ÷ 근무, 시간당 분으로 표시 | `rate`, `perHr` |
 | 지금 속도 | 오늘의 시간당(없으면 평소)으로 본 예상 | `goalPlan().cur` |
 | 파일 지문 | 영수증 파일의 SHA-256. 같은 파일 판정 | `fileHash` |

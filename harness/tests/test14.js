@@ -39,7 +39,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   await p.click("#prevDay"); await sleep(500);
   w = await warn(); console.log("   어제:", w);
   check(/휴게 시각 없음 · 이슈와 겹치면 두 번 빠짐/.test(w), "휴게 시각 없이 끝난 날 + 이슈 → 알림");
-  check(/시각 없는 이슈 1건 · 효율에서 빠짐/.test(w), "효율에서 빠진 예전 기록 1건 (12:30은 다른 이슈 안이라 제외)");
+  check(/시각 없는 이슈 1건 · 수집률에서 빠짐/.test(w), "수집률에서 빠진 예전 기록 1건 (12:30은 다른 이슈 안이라 제외)");
   check(!/휴게 안 넣음 · 안 넣으면 퇴근 때 기본 휴게를 뺌/.test(w) && !/전날부터/.test(w), "근무 중·진행 중 알림은 오늘에만");
 
   // 휴게 넣기 → 근무 창이 열림

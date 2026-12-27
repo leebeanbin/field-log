@@ -1,5 +1,5 @@
   // 용역 보고서 (중간·완료): a formal service report in five chapters — 업무 개요 · 과제 개요 · 수행 범위 및 목표 ·
-  // 수행 중 제약사항 · 결론 — assembled from the records (collection, goal, 수집 범위 변경, issues, 특이사항). The overview
+  // 수행 중 제약사항 · 결론 — assembled from the records (collection, goal, 수집 범위 변경, issues, 현장 메모). The overview
   // fields come from 설정 › 보고서 정보. Text is plain with "| a | b |" tables, so it pastes anywhere and converts to a
   // Word file (formalDocHtml). A custom 양식 (outline extracted from an uploaded document) can replace the chapters.
   const hrs = (m) => (m == null ? "—" : `${(Math.round((m / 60) * 10) / 10).toFixed(1)}h`);
@@ -30,19 +30,19 @@
         const r = rows.find((x) => x.d === d), di = issues.filter((x) => x.date === d), stop = r?.issue || 0;
         if (r?.collect == null && !di.length) continue;
         const top = di.slice().sort((a, b) => (issueSpan(b).mins || 0) - (issueSpan(a).mins || 0))[0];
-        L.push(`- ${short(d)} 수집 ${r?.collect != null ? hrs(r.collect) : "—"}${r?.eff != null ? ` (효율 ${pctStr(r.eff)})` : ""} · ${di.length ? `이슈 ${di.length}건${stop ? `, 작업 멈춤 ${hmShort(stop)}` : ""}${top ? ` — 주요: ${one(top.text || top.kind, 40)}` : ""}` : "이슈 없음"}`);
+        L.push(`- ${short(d)} 수집 ${r?.collect != null ? hrs(r.collect) : "—"}${r?.eff != null ? ` (수집률 ${pctStr(r.eff)})` : ""} · ${di.length ? `이슈 ${di.length}건${stop ? `, 작업 멈춤 ${hmShort(stop)}` : ""}${top ? ` — 주요: ${one(top.text || top.kind, 40)}` : ""}` : "이슈 없음"}`);
       }
     }
     L.push("");
     L.push("3. 수행 범위 및 목표", "3-1. 데이터 수집 목표 및 실적");
     tbl(["구분", "내용"], [["총 목표량", goal ? hrs(goal) : "(목표 없음)"], ["누적 수집", `${hrs(total)}${prior ? ` (이전 수집 ${hrs(prior)} 포함)` : ""}`],
-      ["달성률", goal ? pct1(total / goal) : "—"], ["평균 효율", `${pct1(S.eff)} (수집 ÷ 순수 업무)`], ["시간당 수집", S.rate == null ? "—" : `${Math.round(S.rate * 60)}분 (수집 ÷ 근무)`]]);
+      ["달성률", goal ? pct1(total / goal) : "—"], ["평균 수집률", `${pct1(S.eff)} (수집 ÷ 실제 일한 시간)`], ["시간당 수집", S.rate == null ? "—" : `${Math.round(S.rate * 60)}분 (수집 ÷ 근무)`]]);
     if (goal) L.push(`- 총 목표량은 ${trip.goalDate ? `${short(trip.goalDate)}${trip.goalEndTime ? " " + trip.goalEndTime : ""}까지 ` : ""}${hrs(goal)}로 정했으며${(trip.goalOff || []).length ? `, 수집 못 하는 날(${trip.goalOff.map(short).join(", ")})은 계획에서 뺌` : ""}. 표의 수치는 ${asOf}까지의 기록 기준임.`);
-    L.push("- 효율은 수집 시간을 순수 업무 시간(휴게를 뺀 근무에서 작업이 멈춘 이슈 시간을 뺀 것)으로 나눈 값이며, 시간당 수집은 근무 시간으로 나눈 값임.");
+    L.push("- 수집률은 수집 시간을 실제 일한 시간(휴게를 뺀 근무에서 작업 멈춤 이슈 시간을 뺀 것)으로 나눈 값이며, 시간당 수집은 근무 시간으로 나눈 값임.");
     if (g && goal && g.remain > 0) L.push(`- 남은 목표는 ${hrs(g.remain)}이며, ${g.n ? `남은 ${g.n}일 동안 하루 평균 ${hrs(g.remain / g.n)}이 필요함` : "남은 수집일이 없음"}.`);
     if (days.length) {
       L.push("", "일자별 수집 실적");
-      tbl(["날짜", "수집", "근무", "효율", "시간당"], [...days.map((r) => [short(r.d), hrs(r.collect), hrs(r.rWork ?? r.work), pctStr(r.eff), r.rate == null ? "—" : `${Math.round(r.rate * 60)}분`]),
+      tbl(["날짜", "수집", "근무", "수집률", "시간당"], [...days.map((r) => [short(r.d), hrs(r.collect), hrs(r.rWork ?? r.work), pctStr(r.eff), r.rate == null ? "—" : `${Math.round(r.rate * 60)}분`]),
         ["합계", hrs(S.collect), hrs(S.cWork), pctStr(S.eff), S.rate == null ? "—" : `${Math.round(S.rate * 60)}분`]]);
     }
     const sc = scopeNow(changes), log = changeOrder(changes);
@@ -53,7 +53,7 @@
     L.push("", "3-3. 시나리오별 합의 사항");
     if (log.length) log.forEach((c) => L.push(`- ${short(c.date)} ${changeTitle(c)} · ${c.from} ${c.status}${c.text ? ` — ${c.text}` : ""}`));
     else L.push("(기록 없음)");
-    // 4. 제약사항: issues of the period by kind (멈춘 시간이 긴 것부터 5건), then 효율 저하 요인 and 특이사항
+    // 4. 제약사항: issues of the period by kind (멈춘 시간이 긴 것부터 5건), then 이슈 전후 수집률 and 현장 메모
     L.push("", "4. 수행 중 제약사항");
     const iss = issues.filter((x) => inR(x.date) || (issueSpan(x).open && x.date <= to));
     const mins = (x) => (x.blocking === false ? 0 : issueSpan(x).mins || 0);
@@ -62,11 +62,11 @@
     for (const [title, list] of groups) {
       L.push(`4-${++n}. ${title} (${list.length}건)`);
       const top = list.slice().sort((a, b) => mins(b) - mins(a) || (a.date + a.time).localeCompare(b.date + b.time));
-      top.slice(0, 5).forEach((x) => L.push(` ● ${short(x.date)} ${x.time || ""} ${one(x.text || "(사진)", 70)}${x.blocking === false ? " — 늦춘 이슈(작업은 계속)" : mins(x) ? ` — ${hmShort(mins(x))} 중단` : ""}${issueSpan(x).open ? " · 진행 중" : ""}`));
+      top.slice(0, 5).forEach((x) => L.push(` ● ${short(x.date)} ${x.time || ""} ${one(x.text || "(사진)", 70)}${x.blocking === false ? " — 작업 느려짐 이슈(작업은 계속)" : mins(x) ? ` — ${hmShort(mins(x))} 중단` : ""}${issueSpan(x).open ? " · 진행 중" : ""}`));
       if (top.length > 5) L.push(` ● 그 밖에 ${top.length - 5}건`);
     }
     const nts = notes.filter((x) => inR(x.date));
-    if (nts.length) { L.push(`4-${++n}. 현장 특이사항`); nts.forEach((x) => L.push(` ● ${short(x.date)}${x.t ? " " + x.t : ""} ${x.kind && x.kind !== "메모" ? `[${x.kind}] ` : ""}${x.text}`)); }
+    if (nts.length) { L.push(`4-${++n}. 현장 현장 메모`); nts.forEach((x) => L.push(` ● ${short(x.date)}${x.t ? " " + x.t : ""} ${x.kind && x.kind !== "메모" ? `[${x.kind}] ` : ""}${x.text}`)); }
     if (!n) L.push("(기록된 제약사항 없음)");
     // 참고 문서: troubleshooting write-ups and the like linked to the period's issues (이슈 창 › 관련 문서).
     const refs = [...new Map(iss.flatMap((x) => (x.docs || []).map((d) => [d.url, { ...d, x }]))).values()];
@@ -74,7 +74,7 @@
     // 5. 결론: the numbers in one paragraph, the main constraint, what is left
     const main = groups.slice().sort((a, b) => b[1].reduce((s, x) => s + mins(x), 0) - a[1].reduce((s, x) => s + mins(x), 0))[0];
     L.push("", "5. 결론");
-    L.push(`${kday(from)}부터 ${kday(to)}까지 ${days.length}일 동안 ${hrs(S.collect)}를 수집하여${prior ? ` 이전 수집분을 더한` : ""} 누적 ${hrs(total)}를 확보하였습니다.${goal ? ` 총 목표량 ${hrs(goal)} 대비 달성률은 ${pct1(total / goal)}입니다.` : ""} 기간 평균 효율은 ${pct1(S.eff)}, 시간당 수집은 ${S.rate == null ? "—" : Math.round(S.rate * 60) + "분"}입니다.`);
+    L.push(`${kday(from)}부터 ${kday(to)}까지 ${days.length}일 동안 ${hrs(S.collect)}를 수집하여${prior ? ` 이전 수집분을 더한` : ""} 누적 ${hrs(total)}를 확보하였습니다.${goal ? ` 총 목표량 ${hrs(goal)} 대비 달성률은 ${pct1(total / goal)}입니다.` : ""} 기간 평균 수집률은 ${pct1(S.eff)}, 시간당 수집은 ${S.rate == null ? "—" : Math.round(S.rate * 60) + "분"}입니다.`);
     if (main) L.push(`수행 중 가장 큰 제약은 ${main[0]}(${main[1].length}건)이었습니다.${sc.some((s) => s.changes.length) ? ` 기간 중 수집 범위 변경 ${log.length}건을 반영하였습니다.` : ""}`);
     if (g && goal && g.remain > 0) L.push(`남은 목표 ${hrs(g.remain)}는 ${g.n ? `남은 ${g.n}일 동안 하루 ${hrs(g.remain / g.n)}씩` : "남은 기간 안에"} 수집하여 달성할 계획입니다.`);
     return L.join("\n");

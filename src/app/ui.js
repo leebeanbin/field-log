@@ -16,9 +16,9 @@
     for (let m = lo; m <= hi; m += step) ticks.push(m);
     const blk = issues.filter((i) => i.blocking !== false).map(span).filter(Boolean), slow = issues.filter((i) => i.blocking === false).map(span).filter(Boolean);
     const lane = "relative h-3 overflow-hidden rounded-full bg-secondary";
-    const label = `${w.start ? `근무 ${w.start}~${w.end || (isToday ? "지금" : "")}` : "근무 기록 없음"}, 휴게 ${(w.breaks || []).length}번, 멈춘 이슈 ${blk.length}건, 늦춘 이슈 ${slow.length}건, 영수증 ${receipts.length}건`;
+    const label = `${w.start ? `근무 ${w.start}~${w.end || (isToday ? "지금" : "")}` : "근무 기록 없음"}, 휴게 ${(w.breaks || []).length}번, 작업 멈춤 이슈 ${blk.length}건, 작업 느려짐 이슈 ${slow.length}건, 영수증 ${receipts.length}건`;
     // Point at any moment (mouse, finger, ← →) to read what was going on then: work state, breaks, issues, and
-    // receipts · 특이사항 · 범위 변경 within 15 minutes.
+    // receipts · 현장 메모 · 범위 변경 within 15 minutes.
     const sc = useScrub(lo, hi, 15);
     const hhmm = (m) => `${pad2(Math.floor(((m % 1440) + 1440) % 1440 / 60))}:${pad2(((m % 60) + 60) % 60)}`;
     const tip = (() => {
@@ -31,9 +31,9 @@
       else if (E != null && m > E) rows.push(w.end ? `퇴근 후 · ${w.end} 퇴근` : "지금 이후");
       else if (brk) rows.push(["휴게", `${brk.s}–${brk.e || "지금"}${brk.plan ? " (예약)" : ""}`]);
       else rows.push(["근무 중", `${w.start} 출근부터 ${hm(m - S)}`]);
-      issues.forEach((it) => { const sp = span(it); if (sp && m >= sp[0] && m <= sp[1]) rows.push([it.blocking === false ? "늦춘 이슈" : "멈춘 이슈", `${it.time}–${it.endTime || "진행 중"} · ${one(it.text || it.kind || "", 60)}`]); });
+      issues.forEach((it) => { const sp = span(it); if (sp && m >= sp[0] && m <= sp[1]) rows.push([it.blocking === false ? "작업 느려짐 이슈" : "작업 멈춤 이슈", `${it.time}–${it.endTime || "진행 중"} · ${one(it.text || it.kind || "", 60)}`]); });
       receipts.filter((r) => near(r.time)).forEach((r) => rows.push(["영수증", `${r.time} · ${r.vendor || r.category} · ${money(r.cents)}`]));
-      notes.filter((n) => near(n.t)).forEach((n) => rows.push(["특이사항", `${n.t} · ${one(n.text, 60)}`]));
+      notes.filter((n) => near(n.t)).forEach((n) => rows.push(["현장 메모", `${n.t} · ${one(n.text, 60)}`]));
       changes.filter((c) => near(c.time)).forEach((c) => rows.push(["범위", `${c.time} · ${changeTitle(c)} (${c.status})`]));
       return { head: hhmm(m), rows };
     })();
@@ -59,8 +59,8 @@
       <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded-full bg-primary/85" />근무</span>
         ${(w.breaks || []).length > 0 && html`<span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded-full border bg-background" />휴게</span>`}
-        ${blk.length > 0 && html`<span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded-full bg-warning" />멈춘 이슈</span>`}
-        ${slow.length > 0 && html`<span className="inline-flex items-center gap-1"><span className="stripes h-2 w-3 rounded-full bg-warning/40" />늦춘 이슈</span>`}
+        ${blk.length > 0 && html`<span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded-full bg-warning" />작업 멈춤 이슈</span>`}
+        ${slow.length > 0 && html`<span className="inline-flex items-center gap-1"><span className="stripes h-2 w-3 rounded-full bg-warning/40" />작업 느려짐 이슈</span>`}
         ${receipts.length > 0 && html`<span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-brand" />영수증</span>`}
         ${isToday && nowM >= lo && nowM <= hi && html`<span className="inline-flex items-center gap-1"><span className="h-2.5 w-0.5 rounded-full bg-destructive" />지금</span>`}
       </p>
@@ -78,7 +78,7 @@
       .sort((a, b) => (a.t || "99").localeCompare(b.t || "99"));
     // 보기 필터: 종류 · 이슈 상태 · 이슈 분류 (상태·분류를 고르면 이슈만 남습니다).
     const flt = useFilter("timeline");
-    const TYPE = { r: "영수증", i: "이슈", n: "특이사항", c: "범위 변경" };
+    const TYPE = { r: "영수증", i: "이슈", n: "현장 메모", c: "범위 변경" };
     const stOf = (e) => (e.k === "i" ? (issueSpan(e.x).open ? "진행 중" : "해결") : "");
     const markOf = (e) => (e.x.star ? "중요" : "");
     const fits = (e, skip) => (skip === "type" || flt.pass("type", TYPE[e.k])) && (skip === "st" || flt.pass("st", stOf(e))) && (skip === "kind" || flt.pass("kind", e.k === "i" ? e.x.kind : "")) && (skip === "mark" || flt.pass("mark", markOf(e)));
@@ -89,7 +89,7 @@
     const issueOn = (flt.f.type || []).includes("이슈") || (flt.f.st || []).length > 0 || (flt.f.kind || []).length > 0;
     const fgroups = [
       { key: "mark", label: "표시", options: [{ k: "중요", n: cnt("mark", (e) => !!e.x.star), all: withCarried.filter((e) => e.x.star).length }] },
-      { key: "type", label: "종류", options: ["영수증", "이슈", "특이사항", "범위 변경"].map((k) => ({ k, n: cnt("type", (e) => TYPE[e.k] === k), all: withCarried.filter((e) => TYPE[e.k] === k).length })) },
+      { key: "type", label: "종류", options: ["영수증", "이슈", "현장 메모", "범위 변경"].map((k) => ({ k, n: cnt("type", (e) => TYPE[e.k] === k), all: withCarried.filter((e) => TYPE[e.k] === k).length })) },
       { key: "st", label: "이슈 상태", options: !issueOn ? [] : ["진행 중", "해결"].map((k) => ({ k, n: cnt("st", (e) => stOf(e) === k), all: withCarried.filter((e) => stOf(e) === k).length })) },
       { key: "kind", label: "이슈 분류", options: !issueOn ? [] : [...new Set(withCarried.filter((e) => e.k === "i").map((e) => e.x.kind))].map((k) => ({ k, n: cnt("kind", (e) => e.k === "i" && e.x.kind === k) })) },
     ];
@@ -97,20 +97,20 @@
     const moneyMode = !!moneyPanel && (flt.f.type || []).length === 1 && flt.f.type[0] === "영수증" && !["st", "kind", "mark"].some((k) => (flt.f[k] || []).length);
     const all = every.filter((e) => fits(e));
     const carriedShown = carried.filter((x) => fits({ k: "i", x }));
-    const desc = [changes.length && `범위 변경 ${changes.length}`, notes.length && `특이사항 ${notes.length}`, receipts.length && `영수증 ${receipts.length}`, issues.length && `이슈 ${issues.length}`, carried.length && `이어지는 이슈 ${carried.length}`].filter(Boolean).join(" · ");
+    const desc = [changes.length && `범위 변경 ${changes.length}`, notes.length && `현장 메모 ${notes.length}`, receipts.length && `영수증 ${receipts.length}`, issues.length && `이슈 ${issues.length}`, carried.length && `이어지는 이슈 ${carried.length}`].filter(Boolean).join(" · ");
     const hourOf = (e) => (e.k === "c" && !e.x.time ? "day" : e.t ? e.t.slice(0, 2) : "none");
     const groups = []; for (const e of all) { const h = hourOf(e), g = groups[groups.length - 1]; if (g && g.h === h) g.items.push(e); else groups.push({ h, items: [e] }); }
     const head = (h) => h === "day" ? "하루 전체" : h === "none" ? "시각 없음" : (() => { const n = Number(h); return `${n}시`; })();
     const row = ({ k, x }) => k === "n" ? html`<li key=${"n" + x.i} className="tl-in"><${NoteRow} n=${x} receipts=${receipts} issueMap=${issueMap} onOpen=${() => onNote(x.i)} /></li>` : k === "c" ? html`<li key=${"c" + x.id} className="tl-in"><${ChangeRow} c=${x} onOpen=${onChange} time /></li>` : k === "r"
       ? html`<li key=${"r" + x.id} className="tl-in"><${ListRow} className=${cn("ti", fresh.has(x.id) && "flash")} onClick=${() => onReceipt(x)}
           lead=${html`<span className="w-11 shrink-0 text-xs font-medium tabular-nums text-muted-foreground">${x.time || "—"}</span><${CatMark} cat=${x.category} small />`}
-          title=${x.vendor} meta=${[isFree(x) ? x.category : x.category + " 실비", x.arrive && `${x.arrive} 도착`, x.people && x.people + "명", x.paper && "종이", x.note, x.flag && "특이사항 있음", byOther(act, x), x.ask && "고쳐 달라는 요청 있음"].filter(Boolean).join(" · ")} value=${money(x.cents)} /></li>`
+          title=${x.vendor} meta=${[isFree(x) ? x.category : x.category + " · 한도 밖", x.arrive && `${x.arrive} 도착`, x.people && x.people + "명", x.paper && "종이", x.note, x.flag && "현장 메모 있음", byOther(act, x), x.ask && "고쳐 달라는 요청 있음"].filter(Boolean).join(" · ")} value=${money(x.cents)} /></li>`
       : html`<li key=${"i" + x.id} className="tl-in"><${IssueRow} x=${x} onOpen=${onIssue} time /></li>`;
     return html`
       <${Fold} id="tlCard" title="타임라인" desc=${desc || "영수증과 이슈가 시간순으로 쌓입니다"} open=${open} onToggle=${setOpen}
         action=${(onAddIssue || onAddMore) && html`<div className="flex items-center gap-1">
           ${onAddIssue && html`<${Button} id="tlAddIssue" variant="secondary" size="sm" aria-haspopup="dialog" onClick=${onAddIssue}><${Icon} n="flag" size=${16} />이슈<//>`}
-          ${onAddMore && html`<${Button} id="tlAddMore" variant="ghost" size="icon-sm" className="wide-only" aria-haspopup="dialog" aria-label="이 날 기록 더하기: 특이사항·범위 변경·영수증" title="특이사항·범위 변경·영수증" onClick=${onAddMore}><${Icon} n="plus" size=${20} /><//>`}</div>`}>
+          ${onAddMore && html`<${Button} id="tlAddMore" variant="ghost" size="icon-sm" className="wide-only" aria-haspopup="dialog" aria-label="이 날 기록 더하기: 현장 메모·범위 변경·영수증" title="현장 메모·범위 변경·영수증" onClick=${onAddMore}><${Icon} n="plus" size=${20} /><//>`}</div>`}>
         <${DayStrip} w=${w} receipts=${receipts} issues=${issues} notes=${notes} changes=${changes} isToday=${isToday} />
         ${(withCarried.length > 1 || moneyMode) && html`<div className="px-4"><${FilterBar} id="tlFilter" label="타임라인 보기 필터" groups=${fgroups} flt=${flt} shown=${all.length + carriedShown.length} total=${withCarried.length} /></div>`}
         ${moneyMode ? moneyPanel : html`${carriedShown.length > 0 && html`<div className="border-t bg-warning-container/50">
@@ -206,7 +206,7 @@
           <h3 id="hUse" className="text-base font-bold">빠르게</h3>
           ${/* Plain rows in one list: the gesture on the left, what it does on the right (critique F26: no icons that only half fit). */""}
           <dl className="divide-y overflow-hidden rounded-xl bg-card">
-            ${[["＋ (아래 막대)", lead ? "영수증·이슈·특이사항·수집 확인·중간 보고" : "영수증·이슈·특이사항·수집 확인"], ["본문 밀기", "다음 화면"], ["날짜 줄 밀기", "다른 날"], ["⌘K · /", "검색 (초성도)"], ["C · I", "수집 확인 · 이슈 (키보드)"], ["칩", "원하는 것만 보기"], ["되돌리기", "지운 기록 살리기"]].map(([k, v]) => html`
+            ${[["＋ (아래 막대)", lead ? "영수증·이슈·현장 메모·수집 확인·중간 보고" : "영수증·이슈·현장 메모·수집 확인"], ["본문 밀기", "다음 화면"], ["날짜 줄 밀기", "다른 날"], ["⌘K · /", "검색 (초성도)"], ["C · I", "수집 확인 · 이슈 (키보드)"], ["칩", "원하는 것만 보기"], ["되돌리기", "지운 기록 살리기"]].map(([k, v]) => html`
               <div key=${k} className="flex min-h-12 items-center gap-3 px-4 py-3"><dt className="w-28 shrink-0 font-semibold">${k}</dt><dd className="min-w-0 text-muted-foreground">${v}</dd></div>`)}
           </dl>
         </section>
@@ -220,7 +220,7 @@
         </details>
         <section className="grid gap-2 text-sm" aria-labelledby="hTerms">
           <h3 id="hTerms" className="text-base font-bold">숫자 읽는 법</h3>
-          <p className="text-muted-foreground">근무에서 이슈로 멈춘 시간을 빼면 순수 업무, 수집 ÷ 순수 업무가 효율입니다. 화면의 <span className="font-semibold">뜻</span>을 누르면 그 자리에서 볼 수 있습니다.</p>
+          <p className="text-muted-foreground">근무에서 이슈로 멈춘 시간을 빼면 실제 일한 시간, 수집 ÷ 실제 일한 시간이 수집률입니다. 화면의 <span className="font-semibold">뜻</span>을 누르면 그 자리에서 볼 수 있습니다.</p>
           <dl className="divide-y overflow-hidden rounded-xl bg-card">${GLOSSARY.map(([k, v]) => html`<div key=${k} className="grid gap-1 px-4 py-3"><dt className="font-semibold">${k}</dt><dd className="text-muted-foreground">${v}</dd></div>`)}</dl>
         </section>
       <//>`;
@@ -250,8 +250,8 @@
           <h3 className="mt-3 text-base font-bold">현장</h3>
           <${Group}><ul className="divide-y">
             ${act("issueBtn", onIssue, body("flag", "text-foreground", "이슈 남기기", "한 줄 + 사진 · 시작·끝 시각"))}
-            ${onNote && act("noteBtn", onNote, body("note", "text-foreground", "특이사항 남기기", "평소와 다른 일 · 관련 영수증 연결"))}
-            ${onCollect && act("collectQuick", onCollect, body("chart", "text-foreground", "수집 확인", "지금까지 모은 양 · 효율"))}
+            ${onNote && act("noteBtn", onNote, body("note", "text-foreground", "현장 메모 남기기", "평소와 다른 일 · 관련 영수증 연결"))}
+            ${onCollect && act("collectQuick", onCollect, body("chart", "text-foreground", "수집 확인", "지금까지 모은 양 · 수집률"))}
             ${onChange && act("changeBtn", onChange, body("layers", "text-foreground", "수집 범위 변경", "시나리오 추가·제외 · 길이 변경 · 고객 요청"))}
           </ul><//>
           ${onInterim && html`<h3 className="mt-3 text-base font-bold">보고</h3>
@@ -284,18 +284,18 @@
   // instead of a second copy of them. Collection is entered from its row (＋) without leaving home.
   function FlowCard({ date, isToday, receipts, issues, carried, changes, notes = [], lim, free, total, s, onTab, mail, onMail, onCollect, onWork }) {
     const open = issues.filter((x) => issueSpan(x).open).length + carried.length;
-    // 효율·이슈 시간은 지표이지 문제가 아니라 중립색(경고색은 한도 초과·누락·실패 같은 실제 문제에만).
+    // 수집률·이슈 시간은 지표이지 문제가 아니라 중립색(경고색은 한도 초과·누락·실패 같은 실제 문제에만).
     const effTone = s.eff == null ? "text-muted-foreground" : "text-foreground";
     const bar = (v, tone) => html`<span aria-hidden="true" className="mt-2 block h-1 w-full max-w-[12rem] overflow-hidden rounded-full bg-secondary"><span className=${cn("block h-full rounded-full", tone)} style=${{ width: Math.min(100, v * 100) + "%" }} /></span>`;
     const rows = [
-      { k: "act", icon: "list", title: "타임라인", meta: [issues.length + carried.length ? `이슈 ${issues.length + carried.length}건${open ? ` · 진행 중 ${open}` : " · 모두 해결"}` : "이슈 없음", notes.length && `특이사항 ${notes.length}건`, changes.length && `범위 변경 ${changes.length}건`].filter(Boolean).join(" · "),
+      { k: "act", icon: "list", title: "타임라인", meta: [issues.length + carried.length ? `이슈 ${issues.length + carried.length}건${open ? ` · 진행 중 ${open}` : " · 모두 해결"}` : "이슈 없음", notes.length && `현장 메모 ${notes.length}건`, changes.length && `범위 변경 ${changes.length}건`].filter(Boolean).join(" · "),
         value: html`<span id="kIssue" className=${s.issue ? "text-foreground" : "text-muted-foreground"}>${hm(s.issue)}</span>`, sub: "이슈로 멈춤", say: `이슈로 멈춘 시간 ${hm(s.issue)}` },
       { k: "money", icon: "wallet", title: "경비", meta: receipts.length ? `영수증 ${receipts.length}건 · 모두 ${money(total)}` : "영수증 없음",
         value: html`<span id="kMoney" className=${lim && free > lim ? "text-destructive" : ""}>${money(free)}</span>`, sub: lim ? `한도 ${money(lim)}` : "한도 없음",
-        extra: lim ? bar(free / lim, free > lim ? "bg-destructive stripes" : free >= lim * 0.8 ? "bg-warning" : "bg-primary") : null, say: `한도 경비 ${money(free)}${lim ? ` / ${money(lim)}` : ""}` },
-      { k: "analysis", icon: "chart", title: "수집·효율", meta: s.collect != null ? `수집 ${hm(s.collect)}${s.asOf ? ` · ${s.asOf} 확인` : ""}` : "수집 입력 전",
-        value: html`<span id="kEff" className=${effTone}>${pctStr(s.eff)}</span>`, sub: s.asOf ? `${s.asOf}까지 효율` : isToday ? "오늘 효율" : "그날 효율", extra: s.eff != null ? bar(s.eff, "bg-primary") : null,
-        say: `수집 ${s.collect != null ? hm(s.collect) : "입력 안 함"}, 효율 ${pctStr(s.eff)}` },
+        extra: lim ? bar(free / lim, free > lim ? "bg-destructive stripes" : free >= lim * 0.8 ? "bg-warning" : "bg-primary") : null, say: `한도 안 경비 ${money(free)}${lim ? ` / ${money(lim)}` : ""}` },
+      { k: "analysis", icon: "chart", title: "수집·수집률", meta: s.collect != null ? `수집 ${hm(s.collect)}${s.asOf ? ` · ${s.asOf} 확인` : ""}` : "수집 입력 전",
+        value: html`<span id="kEff" className=${effTone}>${pctStr(s.eff)}</span>`, sub: s.asOf ? `${s.asOf}까지 수집률` : isToday ? "오늘 수집률" : "그날 수집률", extra: s.eff != null ? bar(s.eff, "bg-primary") : null,
+        say: `수집 ${s.collect != null ? hm(s.collect) : "입력 안 함"}, 수집률 ${pctStr(s.eff)}` },
       ...(mail ? [{ k: "mail", icon: "mail", title: "메일 가져오기", meta: mail.issues ? [mail.counts.dead && `실패 ${mail.counts.dead}건`, mail.counts.stuck && `멈춤 ${mail.counts.stuck}건`, mail.producer.level === "err" && "메일함 확인 실패"].filter(Boolean).join(" · ") : mail.producer.text,
         value: html`<span className=${mail.level === "err" ? "text-destructive" : mail.level === "warn" ? "text-warning" : "text-success"}>${mail.issues ? "확인 필요" : mail.producer.level === "off" ? "꺼짐" : "정상"}</span>`, say: "메일 가져오기 상태" }] : []),
     ];
@@ -316,13 +316,13 @@
   }
 
   // 검색. The records are turned into prepared search text once per data change (useMemo), so each keystroke only runs
-  // includes() over ready strings. A 특이사항 is found by its own words and by the issue or receipt it is linked to;
-  // an issue is also found by the words of its 특이사항.
+  // includes() over ready strings. A 현장 메모 is found by its own words and by the issue or receipt it is linked to;
+  // an issue is also found by the words of its 현장 메모.
   function SearchSheet({ init, onClose, ctx, receipts, issues, days, notesIdx, issueMap, onDay, onNote }) {
     const [q, setQ] = useState(init.q || "");
     const [scope, setScope] = useState(init.scope || "전체");
     const [st, setSt] = useState("전체");
-    const [starOnly, setStarOnly] = useState(false); // 중요 표시한 이슈·특이사항만
+    const [starOnly, setStarOnly] = useState(false); // 중요 표시한 이슈·현장 메모만
     const [more, setMore] = useState({});
     const [open, setOpen] = useState(null); // a record opened on top of the results
     const m = makeMatcher(q);
@@ -333,11 +333,11 @@
       const iss = [...issues].map(([id, x]) => ({ id, ...x })).sort(byDate).map((x) => { const s = issueSpan(x); return { x, open: s.open,
         hay: prepHay([x.text, x.kind, ...x.updates.map((u) => u.text), ...(notesIdx.byIssue.get(x.id) || []).map((n) => `${n.kind} ${n.text}`), dateWords(x.date), x.endDate && dateWords(x.endDate), x.time, x.endTime, s.open ? "진행중 미해결" : "해결 완료", "이슈", x.star && "중요 별표"].join(" ")) }; });
       const rec = [...receipts].map(([id, r]) => ({ id, ...r })).sort(byDate).map((r) => ({ x: r,
-        hay: prepHay([r.vendor, r.category, CAT_WORDS[r.category] || "", r.purpose || "", r.note, r.payer, money(r.cents), amountStr(r.cents), dateWords(r.date), r.time, isFree(r) ? "한도" : "실비", "영수증", ...(notesIdx.byReceipt.get(r.id) || []).map((n) => n.text)].join(" ")) }));
+        hay: prepHay([r.vendor, r.category, CAT_WORDS[r.category] || "", r.purpose || "", r.note, r.payer, money(r.cents), amountStr(r.cents), dateWords(r.date), r.time, isFree(r) ? "한도" : "한도 밖 경비", "영수증", ...(notesIdx.byReceipt.get(r.id) || []).map((n) => n.text)].join(" ")) }));
       const logs = [...days].flatMap(([d, v]) => [["오늘 한 일", v.log], ["내일 할 일", v.plan]].flatMap(([k, txt]) => lines(txt).map((line, i) => ({ id: d + k + i, d, k, line }))))
         .sort((a, b) => b.d.localeCompare(a.d)).map((x) => ({ x, hay: prepHay([x.line, x.k, dateWords(x.d), "업무일지"].join(" ")) }));
       const notes = notesIdx.all.slice().reverse().sort((a, b) => (b.star === true) - (a.star === true)).map((n) => ({ x: n,
-        hay: prepHay([n.text, n.kind, "특이사항", n.star && "중요 별표", dateWords(n.date), n.t, ...n.issues.map((id) => { const i = issueMap.get(id); return i ? `${i.text} ${i.kind} 이슈` : ""; }),
+        hay: prepHay([n.text, n.kind, "현장 메모", n.star && "중요 별표", dateWords(n.date), n.t, ...n.issues.map((id) => { const i = issueMap.get(id); return i ? `${i.text} ${i.kind} 이슈` : ""; }),
           ...n.refs.map((id) => { const r = receipts.get(id); return r ? `${r.vendor} ${money(r.cents)} 영수증` : ""; })].join(" ")) }));
       return { iss, rec, logs, notes };
     }, [issues, receipts, days, notesIdx, issueMap]);
@@ -351,7 +351,7 @@
       ["영수증", rec, (r) => html`<li key=${r.id}><${ListRow} onClick=${() => setOpen({ type: "receipt", r })}
         lead=${html`<${CatMark} cat=${r.category} small />`} title=${html`<${Hi} text=${r.vendor} terms=${terms} />`}
         meta=${html`${short(r.date)} ${r.time} · ${r.category}${r.note ? html` · <${Hi} text=${r.note} terms=${terms} />` : ""}${r.payer ? " · 결제: " + r.payer : ""}`} value=${money(r.cents)} /></li>`],
-      ["특이사항", m || scope === "특이사항" || starOnly ? notes : [], (n) => html`<li key=${n.key}><${NoteRow} n=${{ ...n, plain: n.text, text: html`<${Hi} text=${n.text} terms=${terms} />` }} withDate receipts=${[...(n.refs || [])].map((id) => receipts.get(id) && { id, ...receipts.get(id) }).filter(Boolean)}
+      ["현장 메모", m || scope === "현장 메모" || starOnly ? notes : [], (n) => html`<li key=${n.key}><${NoteRow} n=${{ ...n, plain: n.text, text: html`<${Hi} text=${n.text} terms=${terms} />` }} withDate receipts=${[...(n.refs || [])].map((id) => receipts.get(id) && { id, ...receipts.get(id) }).filter(Boolean)}
         issueMap=${issueMap} onOpen=${() => { onClose(); onNote(n); }} /></li>`],
       ["업무 일지", logs, (x) => html`<li key=${x.id}><${ListRow} onClick=${() => { onDay(x.d); onClose(); }} wrap
         lead=${html`<${Mark} small icon="pen" tone="bg-secondary text-secondary-foreground" />`} title=${html`<${Hi} text=${x.line} terms=${terms} />`} meta=${`${short(x.d)} · ${x.k}`} /></li>`],
@@ -368,7 +368,7 @@
             ${q && html`<button type="button" aria-label="검색어 지우기" onClick=${() => { setQ(""); document.getElementById("searchQ")?.focus(); }}
               className="absolute right-0.5 top-0.5 grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:bg-accent"><${Icon} n="x" size=${17} /></button>`}
           </div>
-          <${Chips} id="searchScope" label="찾을 곳" value=${scope} options=${["전체", "이슈", "특이사항", "영수증", "업무 일지"]} onChange=${(v) => { if (v) { setScope(v); setMore({}); } }} />
+          <${Chips} id="searchScope" label="찾을 곳" value=${scope} options=${["전체", "이슈", "현장 메모", "영수증", "업무 일지"]} onChange=${(v) => { if (v) { setScope(v); setMore({}); } }} />
           <button id="searchStar" type="button" aria-pressed=${starOnly} onClick=${() => { setStarOnly(!starOnly); setMore({}); }}
             className=${cn("hit inline-flex h-9 items-center gap-2 justify-self-start rounded-full px-4 text-sm font-semibold transition-colors", starOnly ? "bg-warning-container text-warning-on" : "bg-secondary text-secondary-foreground hover:bg-accent")}>
             <${Icon} n="star" size=${15} sw=${2.2} className=${starOnly ? "fill-current" : ""} />중요 표시만</button>
@@ -608,7 +608,7 @@
             const endTime = /^\d{2}:\d{2}$/.test(String(x.endTime || "")) ? String(x.endTime) : "";
             const endDate = endTime && /^\d{4}-\d{2}-\d{2}$/.test(String(x.endDate || "")) ? String(x.endDate) : endTime ? date : "";
             const legacyDone = x.endTime === undefined;
-            const blocking = x.blocking !== false; // 작업이 멈춘 이슈만 이슈 시간으로 셉니다 (기본: 멈춤) // made before issues had an end: the team closed these without a time
+            const blocking = x.blocking !== false; // 작업 멈춤 이슈만 이슈 시간으로 셉니다 (기본: 멈춤) // made before issues had an end: the team closed these without a time
             next.set(d.id, { by: String(x.by || "").slice(0, 80), date, time: /^\d{2}:\d{2}$/.test(time) ? time : "", endDate, endTime, legacyDone, blocking, star: x.star === true, kind: String(x.kind || "기타").slice(0, 20), text: String(x.text || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: okType(x.fileType), createdAt: String(x.createdAt || ""),
               updates: Array.isArray(x.updates) ? x.updates.filter((u) => u && u.text).map((u) => ({ date: String(u.date || date), time: String(u.time || ""), text: String(u.text), ...(u.by ? { by: String(u.by).slice(0, 80) } : {}) })) : [],
               // 관련 문서 (트러블슈팅 글, 보고서): https links only, kept through edits.
@@ -644,7 +644,7 @@
     const dates = useMemo(() => [...new Set([...rDays.keys(), ...days.keys(), ...iDays.keys(), t])].filter(Boolean).sort(), [rDays, days, iDays, t]);
     const day = dates.includes(sel) ? sel : t;
     R.day = day;
-    // A receipt that a 특이사항 explains carries its text (flag) wherever it is listed.
+    // A receipt that a 현장 메모 explains carries its text (flag) wherever it is listed.
     const dayNotes = normNotes(days.get(day)?.notes);
     const list = useMemo(() => { const m = noteOf(dayNotes); return (rDays.get(day) || []).map((r) => (m.has(r.id) ? { ...r, flag: m.get(r.id) } : r)); }, [rDays, day, days]);
     const dayIssues = iDays.get(day) || [];
@@ -669,7 +669,7 @@
     const lim = limitOf(trip);
     const issueList = useMemo(() => [...issues].map(([id, x]) => ({ id, ...x })), [issues]);
     const issueMap = useMemo(() => new Map(issueList.map((x) => [x.id, x])), [issueList]);
-    // 특이사항 ↔ 이슈·영수증, both ways, rebuilt only when a day changes (src/attendance/rules.js notesIndex).
+    // 현장 메모 ↔ 이슈·영수증, both ways, rebuilt only when a day changes (src/attendance/rules.js notesIndex).
     const notesIdx = useMemo(() => notesIndex(days), [days]);
     const minuteNow = Math.floor(Date.now() / 60000);
     // Collection stats for every day that has work or a collection total (today keeps counting while at work).

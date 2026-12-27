@@ -31,15 +31,15 @@
     return out;
   }
 
-  // 특이사항: notes on the day that explain something out of the ordinary (an extra ride, a late start), each with the
+  // 현장 메모: notes on the day that explain something out of the ordinary (an extra ride, a late start), each with the
   // receipts it explains. Kept in the day's doc: days/<date>.notes = [{ t, text, refs: [receipt id] }].
-  // 특이사항 = { t, text, kind, refs: [receipt id], issues: [issue id] } in days/<date>.notes. kind says what the note is
+  // 현장 메모 = { t, text, kind, refs: [receipt id], issues: [issue id] } in days/<date>.notes. kind says what the note is
   // to its issue — 원인 · 조치 · 영향 — or just 메모. An issue's notes can sit on any day (the issue may run for days).
   const NOTE_KINDS = ["메모", "원인", "조치", "영향"];
   const ids = (v) => (Array.isArray(v) ? [...new Set(v.map(String).filter(Boolean))].slice(0, 10) : []);
   const normNotes = (a) => (Array.isArray(a) ? a.filter((n) => n && String(n.text || "").trim()).map((n) => ({ t: /^\d{2}:\d{2}$/.test(String(n.t || "")) ? n.t : "", text: String(n.text).trim().slice(0, 300),
     kind: NOTE_KINDS.includes(n.kind) ? n.kind : "메모", refs: ids(n.refs), issues: ids(n.issues), ...(n.star === true ? { star: true } : {}) })).slice(0, 30) : []);
-  // receipt id → the 특이사항 that explains it
+  // receipt id → the 현장 메모 that explains it
   const noteOf = (notes) => new Map(notes.flatMap((n) => n.refs.map((id) => [id, n.text])));
   // Every note of the trip once, with where it lives (date, i) and both directions of its links, so an issue finds its
   // notes and the search finds a note by what it is linked to without scanning the days again on each keystroke.
@@ -189,7 +189,7 @@
   }
   // The same, nearer to what 근무 확정 will count: with no break recorded or planned, the default break (trip.breakMin)
   // comes off as the law makes a break due (근로기준법 54조, legalBreak: 30 min from 4 h on, the whole default from
-  // 8 h 30 on), not all at once in the morning, so the running hours and 효율 are not overstated before anyone has
+  // 8 h 30 on), not all at once in the morning, so the running hours and 수집률 are not overstated before anyone has
   // rested, and a full day does not drop by an hour at clock-out. With a 휴게 예약 the planned breaks count as they come.
   function liveDefault(w, now = nowMin()) { const m = liveWork(w, now); return m == null || w.breaks.length || (w.breakPlan || []).length ? 0 : Math.min(w.breakMin || 0, breakDue(m)); }
   function liveNet(w, now = nowMin()) { const m = liveWork(w, now); return m == null ? null : m - liveDefault(w, now); }

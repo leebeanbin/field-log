@@ -1,4 +1,4 @@
-// Uber 용도(v37): 교통 영수증에 출퇴근·식사 이동·업무 이동을 고르면 저장되고, 모든 교통은 실비(정산, 한도 미차감)로
+// Uber 용도(v37): 교통 영수증에 출퇴근·식사 이동·업무 이동을 고르면 저장되고, 모든 교통은 한도 밖 경비(정산, 한도 미차감)로
 // 경비 카드에 용도별로 나뉘며, 저녁 먹으러 탄 Uber는 퇴근 시각으로 잡히지 않는지.
 // The clock is fixed at 2026-12-18 (Fri) 21:00 local time.
 const { chromium } = require("playwright-core");
@@ -42,13 +42,13 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   console.log("   dock:", sub.replace(/\n/g, " | "));
   check(/18:30/.test(await p.innerText("body")) && !/19:40 퇴근/.test(await p.innerText("body")), "퇴근은 18:30 출퇴근 Uber 기준");
 
-  // 경비: 한도 경비는 식비만, 교통은 실비로 용도별
+  // 경비: 한도 안 경비는 식비만, 교통은 한도 밖 경비로 용도별
   await p.click('[data-tab="act"]').then(() => p.evaluate(() => window.__recView("money"))); await sleep(300);
   const trans = await p.innerText("#dTrans"), rides = await p.innerText("#dRides");
-  console.log("   실비:", trans, "|", rides);
-  check(trans === "$38.63", "교통 실비 14.75 + 12.88 + 11.00 = $38.63");
+  console.log("   한도 밖 경비:", trans, "|", rides);
+  check(trans === "$38.63", "교통 한도 밖 경비 14.75 + 12.88 + 11.00 = $38.63");
   check(/출퇴근 \$27\.63/.test(rides) && /식사 이동 \$11\.00/.test(rides), "용도별: 출퇴근 $27.63 · 식사 이동 $11.00");
-  check(/사용 \$79\.30/.test(await p.innerText("body")), "한도 경비는 식비 $79.30만 (교통 미차감)");
+  check(/사용 \$79\.30/.test(await p.innerText("body")), "한도 안 경비는 식비 $79.30만 (교통 미차감)");
   console.log("errors:", errs.length ? errs : "none");
   await b.close();
 })().catch((e) => { console.error("CRASH", e.message.slice(0, 400)); process.exit(1); });

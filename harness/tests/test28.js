@@ -34,10 +34,10 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   await p.click('#tlFilter [data-f="kind:안전"]'); await sleep(200);
   check(await n("#tlCard .irow") === 1 && /안전 교육 대기/.test(await p.locator("#tlCard").textContent()), "그리고 분류 안전: 1건");
   check(/전체 · 1\/7/.test(await p.locator("#tlFilter button").first().textContent()), "'전체' 칩에 1/7");
-  await p.click('#tlFilter [data-f="type:특이사항"]'); await sleep(200);
-  check(await n("#tlCard .irow") === 1 && await n("#timeline .nrow") === 0, "특이사항은 상태·분류 조건에 걸려 안 나옴(그룹끼리 그리고)");
+  await p.click('#tlFilter [data-f="type:현장 메모"]'); await sleep(200);
+  check(await n("#tlCard .irow") === 1 && await n("#timeline .nrow") === 0, "현장 메모는 상태·분류 조건에 걸려 안 나옴(그룹끼리 그리고)");
   await p.click('#tlFilter [data-f="st:진행 중"]'); await p.click('#tlFilter [data-f="kind:안전"]'); await sleep(200);
-  check(await n("#timeline .nrow") === 1 && await n("#tlCard .irow") === 3, "종류 이슈+특이사항(또는)");
+  check(await n("#timeline .nrow") === 1 && await n("#tlCard .irow") === 3, "종류 이슈+현장 메모(또는)");
   // 다시 열어도 기억
   await p.click('[data-tab="day"]'); await sleep(200); await p.click('[data-tab="act"]'); await sleep(300);
   check(await p.getAttribute('#tlFilter [data-f="type:이슈"]', "aria-pressed") === "true" && JSON.parse(await p.evaluate(() => localStorage.getItem("f:timeline"))).type.length === 2, "다른 탭에 갔다 와도 필터 기억(이 기기에 저장)");
@@ -47,7 +47,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   await p.evaluate(() => window.__recView("money")); await sleep(300);
   check(await n("#rcFilter") === 1 && /교통2/.test(await p.locator('#rcFilter [data-f="cat:교통"]').textContent()), "경비 필터: 분류 칩과 건수");
   await p.click('#rcFilter [data-f="payer:나"]'); await sleep(200);
-  check(await n("#tab-money .row") === 1 && /1 \/ 3건/.test(await p.locator("#listTitle").locator("..").textContent()), "결제자 나: 1건(접힌 실비도 펼쳐 보임)");
+  check(await n("#tab-money .row") === 1 && /1 \/ 3건/.test(await p.locator("#listTitle").locator("..").textContent()), "결제자 나: 1건(접힌 한도 밖 경비도 펼쳐 보임)");
   await p.click('#rcFilter [data-f="payer:나"]'); await p.click('#rcFilter [data-f="mark:메일"]'); await sleep(200);
   check(await n("#tab-money .row") === 1, "표시 메일: 1건");
   await p.click('#rcFilter [data-f="cat:식비"]'); await sleep(200);

@@ -54,9 +54,9 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   check((await store("days/2026-12-22")).breakPlan === null, "오늘만 예약도 함께 지움");
   check(!(await p.locator("#planChip").count()), "예약이 없으면 독의 표시가 사라짐");
 
-  // 6. 다시 걸기: 근무 기록 시트에서 '휴게 예약 없음 · 걸기' → 추가 → 저장
+  // 6. 다시 걸기: 근무 기록 시트에서 '휴게 예약 없음 · 예약하기' → 추가 → 저장
   await p.click("#heroMore"); await p.waitForSelector("#planChipCard");
-  check(/휴게 예약 없음/.test(await txt("#planChipCard")), "근무 기록에 '휴게 예약 없음 · 걸기'");
+  check(/휴게 예약 없음/.test(await txt("#planChipCard")), "근무 기록에 '휴게 예약 없음 · 예약하기'");
   await p.click("#planChipCard"); await p.waitForSelector("#planSheet");
   await p.click("#planAdd"); await p.click("#planAdd");
   await p.click("#planSave"); await sleep(600);

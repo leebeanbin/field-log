@@ -2,7 +2,7 @@
   // cannot invite or change anyone); this screen only explains and follows them.
   function TeamRoles({ ctx }) {
     const R2 = [["팀장", "주인·편집자", "출장 설정과 목표 · 보고(일일·기간·용역·현장 문서) · 누구의 기록이든 고치고 지우기"],
-      ["팀원", "기여자", "영수증·이슈·특이사항·수집 확인·출퇴근 넣기 · 자기가 넣은 기록 고치고 지우기 · 다른 사람 이슈엔 진행 메모만"]];
+      ["팀원", "기여자", "영수증·이슈·현장 메모·수집 확인·출퇴근 넣기 · 자기가 넣은 기록 고치고 지우기 · 다른 사람 이슈엔 진행 메모만"]];
     return html`<div id="teamRoles" className="col-span-2 grid gap-3 text-sm">
       <p id="myRole" className="rounded-xl bg-tonal px-4 py-3 text-tonal-foreground"><b className="font-bold">${ctx.meName || "나"}</b> · 이 장부에서 <b className="font-bold">${ctx.lead ? "팀장" : "팀원"}</b>입니다</p>
       <dl className="grid gap-2">${R2.map(([k, role, can]) => html`<div key=${k} className=${cn("grid gap-0.5 rounded-xl px-4 py-3", (ctx.lead ? "팀장" : "팀원") === k ? "bg-card ring-1 ring-primary/30" : "bg-card")}>
@@ -68,7 +68,7 @@
             <${Field} label=${`인당 하루 한도 (${f.currency})`} htmlFor="setPer"><${Input} id="setPer" ...${inv("setPer")} type="number" min="0" step="1" inputMode="decimal" placeholder="0 = 한도 없음" value=${f.per} onChange=${set("per")} /><//>
             ${f.currency !== "KRW" ? html`<${Field} label=${`원화 환율 (1 ${f.currency} = ?원)`} htmlFor="setRate"><${Input} id="setRate" ...${inv("setRate")} type="number" min="0" step="0.01" inputMode="decimal" placeholder="선택" value=${f.rate} onChange=${set("rate")} /><//>` : html`<span />`}
             <div className="col-span-2 grid gap-2">
-              <span id="setCatsL" className="text-sm font-medium">하루 한도에 넣을 항목 <span className="font-normal text-muted-foreground">(나머지는 실비)</span></span>
+              <span id="setCatsL" className="text-sm font-medium">하루 한도에 넣을 항목 <span className="font-normal text-muted-foreground">(나머지는 한도 밖 경비)</span></span>
               <${Chips} id="setCats" label="하루 한도에 넣을 항목" multi value=${f.limitCats} options=${CATS} onChange=${toggleCat} />
             </div>
             <p className="col-span-2 text-sm text-muted-foreground">팀 하루 한도 ${(parseFloat(f.per) || 0) > 0 ? new Intl.NumberFormat("en-US", { style: "currency", currency: f.currency, currencyDisplay: "narrowSymbol" }).format((parseInt(f.people, 10) || 0) * (parseFloat(f.per) || 0)) : "없음"}</p>
@@ -93,7 +93,7 @@
           <//>
           <${Section} anchor="setSecWork" title="근무">
             <${Field} label="기준 근무 (시간)" htmlFor="setStd"><${Input} id="setStd" ...${inv("setStd")} type="number" min="1" max="16" step="0.5" inputMode="decimal" value=${f.std} onChange=${set("std")} /><//>
-            <${Field} label="기본 휴게 (분)" htmlFor="setBreak"><${Input} id="setBreak" ...${inv("setBreak")} type="number" min="0" max="240" step="5" inputMode="numeric" value=${f.brk} onChange=${set("brk")} /><//>
+            <${Field} label="자동으로 빼는 휴게 (분)" htmlFor="setBreak"><${Input} id="setBreak" ...${inv("setBreak")} type="number" min="0" max="240" step="5" inputMode="numeric" value=${f.brk} onChange=${set("brk")} /><//>
             <${SwitchRow} className="col-span-2" id="setAuto" on=${f.autoClock} onChange=${(v) => setF({ ...f, autoClock: v })} title="교통 영수증으로 출퇴근 자동 기록" sub="직접 넣은 시간이 우선" />
           <//>
           <${Section} anchor="setSecMail" title="영수증 메일">

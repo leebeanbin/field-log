@@ -322,7 +322,7 @@
             <div className="grid grid-cols-2 gap-x-3 gap-y-3 lg:grid-cols-4">
               <${Stat} id="rHours" label="총 근무" value=${st.workDays ? `${hm(st.hours)}` : "—"} />
               <${Stat} id="rOver" label="초과근무" value=${st.over ? "+" + hm(st.over) : "없음"} tone="" />
-              <${Stat} id="rTrans" label=${costLabel() + " 실비"} value=${money(st.trans)} sub=${ridesBy(st.rows.flatMap((r) => r.list)).map(([k, c]) => `${k} ${money(c)}`).join(" · ")} />
+              <${Stat} id="rTrans" label=${costLabel() + " 한도 밖 경비"} value=${money(st.trans)} sub=${ridesBy(st.rows.flatMap((r) => r.list)).map(([k, c]) => `${k} ${money(c)}`).join(" · ")} />
               <${Stat} id="rIssues" label="이슈" value=${st.issueCount ? `${st.issueCount}건` : "없음"} sub=${st.issueCount ? `진행 중 ${openIss} · 해결 ${st.issueCount - openIss}` : ""} tone=${openIss > 0 && "text-warning"} />
             </div>
             <div className="grid gap-2 rounded-xl bg-secondary/60 p-4">
@@ -333,7 +333,7 @@
               <p id="rFree" className=${cn("text-base font-bold tabular-nums tracking-tight", st.limTotal && st.free > st.limTotal && "text-destructive")}>${money(st.free)}${st.limTotal > 0 && html` <span className="text-sm font-normal text-muted-foreground">/ ${money(st.limTotal)}</span>`}</p>
               ${st.limTotal > 0 && html`<${Progress} label="누적 한도 사용률" striped=${fc === "over"} value=${pct(st.free, st.limTotal)} tone=${fc === "over" ? "bg-destructive" : fc === "warn" ? "bg-warning" : "bg-primary"} className="h-1.5" />`}
             </div>
-            <div className="flex justify-between text-sm"><span className="text-muted-foreground">전체 지출 (한도 경비 + 실비)</span><span id="rAll" className="text-right font-semibold tabular-nums">${money(st.free + st.trans)}${homeOf(trip, st.free + st.trans) && html`<span className="block text-xs font-normal text-muted-foreground">≈ ${homeOf(trip, st.free + st.trans)}</span>`}</span></div>
+            <div className="flex justify-between text-sm"><span className="text-muted-foreground">전체 지출 (한도 안 경비 + 한도 밖 경비)</span><span id="rAll" className="text-right font-semibold tabular-nums">${money(st.free + st.trans)}${homeOf(trip, st.free + st.trans) && html`<span className="block text-xs font-normal text-muted-foreground">≈ ${homeOf(trip, st.free + st.trans)}</span>`}</span></div>
             ${st.payers.length > 0 && html`<div id="rPayers" className="grid gap-2 border-t pt-3">
               <span className="text-xs text-muted-foreground">결제한 사람별 (정산용)</span>
               ${st.payers.map(([k, c]) => html`<div key=${k} className="flex justify-between text-sm"><span className=${k ? "" : "text-muted-foreground"}>${k || "미지정"}</span><span className="font-medium tabular-nums">${money(c)}</span></div>`)}
@@ -343,10 +343,10 @@
 
         <${Fold} id="rtCard" title="날짜별" desc=${tblOpen ? "줄을 누르면 그날로 이동합니다" : `${st.rows.length}일${st.over ? ` · 초과근무 ${st.rows.filter((r) => r.w.over).length}일` : ""}${st.overDays ? ` · 한도 초과 ${st.overDays}일` : ""}`} open=${tblOpen} onToggle=${setTblOpen}>
           <div className="no-swipe overflow-x-auto px-4 pb-3">
-            <table className="w-full min-w-[20rem] text-sm"><caption className="sr-only">날짜별 근무 시간, 초과근무, 한도 경비, 실비. 날짜를 누르면 그날 화면으로 이동합니다.</caption>
+            <table className="w-full min-w-[20rem] text-sm"><caption className="sr-only">날짜별 근무 시간, 초과근무, 한도 안 경비, 한도 밖 경비. 날짜를 누르면 그날 화면으로 이동합니다.</caption>
               <thead><tr className="border-b text-xs text-muted-foreground">
                 <th scope="col" className="py-2 pr-2 text-left font-medium">날짜</th><th scope="col" className="px-2 py-2 text-right font-medium">근무</th><th scope="col" className="px-2 py-2 text-right font-medium">초과</th>
-                <th scope="col" className="px-2 py-2 text-right font-medium">한도 경비</th><th scope="col" className="py-2 pl-2 text-right font-medium">실비</th></tr></thead>
+                <th scope="col" className="px-2 py-2 text-right font-medium">한도 안 경비</th><th scope="col" className="py-2 pl-2 text-right font-medium">한도 밖 경비</th></tr></thead>
               <tbody id="rBody">
                 ${st.rows.map(({ d, w, s, di }) => html`
                   <tr key=${d} onClick=${() => onDay(d)} className="cursor-pointer border-b align-top transition-colors last:border-0 hover:bg-muted/50">
