@@ -1,6 +1,8 @@
   // An issue as a list row: what happened, kind, from–to (or 진행 중), latest follow-up.
   // App-wide issue actions (one-tap 해결) so every list that shows an issue can offer them.
   const IssueCtx = React.createContext(null);
+  // "김현장 넣음" on a row someone else added (nothing for my own, nothing when names are not known here).
+  const byOther = (act, r) => (act?.nameOf && r?.by && r.by !== act.meId ? `${act.nameOf(r.by)} 넣음` : "");
 
   // One issue as a row: time · status icon (open = amber flag, resolved = green check) · title with meta · photo.
   // Status is the icon and the colored word in the meta line, not a separate badge; notes and follow-ups are small
@@ -10,7 +12,7 @@
     const s = issueSpan(x);
     const last = x.updates[x.updates.length - 1];
     const plain = typeof x.text === "string" ? x.text : x.plain;
-    const canResolve = s.open && act;
+    const canResolve = s.open && act && (!act.mine || act.mine(x));
     const nNotes = act?.notes ? act.notes(x.id).length : 0;
     const tiny = !s.open && x.blocking !== false && s.mins != null && s.mins <= 1;
     const chip = "inline-flex max-w-full items-center gap-1 rounded-full bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground";
@@ -21,7 +23,7 @@
           <${Icon} n=${s.open ? "flag" : "done"} size=${18} sw=${2.2} fill=${true} /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-base font-semibold leading-snug [overflow-wrap:anywhere]">${x.star && html`<${Star} />`}${x.text || "(사진만)"}</span>
-          <span className="mt-1 block text-xs text-muted-foreground">${x.kind} · ${s.open ? issueRange(x, withDate).replace(" 진행 중", "") : issueRange(x, withDate)}${s.open ? html` · <span className="whitespace-nowrap font-bold text-warning">진행 중</span>` : html`<span className="sr-only"> · 해결</span>`}${x.blocking === false ? " · 늦춘 이슈(작업 계속)" : ""}</span>
+          <span className="mt-1 block text-xs text-muted-foreground">${x.kind} · ${s.open ? issueRange(x, withDate).replace(" 진행 중", "") : issueRange(x, withDate)}${s.open ? html` · <span className="whitespace-nowrap font-bold text-warning">진행 중</span>` : html`<span className="sr-only"> · 해결</span>`}${x.blocking === false ? " · 늦춘 이슈(작업 계속)" : ""}${byOther(act, x) ? " · " + byOther(act, x) : ""}</span>
           ${(nNotes > 0 || last || tiny || x.fileId) && html`<span className="mt-2 flex flex-wrap items-center gap-2">
             ${tiny && html`<span className=${cn(chip, "bg-warning-container text-warning-on")}>${s.mins}분 · 시각 확인</span>`}
             ${nNotes > 0 && html`<span className=${cn(chip, "inote")}><${Icon} n="note" size=${13} />특이사항 ${nNotes}</span>`}
@@ -41,6 +43,7 @@
     const act = React.useContext(IssueCtx); // its 특이사항 (notes index) and how to add one
     const x = init.x || {};
     const editing = !!x.id;
+    const ro = editing && !ctx.mine(x); // someone else's issue: a 팀원 adds 진행 기록 only
     const [star, setStar] = useState(!!x.star);
     // 중요 표시 on a saved issue is kept at once (no need to press 저장); on a new one it goes with it.
     const flipStar = async (v) => { setStar(v); if (editing) try { await ctx.col("issues").doc(x.id).update({ star: v }); } catch { setStar(!v); } };
@@ -84,7 +87,11 @@
       setBusy(true);
       try {
         const now = new Date().toISOString();
-        const ups = follow.trim() ? [...updates, { date: todayStr(), time: nowHM(), text: follow.trim() }] : updates;
+        const ups = follow.trim() ? [...updates, { date: todayStr(), time: nowHM(), text: follow.trim(), ...(ctx.me ? { by: ctx.me } : {}) }] : updates;
+        if (ro) { // only the 진행 기록 changes; the rest of someone else's issue stays as they wrote it
+          if (follow.trim()) await ctx.col("issues").doc(x.id).update({ updates: ups });
+          onClose(); ctx.toast(follow.trim() ? "진행 기록을 더했습니다" : "바뀐 것이 없습니다"); return;
+        }
         const keepLegacy = done && x.legacyDone && !endTime; // still no end time: leave the fields out so it stays 해결
         const data = { date, time: time || "", ...(keepLegacy ? {} : { endDate: done ? endDate : "", endTime: done ? endTime : "" }), blocking, star, kind: kind || "기타", text: text.trim(), updates: ups, ...(x.docs?.length ? { docs: x.docs } : {}), updatedAt: now };
         if (file) {
@@ -106,10 +113,12 @@
       catch (e) { setMsg(["삭제하지 못했습니다: " + (e?.message || ""), "err"]); }
     };
     return html`
-      <${Sheet} id="issueSheet" onClose=${onClose} tools=${html`<${StarToggle} id="isStar" on=${star} onChange=${flipStar} />`} title=${editing ? "이슈 수정" : "이슈 남기기"} desc=${editing ? `${short(x.date)} ${x.time || ""} 시작` : "시작 시각은 지금으로 찍힙니다."}
+      <${Sheet} id="issueSheet" onClose=${onClose} tools=${html`<${StarToggle} id="isStar" on=${star} onChange=${flipStar} />`} title=${ro ? "이슈" : editing ? "이슈 수정" : "이슈 남기기"} desc=${editing ? `${short(x.date)} ${x.time || ""} 시작` : "시작 시각은 지금으로 찍힙니다."}
         footer=${html`<${SheetFoot} onCancel=${onClose}
-          danger=${editing && html`<${Button} id="isDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
+          danger=${editing && !ro && html`<${Button} id="isDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
           primary=${html`<${Button} id="isSave" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${save}>${busy && html`<${Icon} n="loader" className="spin" />`}${editing ? "저장" : "남기기"}<//>`} />`}>
+        ${ro && html`<${OwnerNote} by=${x.by} ctx=${ctx} extra="진행 기록은 누구나 더할 수 있습니다." />`}
+        <fieldset disabled=${ro} className="contents">
         <${SheetSection} id="isWhatT" title="무슨 일인가요">
           <div className="relative">
             <label htmlFor="isText" className="sr-only">이슈 내용</label><${Textarea} id="isText" ...${inv("isText")} autoFocus=${!editing} rows="2" maxLength="200" value=${text} className=${ctx.hasDict ? "pr-14" : ""}
@@ -145,6 +154,7 @@
             <span className="text-sm"><span id="isBlockingL" className="block font-semibold">이 이슈로 작업이 멈췄음</span><${Term} t="멈춘 이슈" className="block" /><span id="isBlockingD" className="text-muted-foreground">켜면 이 시간을 순수 업무에서 빼서 효율이 깎이지 않음 · 끄면 늦춘 이슈로 효율 저하 요인에서 비교</span></span>
           </label>
         <//>
+        </fieldset>
         ${editing && html`<${SheetSection} id="isUpdT" title="진행 기록" hint="(어떻게 됐는지 이어 적기)">
           ${updates.length > 0 && html`<ol id="isUpdates" className="divide-y border-y">
             ${updates.map((u, i) => html`<li key=${i} className="flex min-h-11 items-center gap-3 text-sm">
@@ -172,7 +182,7 @@
             </button></li>`)}</ol>`}
           <${Button} id="isNoteAdd" variant="secondary" className="justify-self-start rounded-full" onClick=${() => { onClose(); act.addNote(x); }}><${Icon} n="pen" size=${16} />이 이슈에 특이사항 남기기<//>
         <//>`}
-        ${(ctx.hasAssets || preview) && html`<${SheetSection} id="isPhotoT" title="사진" hint="(선택)">
+        ${!ro && (ctx.hasAssets || preview) && html`<${SheetSection} id="isPhotoT" title="사진" hint="(선택)">
           <div className="flex items-center gap-3">
             ${preview && html`<img id="isImg" src=${preview} alt="첨부한 사진" className="h-20 w-20 rounded-xl border object-cover" />`}
             ${ctx.hasAssets && html`<${FileButton} id="isFile" accept="image/*" label="현장 사진 첨부" onFiles=${pick}><${Icon} n="camera" size=${17} /><span id="isPhotoLabel">${preview ? "사진 바꾸기" : "사진 첨부"}</span><//>`}

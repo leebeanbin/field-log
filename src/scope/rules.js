@@ -10,7 +10,7 @@
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(x?.date || "")) ? x.date : "";
     if (!date) return null;
     return {
-      id, date, time: /^\d{2}:\d{2}$/.test(String(x.time || "")) ? x.time : "",
+      id, by: String(x.by || "").slice(0, 80), date, time: /^\d{2}:\d{2}$/.test(String(x.time || "")) ? x.time : "",
       scenario: String(x.scenario || "").trim().slice(0, 30), item: String(x.item || "").trim().slice(0, 30),
       change: CHANGE_KINDS.includes(x.change) ? x.change : "변경", status: CHANGE_STATES.includes(x.status) ? x.status : "요청",
       from: CHANGE_FROM.includes(x.from) ? x.from : "고객", text: String(x.text || "").slice(0, 300),

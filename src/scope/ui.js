@@ -19,6 +19,7 @@
   function ChangeSheet({ init, scenarios, ctx, onClose }) {
     const x = init.c || {};
     const editing = !!x.id;
+    const ro = editing && !ctx.mine(x);
     const [f, setF] = useState({ date: x.date || init.date || todayStr(), time: x.time || "", scenario: x.scenario || "", item: x.item || "", change: x.change || "", status: x.status || "요청", from: x.from || "고객", text: x.text || "" });
     const [msg, setMsg] = useState(["", ""]);
     const [busy, setBusy] = useState(false);
@@ -40,10 +41,12 @@
       try { await ref.delete(); onClose(); ctx.toast("수집 범위 변경을 지웠습니다", () => ref.set({ ...x, id: undefined })); } catch (e) { setMsg(["지우지 못했습니다: " + (e?.message || ""), "err"]); }
     };
     return ReactDOM.createPortal(html`
-      <${Sheet} id="changeSheet" onClose=${onClose} title=${editing ? "수집 범위 변경 고치기" : "수집 범위 변경"} desc="효율에는 넣지 않음"
+      <${Sheet} id="changeSheet" onClose=${onClose} title=${ro ? "수집 범위 변경" : editing ? "수집 범위 변경 고치기" : "수집 범위 변경"} desc="효율에는 넣지 않음"
         footer=${html`<${SheetFoot} onCancel=${onClose}
-          danger=${editing && html`<${Button} id="chDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
-          primary=${html`<${Button} id="chSave" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${save}>${editing ? "저장" : "남기기"}<//>`} />`}>
+          danger=${editing && !ro && html`<${Button} id="chDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
+          primary=${!ro && html`<${Button} id="chSave" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${save}>${editing ? "저장" : "남기기"}<//>`} />`}>
+        ${ro && html`<${OwnerNote} by=${x.by} ctx=${ctx} />`}
+        <fieldset disabled=${ro} className="contents">
         <${SheetSection} id="chWhatT" title="어느 시나리오">
           <${Input} id="chScenario" value=${f.scenario} maxLength="30" placeholder="예: 박스, 마카롱" onChange=${(e) => set("scenario")(e.target.value)} aria-labelledby="chWhatT" />
           ${scenarios.length > 0 && html`<${Chips} id="chScenarios" label="지금까지의 시나리오" value=${f.scenario} options=${scenarios} onChange=${set("scenario")} />`}
@@ -67,6 +70,7 @@
         <${SheetSection} id="chNoteT" title="메모" hint="(선택)">
           <${Textarea} id="chText" rows="2" maxLength="300" value=${f.text} placeholder="예: 박스 레코딩 30초 → 15초" aria-labelledby="chNoteT" onChange=${(e) => set("text")(e.target.value)} />
         <//>
+        </fieldset>
         <${Msg} m=${msg} />
       <//>`, document.body);
   }

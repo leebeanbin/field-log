@@ -47,6 +47,7 @@
   }
 
   function ReceiptList({ list: every, loaded, onOpen, onManual, fresh, embedded }) {
+    const act = React.useContext(IssueCtx); // who added each row (names), from the app
     const [rideOpen, setRideOpen] = useOpen("rides", false);
     // 보기 필터: 분류 · 결제자 · 표시(특이사항 · 첨부 · 메일). Picking any opens the folded 실비 group.
     const flt = useFilter("receipts");
@@ -85,7 +86,7 @@
                 : html`<div className="flex min-h-11 items-center justify-between bg-secondary/50 px-4 text-xs font-medium text-muted-foreground">${head}</div>`}
               ${!shut && html`<${List}>${rows.map((r) => html`<li key=${r.id}><${ListRow} className=${cn("row", fresh.has(r.id) && "flash")} onClick=${() => onOpen(r)}
                 lead=${html`<${CatMark} cat=${r.category} />`} title=${r.vendor}
-                meta=${[purposeOf(r) || r.category, r.time, r.payer && "결제: " + r.payer, r.note, r.flag && "특이사항: " + r.flag].filter(Boolean).join(" · ") + (r.fileId ? " · 첨부" : "")} value=${money(r.cents)} /></li>`)}<//>`}
+                meta=${[purposeOf(r) || r.category, r.time, r.payer && "결제: " + r.payer, r.note, r.flag && "특이사항: " + r.flag, byOther(act, r)].filter(Boolean).join(" · ") + (r.fileId ? " · 첨부" : "")} value=${money(r.cents)} /></li>`)}<//>`}
             </div>`; })}
       <//>`;
   }
@@ -130,6 +131,7 @@
   function ReceiptSheet({ init, onClose, ctx }) {
     const r = init.r || {};
     const editing = !!r.id;
+    const ro = editing && !ctx.mine(r); // a 팀원 looking at someone else's receipt
     const [cat, setCat] = useState(CATS.includes(r.category) ? r.category : "식비");
     const [purpose, setPurpose] = useState(purposeOf(r));
     const [date, setDate] = useState(r.date || init.date);
@@ -196,13 +198,15 @@
     // With the receipt to look at, open on it: no field takes focus (that scrolled the sheet past it and raised the keyboard).
     const viewable = canView(attached, r, ctx);
     return html`
-      <${Sheet} id="receiptSheet" onClose=${onClose} title=${editing ? "영수증 수정" : "영수증 직접 입력"}
+      <${Sheet} id="receiptSheet" onClose=${onClose} title=${ro ? "영수증" : editing ? "영수증 수정" : "영수증 직접 입력"}
         desc=${CFG.limitCats.includes(cat) ? `${limitLabel()}는 팀 하루 한도에 들어갑니다.` : `${cat}는 실비라서 하루 한도에 넣지 않습니다.`}
         footer=${html`<${SheetFoot} onCancel=${onClose}
-          danger=${editing && html`<${Button} id="fDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
-          primary=${html`<${Button} id="fSubmit" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${save}>${busy && html`<${Icon} n="loader" className="spin" />`}${editing ? "저장" : "추가"}<//>`} />`}>
+          danger=${editing && !ro && html`<${Button} id="fDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
+          primary=${!ro && html`<${Button} id="fSubmit" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${save}>${busy && html`<${Icon} n="loader" className="spin" />`}${editing ? "저장" : "추가"}<//>`} />`}>
         <form className="grid gap-6" onSubmit=${(e) => { e.preventDefault(); save(); }}>
+          ${ro && html`<${OwnerNote} by=${r.by} ctx=${ctx} />`}
           ${viewable && html`<${SheetSection} id="rsView" title="영수증"><${ReceiptView} r=${r} attached=${attached} ctx=${ctx} /><//>`}
+          <fieldset disabled=${ro} className="contents">
           <${SheetSection} id="rsCat" title="분류"><${Chips} id="catSeg" label="분류" value=${cat} options=${CATS} onChange=${(v) => v && setCat(v)} /><//>
           ${cat === "교통" && html`<${SheetSection} id="rsPurpose" title="용도" hint="(정산은 되고 한도에서는 빠짐)">
             <${Chips} id="purposeSeg" label="용도" value=${purpose} options=${PURPOSES} onChange=${setPurpose} />
@@ -241,6 +245,7 @@
           <//>
           <${Msg} id="fMsg" m=${msg} />
           <button type="submit" hidden />
+          </fieldset>
         </form>
       <//>`;
   }
