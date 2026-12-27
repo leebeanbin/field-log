@@ -124,6 +124,10 @@ const esc = (p) => p.keyboard.press("Escape").then(() => sleep(400));
     await ctxA.p.close();
     const L = await open(b, { k: "lead", size: [390, 844], fs: "" }, { tab: "report" }); all.push(L.errs);
     check(await L.p.getAttribute('[data-tab][aria-current="page"]', "data-tab") === "report" && await L.p.locator("#tabs [data-tab]").count() === 4, "팀장: 역할이 오기 전 팀원 상태로 시작해도 지난번 보고 탭이 그대로");
+    // 같이 보는 사람의 알림: 이름은 보낸 사람 id(by)로 찾은 프로필 이름, 보낸 쪽이 적은 who는 쓰지 않음
+    await L.p.evaluate(() => new BroadcastChannel("mock-room").postMessage({ t: "emit", topic: "intake.saved", data: { who: "가짜팀장", what: "택시 $9.00" }, peer: "other", by: "u_m1" })); await sleep(500);
+    const tt = await L.p.locator("#toast").innerText().catch(() => "");
+    check(new RegExp(A.name + "님이 영수증을 넣었습니다").test(tt) && !/가짜팀장/.test(tt), "팀장: room 알림 이름은 by의 프로필 이름(who 글자 무시)");
     await L.p.evaluate(() => window.__db.seed("receipts/rM1", { by: "u_m1", date: "2026-12-21", time: "12:15", category: "식비", vendor: "Taco Bar", cents: 2140, payer: "" })); await sleep(600);
     check(await L.p.locator("#tabs [data-tab]").count() === 4, "팀장: 탭 넷(보고 있음)");
     await L.p.click('[data-tab="analysis"]'); await sleep(600);

@@ -133,21 +133,23 @@
     const peer = Math.random().toString(36).slice(2, 10), bc = new BroadcastChannel("mock-room");
     const ons = new Map(), peerFns = new Set(), peers = new Map();
     let mine = {};
-    const me = (sameTab) => ({ peer, by: null, isMe: true, sameTab, kind: "viewer", guest: false });
+    // by = the sender's user id, as the runtime gives it (who() is defined below, so it is read late).
+    const myId = () => { try { return who().id; } catch { return null; } };
+    const me = (sameTab) => ({ peer, by: myId(), isMe: true, sameTab, kind: "viewer", guest: false });
     const tellPeers = (joined = [], left = [], updated = []) => { const all = [...peers.values()]; peerFns.forEach((f) => f({ peers: all, joined, left, updated })); };
     bc.onmessage = ({ data: m }) => {
-      if (m.t === "emit") for (const f of ons.get(m.topic) || []) f({ topic: m.topic, data: m.data, peer: m.peer, by: null, isMe: false, sameTab: false, kind: "viewer", guest: false });
+      if (m.t === "emit") for (const f of ons.get(m.topic) || []) f({ topic: m.topic, data: m.data, peer: m.peer, by: m.by || null, isMe: false, sameTab: false, kind: "viewer", guest: false });
       if (m.t === "presence" || m.t === "hello") {
-        const was = peers.has(m.peer), p = { peer: m.peer, by: null, isMe: false, sameTab: false, kind: "viewer", guest: false, presence: m.presence, updatedAt: Date.now() };
+        const was = peers.has(m.peer), p = { peer: m.peer, by: m.by || null, isMe: false, sameTab: false, kind: "viewer", guest: false, presence: m.presence, updatedAt: Date.now() };
         peers.set(m.peer, p); tellPeers(was ? [] : [p], [], was ? [p] : []);
-        if (m.t === "hello") bc.postMessage({ t: "presence", peer, presence: mine });
+        if (m.t === "hello") bc.postMessage({ t: "presence", peer, by: myId(), presence: mine });
       }
     };
     bc.postMessage({ t: "hello", peer, presence: mine });
     return {
-      async emit(topic, data) { (window.__roomSent = window.__roomSent || []).push({ topic, data }); bc.postMessage({ t: "emit", topic, data, peer }); for (const f of ons.get(topic) || []) f({ topic, data, ...me(true) }); },
+      async emit(topic, data) { (window.__roomSent = window.__roomSent || []).push({ topic, data }); bc.postMessage({ t: "emit", topic, data, peer, by: myId() }); for (const f of ons.get(topic) || []) f({ topic, data, ...me(true) }); },
       on(topic, fn) { const s = ons.get(topic) || new Set(); s.add(fn); ons.set(topic, s); return () => s.delete(fn); },
-      async presence(patch) { mine = { ...mine, ...patch }; for (const k in mine) if (mine[k] === null) delete mine[k]; bc.postMessage({ t: "presence", peer, presence: mine }); },
+      async presence(patch) { mine = { ...mine, ...patch }; for (const k in mine) if (mine[k] === null) delete mine[k]; bc.postMessage({ t: "presence", peer, by: myId(), presence: mine }); },
       peers: () => [...peers.values()],
       onPeers(fn) { peerFns.add(fn); return () => peerFns.delete(fn); },
       connected: () => true,

@@ -6085,8 +6085,19 @@ ${mail.body}` : ""}`;
         Promise.resolve(window.claude?.use?.("room")).then((room) => {
           R.room = room || null;
           if (!room) return;
-          room.on("intake.saved", (m) => { if (!m.isMe) say(`${String(m.data?.who || "팀원").slice(0, 20)}님이 영수증을 넣었습니다 · ${String(m.data?.what || "").slice(0, 60)}`); });
-          room.onPeers(({ peers }) => setTeam(peers.filter((p) => !p.isMe && Number(p.presence?.intake) > 0).map((p) => ({ peer: p.peer, who: String(p.presence.who || "팀원").slice(0, 20), n: Math.min(999, Number(p.presence.intake)) }))));
+          // The name is the runtime's sender id (m.by / p.by) looked up in the profiles, never the free `who` text the
+          // sender wrote (anyone viewing could put any name there); no id → "팀원". A guest's message is not shown.
+          const nameFor = async (by) => {
+            if (!by || !R.user) return "팀원";
+            try { const ps = await R.user.profiles([by]); return String(ps?.[by]?.name || "팀원").slice(0, 20); } catch { return "팀원"; }
+          };
+          room.on("intake.saved", async (m) => { if (m.isMe || m.guest) return; const who = await nameFor(m.by); say(`${who}님이 영수증을 넣었습니다 · ${String(m.data?.what || "").slice(0, 60)}`); });
+          let peersN = 0;
+          room.onPeers(async ({ peers }) => {
+            const n = ++peersN, busy = peers.filter((p) => !p.isMe && !p.guest && Number(p.presence?.intake) > 0);
+            const list = await Promise.all(busy.map(async (p) => ({ peer: p.peer, who: await nameFor(p.by), n: Math.min(999, Number(p.presence.intake)) })));
+            if (n === peersN) setTeam(list);
+          });
         }).catch(() => {});
         R.assets = await window.claude?.use?.("assets");
         R.sample = await window.claude?.use?.("sample");

@@ -37,7 +37,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   await A.evaluate(() => window.__drop([1, 2, 3, 4, 5]));
   await sleep(200);
   console.log("   B가 본 처리 중:", await B.innerText("#teamLive").catch(() => "(없음)"));
-  check(/다른 기기에서 처리 중: 팀원 \d+장/.test(await B.innerText("#teamLive").catch(() => "")), "B 화면에 'A가 처리 중' 실시간 표시(room presence)");
+  check(/다른 기기에서 처리 중: 박기록 \d+장/.test(await B.innerText("#teamLive").catch(() => "")), "B 화면에 'A가 처리 중' 실시간 표시(room presence, 이름은 보낸 사람 id의 프로필)");
   await idle(A, 5);
   const max = await A.evaluate(() => window.__max);
   console.log("   동시에 읽은 최대:", max);
