@@ -10,7 +10,12 @@
   // 휴게 예약: [{ from: "YYYY-MM-DD", list: [{ s, e }] }] — each change starts on a day, oldest first.
   const HM = /^\d{2}:\d{2}$/;
   const normPlan = (l) => (Array.isArray(l) ? l.filter((b) => b && HM.test(b.s) && HM.test(b.e) && b.s !== b.e).map((b) => ({ s: b.s, e: b.e })).sort((a, b) => (a.s < b.s ? -1 : 1)).slice(0, 6) : []);
-  const normPlans = (a) => (Array.isArray(a) ? a.filter((p) => p && /^\d{4}-\d{2}-\d{2}$/.test(p.from)).map((p) => ({ from: p.from, list: normPlan(p.list) })).sort((a, b) => (a.from < b.from ? -1 : 1)).slice(-30) : []);
+  // 휴게 예약 by date: { from, list } from that day on, or { from, to, list } for those days only (기간 예약, v65).
+  // Sorted by from; on the same day an open plan comes first so the 기간 예약 wins there. Stable sort: among equals the
+  // one saved later stays later and wins.
+  const normPlans = (a) => (Array.isArray(a) ? a.filter((p) => p && /^\d{4}-\d{2}-\d{2}$/.test(p.from))
+    .map((p) => ({ from: p.from, ...(/^\d{4}-\d{2}-\d{2}$/.test(p.to || "") && p.to >= p.from ? { to: p.to } : {}), list: normPlan(p.list) }))
+    .sort((a, b) => (a.from !== b.from ? (a.from < b.from ? -1 : 1) : (a.to ? 1 : 0) - (b.to ? 1 : 0))).slice(-30) : []);
   function normTrip(d) {
     const kinds = strList(d.issueKinds, 12);
     return {

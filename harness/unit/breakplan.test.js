@@ -65,3 +65,23 @@ test("예약 중 점심에 탄 Uber는 식사 이동", () => {
   const w = c.workOf(rides, {}, trip, "2026-12-22");
   assert.equal(w.start, "08:00"); assert.equal(w.end, "18:00");
 });
+
+test("기간 예약 (v65): 그 기간만 쓰고, 다음 날부터 원래 예약으로", () => {
+  const c = L(2026, 12, 21, 9, 0);
+  const t = { ...trip, breakPlans: c.normPlans([
+    { from: "2026-12-21", list: [LUNCH, DINNER] },
+    { from: "2026-12-24", to: "2026-12-26", list: [LUNCH] },
+  ]) };
+  eq(c.planFor("2026-12-23", t, {}), [LUNCH, DINNER]);
+  eq(c.planFor("2026-12-24", t, {}), [LUNCH]);
+  eq(c.planFor("2026-12-26", t, {}), [LUNCH]);
+  eq(c.planFor("2026-12-27", t, {}), [LUNCH, DINNER]); // 기간이 끝나면 원래 예약
+  eq(c.planEntry("2026-12-25", t, {}).to, "2026-12-26");
+  eq(c.planFor("2026-12-25", t, { breakPlan: [] }), []); // 이날만 예약은 여전히 우선
+  // 같은 날 시작하는 계속 예약과 기간 예약: 기간 예약이 이김(저장 순서와 상관없이)
+  const same = c.normPlans([{ from: "2026-12-24", to: "2026-12-25", list: [DINNER] }, { from: "2026-12-24", list: [LUNCH] }]);
+  eq(c.planFor("2026-12-24", { breakPlans: same }, {}), [DINNER]);
+  eq(c.planFor("2026-12-26", { breakPlans: same }, {}), [LUNCH]);
+  // 끝이 시작보다 앞이면 기간으로 받지 않음
+  eq(c.normPlans([{ from: "2026-12-24", to: "2026-12-20", list: [LUNCH] }])[0].to, undefined);
+});

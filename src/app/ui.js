@@ -659,12 +659,17 @@
     // ---------- writes ----------
     // 휴게 예약 바꾸기: "today" → this day only; "keep" → from this day on (earlier days keep the plan they had).
     // "keep" writes the trip's settings: 팀장 only (a 팀원 gets "today"); a refused write is said, not swallowed.
-    const savePlan = async (date, list, scope) => {
+    // "range" (기간, v65) → date..to only; afterwards the plan in force before comes back. Days in the range that had
+    // their own 오늘만 plan give it up, as with "keep" on its first day.
+    const savePlan = async (date, list, scope, to) => {
       if (scope === "today" || !lead) { saveDay(date, { breakPlan: list }); say(list.length ? `${dayLabel(date)}만 휴게 예약: ${planText(list)}` : `${dayLabel(date)}은 휴게 예약 없이`); return; }
-      const plans = [...trip.breakPlans.filter((p) => p.from < date), { from: date, list }];
+      const range = scope === "range" && to && to > date;
+      const plans = range ? [...trip.breakPlans.filter((p) => !(p.to && p.from >= date && p.to <= to)), { from: date, to, list }]
+        : [...trip.breakPlans.filter((p) => p.from < date), { from: date, list }];
       try { await R.cfgRef().update({ breakPlans: plans }); } catch (e) { setBanner(saveErr(e)); throw e; }
-      if (Array.isArray(days.get(date)?.breakPlan)) saveDay(date, { breakPlan: null });
-      say(list.length ? `휴게 예약 ${planText(list)} · ${dayLabel(date)}부터 계속` : `휴게 예약을 껐습니다 · ${dayLabel(date)}부터`);
+      for (const [d, doc] of days) if (Array.isArray(doc?.breakPlan) && (range ? d >= date && d <= to : d === date)) saveDay(d, { breakPlan: null });
+      const when = range ? `${dayLabel(date)}~${dayLabel(to)}` : `${dayLabel(date)}부터 계속`;
+      say(list.length ? `휴게 예약 ${planText(list)} · ${when}` : `휴게 예약을 껐습니다 · ${when}`);
     };
     const saveDay = (date, patch) => {
       const db = R.db;
@@ -1249,7 +1254,7 @@
         onSave=${(notes, msg) => { saveDay(sheet.date, { notes }); say(msg); }} onClose=${closeSheet} />`}
       ${sheet?.type === "change" && html`<${ChangeSheet} key=${sheet.key} init=${sheet} scenarios=${[...new Set(changeList.map((c) => c.scenario).filter(Boolean))]} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "plan" && html`<${PlanSheet} key=${sheet.key} date=${sheet.date} w=${workOf(rDays.get(sheet.date) || [], days.get(sheet.date), trip, sheet.date)}
-        own=${Array.isArray(days.get(sheet.date)?.breakPlan)} lead=${lead} onSave=${(list, scope) => savePlan(sheet.date, list, scope)} onClose=${() => setSheet(null)} />`}
+        own=${Array.isArray(days.get(sheet.date)?.breakPlan)} lead=${lead} entry=${planEntry(sheet.date, trip, days.get(sheet.date))} onSave=${(list, scope, to) => savePlan(sheet.date, list, scope, to)} onClose=${() => setSheet(null)} />`}
       ${sheet?.type === "end" && html`<${EndSheet} key=${sheet.key} date=${sheet.date} isToday=${sheet.date === shiftDay} doc=${days.get(sheet.date)} list=${rDays.get(sheet.date) || []} trip=${trip}
         weekOther=${weekOther(sheet.date)} suggest=${sheet.suggest} onClose=${closeSheet}
         onCollect=${() => { setSel(sheet.date); setSheet({ type: "collect", key: Date.now() }); }}

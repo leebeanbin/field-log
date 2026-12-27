@@ -6,12 +6,15 @@
   // state: 휴무 · before (no start) · working · break (an open break) · done (has an end)
   // 휴게 예약 for a day: the day's own (오늘만) or else the trip's plan in force that day. A change to the trip's plan
   // starts on a day and the earlier entries stay, so days before it keep the breaks they had.
-  function planFor(date, trip, d) {
-    if (Array.isArray(d?.breakPlan)) return d.breakPlan;
-    let list = [];
-    for (const p of trip?.breakPlans || []) if (p.from <= date) list = p.list;
-    return list;
+  // A plan may also have an end (to, v65: 기간 예약): it holds from..to, and after it the plan that was in force
+  // before comes back. Later entries win (a 기간 예약 is kept after an open one that starts the same day).
+  function planEntry(date, trip, d) {
+    if (Array.isArray(d?.breakPlan)) return { list: d.breakPlan, own: true };
+    let e = { list: [] };
+    for (const p of trip?.breakPlans || []) if (p.from <= date && (!p.to || date <= p.to)) e = p;
+    return e;
   }
+  const planFor = (date, trip, d) => planEntry(date, trip, d).list;
   // The planned breaks a shift takes: windows that begin after 출근 and before 퇴근 (today: before now), cut at 퇴근.
   // A recorded break that overlaps a window replaces it (what was recorded wins). Now inside a window → an open break.
   function plannedBreaks(plan, { start, end, recorded = [], live = false, now = 0 }) {

@@ -133,10 +133,12 @@
   }
 
   // 휴게 예약 바꾸기: windows, and whether the change is for this day only or from this day on.
-  function PlanSheet({ date, w, own, lead = true, onSave, onClose }) {
+  function PlanSheet({ date, w, own, lead = true, entry, onSave, onClose }) {
     const [list, setList] = useState(() => (w.breakPlan || []).map((b) => ({ ...b })));
     // "계속" changes the trip's settings (팀장 only); a 팀원 changes this one day.
-    const [scope, setScope] = useState(own || !lead ? "today" : "keep");
+    const [scope, setScope] = useState(own || !lead ? "today" : entry?.to ? "range" : "keep");
+    // 기간 예약's last day: the one in force here if it is a 기간 예약, else a week from this day.
+    const [to, setTo] = useState(entry?.to && entry.to > date ? entry.to : addDays(date, 6));
     const [msg, setMsg] = useState(["", ""]);
     const [busy, setBusy] = useState(false);
     const put = (i, k, v) => setList(list.map((b, j) => (j === i ? { ...b, [k]: v } : b)));
@@ -145,14 +147,17 @@
       const bad = sorted.findIndex((b) => !b.s || !b.e || b.s === b.e);
       if (bad >= 0) { setMsg(["예약마다 시작과 끝 시각을 넣어 주세요.", "err"]); return; }
       if (sorted.some((b, i) => i && toMin(b.s) < toMin(sorted[i - 1].e))) { setMsg(["예약끼리 겹칩니다.", "err"]); return; }
+      if (scope === "range" && !(to > date)) { setMsg([`끝나는 날은 ${dayLabel(date)} 다음 날부터 고를 수 있습니다.`, "err"]); return; }
       setBusy(true);
-      try { await onSave(sorted, scope); onClose(); } catch (e) { setMsg([saveErr(e), "err"]); setBusy(false); }
+      try { await onSave(sorted, scope, to); onClose(); } catch (e) { setMsg([saveErr(e), "err"]); setBusy(false); }
     };
-    const radio = (v, title, meta) => html`<label className="flex cursor-pointer items-start gap-3 rounded-xl border border-input p-4 has-[:checked]:border-[hsl(var(--primary))]">
-      <input type="radio" name="planScope" value=${v} checked=${scope === v} onChange=${() => setScope(v)} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
-      <span className="text-sm"><span className="block font-medium">${title}</span><span className="text-muted-foreground">${meta}</span></span></label>`;
+    const radio = (v, title, meta, more) => html`<div className="grid gap-3 rounded-xl border border-input p-4 has-[:checked]:border-[hsl(var(--primary))]">
+      <label className="flex cursor-pointer items-start gap-3">
+        <input type="radio" name="planScope" value=${v} checked=${scope === v} onChange=${() => setScope(v)} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+        <span className="text-sm"><span className="block font-medium">${title}</span><span className="text-muted-foreground">${meta}</span></span></label>
+      ${more}</div>`;
     return ReactDOM.createPortal(html`
-      <${Sheet} id="planSheet" onClose=${onClose} title="휴게 예약" desc="시각이 되면 휴게로 · 직접 기록이 우선"
+      <${Sheet} id="planSheet" onClose=${onClose} title="휴게 예약" desc=${entry?.to ? `지금 예약: ${short(entry.from)}~${short(entry.to)} 기간 · 직접 기록이 우선` : "시각이 되면 휴게로 · 직접 기록이 우선"}
         footer=${html`<${SheetFoot} onCancel=${onClose}
           danger=${(w.breakPlan || []).length > 0 && html`<${Button} id="planOff" variant="destructive-outline" size="lg" disabled=${busy} onClick=${() => go([])}>예약 끄기<//>`}
           primary=${html`<${Button} id="planSave" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${() => go(list)}>저장<//>`} />`}>
@@ -166,9 +171,15 @@
           <${Button} id="planAdd" variant="ghost" className="-ml-2 justify-self-start" disabled=${list.length >= 6}
             onClick=${() => setList([...list, list.length ? { s: "19:00", e: "20:00" } : { s: "12:00", e: "13:00" }])}><${Icon} n="plus" size=${17} />휴게 예약 추가<//>
         <//>
-        <${SheetSection} id="planScopeT" title="언제부터">
+        <${SheetSection} id="planScopeT" title="적용할 날">
           <div role="radiogroup" aria-labelledby="planScopeT" className="grid gap-2">
             ${lead && radio("keep", `${dayLabel(date)}부터 계속`, "앞으로 매일 이 예약을 씁니다. 지난 날의 근무 시간은 바뀌지 않습니다.")}
+            ${lead && radio("range", "기간 정하기", "고른 날까지만 이 예약을 쓰고, 그다음 날부터는 원래 예약으로 돌아갑니다.",
+              scope === "range" && html`<div className="grid gap-1.5 pl-8">
+                <label htmlFor="planTo" className="text-sm font-medium">${short(date)}부터 끝나는 날까지</label>
+                <${Input} id="planTo" type="date" lang="ko" min=${addDays(date, 1)} value=${to} onChange=${(e) => setTo(e.target.value)} />
+                <p className="text-sm text-muted-foreground tabular-nums">${to > date ? `${Math.round((Date.parse(to) - Date.parse(date)) / 864e5) + 1}일 · ${short(to)}까지` : ""}</p>
+              </div>`)}
             ${radio("today", `${dayLabel(date)}만`, "이날만 바꾸고, 다음 날부터는 원래 예약으로 돌아갑니다.")}
           </div>
           ${!lead && html`<p id="planLeadNote" className="text-sm text-muted-foreground">앞으로 계속 쓰는 예약은 팀장이 바꿉니다.</p>`}
