@@ -145,6 +145,13 @@
       connected: () => true,
     };
   })();
-  window.claude = { use: async (name) => (name === "room" && window.__noRoom ? null : ({ db, assets, sample, downloads, mcp, room })[name] ?? null) };
+  // user: who is looking. localStorage "mock:as" (or window.__as) picks a test person: lead (주인, default) or m1 / m2 (기여자).
+  // Fictional names only (repo rule: no real people).
+  const PEOPLE = { lead: { id: "u_lead", name: "박기록", isOwner: true, canEdit: true }, m1: { id: "u_m1", name: "김현장", isOwner: false, canEdit: false }, m2: { id: "u_m2", name: "이수집", isOwner: false, canEdit: false } };
+  const who = () => { let k = window.__as; try { k = k || localStorage.getItem("mock:as"); } catch {} return PEOPLE[k] || PEOPLE.lead; };
+  const user = { me: async () => { const p = who(); return { id: p.id, name: p.name, email: null, isOwner: p.isOwner, canEdit: p.canEdit, avatarUrl: "", color: "#888" }; },
+    id: async () => who().id, isOwner: async () => who().isOwner, canEdit: async () => who().canEdit, can: async (n) => (n === "data.write" ? true : null),
+    profiles: async (ids) => Object.fromEntries([].concat(ids).map((id) => { const p = Object.values(PEOPLE).find((x) => x.id === id); return [id, { id, name: p ? p.name : "", isMe: id === who().id, guest: false, roles: null, avatarUrl: "", color: "#888", email: null }]; })) };
+  window.claude = { use: async (name) => (name === "room" && window.__noRoom ? null : name === "user" && window.__noUser ? null : ({ db, assets, sample, downloads, mcp, room, user })[name] ?? null) };
   window.__store = store;
 })();
