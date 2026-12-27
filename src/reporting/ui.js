@@ -133,7 +133,7 @@
   function DocsView({ docs, issues, onIssue, openId }) {
     const [copied, setCopied] = useState("");
     useEffect(() => { if (openId) requestAnimationFrame(() => document.getElementById("doc-" + openId)?.scrollIntoView({ block: "start" })); }, [openId]);
-    if (!docs.length) return html`<${Card} aria-labelledby="docsT"><${CardHeader} id="docsT" title="현장 문서" desc="트러블슈팅 글처럼 장부에 함께 둘 문서가 여기 모입니다" /></${Card}>`;
+    if (!docs.length) return html`<${Card} aria-labelledby="docsT"><${CardHeader} id="docsT" title="현장 문서" desc="트러블슈팅 글처럼 장부에 함께 둘 문서가 여기 모입니다" /><${CardContent}><p className="text-sm text-muted-foreground">Claude에게 “이 글을 장부 현장 문서로 넣어 줘”라고 하면, 관련 이슈와 함께 여기에 들어옵니다.</p><//></${Card}>`;
     const copy = (d) => { const t = `${d.title}\n${d.date ? short(d.date) + "\n" : ""}\n${d.text.replace(/\*\*/g, "")}`; try { navigator.clipboard.writeText(t).then(() => { setCopied(d.id); setTimeout(() => setCopied(""), 2000); }, () => {}); } catch {} };
     return html`<div id="docsList" className="grid min-w-0 grid-cols-1 gap-3">${docs.map((d) => {
       const rel = d.issues.map((id) => issues.find((x) => x.id === id)).filter(Boolean);
@@ -271,7 +271,7 @@
         <${Card} aria-labelledby="rTitle">
           <${CardHeader} id="rTitle" title=${range ? "선택한 기간" : "출장 전체"} desc=${st.rows.length ? `${short(st.rows[0].d)} ~ ${short(st.rows[st.rows.length - 1].d)} · 기록 ${st.rows.length}일 · ${trip.people}명` : range ? "이 기간에는 기록이 없습니다" : "아직 기록이 없습니다"} />
           <${CardContent} className="grid gap-4">
-            <div className="grid grid-cols-2 gap-x-3 gap-y-3">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-3 lg:grid-cols-4">
               <${Stat} id="rHours" label="총 근무" value=${st.workDays ? `${hm(st.hours)}` : "—"} />
               <${Stat} id="rOver" label="초과근무" value=${st.over ? "+" + hm(st.over) : "없음"} tone="" />
               <${Stat} id="rTrans" label=${costLabel() + " 실비"} value=${money(st.trans)} sub=${ridesBy(st.rows.flatMap((r) => r.list)).map(([k, c]) => `${k} ${money(c)}`).join(" · ")} />

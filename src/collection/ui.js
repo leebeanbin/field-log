@@ -250,13 +250,13 @@
     const W = [
       s.noEnd && ["kWarnEnd", `퇴근 기록 없음${s.asOf ? ` · ${s.asOf}까지로 계산` : ""}`, "퇴근 넣기", onWork],
       s.breakGuess && ["kWarnBreak", "휴게 시각 없음 · 이슈와 겹치면 두 번 빠짐", "휴게 넣기", onWork],
-      s.breakLive && ["kWarnBreakLive", "휴게 안 넣음 · 지금은 법정 휴게만 빼고, 퇴근 때 기본 휴게를 뺌", "휴게 넣기", onWork],
+      s.breakLive && ["kWarnBreakLive", "휴게 안 넣음 · 지금은 법정 휴게만, 퇴근 때 기본 휴게를 뺌", "휴게 넣기", onWork],
       s.tiny > 0 && ["kWarnIssues", `1분 이하 이슈 ${s.tiny}건`, "이슈 보기", onIssues],
       s.untimed > 0 && ["kWarnUntimed", `시각 없는 이슈 ${s.untimed}건 · 효율에서 빠짐`, "이슈 보기", onIssues],
       s.carried > 0 && ["kWarnCarried", `전날부터 진행 중 ${s.carried}건 · 끝나면 반영`, "이슈 보기", onIssues],
     ].filter(Boolean);
     return W.length > 0 && html`<div id="kWarn" role="note" className="grid rounded-xl bg-warning-container px-4 py-1 text-sm text-warning-on">
-      ${W.map(([id, text, act, fn]) => html`<p key=${id} className="flex items-center justify-between gap-2"><span>${text}</span><button id=${id} type="button" className="min-h-11 shrink-0 font-semibold underline underline-offset-4" onClick=${fn}>${act}</button></p>`)}
+      ${W.map(([id, text, act, fn]) => html`<p key=${id} className="flex items-center justify-between gap-3"><span className="text-pretty">${text}</span><button id=${id} type="button" className="min-h-11 shrink-0 font-semibold underline underline-offset-4" onClick=${fn}>${act}</button></p>`)}
     </div>`;
   }
 

@@ -354,9 +354,10 @@
   // The tip sits above the cursor, kept inside its box; head = the bold first line, rows = [label, text] or text.
   function ScrubTip({ pct, head, rows, id }) {
     if (pct == null) return null;
-    const side = pct < 30 ? "left" : pct > 70 ? "right" : "mid";
-    return html`<div id=${id} role="status" aria-live="polite" className="pointer-events-none absolute bottom-full z-30 mb-2 w-max max-w-[min(18rem,calc(100vw-2.5rem))] rounded-xl bg-foreground px-3 py-2 text-xs leading-5 text-background shadow-lg"
-      style=${side === "left" ? { left: 0 } : side === "right" ? { right: 0 } : { left: pct + "%", transform: "translateX(-50%)" }}>
+    // Beside the cursor line, inside the chart (never over the card's title or buttons), on whichever side has room.
+    const right = pct > 55;
+    return html`<div id=${id} role="status" aria-live="polite" className="pointer-events-none absolute top-1 z-30 w-max max-w-[min(15rem,calc(100%-1.5rem))] rounded-lg bg-foreground/95 px-2.5 py-1.5 text-xs leading-[1.125rem] text-background shadow-md"
+      style=${right ? { right: `calc(${100 - pct}% + 10px)` } : { left: `calc(${pct}% + 10px)` }}>
       <p className="font-bold tabular-nums">${head}</p>
       ${rows.filter(Boolean).map((r, i) => html`<p key=${i} className="flex gap-2">${Array.isArray(r) ? html`<span className="shrink-0 font-semibold">${r[0]}</span><span className="min-w-0 [overflow-wrap:anywhere]">${r[1]}</span>` : r}</p>`)}
     </div>`;
@@ -387,7 +388,8 @@
     const id = useMemo(() => "term" + Math.random().toString(36).slice(2, 8), []);
     const text = termOf(t);
     if (!text) return null;
-    return html`<span className=${cn("inline", className)}><button type="button" className=${cn("term-btn -my-2.5 inline-flex h-11 min-w-11 items-center rounded-full align-middle text-xs font-medium hover:bg-tonal", label ? "-ml-2 px-2 text-left" : "ml-1 justify-center px-2")} aria-expanded=${open} aria-controls=${id} aria-label=${label ? `${label}, 뜻 보기` : `${t} 뜻`} onClick=${(e) => { e.stopPropagation(); e.preventDefault(); setOpen(!open); }}>${label ? html`<span className="text-muted-foreground">${label}</span><span className="ml-1 text-primary underline decoration-dotted underline-offset-2">뜻</span>` : html`<span className="text-primary underline decoration-dotted underline-offset-2">뜻</span>`}</button>${open && html`<span id=${id} role="note" className="mt-1 block rounded-lg bg-tonal px-3 py-2 text-xs font-normal leading-5 text-tonal-foreground"><b className="font-bold">${t}</b> · ${text}</span>`}</span>`;
+    // A small ⓘ beside the label: the label stays plain text, the 44px tap target is invisible around the 18px mark.
+    return html`<span className=${cn("inline", className)}>${label && html`<span className="text-muted-foreground">${label}</span>`}<button type="button" className="term-btn group -my-[0.8125rem] -ml-[0.5625rem] -mr-[0.8125rem] inline-flex h-11 w-11 items-center justify-center rounded-full align-middle text-muted-foreground" aria-expanded=${open} aria-controls=${id} aria-label=${label ? `${label}, 뜻 보기` : `${t} 뜻`} title="뜻" onClick=${(e) => { e.stopPropagation(); e.preventDefault(); setOpen(!open); }}><span className="inline-flex h-[1.125rem] w-[1.125rem] items-center justify-center rounded-full transition-colors group-hover:bg-tonal group-hover:text-primary group-aria-expanded:bg-tonal group-aria-expanded:text-primary"><${Icon} n="help" size=${14} /></span></button>${open && html`<span id=${id} role="note" className="mt-1.5 block rounded-lg bg-tonal px-3 py-2 text-xs font-normal leading-5 text-tonal-foreground"><b className="font-bold">${t}</b> · ${text}</span>`}</span>`;
   }
 
   const Msg = ({ m, id }) => (m && m[0] ? html`<p id=${id} role=${m[1] === "err" ? "alert" : "status"} className=${cn("flex items-start gap-2 text-sm", m[1] === "err" ? "font-semibold text-destructive" : m[1] === "ok" ? "font-medium text-success" : "text-muted-foreground")}>
