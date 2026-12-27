@@ -2053,10 +2053,17 @@ Sent: ${mail.date}
 ${mail.body}` : ""}`;
   }
 
+  // A real calendar day "YYYY-MM-DD" (not 2026-13-45 or 2026-02-30).
+  function realDate(s) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ""));
+    if (!m) return false;
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+  }
   function normalize(x) {
     if (!x || typeof x !== "object" || x.is_receipt === false) throw new Error("영수증으로 읽지 못했습니다.");
     const date = String(x.date || "");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("날짜를 읽지 못했습니다.");
+    if (!realDate(date)) throw new Error("날짜를 읽지 못했습니다.");
     let time = String(x.time || "");
     if (/^\d:\d{2}$/.test(time)) time = "0" + time;
     if (!/^\d{2}:\d{2}$/.test(time)) time = "";
@@ -2066,8 +2073,10 @@ ${mail.body}` : ""}`;
     const vendor = String(x.vendor || "").trim().slice(0, 60) || "업체 미확인";
     const category = CATS.includes(x.category) ? x.category : "기타";
     let note = String(x.note || "").trim().slice(0, 80);
-    const cur = String(x.currency || CFG.currency).toUpperCase();
-    if (cur && cur !== CFG.currency) note = (note ? note + " · " : "") + `${cur} 금액 · 환산 필요`;
+    // 통화는 ISO 세 글자만 메모에 붙임. 그 밖의 값(기호, 긴 글)은 옮기지 않고 확인이 필요하다고만 적음.
+    const cur = String(x.currency || CFG.currency).trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(cur)) note = (note ? note + " · " : "") + "통화 확인 필요";
+    else if (cur !== CFG.currency) note = (note ? note + " · " : "") + `${cur} 금액 · 환산 필요`;
     const purpose = category === "교통" && PURPOSES.includes(x.purpose) ? x.purpose : "";
     const box = validBox(x.box);
     const arrive = category === "교통" ? hhmm(x.arrive) : "";
@@ -2138,7 +2147,7 @@ ${mail.body}` : ""}`;
   function checkQueued(r) {
     if (!r || typeof r !== "object") return null;
     const cents = Number(r.cents);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(r.date || "")) || !Number.isInteger(cents) || cents < 0 || cents > MAX_CENTS) return null;
+    if (!realDate(r.date) || !Number.isInteger(cents) || cents < 0 || cents > MAX_CENTS) return null;
     const time = /^\d{2}:\d{2}$/.test(String(r.time || "")) ? r.time : "";
     const category = CATS.includes(r.category) ? r.category : "기타";
     return { date: r.date, time, vendor: String(r.vendor || "").trim().slice(0, 60) || "업체 미확인", category, cents, note: String(r.note || "").trim().slice(0, 80),

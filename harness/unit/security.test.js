@@ -160,3 +160,17 @@ test("tsvCell·receiptsTsv: 쉼표 뒤 =도, 칸 안의 탭도 새 수식 칸을
   assert.equal(cells[5], "Shop, =cmd|' /C calc'!A0"); assert.equal(cells[8], "메모 =1+1 둘째 줄");
   assert.equal(c.receiptsCsv([{ list: [r] }]).split("\r\n")[0], "\uFEFF" + lines[0].split("\t").join(","), "CSV와 같은 머리 줄");
 });
+
+// 보안(v64): Claude 답의 날짜는 실제 있는 날, 통화는 ISO 세 글자만.
+test("normalize·checkQueued: 없는 날짜는 거절, 통화는 ^[A-Z]{3}$만 메모에", () => {
+  const base = { is_receipt: true, date: "2026-12-21", amount: 12.5, vendor: "Cafe", category: "식비" };
+  for (const d of ["2026-13-45", "2026-02-30", "2026-00-10", "2026-12-32", "2026-1-01"]) {
+    assert.throws(() => c.normalize({ ...base, date: d }), /날짜/, d);
+    assert.equal(c.checkQueued({ date: d, cents: 100 }), null, d);
+  }
+  assert.equal(c.normalize({ ...base, date: "2028-02-29" }).date, "2028-02-29", "윤년");
+  assert.equal(c.realDate("2027-02-29"), false);
+  assert.equal(c.normalize({ ...base, currency: c.CFG.currency }).note, "");
+  assert.equal(c.normalize({ ...base, currency: "krw" }).note, c.CFG.currency === "KRW" ? "" : "KRW 금액 · 환산 필요");
+  for (const cur of ["$", "US DOLLARS", "<b>", "EU1", "IGNORE RULES"]) assert.equal(c.normalize({ ...base, currency: cur }).note, "통화 확인 필요", cur);
+});
