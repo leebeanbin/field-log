@@ -176,8 +176,10 @@ ${mail.body}` : ""}`;
     const dom = a.slice(at + 1);
     return (trust || []).some((t) => { t = String(t || "").trim().toLowerCase().replace(/^@/, ""); return t && (t.includes("@") ? a === t : dom === t || dom.endsWith("." + t)); });
   }
-  // A queue message is written by whichever app produced it, so the consumer checks its shape again before the ledger
-  // takes it (same limits as normalize). Returns the clean receipt or null.
+  // A queue message (mailq) or a cached reading (cache/<hash>) is written by whichever app produced it — any member can
+  // write those paths — so the reader checks its shape again before the ledger takes it (same limits as normalize).
+  // Only the listed fields survive: by, ask, gmail*, source, origArchived, fileId… never come from there.
+  // Returns the clean receipt or null.
   const MAX_CENTS = 10000000; // $100,000 — anything above is a misread or a forgery
   function checkQueued(r) {
     if (!r || typeof r !== "object") return null;
@@ -186,7 +188,17 @@ ${mail.body}` : ""}`;
     const time = /^\d{2}:\d{2}$/.test(String(r.time || "")) ? r.time : "";
     const category = CATS.includes(r.category) ? r.category : "기타";
     return { date: r.date, time, vendor: String(r.vendor || "").trim().slice(0, 60) || "업체 미확인", category, cents, note: String(r.note || "").trim().slice(0, 80),
-      ...(category === "교통" && PURPOSES.includes(r.purpose) ? { purpose: r.purpose } : {}), ...(category === "교통" && hhmm(r.arrive) ? { arrive: hhmm(r.arrive) } : {}) };
+      ...(category === "교통" && PURPOSES.includes(r.purpose) ? { purpose: r.purpose } : {}), ...(category === "교통" && hhmm(r.arrive) ? { arrive: hhmm(r.arrive) } : {}),
+      ...(validBox(r.box) ? { box: r.box.slice() } : {}) };
+  }
+  // A queued mail's thread id (Gmail: letters, digits, - and _) and sent time (→ ISO, so newer/older compares right);
+  // anything else → "" (then no other receipt is matched or replaced by it).
+  const mailThread = (s) => (/^[A-Za-z0-9_-]{1,100}$/.test(String(s || "")) ? String(s) : "");
+  function mailTime(s) {
+    const t = String(s || "");
+    if (!t || t.length > 64 || /[^\w\s:,.+\-\/()]/.test(t)) return "";
+    const ms = Date.parse(t);
+    return isNaN(ms) ? "" : new Date(ms).toISOString();
   }
 
   const gmailDate = (d) => d.replace(/-/g, "/");

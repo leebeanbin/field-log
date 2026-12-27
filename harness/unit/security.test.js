@@ -93,3 +93,27 @@ test("errText·saveErr: 저장 공간이 가득 차면 그 이유와 고칠 곳�
   assert.match(c.saveErr({ code: "invalid_argument" }), /편집자/, "권한 오류는 그대로");
   assert.equal(c.errText({ code: "x", message: "그 밖의 오류" }), "그 밖의 오류");
 });
+
+// 보안(v64): cache/<hash>와 mailq는 팀원 누구나 쓸 수 있음 → 새로 읽은 것과 같은 검사, 정한 칸만.
+test("checkQueued: 캐시 값의 남의 칸(by·ask·gmail*·source·origArchived·fileId)은 버리고 box는 validBox로", () => {
+  const forged = { date: "2026-12-21", time: "09:00", vendor: "Cafe", category: "식비", cents: 1200, note: "",
+    by: "김현장", ask: { text: "x" }, gmailId: "g1", gmailUrl: "https://mail.google.com/x", gmailThread: "t", gmailAt: "z", source: "gmail", origArchived: true, fileId: "evil", fileType: "text/html", box: [0.1, 0.1, 0.9, 0.9] };
+  const r = c.checkQueued(forged);
+  eq(Object.keys(r).sort(), ["box", "category", "cents", "date", "note", "time", "vendor"]);
+  eq(r.box, [0.1, 0.1, 0.9, 0.9], "검사만 하고 값은 그대로(여백을 두 번 붙이지 않음)");
+  assert.equal("box" in c.checkQueued({ ...forged, box: [0, 0, 2, 2] }), false, "범위 밖 box는 버림");
+  assert.equal("box" in c.checkQueued({ ...forged, box: "x" }), false);
+  assert.equal(c.checkQueued({ ...forged, cents: -500 }), null, "음수 금액");
+  assert.equal(c.checkQueued({ ...forged, cents: 1e12 }), null, "상한 넘는 금액");
+  assert.equal(c.checkQueued({ ...forged, category: "무기" }).category, "기타");
+  assert.equal(c.checkQueued({ ...forged, vendor: "v".repeat(500), note: "n".repeat(500) }).note.length, 80);
+});
+
+test("mailThread·mailTime: 큐의 thread와 보낸 시각은 형식이 맞을 때만", () => {
+  eq(["t-eats", "18c1f0a2b3", "a_b"].map(c.mailThread), ["t-eats", "18c1f0a2b3", "a_b"]);
+  eq(["", "../x", "a b", "x".repeat(101), { toString: () => "t" }].map(c.mailThread), ["", "", "", "", "t"]);
+  assert.equal(c.mailTime("2026-12-21T17:33:55Z"), "2026-12-21T17:33:55.000Z");
+  assert.equal(c.mailTime("Mon, 21 Dec 2026 17:33:55 +0000"), "2026-12-21T17:33:55.000Z", "RFC 2822도 ISO로");
+  for (const bad of ["", "zzz", "9999-99-99", "<script>", "2026-12-21T17:33:55Z".padEnd(80, " ")]) assert.equal(c.mailTime(bad), "", bad);
+  assert.ok(c.mailTime("2026-12-21T17:34:04Z") > c.mailTime("2026-12-21T17:33:55Z"), "늦은 메일이 크게 비교됨");
+});

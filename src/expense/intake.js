@@ -68,7 +68,9 @@
         let r = null, cached = false;
         if (db && hash) {
           const c = await db.doc(`cache/${hash}`).get().catch(() => null);
-          if (c?.exists && c.data()?.r) { r = c.data().r; cached = true; }
+          // 보안: 캐시는 누구나 쓸 수 있는 자리 → 새로 읽은 것과 같은 검사(checkQueued)를 거친 칸만. 맞지 않으면 다시 읽음.
+          const hitR = c?.exists ? checkQueued(c.data()?.r) : null;
+          if (hitR) { r = hitR; cached = true; }
         }
         if (!r) {
           if (!env.sample() || !env.img()) throw Object.assign(new Error("이 화면에서는 자동 분석을 쓸 수 없습니다."), { code: "no_reader" });
@@ -131,7 +133,7 @@
           if (!body) throw Object.assign(new Error("본문이 비어 있습니다."), { code: "empty" });
           const r = withArrive(normalize(await withRetry(() => env.sample().json(buildPrompt(0, { subject: String(p.subject || m.subject || ""), date: String(p.date || m.date || ""), body }), { modelTier: "default" }), retry)), body);
           const url = mailLink(p.viewUrl);
-          msg = { state: "new", r, url, thread: String(p.threadId || ""), mailAt: String(p.date || m.date || "") };
+          msg = { state: "new", r, url, thread: mailThread(p.threadId), mailAt: mailTime(p.date || m.date) };
         } catch (error) {
           const passing = RETRY_CODES.has(error?.code) || ["needs_reauth", "server_not_connected", "not_granted", "rate_limited", "no_reader"].includes(error?.code);
           if (passing) throw error;
@@ -166,11 +168,11 @@
         if (have) { await ack({ receiptId: have[0], how: "있음" }); return say("duplicate", { receipt: have[1] }); }
         // Uber sends a second mail in the same thread when a tip or a fare change lands (same order, same time):
         // the newer mail replaces the amount of the receipt the first one made, instead of adding another.
-        const thread = cur.data().thread || "", at = cur.data().mailAt || "";
+        const thread = mailThread(cur.data().thread), at = mailTime(cur.data().mailAt);
         const same = thread && [...env.receipts().entries()].find(([, x]) => x.gmailThread === thread && x.vendor === r.vendor && x.date === r.date && x.time === r.time);
         if (same) {
           const [rid, x] = same;
-          if (at > (x.gmailAt || "")) {
+          if (at && at > mailTime(x.gmailAt)) {
             await env.supersede(rid, { cents: r.cents, note: r.note || x.note || "", gmailId: q.id, ...(url ? { gmailUrl: url } : {}), gmailAt: at });
             await ack({ receiptId: rid, how: "최신 메일로 금액 바꿈", was: x.cents });
             return say("superseded", { receipt: { ...x, cents: r.cents }, was: x.cents });
