@@ -41,7 +41,7 @@
     clock: "schedule", copy: "content_copy", sparkles: "auto_awesome", loader: "progress_activity", mail: "mail", receipt: "receipt_long", image: "image",
     undo: "undo", file: "description", home: "home", wallet: "account_balance_wallet", share: "ios_share", download: "download", pen: "edit", left: "chevron_left",
     help: "help", food: "restaurant", car: "local_taxi", bed: "hotel", dots: "more_horiz", pause: "pause", search: "search", chart: "bar_chart",
-    list: "view_timeline", layers: "layers", flag: "flag", star: "star", done: "check_circle", note: "sticky_note_2", open: "radio_button_unchecked" };
+    list: "view_timeline", layers: "layers", flag: "flag", star: "star", done: "check_circle", note: "sticky_note_2", open: "radio_button_unchecked", lock: "lock" };
   // sw (the old stroke width) picks the weight; "fill-current" in className or fill fills the shape (active / on).
   const Icon = ({ n, size = 16, className, sw = 2, fill }) => { const f = fill || /\bfill-current\b/.test(className || ""), w = sw >= 2.6 ? 600 : sw >= 2.2 ? 500 : 400;
     return html`<span aria-hidden="true" data-i=${MSR[n] || n} className=${cn("msr shrink-0", n === "sparkles" && "ai-grad", className)}
@@ -326,10 +326,15 @@
       <span className="min-w-0 text-sm"><span className="block font-semibold">${title}</span>${sub && html`<span className="text-muted-foreground">${sub}</span>`}</span>
       <input id=${id} type="checkbox" role="switch" className="switch" checked=${!!on} onChange=${(e) => onChange(e.target.checked)} />
     </label>`;
+  // A record someone else added, opened by a 팀원: who added it, and that only they or the 팀장 change it.
+  // 이/가 by the last syllable's final consonant (김현장이, 이수집이, 박기록이; 팀장이; a name ending in a vowel takes 가).
+  const iga = (w) => { const c = String(w).charCodeAt(String(w).length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 === 0 ? w + "가" : w + "이"; };
+  const OwnerNote = ({ by, ctx, extra }) => html`<p id="roNote" role="note" className="flex items-start gap-2 rounded-xl bg-secondary px-4 py-3 text-sm text-secondary-foreground">
+    <${Icon} n="lock" size=${16} className="mt-0.5 shrink-0" /><span><b className="font-semibold">${iga(ctx.nameOf(by) || "팀장")}</b> 넣은 기록입니다. 고치고 지우는 건 넣은 사람이나 팀장만 합니다.${extra ? " " + extra : ""}</span></p>`;
   const SheetFoot = ({ danger, onCancel, primary }) => html`<div className="grid w-full gap-2 sm:flex sm:flex-row-reverse sm:items-center sm:justify-start">
     <span className="grid [&>button]:w-full sm:[&>button]:w-auto">${primary}</span>
     <span className="flex gap-2 sm:contents [&>*]:flex-1 sm:[&>*]:flex-none">
-      <${Button} variant="ghost" size="lg" onClick=${onCancel} className="sm:mr-auto">취소<//>
+      <${Button} variant="ghost" size="lg" onClick=${onCancel} className="sm:mr-auto">${primary ? "취소" : "닫기"}<//>
       ${danger && html`<span className="grid sm:order-last [&>button]:w-full">${danger}</span>`}</span></div>`;
 
   // Detail on demand for a strip or chart over a range (minutes or day index): pointer, finger or arrow keys move a cursor,

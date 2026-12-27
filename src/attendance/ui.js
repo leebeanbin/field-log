@@ -315,7 +315,7 @@
             placeholder=${"A동 배관 점검 완료\nB동 자재 수량 확인"} />
           <${AutoText} id="planText" label="내일 할 일" hint="(선택)" rows=${2} initial=${w.plan} onSave=${(v) => onSave({ plan: v })} mic=${lineMic("plan")} micOn=${micOn === "plan"}
             placeholder="B동 배관 연결" />
-          <${Button} id="toDaily" variant="secondary" className="justify-self-start" onClick=${onReport}><${Icon} n="file" size=${16} />일일 보고 보기<//>
+          ${onReport && html`<${Button} id="toDaily" variant="secondary" className="justify-self-start" onClick=${onReport}><${Icon} n="file" size=${16} />일일 보고 보기<//>`}
         <//>
       <//>`;
   }

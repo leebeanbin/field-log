@@ -1,3 +1,17 @@
+  // 팀과 권한: who this person is here and what each role does. Roles are given in claude.ai's Share menu (the page
+  // cannot invite or change anyone); this screen only explains and follows them.
+  function TeamRoles({ ctx }) {
+    const R2 = [["팀장", "주인·편집자", "출장 설정과 목표 · 보고(일일·기간·용역·현장 문서) · 누구의 기록이든 고치고 지우기"],
+      ["팀원", "기여자", "영수증·이슈·특이사항·수집 확인·출퇴근 넣기 · 자기가 넣은 기록 고치고 지우기 · 다른 사람 이슈엔 진행 메모만"]];
+    return html`<div id="teamRoles" className="col-span-2 grid gap-3 text-sm">
+      <p id="myRole" className="rounded-xl bg-tonal px-4 py-3 text-tonal-foreground"><b className="font-bold">${ctx.meName || "나"}</b> · 이 장부에서 <b className="font-bold">${ctx.lead ? "팀장" : "팀원"}</b>입니다</p>
+      <dl className="grid gap-2">${R2.map(([k, role, can]) => html`<div key=${k} className=${cn("grid gap-0.5 rounded-xl px-4 py-3", (ctx.lead ? "팀장" : "팀원") === k ? "bg-card ring-1 ring-primary/30" : "bg-card")}>
+        <dt className="font-semibold">${k} <span className="text-xs font-normal text-muted-foreground">claude.ai 공유 권한 ${role}</span></dt><dd className="text-muted-foreground">${can}</dd></div>`)}</dl>
+      ${ctx.lead ? html`<p className="text-xs leading-5 text-muted-foreground">초대는 claude.ai에서 이 장부를 연 화면의 <b className="font-semibold text-foreground">공유</b> 메뉴에서 합니다. 함께 기록할 사람은 <b className="font-semibold text-foreground">기여자</b>, 함께 관리할 사람은 <b className="font-semibold text-foreground">편집자</b>로 넣어 주세요. 기록마다 누가 넣었는지 남고, 팀원이 남의 기록을 고치는 것은 이 화면에서 막습니다(출장 설정은 서버도 팀장만 받습니다).</p>`
+        : html`<p className="text-xs leading-5 text-muted-foreground">출장 설정·목표·보고서는 팀장이 맡습니다. 바꿀 것이 있으면 팀장에게 말해 주세요.</p>`}
+    </div>`;
+  }
+
   function SettingsSheet({ trip, onClose, ctx }) {
     const [f, setF] = useState({ name: trip.name, people: String(trip.people), per: String(trip.perPerson), std: String(trip.stdHours), brk: String(trip.breakMin),
       members: trip.members.join(", "), currency: trip.currency, rate: trip.homeRate ? String(trip.homeRate) : "", limitCats: trip.limitCats, autoClock: trip.autoClock, mailAuto: trip.mailAuto, trust: (trip.mailTrust || []).join(", "), rp: { ...(trip.report || {}) }, kinds: trip.issueKinds.join(", "),
@@ -26,12 +40,18 @@
       catch (e) { setMsg([saveErr(e), "err"]); }
     };
     const curSym = (c) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: c, currencyDisplay: "narrowSymbol" }).formatToParts(0).find((x) => x.type === "currency").value; } catch { return c; } };
+    if (!ctx.lead) return html`<${Sheet} id="setSheet" onClose=${onClose} title="설정" desc="이 기기 화면은 바로 바뀝니다.">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-6">
+        <${Section} anchor="setSecTeam" title="나와 팀"><${TeamRoles} ctx=${ctx} /><//>
+        <div className="col-span-2 h-px bg-border" aria-hidden="true" />
+        <${DisplayPrefs} />
+      </div><//>`;
     return html`
       <${Sheet} id="setSheet" onClose=${onClose} title="출장 설정" desc="팀 설정은 [저장]을 눌러야 바뀌고, [취소]하면 그대로입니다. 이 기기 화면은 바로 바뀝니다."
         footer=${html`<${SheetFoot} onCancel=${onClose} primary=${html`<${Button} id="setSave" size="lg" className="min-w-[6rem]" onClick=${save}>저장<//>`} />`}>
         ${/* One list of sections with a jump row on top, so nothing is hunted for by scrolling (critique F18/F23). */""}
         <nav id="setJump" aria-label="설정 바로 가기" className="no-swipe no-bar fade-x -mx-4 -mt-2 mb-4 flex shrink-0 gap-2 overflow-x-auto px-4 py-1 pr-6">
-          ${[["setSecBase", "기본"], ["setSecMoney", "경비"], ["setSecGoal", "수집 목표"], ["setSecWork", "근무"], ["setSecMail", "메일"], ["setSecReport", "보고서"], ["setSecIssue", "이슈"], ["setSecStore", "저장 공간"], ["setSecDisplay", "이 기기 화면"]].map(([to, label]) => html`
+          ${[["setSecBase", "기본"], ["setSecTeam", "팀"], ["setSecMoney", "경비"], ["setSecGoal", "수집 목표"], ["setSecWork", "근무"], ["setSecMail", "메일"], ["setSecReport", "보고서"], ["setSecIssue", "이슈"], ["setSecStore", "저장 공간"], ["setSecDisplay", "이 기기 화면"]].map(([to, label]) => html`
             <button key=${to} type="button" onClick=${() => document.getElementById(to)?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
               className="hit inline-flex h-8 shrink-0 items-center rounded-full bg-secondary px-3 text-xs font-medium text-secondary-foreground hover:bg-accent">${label}</button>`)}
         </nav>
@@ -43,6 +63,7 @@
               <select id="setCur" value=${f.currency} onChange=${set("currency")} className=${cn(FIELD, "h-11 py-1")}>${CURRENCIES.map((c) => html`<option key=${c} value=${c}>${c} (${curSym(c)})</option>`)}</select><//>
             <${Field} className="col-span-2" label="팀원 이름 (선택, 쉼표로 구분)" htmlFor="setMembers"><${Input} id="setMembers" maxLength="200" autoComplete="off" placeholder="예: 홍길동, 김철수, 이영희" value=${f.members} onChange=${set("members")} /><//>
           <//>
+          <${Section} anchor="setSecTeam" title="팀과 권한"><${TeamRoles} ctx=${ctx} /><//>
           <${Section} anchor="setSecMoney" title="경비 규정">
             <${Field} label=${`인당 하루 한도 (${f.currency})`} htmlFor="setPer"><${Input} id="setPer" ...${inv("setPer")} type="number" min="0" step="1" inputMode="decimal" placeholder="0 = 한도 없음" value=${f.per} onChange=${set("per")} /><//>
             ${f.currency !== "KRW" ? html`<${Field} label=${`원화 환율 (1 ${f.currency} = ?원)`} htmlFor="setRate"><${Input} id="setRate" ...${inv("setRate")} type="number" min="0" step="0.01" inputMode="decimal" placeholder="선택" value=${f.rate} onChange=${set("rate")} /><//>` : html`<span />`}
@@ -126,13 +147,13 @@
               title=${t.name} meta=${`${t.currency} · ${t.people}명${t.createdAt ? " · " + short(todayStr(new Date(t.createdAt))) + " 시작" : ""}${on ? " · 지금 보는 출장" : ""}`} />
           </button></li>`; })}
         </ul><//><//>
-        <${SheetSection} id="tsNew" title="새 출장 시작" hint="(지금 출장의 규정·팀원을 가져옵니다)">
+        ${ctx.lead && html`<${SheetSection} id="tsNew" title="새 출장 시작" hint="(지금 출장의 규정·팀원을 가져옵니다)">
           <label htmlFor="newTrip" className="sr-only">새 출장 이름</label>
           <div className="flex gap-2">
             <${Input} id="newTrip" maxLength="40" autoComplete="off" placeholder="예: 3월 오사카 설치" value=${name} onChange=${(e) => setName(e.target.value)} onKeyDown=${(e) => e.key === "Enter" && create()} />
             <${Button} id="newTripBtn" size="lg" className="shrink-0" disabled=${busy} onClick=${create}>시작<//>
           </div>
           <${Msg} m=${msg} />
-        <//>
+        <//>`}
       <//>`;
   }

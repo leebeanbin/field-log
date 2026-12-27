@@ -310,8 +310,8 @@
   // Home: one card with the goal, today's share of it and the next thing to know.
   function GoalCard({ g, onOpen, onSetup }) {
     if (!g) return html`<section aria-labelledby="goalT" className="flex items-center justify-between gap-3 rounded-2xl bg-card px-4 py-4">
-      <div><h2 id="goalT" className="text-sm font-bold">수집 목표</h2><p className="text-xs text-muted-foreground">목표와 마감일을 정해 주세요</p></div>
-      <${Button} id="goalSetup" variant="secondary" size="sm" className="shrink-0" onClick=${onSetup}>목표 정하기<//></section>`;
+      <div><h2 id="goalT" className="text-sm font-bold">수집 목표</h2><p className="text-xs text-muted-foreground">${onSetup ? "목표와 마감일을 정해 주세요" : "팀장이 목표를 정하면 여기에 진행이 나옵니다"}</p></div>
+      ${onSetup && html`<${Button} id="goalSetup" variant="secondary" size="sm" className="shrink-0" onClick=${onSetup}>목표 정하기<//>`}</section>`;
     const pct = Math.min(1, g.total / g.goal);
     return html`
       <${Card} id="goalCard" aria-labelledby="goalT">

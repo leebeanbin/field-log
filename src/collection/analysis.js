@@ -174,7 +174,7 @@
             ${gap != null && html`<p id="anPath" className="text-xs text-muted-foreground"><span className="inline-block h-2.5 w-0.5 rounded bg-foreground align-middle" /> 어제까지 목표 경로 ${hm(Math.round(expected))} · <b className=${cn("font-bold", gap >= 0 ? "text-success" : "text-warning")}>${gap >= 0 ? `${hm(gap)} 앞섬` : `${hm(-gap)} 뒤처짐`}</b></p>`}
           </div>`}
           ${verdict && html`<p id="anVerdict" className=${cn("flex items-center gap-2 text-base font-bold", verdict[0] ? "text-success" : "text-warning")}><${Icon} n=${verdict[0] ? "check" : "alert"} size=${18} sw=${2.4} />${verdict[1]}</p>`}
-          ${!g && html`<${Button} id="goalSetup2" variant="secondary" className="justify-self-start" onClick=${onSettings}>목표 정하기<//>`}
+          ${!g && onSettings && html`<${Button} id="goalSetup2" variant="secondary" className="justify-self-start" onClick=${onSettings}>목표 정하기<//>`}
           <dl className="grid divide-y border-t sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:py-3 sm:[&>div:first-child]:pl-0">
             <${Stat} id="anEff" term="효율" k="평균 효율" v=${pctStr(S.eff)} tone=${effTone}
               sub=${html`<span id="anRecent">${recent.eff == null ? "수집 ÷ 순수 업무" : html`최근 3일 ${pctStr(recent.eff)} · <span className=${recentDiff > 0 ? "text-success" : recentDiff < 0 ? "text-warning" : ""}>${recentDiff === 0 ? "평균과 같음" : `${Math.abs(recentDiff)}%p ${recentDiff > 0 ? "높음" : "낮음"}`}</span>`}</span>`} />
@@ -186,7 +186,7 @@
 
       <div className="an-col">
       <${ASection} id="anCumT" ...${fold("anCumT")} title="목표까지" lead=${g ? `목표 ${hm(g.goal)} · ${short(g.deadline)}${g.endTime ? ` ${g.endTime}` : ""}까지${g.offDays.length ? ` · ${g.offDays.map(short).join(", ")} 제외` : ""}` : changes.length ? `범위 변경 ${changes.length}건` : "누적 수집"}
-        action=${g && html`<${Button} variant="ghost" size="sm" className="-mr-2 shrink-0" onClick=${onSettings}><${Icon} n="settings" size=${16} />목표<//>`}>
+        action=${g && onSettings && html`<${Button} variant="ghost" size="sm" className="-mr-2 shrink-0" onClick=${onSettings}><${Icon} n="settings" size=${16} />목표<//>`}>
         <${CumChart} series=${series} start=${start} prior=${prior} goal=${goal} deadline=${deadline} changes=${changes} today=${today} pathAt=${pathAt} />
         ${g && html`<${GoalDeadline} g=${g} today=${today} verdict=${false} />`}
       <//>
