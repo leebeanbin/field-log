@@ -104,7 +104,7 @@
     const row = ({ k, x }) => k === "n" ? html`<li key=${"n" + x.i} className="tl-in"><${NoteRow} n=${x} receipts=${receipts} issueMap=${issueMap} onOpen=${() => onNote(x.i)} /></li>` : k === "c" ? html`<li key=${"c" + x.id} className="tl-in"><${ChangeRow} c=${x} onOpen=${onChange} time /></li>` : k === "r"
       ? html`<li key=${"r" + x.id} className="tl-in"><${ListRow} className=${cn("ti", fresh.has(x.id) && "flash")} onClick=${() => onReceipt(x)}
           lead=${html`<span className="w-11 shrink-0 text-xs font-medium tabular-nums text-muted-foreground">${x.time || "—"}</span><${CatMark} cat=${x.category} small />`}
-          title=${x.vendor} meta=${[isFree(x) ? x.category : x.category + " 실비", x.arrive && `${x.arrive} 도착`, x.note, x.flag && "특이사항 있음", byOther(act, x)].filter(Boolean).join(" · ")} value=${money(x.cents)} /></li>`
+          title=${x.vendor} meta=${[isFree(x) ? x.category : x.category + " 실비", x.arrive && `${x.arrive} 도착`, x.note, x.flag && "특이사항 있음", byOther(act, x), x.ask && "고쳐 달라는 요청 있음"].filter(Boolean).join(" · ")} value=${money(x.cents)} /></li>`
       : html`<li key=${"i" + x.id} className="tl-in"><${IssueRow} x=${x} onOpen=${onIssue} time /></li>`;
     return html`
       <${Fold} id="tlCard" title="타임라인" desc=${desc || "영수증과 이슈가 시간순으로 쌓입니다"} open=${open} onToggle=${setOpen}
@@ -518,7 +518,8 @@
             const x = d.data() || {};
             next.set(d.id, { by: String(x.by || "").slice(0, 80), date: String(x.date || ""), time: String(x.time || ""), category: CATS.includes(x.category) ? x.category : "기타", purpose: PURPOSES.includes(x.purpose) ? x.purpose : "", arrive: /^\d{2}:\d{2}$/.test(String(x.arrive || "")) ? x.arrive : "", vendor: String(x.vendor || ""), cents: Math.round(Number(x.cents) || 0), note: String(x.note || ""), payer: String(x.payer || ""), fileId: x.fileId ? String(x.fileId) : "", fileType: String(x.fileType || ""), fileHash: typeof x.fileHash === "string" ? x.fileHash : "",
               origId: x.origId ? String(x.origId) : "", origType: String(x.origType || ""), origArchived: x.origArchived === true, archivedAt: String(x.archivedAt || ""),
-              gmailUrl: mailLink(x.gmailUrl), gmailThread: String(x.gmailThread || ""), gmailAt: String(x.gmailAt || ""), createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "" });
+              gmailUrl: mailLink(x.gmailUrl), gmailThread: String(x.gmailThread || ""), gmailAt: String(x.gmailAt || ""), createdAt: x.createdAt || "", source: x.source || "", gmailId: x.gmailId ? String(x.gmailId) : "",
+              ...(x.ask && x.ask.text ? { ask: { by: String(x.ask.by || "").slice(0, 80), text: String(x.ask.text).slice(0, 200), at: String(x.ask.at || "") } } : {}) });
           }
           setReceipts(next);
         }, (err) => { done = true; clearTimeout(timer); setLoaded(true); setBanner("영수증을 불러오지 못했습니다: " + (err?.message || "")); }),
@@ -924,6 +925,8 @@
       issueSaved: (date) => setSel(date), openMsg: () => setSheet({ type: "msg", key: Date.now() }),
       // 결제한 사람: the trip's names, plus mine when the lead hasn't listed me (every tester looked for their own name first).
       // A new receipt starts on the last payer picked on this device, else on me.
+      // 고쳐 달라는 요청: a 팀원 who can't edit a receipt leaves one line on it; whoever can edit it clears it.
+      askFix: async (id, text) => { await R.col("receipts").doc(id).update({ ask: text ? { by: R.me || "", text: text.slice(0, 200), at: new Date().toISOString() } : null }); say(text ? "고쳐 달라는 요청을 남겼습니다. 팀장 화면의 이 영수증에 보입니다." : "요청을 처리함으로 표시했습니다."); },
       toast: say, members: payers, lastPayer: () => (payers.includes(lastPayer) ? lastPayer : me.name && payers.includes(me.name) ? me.name : ""), setLastPayer,
       vendors: [...new Set([...receipts.values()].map((r) => r.vendor).filter((v) => v && v !== "업체 미확인"))].sort(),
     };
@@ -980,7 +983,7 @@
     useEffect(() => {
       if (!R.user) return;
       const ids = new Set();
-      for (const m of [receipts, issues, changes]) for (const r of m.values()) { if (r.by) ids.add(r.by); }
+      for (const m of [receipts, issues, changes]) for (const r of m.values()) { if (r.by) ids.add(r.by); if (r.ask?.by) ids.add(r.ask.by); for (const u of r.updates || []) if (u.by) ids.add(u.by); }
       for (const d of days.values()) { if (d.startBy) ids.add(d.startBy); if (d.endBy) ids.add(d.endBy); for (const e of d.edits || []) if (e.by) ids.add(e.by); }
       ids.delete(me.id);
       if (!ids.size) return;
