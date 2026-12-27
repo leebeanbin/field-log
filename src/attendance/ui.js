@@ -354,7 +354,8 @@
       const def = liveDefault(w, nowM);
       if (def && def < (w.breakMin || 0)) tip = `휴게 ${hm(def)}을 미리 뺐고, 퇴근 때 기본 휴게 ${hm(w.breakMin)}을 뺍니다`;
       big = html`<span id="wTimer">${hm(worked)}</span>`;
-      small = def ? `${prevDay ? "어제 " : ""}${w.start}~ · 휴게 ${hm(def)} 뺌` : `근무 · ${prevDay ? "어제 " : ""}${w.start} 출근`;
+      // Say up front what clock-out will take off (testers saw 5h52 here, then 5h22 in the 퇴근 sheet, and felt cheated).
+      small = def ? `${prevDay ? "어제 " : ""}${w.start}~ · ${def < (w.breakMin || 0) ? `퇴근 때 휴게 ${hm(w.breakMin)} 뺌` : `휴게 ${hm(def)} 뺌`}` : `근무 · ${prevDay ? "어제 " : ""}${w.start} 출근`;
     }
     else { big = hm(worked); small = `근무 완료 · ${w.start}–${w.end}`; }
     // One team day: when someone else pressed 출근, say who (the day is the team's, so anyone may press it).
@@ -371,7 +372,7 @@
               ${w.state === "working" && html`<${Icon} n="clock" size=${16} sw=${2.4} className="text-[hsl(var(--success))]" />`}
               ${w.state === "break" && html`<${Icon} n="pause" size=${16} sw=${2.4} className="text-primary" />`}
             </span>
-            <span id="wSub" className="truncate text-xs text-muted-foreground" title=${tip || undefined}>${small}</span>
+            <span id="wSub" className="line-clamp-2 text-xs leading-4 text-muted-foreground" title=${tip || undefined}>${small}</span>
             <span id="wState" className="sr-only">${STATE[w.state][0]}</span>
           </button>
           ${w.state === "before" && html`<button id="startNow" type="button" onClick=${() => onAct("start")} className=${primary}>${two("지금 출근", n)}</button>`}
