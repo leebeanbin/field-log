@@ -6140,13 +6140,24 @@ ${mail.body}` : ""}`;
       // just saved (a lost 출근 time). A day nobody has saved yet is created with set().
       if (R.me && Array.isArray(patch?.edits)) patch = { ...patch, edits: patch.edits.map((e) => (e && !e.by && e.at > (R.days.get(date)?.edits?.at(-1)?.at || "") ? { ...e, by: R.me } : e)) };
       if (R.me && patch && ("start" in patch || "end" in patch)) patch = { ...patch, ...("start" in patch ? { startBy: patch.start ? R.me : "" } : {}), ...("end" in patch ? { endBy: patch.end ? R.me : "" } : {}) };
-      const at = new Date().toISOString(), known = R.days.has(date);
+      const at = new Date().toISOString();
       const prevDoc = R.days.get(date);
       const next = { ...(R.days.get(date) || {}), ...patch, updatedAt: at };
       R.days = new Map(R.days).set(date, next);
       setDays(R.days);
       const ref = R.col("days").doc(date);
-      R.saveChain = R.saveChain.then(() => known ? ref.update({ ...patch, updatedAt: at }).catch((e) => { if (e?.code === "not_found") return ref.set(next); throw e; }) : ref.set(next)).then(() => { setRetry(null); R.retry = null; return true; })
+      // Always merge (update) first, whatever this phone has cached: the day may exist on the server before its
+      // snapshot reaches this phone (first open, trip switch), and a set() from here would erase the other phones'
+      // fields (backend review: two 출근 presses at once in the morning). update() never creates, so only when the
+      // server says the day isn't there is it created — from this change alone, never from the cached copy.
+      const body = { ...patch, updatedAt: at };
+      const write = () => ref.update(body).catch(async (e) => {
+        if (e?.code !== "invalid_argument" && e?.code !== "not_found") throw e;
+        const snap = await ref.get().catch(() => null);
+        if (snap?.exists) return ref.update(body); // created by someone else meanwhile, or another cause: try once more
+        return ref.set(Object.fromEntries(Object.entries(body).filter(([, v]) => v !== null && v !== undefined)));
+      });
+      R.saveChain = R.saveChain.then(write).then(() => { setRetry(null); R.retry = null; return true; })
         .catch((e) => {
           // The screen must not show what the server does not have: put the day back (unless something newer came in).
           if (R.days.get(date) === next) { const m = new Map(R.days); if (prevDoc) m.set(date, prevDoc); else m.delete(date); R.days = m; setDays(m); }
