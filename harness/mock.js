@@ -5,13 +5,21 @@
   let idn = 0;
   const notify = () => setTimeout(() => listeners.forEach((fn) => fn()), 0);
   const snap = (p) => ({ id: p.split("/").pop(), exists: store.has(p), data: () => (store.has(p) ? JSON.parse(JSON.stringify(store.get(p))) : undefined), metadata: { fromCache: false, hasPendingWrites: false } });
+  // Write refusals, like the runtime's db rules (invalid_argument):
+  // - window.__deny = "config" refuses every write (set, update, add, delete) at or under that path;
+  // - the role rules (docs/SECURITY.md): config, reports and templates take writes from the 팀장 (owner/editor) only,
+  //   so a 기여자 (mock:as m1 / m2) is refused there. Later trips (trips/<id>/…) are not locked, as in the real rules.
+  const LEAD_ONLY = ["config", "reports", "templates"];
+  const refuse = (p) => {
+    if (window.__deny && (p + "/").startsWith(window.__deny + "/")) throw { code: "invalid_argument", message: "denied" };
+    if (!who().canEdit && !who().isOwner && LEAD_ONLY.includes(p.split("/")[0])) throw { code: "invalid_argument", message: "denied by rule: " + p.split("/")[0] + " needs admin" };
+  };
   const docRef = (p) => ({
     id: p.split("/").pop(), path: p,
     get: async () => snap(p),
-    // window.__deny = "config" makes writes at or under that path fail like a db rule refusal (invalid_argument).
-    set: async (d) => { if (window.__deny && (p + "/").startsWith(window.__deny + "/")) throw { code: "invalid_argument", message: "denied" }; store.set(p, JSON.parse(JSON.stringify(d))); notify(); },
-    update: async (d) => { if (window.__deny && (p + "/").startsWith(window.__deny + "/")) throw { code: "invalid_argument", message: "denied" }; if (!store.has(p)) throw { code: "invalid_argument", message: "update needs an existing document" }; store.set(p, { ...store.get(p), ...d }); notify(); }, // like the runtime: update never creates
-    delete: async () => { store.delete(p); notify(); },
+    set: async (d) => { refuse(p); store.set(p, JSON.parse(JSON.stringify(d))); notify(); },
+    update: async (d) => { refuse(p); if (!store.has(p)) throw { code: "invalid_argument", message: "update needs an existing document" }; store.set(p, { ...store.get(p), ...d }); notify(); }, // like the runtime: update never creates
+    delete: async () => { refuse(p); store.delete(p); notify(); },
     onSnapshot(next) { const fn = () => next(snap(p)); listeners.add(fn); fn(); return () => listeners.delete(fn); },
     // Cooperative lease, like the runtime's: set-if-not-busy, renewable by the same holder, expires on its own.
     // Leases are shared between pages of one browser through localStorage so two "viewers" can contend.
@@ -30,7 +38,7 @@
     path: c,
     doc: (id) => docRef(c + "/" + (id || "auto" + ++idn)),
     get: async () => { const docs = [...store.keys()].filter((k) => k.startsWith(c + "/") && k.split("/").length === c.split("/").length + 1).map(snap); return { docs, size: docs.length, empty: !docs.length, metadata: { fromCache: false } }; },
-    add: async (d) => { const id = "auto" + ++idn; store.set(c + "/" + id, JSON.parse(JSON.stringify(d))); notify(); return docRef(c + "/" + id); },
+    add: async (d) => { const id = "auto" + ++idn; refuse(c + "/" + id); store.set(c + "/" + id, JSON.parse(JSON.stringify(d))); notify(); return docRef(c + "/" + id); },
     onSnapshot(next) {
       const fn = () => {
         const docs = [...store.keys()].filter((k) => k.startsWith(c + "/") && k.split("/").length === c.split("/").length + 1).map(snap);
