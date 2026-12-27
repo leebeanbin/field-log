@@ -1,9 +1,9 @@
-// 수집: 효율, 수집 확인, 시간당, 목표 계획, 알림 — src/collection/rules.js
+// 수집: 수집률, 수집 확인, 시간당, 목표 계획, 알림 — src/collection/rules.js
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load, NOW, c, TRIP, D, day, iss, ms } = require("./setup");
 
-test("하루 효율: 수집 ÷ 순수 업무 (CALCULATIONS 예시)", () => {
+test("하루 수집률: 수집 ÷ 실제 일한 시간 (CALCULATIONS 예시)", () => {
   const w = day({ start: "09:00", end: "18:30" }); // 9:30 − 기본 휴게 1:00 = 8:30
   const s = c.dayStats(D, w, [iss(D, "10:00", "12:30")], 300, []);
   assert.equal(s.work, 510);
@@ -12,7 +12,7 @@ test("하루 효율: 수집 ÷ 순수 업무 (CALCULATIONS 예시)", () => {
   assert.equal(c.pctStr(s.eff), "83%"); // 5:00 ÷ 6:00
 });
 
-test("수집 확인: 확인 시각 기준 효율과 직전 이후 효율 (CALCULATIONS 예시)", () => {
+test("수집 확인: 확인 시각 기준 수집률과 직전 이후 수집률 (CALCULATIONS 예시)", () => {
   const w = day({ start: "07:45", end: "17:00" });
   const issues = [iss(D, "09:15", "12:00")];
   const cps = c.checkpoints(D, w, issues, [{ t: "11:30", m: 100 }, { t: "10:00", m: 95 }]); // 순서가 섞여도 시각순
@@ -29,12 +29,24 @@ test("수집 확인: 확인 시각 기준 효율과 직전 이후 효율 (CALCUL
   assert.equal(open.asOf, "10:00");
 });
 
-test("수집 확인: 끝난 날은 하루 전체로 다시 계산", () => {
+test("수집 확인: 끝난 날도 수집률은 마지막 확인 시각 기준, 그 뒤 실제 일한 시간은 '기록 없음'으로 (v65)", () => {
   const w = day({ start: "07:45", end: "17:00" }); // 9:15 − 1:00 = 8:15
   const s = c.dayStats(D, w, [iss(D, "09:15", "12:00")], null, [{ t: "10:00", m: 95 }, { t: "16:30", m: 240 }]);
-  assert.equal(s.asOf, null);
-  assert.equal(s.pure, 495 - 165); // 8:15 − 2:45
-  assert.equal(s.eff, 240 / 330);
+  assert.equal(s.asOf, "16:30");
+  assert.equal(s.pure, 495 - 165); // 하루 전체 실제 일한 시간 8:15 − 2:45 = 5:30
+  // 16:30까지: 8:45 − 그때까지 생긴 휴게 45분 = 8:00, − 이슈 2:45 = 5:15
+  assert.equal(s.cps[1].pure, 315);
+  assert.equal(s.eff, 240 / 315);
+  assert.equal(s.unrec, 15); // 16:30 이후 실제 일한 시간 15분은 수집 기록 없음
+});
+
+test("퇴근해도 마지막 확인 시각의 수집률은 그대로 (v65, 데이터 검토: 100% → 42%)", () => {
+  const issues = [iss(D, "10:00", "10:30")];
+  const log = [{ t: "12:00", m: 150 }];
+  const open = c.dayStats(D, day({ start: "09:00" }), issues, null, log); // 끝나지 않은 날(퇴근 전)
+  const done = c.dayStats(D, day({ start: "09:00", end: "20:00" }), issues, null, log);
+  assert.equal(c.pctStr(done.eff), c.pctStr(open.eff));
+  assert.ok(done.unrec > 0);
 });
 
 // 목표: 12/30 18:00까지 80시간, 12/25 제외, 이전 수집 23:11 + 12/17 수집 1:00. 오늘은 12/18(금).
@@ -79,11 +91,11 @@ test("목표: 주말 제외를 켜면 토·일은 빠짐", () => {
 });
 
 test("목표: 오늘 안에 못 채우는 예상 시각은 시각 대신 표시 (v21 버그)", () => {
-  // 지금 23:00, 오늘 몫이 남았는데 평소 효율이 낮아 자정을 넘김
+  // 지금 23:00, 오늘 목표가 남았는데 평소 수집률이 낮아 자정을 넘김
   const [g, a] = goalArgs({});
   a.nowM = 23 * 60;
   a.w = g.workOf([], { start: "15:00" }, a.trip);
-  a.cRows[0].collect = 60; a.cRows[0].pure = 600; // 평소 효율 10%
+  a.cRows[0].collect = 60; a.cRows[0].pure = 600; // 평소 수집률 10%
   const p = g.goalPlan(a);
   assert.equal(p.eta, null);
   assert.equal(p.etaLate, true);
@@ -103,7 +115,7 @@ test("퇴근 없이 지난 날은 마지막 수집 확인까지로 계산 (v25)"
   assert.equal(c.dayStats(D, w, [], null, []).work, null);
 });
 
-test("목표: 평소 효율에 오늘의 마지막 수집 확인까지 포함 (v25)", () => {
+test("목표: 평소 수집률에 오늘의 마지막 수집 확인까지 포함 (v25)", () => {
   const [g, a] = goalArgs({});
   const before = g.goalPlan(a);
   assert.equal(before.eff, 60 / 300); // 지난날(12/17)만: 20%
@@ -122,7 +134,7 @@ test("정확하지 않을 수 있는 숫자를 알려 줌 (v30)", () => {
   assert.equal(c.dayStats(D, noBrk, [], 300, []).breakGuess, false); // 이슈 없으면 영향 없음
   const brk = day({ start: "09:00", end: "18:00", breaks: [{ s: "12:00", e: "13:00" }] });
   assert.equal(c.dayStats(D, brk, [iss(D, "12:00", "13:00")], 300, []).breakGuess, false);
-  // 시각이 없어 효율에서 빠진 이슈: 시작 시각 없음, 끝 시각 없는 예전 기록. 작업이 안 멈춘 이슈는 제외
+  // 시각이 없어 수집률에서 빠진 이슈: 시작 시각 없음, 끝 시각 없는 예전 기록. 작업이 안 작업 멈춤 이슈는 제외
   const un = [iss(D, "", ""), iss(D, "10:00", "", { legacyDone: true }), iss(D, "", "", { blocking: false })];
   assert.equal(c.dayStats(D, brk, un, 300, []).untimed, 2);
   // 다른 이슈 시간(09:30~11:00) 안에 든 예전 기록은 더할 게 없으니 알리지 않음
@@ -137,7 +149,7 @@ test("정확하지 않을 수 있는 숫자를 알려 줌 (v30)", () => {
 });
 
 test("시간당 수집 = 수집 ÷ 근무, 확인 사이 시간당과 오늘 필요한 시간당 (v31)", () => {
-  // 하루: 09:00~18:30, 기본 휴게 1:00 → 근무 8:30, 수집 5:00 → 시간당 300 ÷ 510 × 60 = 35분 (효율 83%와 다름)
+  // 하루: 09:00~18:30, 기본 휴게 1:00 → 근무 8:30, 수집 5:00 → 시간당 300 ÷ 510 × 60 = 35분 (수집률 83%와 다름)
   const s = c.dayStats(D, day({ start: "09:00", end: "18:30" }), [iss(D, "10:00", "12:30")], 300, []);
   assert.equal(c.perHr(s.rate), "35분");
   // 확인 사이: 07:45 출근, 10:00에 1:35 → 근무 2:15, 시간당 95 ÷ 135 × 60 = 42분
@@ -169,7 +181,7 @@ test("시간당 수집 = 수집 ÷ 근무, 확인 사이 시간당과 오늘 필
 
 test("평균은 오늘도 수집과 근무를 같은 시각(마지막 확인)으로 맞춤 (v33)", () => {
   // 오늘(12/18 14:00): 09:00 출근, 휴게 기록 없음, 11:00 확인 1:30 → 그 시각 근무 2:00(4시간 전이라 휴게 안 뺌)
-  // → 효율 75%, 시간당 45분. 지금(14:00) 근무 5:00으로 나누면 30%로 낮게 나옴 → 쓰지 않음
+  // → 수집률 75%, 시간당 45분. 지금(14:00) 근무 5:00으로 나누면 30%로 낮게 나옴 → 쓰지 않음
   const st = c.dayStats("2026-12-18", day({ start: "09:00" }), [], null, [{ t: "11:00", m: 90 }]);
   assert.equal(st.rWork, 120);
   assert.equal(st.rPure, 120);
@@ -179,7 +191,7 @@ test("평균은 오늘도 수집과 근무를 같은 시각(마지막 확인)으
 });
 
 // 변이 테스트(mutate.js)에서 기존 테스트가 잡지 못한 규칙 세 가지.
-test("수집 확인: 직전 이후 효율은 그 사이 늘어난 양끼리, 퇴근 뒤 확인은 퇴근까지, 근무 중 효율은 확인 시각 기준", () => {
+test("수집 확인: 직전 이후 수집률은 그 사이 늘어난 양끼리, 퇴근 뒤 확인은 퇴근까지, 근무 중 수집률은 확인 시각 기준", () => {
   // 09:00~18:00, 이슈 없음. 10:00 0:30, 12:00 2:30 → 누적 150 ÷ 180 = 83%, 그 사이 120 ÷ 120 = 100%
   const cps = c.checkpoints(D, day({ start: "09:00", end: "18:00" }), [], [{ t: "10:00", m: 30 }, { t: "12:00", m: 150 }]);
   assert.equal(c.pctStr(cps[1].eff), "83%");
@@ -187,7 +199,7 @@ test("수집 확인: 직전 이후 효율은 그 사이 늘어난 양끼리, 퇴
   // 09:00~12:00(기본 휴게 60분 → 근무 2:00)인데 13:00에 확인 → 근무는 퇴근까지 2:00
   const late = c.checkpoints(D, day({ start: "09:00", end: "12:00" }), [], [{ t: "13:00", m: 60 }])[0];
   assert.equal(late.work, 120);
-  // 오늘 09:00 출근, 11:00 확인 1:30, 지금 14:00 → 효율은 11:00 기준 90 ÷ 120 = 75% (지금 기준 90 ÷ 300 = 30% 아님).
+  // 오늘 09:00 출근, 11:00 확인 1:30, 지금 14:00 → 수집률은 11:00 기준 90 ÷ 120 = 75% (지금 기준 90 ÷ 300 = 30% 아님).
   // 아직 4시간 전이라 휴게를 빼지 않음. 14:00(5시간째) 확인이면 아래 막대처럼 법정 휴게 30분을 빼서 90 ÷ 270 = 33%
   assert.equal(c.pctStr(c.dayStats("2026-12-18", day({ start: "09:00" }), [], null, [{ t: "11:00", m: 90 }]).eff), "75%");
   assert.equal(c.pctStr(c.dayStats("2026-12-18", day({ start: "09:00" }), [], null, [{ t: "14:00", m: 90 }]).eff), "33%");
@@ -195,7 +207,7 @@ test("수집 확인: 직전 이후 효율은 그 사이 늘어난 양끼리, 퇴
   assert.equal(c.pctStr(c.dayStats("2026-12-18", day({ start: "09:00", breaks: [{ s: "10:00", e: "10:30" }] }), [], null, [{ t: "11:00", m: 90 }]).eff), "100%");
 });
 
-test("효율 저하 요인: 이슈 전 3일 · 이슈 동안 · 끝난 뒤, 놓친 수집, 가장 좋았던 구간", () => {
+test("이슈 전후 수집률: 이슈 전 3일 · 이슈 동안 · 끝난 뒤, 놓친 수집, 가장 좋았던 구간", () => {
   const row = (d, collect, pure, cps = []) => ({ d, collect, pure, rPure: pure, work: pure + 60, rWork: pure + 60, cps });
   const rows = [
     row("2026-12-16", 100, 400), // 이슈 전이지만 3일보다 앞 → 빠짐

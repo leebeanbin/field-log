@@ -1,4 +1,4 @@
-// 수집 범위 변경, 특이사항, 누적 수집 (v46).
+// 수집 범위 변경, 현장 메모, 누적 수집 (v46).
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("../calc");
@@ -43,7 +43,7 @@ test("누적 수집: 이전 시간부터 날짜순 누적, 오늘 이후·수집
   assert.equal(c.dayGap("2026-12-19", "2026-12-21"), 2);
 });
 
-test("특이사항: 빈 줄은 버리고, 관련 영수증 → 특이사항 내용", () => {
+test("현장 메모: 빈 줄은 버리고, 관련 영수증 → 현장 메모 내용", () => {
   const n = c.normNotes([{ t: "08:30", text: " 동료 지각으로 한 번 더 호출 ", refs: ["r2"] }, { text: "  " }, null]);
   eq(n, [{ t: "08:30", text: "동료 지각으로 한 번 더 호출", kind: "메모", refs: ["r2"], issues: [] }]);
   assert.equal(c.noteOf(n).get("r2"), "동료 지각으로 한 번 더 호출");

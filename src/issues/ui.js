@@ -23,10 +23,10 @@
           <${Icon} n=${s.open ? "flag" : "done"} size=${18} sw=${2.2} fill=${true} /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-base font-semibold leading-snug [overflow-wrap:anywhere]">${x.star && html`<${Star} />`}${x.text || "(사진만)"}</span>
-          <span className="mt-1 block text-xs text-muted-foreground">${x.kind} · ${s.open ? issueRange(x, withDate).replace(" 진행 중", "") : issueRange(x, withDate)}${s.open ? html` · <span className="whitespace-nowrap font-bold text-warning">진행 중</span>` : html`<span className="sr-only"> · 해결</span>`}${x.blocking === false ? " · 늦춘 이슈(작업 계속)" : ""}${byOther(act, x) ? " · " + byOther(act, x) : ""}</span>
+          <span className="mt-1 block text-xs text-muted-foreground">${x.kind} · ${s.open ? issueRange(x, withDate).replace(" 진행 중", "") : issueRange(x, withDate)}${s.open ? html` · <span className="whitespace-nowrap font-bold text-warning">진행 중</span>` : html`<span className="sr-only"> · 해결</span>`}${x.blocking === false ? " · 작업 느려짐 이슈(작업 계속)" : ""}${byOther(act, x) ? " · " + byOther(act, x) : ""}</span>
           ${(nNotes > 0 || last || tiny || x.fileId) && html`<span className="mt-2 flex flex-wrap items-center gap-2">
             ${tiny && html`<span className=${cn(chip, "bg-warning-container text-warning-on")}>${s.mins}분 · 시각 확인</span>`}
-            ${nNotes > 0 && html`<span className=${cn(chip, "inote")}><${Icon} n="note" size=${13} />특이사항 ${nNotes}</span>`}
+            ${nNotes > 0 && html`<span className=${cn(chip, "inote")}><${Icon} n="note" size=${13} />현장 메모 ${nNotes}</span>`}
             ${last && html`<span className=${cn(chip, "min-w-0")}><${Icon} n="undo" size=${13} className="-scale-x-100" /><span className="truncate">${last.time} ${last.text}</span>${x.updates.length > 1 ? html`<span className="shrink-0 text-muted-foreground"> · 후속 ${x.updates.length}</span>` : ""}</span>`}
             ${x.fileId && html`<img src=${blobUrl(x.fileId)} alt="현장 사진" loading="lazy" className="h-7 w-7 rounded-md object-cover" />`}
           </span>`}
@@ -40,7 +40,7 @@
   }
 
   function IssueSheet({ init, onClose, ctx }) {
-    const act = React.useContext(IssueCtx); // its 특이사항 (notes index) and how to add one
+    const act = React.useContext(IssueCtx); // its 현장 메모 (notes index) and how to add one
     const x = init.x || {};
     const editing = !!x.id;
     const ro = editing && !ctx.mine(x); // someone else's issue: a 팀원 adds 진행 기록 only
@@ -165,10 +165,10 @@
             <${Field} label="끝난 시각" htmlFor="isEndTime"><${TimeField} id="isEndTime" invalid=${bad.includes("isEndTime")} describedBy="isMsg" label="이슈 끝난 시각" value=${endTime} onChange=${setEndTime} /><//>
           </div>`}
         <//>
-        <${SheetSection} id="isEffT" title="효율 계산">
+        <${SheetSection} id="isEffT" title="수집률 계산">
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-input p-4">
             <input id="isBlocking" type="checkbox" aria-labelledby="isBlockingL" aria-describedby="isBlockingD" checked=${blocking} onChange=${(e) => setBlocking(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
-            <span className="text-sm"><span id="isBlockingL" className="block font-semibold">이 이슈로 작업이 멈췄음</span><${Term} t="멈춘 이슈" className="block" /><span id="isBlockingD" className="text-muted-foreground">켜면 이 시간을 순수 업무에서 빼서 효율이 깎이지 않음 · 끄면 늦춘 이슈로 효율 저하 요인에서 비교</span></span>
+            <span className="text-sm"><span id="isBlockingL" className="block font-semibold">이 이슈로 작업이 멈췄음</span><${Term} t="작업 멈춤 이슈" className="block" /><span id="isBlockingD" className="text-muted-foreground">켜면 이 시간을 실제 일한 시간에서 빼서 수집률이 깎이지 않음 · 끄면 작업 느려짐 이슈로 이슈 전후 수집률에서 비교</span></span>
           </label>
         <//>
         </fieldset>
@@ -191,13 +191,13 @@
             <a href=${d.url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center gap-3 py-2 text-sm font-semibold text-primary hover:bg-accent/60">
               <${Icon} n="file" size=${16} className="shrink-0" /><span className="min-w-0 flex-1 [overflow-wrap:anywhere]">${String(d.title || "문서").slice(0, 80)}</span><span className="sr-only">(새 창)</span></a></li>`)}</ul>
         <//>`}
-        ${editing && act?.notes && html`<${SheetSection} id="isNotesT" title=${`특이사항 ${act.notes(x.id).length}건`}>
+        ${editing && act?.notes && html`<${SheetSection} id="isNotesT" title=${`현장 메모 ${act.notes(x.id).length}건`}>
           ${act.notes(x.id).length > 0 && html`<ol id="isNotes" className="divide-y border-y">${act.notes(x.id).map((e) => html`<li key=${e.key}>
             <button type="button" className="flex min-h-11 w-full items-start gap-3 py-2 text-left text-sm hover:bg-accent/60" onClick=${() => { onClose(); act.openNoteAt(e); }}>
               <span className="w-12 shrink-0 font-semibold leading-tight tabular-nums text-muted-foreground"><span className="block">${Number(e.date.slice(5, 7))}/${Number(e.date.slice(8))}</span>${e.t}</span>
               <span className="min-w-0 flex-1"><span className="mr-2 rounded bg-secondary px-2 py-1 text-xs font-bold">${e.kind}</span><span className="[overflow-wrap:anywhere]">${e.text}</span></span>
             </button></li>`)}</ol>`}
-          <${Button} id="isNoteAdd" variant="secondary" className="justify-self-start rounded-full" onClick=${() => { onClose(); act.addNote(x); }}><${Icon} n="pen" size=${16} />이 이슈에 특이사항 남기기<//>
+          <${Button} id="isNoteAdd" variant="secondary" className="justify-self-start rounded-full" onClick=${() => { onClose(); act.addNote(x); }}><${Icon} n="pen" size=${16} />이 이슈에 현장 메모 남기기<//>
         <//>`}
         ${!ro && (ctx.hasAssets || preview) && html`<${SheetSection} id="isPhotoT" title="사진" hint="(선택)">
           <div className="flex items-center gap-3">

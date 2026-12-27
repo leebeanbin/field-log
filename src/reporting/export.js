@@ -31,9 +31,9 @@
   // The expense table, one array per line (head first): the CSV file and the copied TSV are made from the same cells.
   function receiptsTable(rows) {
     // id and 파일 지문 let tools/receipts match each row to its file on disk.
-    const L = [["날짜", "시각", "구분", "용도", "하루 한도", "업체", `금액(${CFG.currency})`, "결제자", "메모", "첨부", "id", "파일 지문"]];
+    const L = [["날짜", "시각", "구분", "용도", "하루 한도", "업체", `금액(${CFG.currency})`, "결제자", "메모", "첨부", "id", "파일 지문", "인원", "종이 영수증"]];
     for (const { list } of rows) for (const r of list)
-      L.push([r.date, r.time, r.category, purposeOf(r), isFree(r) ? "포함" : "실비", r.vendor, amountStr(r.cents), r.payer, r.note, r.fileId || r.origArchived ? receiptPath(r) : "", r.id || "", r.fileHash || ""]);
+      L.push([r.date, r.time, r.category, purposeOf(r), isFree(r) ? "포함" : "한도 밖 경비", r.vendor, amountStr(r.cents), r.payer, r.note, r.fileId || r.origArchived ? receiptPath(r) : "", r.id || "", r.fileHash || "", r.people || "", r.paper ? "있음" : ""]);
     return L;
   }
   const receiptsCsv = (rows) => "\uFEFF" + receiptsTable(rows).map((l) => l.map(csvCell).join(",")).join("\r\n") + "\r\n";

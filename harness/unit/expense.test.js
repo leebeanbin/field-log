@@ -10,12 +10,12 @@ test("경비: 팀 한도와 상태", () => {
   assert.deepEqual([...c.status(24000, 24000)], ["warn", "주의"]); // 한도와 같으면 아직 초과 아님
   assert.deepEqual([...c.status(24001, 24000)], ["over", "초과"]);
   assert.deepEqual([...c.status(5000, 0)], ["ok", "한도 없음"]);
-  // 기본 한도 항목은 식비·기타, 교통은 실비
+  // 기본 한도 항목은 식비·기타, 교통은 한도 밖 경비
   const s = c.sums([{ category: "식비", cents: 1250 }, { category: "교통", cents: 3000 }, { category: "기타", cents: 50 }]);
   assert.deepEqual({ ...s }, { free: 1300, trans: 3000 });
 });
 
-// v37: Uber 용도. 모든 교통은 실비(정산, 한도 미차감)이고, 출퇴근 자동 기록에는 출퇴근(또는 용도 없음)만 쓴다.
+// v37: Uber 용도. 모든 교통은 한도 밖 경비(정산, 한도 미차감)이고, 출퇴근 자동 기록에는 출퇴근(또는 용도 없음)만 쓴다.
 test("교통 용도: 식사 이동은 퇴근으로 잡지 않고, 정산에는 용도별로 나뉨", () => {
   const ride = (time, cents, more = {}) => ({ date: D, time, category: "교통", vendor: "Uber", cents, ...more });
   const list = [ride("08:35", 1475, { note: "출근" }), ride("12:10", 1200, { purpose: "식사 이동" }), ride("18:30", 1288, { purpose: "출퇴근" }),
@@ -23,7 +23,7 @@ test("교통 용도: 식사 이동은 퇴근으로 잡지 않고, 정산에는 �
   const w = c.workOf(list, {}, TRIP);
   assert.equal(w.start, "08:35"); // 메모 "출근" → 출퇴근
   assert.equal(w.end, "18:30"); // 19:40 식사 이동은 퇴근이 아님
-  assert.deepEqual({ ...c.sums(list) }, { free: 7930, trans: 1475 + 1200 + 1288 + 1100 }); // 교통은 모두 실비
+  assert.deepEqual({ ...c.sums(list) }, { free: 7930, trans: 1475 + 1200 + 1288 + 1100 }); // 교통은 모두 한도 밖 경비
   assert.equal(JSON.stringify(c.ridesBy(list)), JSON.stringify([["출퇴근", 1475 + 1288], ["식사 이동", 1200 + 1100]]));
   assert.equal(c.purposeOf({ category: "식비", purpose: "출퇴근" }), ""); // 교통이 아니면 용도 없음
   assert.equal(JSON.stringify(c.ridesBy([ride("10:00", 500)])), JSON.stringify([["기타 교통", 500]]));

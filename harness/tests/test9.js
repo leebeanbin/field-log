@@ -181,7 +181,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.locator('[data-tab="report"]').click(); await p.locator('#rMode button[data-v="일일 보고"]').click(); await sleep(200);
   const did = "d-" + D[2];
   await p.fill("#" + did + "Notes", "크레인 대기는 현장 사정, 내일 오전 재점검 예정이라고 강조"); await p.locator("#" + did + "Notes").blur(); await sleep(300);
-  await p.click("#" + did + "Plain"); await sleep(300);
+  // v65: a closed day is drafted on its own (퇴근 or the lead's next visit); only an empty report shows [기록으로 시작].
+  if (await p.isVisible("#" + did + "Plain")) { await p.click("#" + did + "Plain"); await sleep(300); }
+  else log("auto draft:", await p.evaluate((k) => { const v = window.__store.get(k); return v && `${v.source} · auto ${v.auto}`; }, "reports/" + did));
   log("draft from records:", (await p.inputValue("#" + did + "Text")).split("\n")[0], "| badge:", (await p.innerText("#" + did + "Card")).split("\n").slice(0, 3).join(" / "));
   await p.fill("#" + did + "Text", (await p.inputValue("#" + did + "Text")) + "\n- 추가: 안전 교육 30분"); await p.locator("#" + did + "Text").blur(); await sleep(400);
   log("saved doc:", await p.evaluate((k) => { const v = window.__store.get(k); return v && JSON.stringify({ source: v.source, notes: v.notes, tail: v.text.slice(-14) }); }, "reports/" + did));

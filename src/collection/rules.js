@@ -1,7 +1,7 @@
   // Work, issue time and pure work from 출근 up to clock time t (capped at 퇴근). Recorded breaks inside the window are
   // subtracted. With none recorded, the default break comes off: on a finished day only once the whole day is inside
   // the window; on a day still running (and no 휴게 예약) as the law makes it due, as on the bottom bar (liveDefault),
-  // so 오늘's 효율 and the bar's hours use the same 근무.
+  // so 오늘's 수집률 and the bar's hours use the same 근무.
   function pureAt(d, w, issues, t) {
     if (!w.start || !t) return null;
     const S = at(d, w.start), fix = (x) => { const v = at(d, x); return v < S ? v + 864e5 : v; };
@@ -12,7 +12,10 @@
     for (const b of w.breaks) { const p = fix(b.s), q = b.e ? fix(b.e) : E; brk += Math.max(0, Math.min(q, E) - Math.max(p, S)); }
     brk /= 60000;
     if (!w.breaks.length && endAbs != null && E >= endAbs) brk = w.breakUsed || 0;
-    else if (!w.breaks.length && endAbs == null && !(w.breakPlan || []).length) brk = Math.min(Number(w.breakMin) || 0, legalBreak((E - S) / 60000));
+    // A closed day measured at a 수집 확인 before 퇴근: the default break as it was due at that time, the same figure
+    // the screen showed while the day ran (so the 수집률 at a check does not change when the day is closed).
+    else if (!w.breaks.length && endAbs != null && w.breakDefault) brk = Math.min(w.breakUsed || 0, breakDue((E - S) / 60000));
+    else if (!w.breaks.length && endAbs == null && !(w.breakPlan || []).length) brk = Math.min(Number(w.breakMin) || 0, breakDue((E - S) / 60000));
     const work = Math.max(0, Math.round((E - S) / 60000 - brk));
     const issue = Math.min(work, issueMinutesIn(S, E, issues, d, breakIv(d, w, E)));
     return { work, issue, pure: Math.max(0, work - issue) };
@@ -35,8 +38,8 @@
     });
   }
 
-  // One day's numbers: 근무 (after breaks; live today), 이슈, 순수 업무 = 근무 − 이슈, 수집, 효율 = 수집 ÷ 순수 업무.
-  // With 수집 확인 records, 수집 is the latest check; until the day is closed, 효율 is measured at that check's time.
+  // One day's numbers: 근무 (after breaks; live today), 이슈, 실제 일한 시간 = 근무 − 이슈, 수집, 수집률 = 수집 ÷ 실제 일한 시간.
+  // With 수집 확인 records, 수집 is the latest check; until the day is closed, 수집률 is measured at that check's time.
   // A past day left without 퇴근 (noEnd) stops at its last 수집 확인, the last time it was known to be running, so it
   // still counts in the averages and the goal plan. tiny: work-stopping issues recorded as 0–1 min (start = end),
   // which barely move the numbers and usually mean the start time was not filled in.
@@ -51,9 +54,14 @@
     const issue = fromLast ? last.issue : work != null ? Math.min(work, issueMinutes(d, w, issues)) : 0;
     const pure = work != null ? Math.max(0, work - issue) : null;
     const c = last ? last.m : Number.isFinite(collect) ? collect : null;
-    const eff = last && !closed ? last.eff : c != null && pure ? c / pure : null;
-    // 시간당 수집 = 수집 ÷ 근무, measured at the same moment as 효율 (the last check until the day is closed).
-    const rWork = last && !closed ? last.work : work, rPure = last && !closed ? last.pure : pure;
+    // 수집률 is always measured at the last 수집 확인, closed day or not (data review: it used to switch to the whole day
+    // at 퇴근, so 100% at the last check read 42% after 퇴근 with nothing new entered). The 실제 일한 시간 after the last
+    // check is not left out silently: unrec says how much of the closed day has no 수집 recorded.
+    const at_ = last && last.pure != null;
+    const eff = at_ ? last.eff : c != null && pure ? c / pure : null;
+    // 시간당 수집 = 수집 ÷ 근무, measured at the same moment as 수집률.
+    const rWork = at_ ? last.work : work, rPure = at_ ? last.pure : pure;
+    const unrec = closed && at_ && pure != null ? Math.max(0, pure - last.pure) : 0;
     const rate = c != null && rWork ? c / rWork : null;
     const tiny = issues.filter((x) => x.date === d && x.blocking !== false && x.time && x.endTime && (issueSpan(x).mins ?? 9) <= 1).length;
     // Numbers that may be off, so the screen can say so. untimed: work-stopping issues left out for lack of a start or
@@ -69,7 +77,7 @@
     const carried = d === todayStr() ? blk.filter((x) => x.date < d && x.time && issueSpan(x).open).length : 0;
     const breakGuess = closed && w.breakDefault && w.breakUsed > 0 && issue > 0;
     const breakLive = live && !w.breaks.length && (work || 0) >= 240;
-    return { d, work, issue, pure, collect: c, eff, rate, rWork, rPure, live, cps, asOf: last && !closed ? last.t : null, noEnd, tiny, untimed, carried, breakGuess, breakLive };
+    return { d, work, issue, pure, collect: c, eff, rate, rWork, rPure, live, cps, asOf: at_ ? last.t : null, unrec, noEnd, tiny, untimed, carried, breakGuess, breakLive };
   }
 
   const sumStats = (rows) => {
@@ -79,10 +87,10 @@
     return { ...t, eff: t.cPure ? t.collect / t.cPure : null, rate: t.cWork ? t.collect / t.cWork : null };
   };
 
-  // 효율 저하 요인 (an issue that slowed the work without stopping it): how far it pulled 효율 down, in numbers.
+  // 이슈 전후 수집률 (an issue that slowed the work without stopping it): how far it pulled 수집률 down, in numbers.
   // before = the last 3 collecting days before it began, during = its days (to its end, or today while open), after = the
-  // days since it ended. lost = what 'during' would have collected at the 'before' 효율 (minutes), never below 0.
-  // best = the strongest 수집 확인 interval inside it (30 min or more of 순수 업무, so a short burst does not read as a trend).
+  // days since it ended. lost = what 'during' would have collected at the 'before' 수집률 (minutes), never below 0.
+  // best = the strongest 수집 확인 interval inside it (30 min or more of 실제 일한 시간, so a short burst does not read as a trend).
   function slowImpact(rows, x, today) {
     const end = issueSpan(x).endDate || today;
     const ok = rows.filter((r) => r.d <= today && r.collect != null && (r.rPure ?? r.pure) > 0);

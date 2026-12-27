@@ -26,6 +26,53 @@
 
   const SOURCE = { record: ["기록 그대로", "secondary", "file"], claude: ["Claude 초안", "brand", "sparkles"], edited: ["직접 고침", "success", "pen"] };
 
+  // Claude로 고치기 (v65, "클로드 에디터처럼"): say how to change it — for a passage selected in the report, or the
+  // whole of it — see the changed lines, then keep or drop the change. Each kept request is listed (피드백 기록).
+  function ReviseBox({ id, text, base, sample, onApply, revs = [] }) {
+    const [ask, setAsk] = useState("");
+    const [sel, setSel] = useState(null);
+    const [busy, setBusy] = useState(false);
+    const [stream, setStream] = useState("");
+    const [res, setRes] = useState(null);
+    const [msg, setMsg] = useState(["", ""]);
+    // The passage selected in the report box, read when this box is used (a tap here blurs the textarea, not its selection).
+    const readSel = () => { const el = document.getElementById(id + "Text"); if (!el || el.selectionEnd <= el.selectionStart) return null; return [el.selectionStart, el.selectionEnd]; };
+    const run = async (q) => {
+      const want = (q || ask).trim(); if (!want || busy) return;
+      const s = readSel() || sel; setSel(s); setBusy(true); setStream(""); setMsg(["", ""]); setRes(null);
+      try {
+        const r = await sample(revisePrompt({ text, ask: want, sel: s, base }), { onText: ({ text: t }) => setStream(t), cache: false });
+        const next = applyRevision(text, s, r.text);
+        if (next === text) setMsg(["바뀐 곳이 없습니다. 요청을 조금 더 구체적으로 써 보세요.", ""]); else setRes({ next, ask: want, part: !!s });
+      } catch (e) { setMsg(["고치지 못했습니다: " + errText(e), "err"]); }
+      finally { setBusy(false); setStream(""); }
+    };
+    const diff = res ? changedLines(text, res.next) : null;
+    // The result opens under the sticky 복사 bar: bring it to the middle of the screen.
+    useEffect(() => { if (res) document.getElementById(id + "Diff")?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [res]);
+    return html`<li className="grid gap-2" id=${id + "Revise"}>
+      <h3 className="text-base font-bold">Claude로 고치기</h3>
+      <p className="text-sm text-muted-foreground">보고서에서 고칠 부분을 고른 뒤 요청하면 그 부분만, 고르지 않으면 전체를 고칩니다.</p>
+      <div className="flex flex-wrap gap-2">${REVISE_QUICK.map((q) => html`<${Button} key=${q} type="button" size="sm" variant="outline" disabled=${busy} onClick=${() => { setAsk(q); run(q); }}>${q}<//>`)}</div>
+      <div className="flex items-end gap-2">
+        <${Field} label="어떻게 고칠까요?" htmlFor=${id + "Ask"} className="min-w-0 flex-1"><${Input} id=${id + "Ask"} maxLength="400" autoComplete="off" placeholder="예: 이슈 원인을 한 줄로, 내일 할 일에 배터리 교체 추가"
+          value=${ask} onChange=${(e) => setAsk(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") { e.preventDefault(); run(); } }} /><//>
+        <${Button} id=${id + "AskGo"} type="button" className="ai-btn shrink-0" disabled=${busy || !ask.trim()} onClick=${() => run()}><${Icon} n=${busy ? "loader" : "sparkles"} size=${17} className=${busy ? "spin" : ""} />${busy ? "고치는 중…" : "고치기"}<//>
+      </div>
+      ${busy && stream && html`<pre aria-live="polite" className="max-h-[30vh] overflow-auto whitespace-pre-wrap rounded-xl bg-secondary/60 p-3 font-sans text-sm">${stream}</pre>`}
+      ${res && html`<div id=${id + "Diff"} role="region" aria-label="고친 결과" className="grid gap-2 rounded-xl border border-[hsl(var(--brand)/0.4)] p-3">
+        <p className="text-sm font-medium">${res.part ? "고른 부분" : "전체"} · ${diff.changed.size}줄 바뀜${diff.removed ? ` · ${diff.removed}줄 빠짐` : ""} · "${res.ask}"</p>
+        <div className="max-h-[40vh] overflow-auto text-sm leading-relaxed">${res.next.split("\n").map((l, i) => html`<div key=${i} className=${cn("whitespace-pre-wrap rounded px-1", diff.changed.has(i) && "bg-[hsl(var(--brand)/0.12)] font-medium")}>${l || "\u00a0"}</div>`)}</div>
+        <div className="flex flex-wrap gap-2">
+          <${Button} id=${id + "Keep"} type="button" onClick=${async () => { const ok = await onApply(res.next, res.ask); if (ok !== false) { setRes(null); setAsk(""); setSel(null); setMsg(["고친 내용을 보고서에 넣었습니다.", "ok"]); } }}><${Icon} n="check" size=${17} />이대로 바꾸기<//>
+          <${Button} id=${id + "Drop"} type="button" variant="ghost" onClick=${() => setRes(null)}>그대로 두기<//>
+        </div></div>`}
+      <${Msg} m=${msg} />
+      ${revs.length > 0 && html`<details className="text-sm"><summary className="cursor-pointer text-muted-foreground">고친 요청 ${revs.length}개</summary>
+        <ul className="mt-1 grid gap-1">${revs.slice().reverse().map((x, i) => html`<li key=${i} className="text-muted-foreground"><span className="tabular-nums">${(x.at || "").slice(5, 16).replace("T", " ")}</span> · ${x.ask}</li>`)}</ul></details>`}
+    </li>`;
+  }
+
   // prompt: overrides REPORT_PROMPT[kind] (a custom 양식); extra(text): more buttons beside 복사 (e.g. Word로 저장).
   function ReportEditor({ id, kind, title, desc, base, saved, ctx, sampleOk, sample, gaps, note, onFill, copyId, shareId, shareTitle, prompt, extra }) {
     const [busy, setBusy] = useState(false);
@@ -91,6 +138,8 @@
                 ${!draft && html`<${Button} id=${id + "Plain"} variant="secondary" disabled=${busy || !base} onClick=${fromRecords}><${Icon} n="file" size=${17} />기록 그대로 시작<//>`}
               </div>
             </li>
+            ${draft && sampleOk && !busy && html`<${ReviseBox} id=${id} text=${draft} base=${base} sample=${sample} revs=${saved?.revs || []}
+              onApply=${(v, ask) => write({ text: v, source: "edited", revs: [...(saved?.revs || []), { at: new Date().toISOString(), ask: ask.slice(0, 200) }].slice(-30) })} />`}
             <li className="send-dock sticky z-10 -mx-4 grid gap-2 bg-card px-4 py-3 shadow-[0_-1px_0_hsl(var(--border))]" style=${{ bottom: "var(--bar-h, 0px)" }}>
               <h3 className="sr-only">보내기</h3>
               ${/* Copy / share stay in reach at the bottom while the report scrolls (critique F18). */""}
@@ -273,7 +322,7 @@
             <div className="grid grid-cols-2 gap-x-3 gap-y-3 lg:grid-cols-4">
               <${Stat} id="rHours" label="총 근무" value=${st.workDays ? `${hm(st.hours)}` : "—"} />
               <${Stat} id="rOver" label="초과근무" value=${st.over ? "+" + hm(st.over) : "없음"} tone="" />
-              <${Stat} id="rTrans" label=${costLabel() + " 실비"} value=${money(st.trans)} sub=${ridesBy(st.rows.flatMap((r) => r.list)).map(([k, c]) => `${k} ${money(c)}`).join(" · ")} />
+              <${Stat} id="rTrans" label=${costLabel() + " 한도 밖 경비"} value=${money(st.trans)} sub=${ridesBy(st.rows.flatMap((r) => r.list)).map(([k, c]) => `${k} ${money(c)}`).join(" · ")} />
               <${Stat} id="rIssues" label="이슈" value=${st.issueCount ? `${st.issueCount}건` : "없음"} sub=${st.issueCount ? `진행 중 ${openIss} · 해결 ${st.issueCount - openIss}` : ""} tone=${openIss > 0 && "text-warning"} />
             </div>
             <div className="grid gap-2 rounded-xl bg-secondary/60 p-4">
@@ -284,7 +333,7 @@
               <p id="rFree" className=${cn("text-base font-bold tabular-nums tracking-tight", st.limTotal && st.free > st.limTotal && "text-destructive")}>${money(st.free)}${st.limTotal > 0 && html` <span className="text-sm font-normal text-muted-foreground">/ ${money(st.limTotal)}</span>`}</p>
               ${st.limTotal > 0 && html`<${Progress} label="누적 한도 사용률" striped=${fc === "over"} value=${pct(st.free, st.limTotal)} tone=${fc === "over" ? "bg-destructive" : fc === "warn" ? "bg-warning" : "bg-primary"} className="h-1.5" />`}
             </div>
-            <div className="flex justify-between text-sm"><span className="text-muted-foreground">전체 지출 (한도 경비 + 실비)</span><span id="rAll" className="text-right font-semibold tabular-nums">${money(st.free + st.trans)}${homeOf(trip, st.free + st.trans) && html`<span className="block text-xs font-normal text-muted-foreground">≈ ${homeOf(trip, st.free + st.trans)}</span>`}</span></div>
+            <div className="flex justify-between text-sm"><span className="text-muted-foreground">전체 지출 (한도 안 경비 + 한도 밖 경비)</span><span id="rAll" className="text-right font-semibold tabular-nums">${money(st.free + st.trans)}${homeOf(trip, st.free + st.trans) && html`<span className="block text-xs font-normal text-muted-foreground">≈ ${homeOf(trip, st.free + st.trans)}</span>`}</span></div>
             ${st.payers.length > 0 && html`<div id="rPayers" className="grid gap-2 border-t pt-3">
               <span className="text-xs text-muted-foreground">결제한 사람별 (정산용)</span>
               ${st.payers.map(([k, c]) => html`<div key=${k} className="flex justify-between text-sm"><span className=${k ? "" : "text-muted-foreground"}>${k || "미지정"}</span><span className="font-medium tabular-nums">${money(c)}</span></div>`)}
@@ -294,10 +343,10 @@
 
         <${Fold} id="rtCard" title="날짜별" desc=${tblOpen ? "줄을 누르면 그날로 이동합니다" : `${st.rows.length}일${st.over ? ` · 초과근무 ${st.rows.filter((r) => r.w.over).length}일` : ""}${st.overDays ? ` · 한도 초과 ${st.overDays}일` : ""}`} open=${tblOpen} onToggle=${setTblOpen}>
           <div className="no-swipe overflow-x-auto px-4 pb-3">
-            <table className="w-full min-w-[20rem] text-sm"><caption className="sr-only">날짜별 근무 시간, 초과근무, 한도 경비, 실비. 날짜를 누르면 그날 화면으로 이동합니다.</caption>
+            <table className="w-full min-w-[20rem] text-sm"><caption className="sr-only">날짜별 근무 시간, 초과근무, 한도 안 경비, 한도 밖 경비. 날짜를 누르면 그날 화면으로 이동합니다.</caption>
               <thead><tr className="border-b text-xs text-muted-foreground">
                 <th scope="col" className="py-2 pr-2 text-left font-medium">날짜</th><th scope="col" className="px-2 py-2 text-right font-medium">근무</th><th scope="col" className="px-2 py-2 text-right font-medium">초과</th>
-                <th scope="col" className="px-2 py-2 text-right font-medium">한도 경비</th><th scope="col" className="py-2 pl-2 text-right font-medium">실비</th></tr></thead>
+                <th scope="col" className="px-2 py-2 text-right font-medium">한도 안 경비</th><th scope="col" className="py-2 pl-2 text-right font-medium">한도 밖 경비</th></tr></thead>
               <tbody id="rBody">
                 ${st.rows.map(({ d, w, s, di }) => html`
                   <tr key=${d} onClick=${() => onDay(d)} className="cursor-pointer border-b align-top transition-colors last:border-0 hover:bg-muted/50">

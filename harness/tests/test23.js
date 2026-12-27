@@ -54,15 +54,29 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   check((await store("days/2026-12-22")).breakPlan === null, "오늘만 예약도 함께 지움");
   check(!(await p.locator("#planChip").count()), "예약이 없으면 독의 표시가 사라짐");
 
-  // 6. 다시 걸기: 근무 기록 시트에서 '휴게 예약 없음 · 걸기' → 추가 → 저장
+  // 6. 다시 걸기: 근무 기록 시트에서 '휴게 예약 없음 · 예약하기' → 추가 → 저장
   await p.click("#heroMore"); await p.waitForSelector("#planChipCard");
-  check(/휴게 예약 없음/.test(await txt("#planChipCard")), "근무 기록에 '휴게 예약 없음 · 걸기'");
+  check(/휴게 예약 없음/.test(await txt("#planChipCard")), "근무 기록에 '휴게 예약 없음 · 예약하기'");
   await p.click("#planChipCard"); await p.waitForSelector("#planSheet");
   await p.click("#planAdd"); await p.click("#planAdd");
   await p.click("#planSave"); await sleep(600);
   const cfg2 = await store("config/trip");
   check(JSON.stringify(cfg2.breakPlans.at(-1).list) === JSON.stringify([{ s: "12:00", e: "13:00" }, { s: "19:00", e: "20:00" }]), "추가 두 번 → 12:00–13:00, 19:00–20:00 저장");
   check(/휴게 예약 12:00–13:00 · 19:00–20:00 · 다음 19:00/.test(await txt("#planChip")), "독에 다시 표시, 다음 19:00");
+
+  // 7. 기간 예약 (v65): 오늘~12/24만 점심 하나, 그 뒤로는 원래 예약(점심·저녁)으로
+  await p.click("#planChip"); await p.waitForSelector("#planSheet");
+  await p.click("#plDel1"); await p.check("#planSheet input[value=range]");
+  check(await p.locator("#planTo").inputValue() === "2026-12-28", "기간 끝 기본값: 일주일 뒤(12/28)");
+  await p.fill("#planTo", "2026-12-24"); await p.click("#planSave"); await sleep(600);
+  const cfg3 = await store("config/trip"), last = cfg3.breakPlans.at(-1);
+  check(last.from === "2026-12-22" && last.to === "2026-12-24" && last.list.length === 1, "기간 예약 저장: 12/22~12/24, 점심 하나");
+  check(cfg3.breakPlans.some((x) => !x.to && x.from === "2026-12-22" && x.list.length === 2), "계속 예약(점심·저녁)은 그대로 남음");
+  check(/12:00–13:00/.test(await txt("#planChip")) && !/19:00/.test(await txt("#planChip")), "오늘은 기간 예약(점심만)");
+  await p.click("#planChip"); await p.waitForSelector("#planSheet");
+  check(await p.locator("#planSheet input[value=range]").isChecked() && await p.locator("#planTo").inputValue() === "2026-12-24", "다시 열면 '기간'과 끝나는 날이 그대로");
+  check(/12\/22.*~12\/24.*기간/.test(await txt("#planSheet")), "시트 설명에 지금 기간 예약");
+  await p.keyboard.press("Escape"); await sleep(300);
   console.log("errors:", errs.length ? errs : "none");
   await b.close();
 })().catch((e) => { console.error("CRASH", e.message.slice(0, 400)); process.exit(1); });

@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load, NOW, c, TRIP, D, day, iss, ms } = require("./setup");
 
-test("이슈 시간: 겹치면 한 번만, 작업이 안 멈춘 이슈는 제외", () => {
+test("이슈 시간: 겹치면 한 번만, 작업이 안 작업 멈춤 이슈는 제외", () => {
   const issues = [iss(D, "10:00", "11:00"), iss(D, "10:30", "12:00"), iss(D, "13:00", "14:00", { blocking: false })];
   assert.equal(c.issueMinutesIn(ms(D, "09:00"), ms(D, "18:00"), issues, D), 120); // 10:00~12:00
   // 근무 시간 밖으로 나간 부분은 잘림

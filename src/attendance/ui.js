@@ -85,7 +85,16 @@
       <${Sheet} id="breakAsk" onClose=${onClose} title="휴게" footer=${html`<${SheetFoot} onCancel=${onClose} />`}>
         <div className="grid gap-3">
           <${Button} id="breakGo" size="lg" className="h-14 justify-start gap-3 text-base" onClick=${() => { onNow(); onClose(); }}><${Icon} n="pause" size=${20} />지금부터 쉬기 <span className="font-normal opacity-80">${now}~</span><//>
-          <${Button} id="breakPast" variant="secondary" size="lg" className="h-14 justify-start gap-3 text-base" onClick=${() => setPast(true)}><${Icon} n="clock" size=${20} />이미 쉰 시간 넣기<//>
+          ${/* 테스터 3/3: 이미 쉰 시간을 넣으려면 시각 창을 두 번 열고 세 번 저장했음 → 방금 끝난 휴게는 한 번에. */""}
+          <div id="breakJust" role="group" aria-labelledby="breakJustT" className="grid gap-2 rounded-xl border border-input p-3">
+            <p id="breakJustT" className="text-sm font-medium">방금 쉬고 왔어요 · ${now}에 끝남</p>
+            <div className="grid grid-cols-3 gap-2">${[15, 30, 60].map((d) => {
+              const m = Math.max(toMin(start) ?? 0, toMin(now) - d), s0 = `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`, ok = toMin(now) - m >= 5;
+              return html`<${Button} key=${d} id=${"breakJust" + d} variant="secondary" size="lg" className="h-12 flex-col gap-0 leading-tight" disabled=${!ok} aria-label=${`${s0}부터 ${now}까지 휴게 넣기`}
+                onClick=${() => { onSave({ s: s0, e: now }); onClose(); }}><span className="font-semibold">${d < 60 ? d + "분" : "1시간"}</span><span className="text-xs font-normal opacity-80 tabular-nums">${s0}~</span><//>`;
+            })}</div>
+          </div>
+          <${Button} id="breakPast" variant="ghost" size="lg" className="h-12 justify-start gap-3 text-base" onClick=${() => setPast(true)}><${Icon} n="clock" size=${20} />다른 시간 넣기<//>
           <p className="text-sm text-muted-foreground">쉬는 동안은 근무 시간에서 빠집니다.</p>
         </div>
       <//>`, document.body);
@@ -126,17 +135,19 @@
     const list = w.breakPlan || [];
     if (w.state === "휴무" || !onPlan) return null;
     const nx = nextPlanned(w, nowM);
-    const label = !list.length ? "휴게 예약 없음 · 걸기" : w.onBreak?.plan ? `예약 휴게 중 · ${w.onBreak.s}–${list.find((b) => b.s === w.onBreak.s)?.e || ""}` : `휴게 예약 ${planText(list)}${nx ? ` · 다음 ${nx.s}` : ""}`;
+    const label = !list.length ? "휴게 예약 없음 · 예약하기" : w.onBreak?.plan ? `예약 휴게 중 · ${w.onBreak.s}–${list.find((b) => b.s === w.onBreak.s)?.e || ""}` : `휴게 예약 ${planText(list)}${nx ? ` · 다음 ${nx.s}` : ""}`;
     return html`<button id=${id} type="button" aria-haspopup="dialog" onClick=${onPlan} aria-label=${`${label}. 눌러서 바꾸기`}
       className=${cn("inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border px-3 text-left text-sm", list.length ? "border-[hsl(var(--primary)/0.4)] bg-[hsl(var(--primary)/0.08)] font-medium" : "border-dashed text-muted-foreground")}>
       <${Icon} n="clock" size=${15} className="shrink-0" /><span className="truncate">${label}</span><${Icon} n="chevron" size=${14} className="shrink-0 opacity-60" /></button>`;
   }
 
   // 휴게 예약 바꾸기: windows, and whether the change is for this day only or from this day on.
-  function PlanSheet({ date, w, own, lead = true, onSave, onClose }) {
+  function PlanSheet({ date, w, own, lead = true, entry, onSave, onClose }) {
     const [list, setList] = useState(() => (w.breakPlan || []).map((b) => ({ ...b })));
     // "계속" changes the trip's settings (팀장 only); a 팀원 changes this one day.
-    const [scope, setScope] = useState(own || !lead ? "today" : "keep");
+    const [scope, setScope] = useState(own || !lead ? "today" : entry?.to ? "range" : "keep");
+    // 기간 예약's last day: the one in force here if it is a 기간 예약, else a week from this day.
+    const [to, setTo] = useState(entry?.to && entry.to > date ? entry.to : addDays(date, 6));
     const [msg, setMsg] = useState(["", ""]);
     const [busy, setBusy] = useState(false);
     const put = (i, k, v) => setList(list.map((b, j) => (j === i ? { ...b, [k]: v } : b)));
@@ -145,14 +156,17 @@
       const bad = sorted.findIndex((b) => !b.s || !b.e || b.s === b.e);
       if (bad >= 0) { setMsg(["예약마다 시작과 끝 시각을 넣어 주세요.", "err"]); return; }
       if (sorted.some((b, i) => i && toMin(b.s) < toMin(sorted[i - 1].e))) { setMsg(["예약끼리 겹칩니다.", "err"]); return; }
+      if (scope === "range" && !(to > date)) { setMsg([`끝나는 날은 ${dayLabel(date)} 다음 날부터 고를 수 있습니다.`, "err"]); return; }
       setBusy(true);
-      try { await onSave(sorted, scope); onClose(); } catch (e) { setMsg([saveErr(e), "err"]); setBusy(false); }
+      try { await onSave(sorted, scope, to); onClose(); } catch (e) { setMsg([saveErr(e), "err"]); setBusy(false); }
     };
-    const radio = (v, title, meta) => html`<label className="flex cursor-pointer items-start gap-3 rounded-xl border border-input p-4 has-[:checked]:border-[hsl(var(--primary))]">
-      <input type="radio" name="planScope" value=${v} checked=${scope === v} onChange=${() => setScope(v)} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
-      <span className="text-sm"><span className="block font-medium">${title}</span><span className="text-muted-foreground">${meta}</span></span></label>`;
+    const radio = (v, title, meta, more) => html`<div className="grid gap-3 rounded-xl border border-input p-4 has-[:checked]:border-[hsl(var(--primary))]">
+      <label className="flex cursor-pointer items-start gap-3">
+        <input type="radio" name="planScope" value=${v} checked=${scope === v} onChange=${() => setScope(v)} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+        <span className="text-sm"><span className="block font-medium">${title}</span><span className="text-muted-foreground">${meta}</span></span></label>
+      ${more}</div>`;
     return ReactDOM.createPortal(html`
-      <${Sheet} id="planSheet" onClose=${onClose} title="휴게 예약" desc="시각이 되면 휴게로 · 직접 기록이 우선"
+      <${Sheet} id="planSheet" onClose=${onClose} title="휴게 예약" desc=${entry?.to ? `지금 예약: ${short(entry.from)}~${short(entry.to)} 기간 · 직접 기록이 우선` : "시각이 되면 휴게로 · 직접 기록이 우선"}
         footer=${html`<${SheetFoot} onCancel=${onClose}
           danger=${(w.breakPlan || []).length > 0 && html`<${Button} id="planOff" variant="destructive-outline" size="lg" disabled=${busy} onClick=${() => go([])}>예약 끄기<//>`}
           primary=${html`<${Button} id="planSave" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${() => go(list)}>저장<//>`} />`}>
@@ -166,9 +180,15 @@
           <${Button} id="planAdd" variant="ghost" className="-ml-2 justify-self-start" disabled=${list.length >= 6}
             onClick=${() => setList([...list, list.length ? { s: "19:00", e: "20:00" } : { s: "12:00", e: "13:00" }])}><${Icon} n="plus" size=${17} />휴게 예약 추가<//>
         <//>
-        <${SheetSection} id="planScopeT" title="언제부터">
+        <${SheetSection} id="planScopeT" title="적용할 날">
           <div role="radiogroup" aria-labelledby="planScopeT" className="grid gap-2">
             ${lead && radio("keep", `${dayLabel(date)}부터 계속`, "앞으로 매일 이 예약을 씁니다. 지난 날의 근무 시간은 바뀌지 않습니다.")}
+            ${lead && radio("range", "기간 정하기", "고른 날까지만 이 예약을 쓰고, 그다음 날부터는 원래 예약으로 돌아갑니다.",
+              scope === "range" && html`<div className="grid gap-1.5 pl-8">
+                <label htmlFor="planTo" className="text-sm font-medium">${short(date)}부터 끝나는 날까지</label>
+                <${Input} id="planTo" type="date" lang="ko" min=${addDays(date, 1)} value=${to} onChange=${(e) => setTo(e.target.value)} />
+                <p className="text-sm text-muted-foreground tabular-nums">${to > date ? `${Math.round((Date.parse(to) - Date.parse(date)) / 864e5) + 1}일 · ${short(to)}까지` : ""}</p>
+              </div>`)}
             ${radio("today", `${dayLabel(date)}만`, "이날만 바꾸고, 다음 날부터는 원래 예약으로 돌아갑니다.")}
           </div>
           ${!lead && html`<p id="planLeadNote" className="text-sm text-muted-foreground">앞으로 계속 쓰는 예약은 팀장이 바꿉니다.</p>`}
@@ -365,6 +385,10 @@
     const two = (label, time) => html`<span className="flex flex-col items-center leading-tight"><span className="text-xs font-medium opacity-80">${label}</span><span className="text-[0.9375rem] font-bold tabular-nums">${time}</span></span>`;
     const primary = cn(BTN_BASE, "h-12 rounded-xl bg-primary px-4 text-primary-foreground hover:bg-primary/90");
     const secondary = cn(BTN_BASE, "h-12 rounded-xl bg-secondary px-4 text-secondary-foreground hover:bg-accent");
+    // Designer review: [지금 퇴근] was the strongest button all day, next to ＋ (what people press most) and [휴게].
+    // It takes the filled style only from 30 min before the day's 기준 근무; until then ＋ is the filled one.
+    const nearEnd = w.state === "working" && worked != null && worked >= (w.std || 480) - 30;
+    const addMain = w.state === "working" && !nearEnd;
     return html`
       <section id="dock" aria-label="출퇴근 기록하기" className="border-b">
         <div className="mx-auto flex max-w-xl items-center gap-2 px-4 py-2">
@@ -380,7 +404,7 @@
           ${w.state === "before" && html`<button id="startNow" type="button" onClick=${() => onAct("start")} className=${primary}>${two("지금 출근", n)}</button>`}
           ${w.state === "working" && html`
             <button id="breakNow" type="button" aria-haspopup=${onBreak ? "dialog" : undefined} onClick=${() => (onBreak ? onBreak() : onAct("breakStart"))} className=${secondary}><${Icon} n="pause" size=${17} />휴게</button>
-            <button id="endNow" type="button" onClick=${() => onAct("end")} className=${primary}>${two("지금 퇴근", n)}</button>`}
+            <button id="endNow" type="button" onClick=${() => onAct("end")} className=${nearEnd ? primary : secondary}>${two("지금 퇴근", n)}</button>`}
           ${w.state === "break" && html`
             <button id="endNow" type="button" onClick=${() => onAct("end")} className=${secondary}>퇴근</button>
             <button id="breakEndNow" type="button" onClick=${() => onAct("breakEnd")} className=${primary}>${two("휴게 끝", n)}</button>`}
@@ -388,7 +412,7 @@
           ${w.state === "done" && (onReport && !reported ? html`<button id="dockReport" type="button" onClick=${onReport} className=${primary}><${Icon} n="share" size=${17} />일일 보고 보내기</button>`
             : html`<button type="button" onClick=${onOpen} className=${secondary}>${reported ? html`<${Icon} n="check" size=${17} />보고 보냄` : "기록 보기"}</button>`)}
           ${onAdd && html`<button id="addBtn" type="button" aria-label="기록하기: 영수증·이슈·메모" aria-haspopup="dialog" onClick=${onAdd}
-            className="fab relative grid h-12 w-12 shrink-0 place-items-center rounded-xl active:scale-95">
+            className=${cn("relative grid h-12 w-12 shrink-0 place-items-center rounded-xl active:scale-95", addMain ? "bg-primary text-primary-foreground shadow-md hover:bg-primary/90" : "fab")}>
             <${Icon} n="plus" size=${24} sw=${2.6} />
             ${busy && html`<span aria-hidden="true" className="absolute inset-0 animate-ping rounded-xl bg-brand/30" />`}
           </button>`}
@@ -479,14 +503,18 @@
             ${row("이번 주", hm(week), week > 52 * 60 ? "주 52시간을 넘습니다" : `52시간까지 ${hm(Math.max(0, 52 * 60 - week))}`, week > 52 * 60 ? "text-destructive" : "")}
           </div>
         </section>`}
-        ${/* The day's 효율 is measured at the last 수집 확인; one from hours ago makes it look low (critique F6). */""}
+        ${/* The day's 수집률 is measured at the last 수집 확인; one from hours ago makes it look low (critique F6). */""}
         ${(() => {
-          const log = doc?.collectLog || []; if (!onCollect || bad || !log.length) return null;
+          // PM review: the day was closed and the report sent with a stale 수집 (or none). Ask once more here.
+          const log = doc?.collectLog || []; if (!onCollect || bad || base.type === "휴무") return null;
           const S = toMin(base.start), key = (t) => { const m = toMin(t); return m < S ? m + 1440 : m; };
-          const last = log.map((c) => c.t).sort((a, b) => key(a) - key(b)).pop(), gap = key(end) - key(last);
-          return gap > 30 && html`<div id="endCollect" className="flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 py-3 text-sm">
-            <span className="min-w-0 flex-1">마지막 수집 확인이 <b className="tabular-nums">${last}</b>입니다. 퇴근 전에 한 번 더 넣으면 오늘 효율이 퇴근 시각 기준으로 맞춰집니다.</span>
-            <${Button} id="endCollectBtn" variant="secondary" size="sm" onClick=${onCollect}>수집 확인<//></div>`;
+          const last = log.map((c) => c.t).sort((a, b) => key(a) - key(b)).pop(), gap = last ? key(end) - key(last) : null;
+          if (last && !(gap > 30)) return null;
+          return html`<div id="endCollect" role="note" className="flex flex-wrap items-center gap-3 rounded-xl bg-warning-container px-4 py-3 text-sm text-warning-on">
+            <span className="min-w-0 flex-1 text-pretty">${last
+              ? html`마지막 수집 확인이 <b className="tabular-nums">${last}</b>입니다. 그 뒤 <b className="tabular-nums">${hm(gap)}</b>은 수집 기록 없이 남고, 수집률은 ${last}까지로 셉니다.`
+              : "오늘 수집을 아직 넣지 않았습니다. 이대로면 보고서에 '입력 안 함'으로 나갑니다."}</span>
+            <${Button} id="endCollectBtn" variant="secondary" size="sm" onClick=${onCollect}>${last ? "지금 수집 넣기" : "수집 넣기"}<//></div>`;
         })()}
         ${late && !bad && html`<${Field} label="늦게 넣는 이유 (선택)" htmlFor="endNote">
           <${Textarea} id="endNote" rows="2" value=${note} placeholder="예: 퇴근 버튼을 깜빡함" onInput=${(e) => setNote(e.target.value)} />
@@ -503,7 +531,7 @@
   function MissedCard({ date, w, suggest, onFill }) {
     return html`<section id="missed" aria-labelledby="missedT" className="grid gap-2 rounded-2xl bg-warning-container p-4 text-warning-on">
       <h2 id="missedT" className="flex items-center gap-2 text-base font-bold"><${Icon} n="alert" size=${18} />${short(date)} 퇴근 기록이 없습니다</h2>
-      <p className="text-sm">${w.start} 출근만 있습니다. 퇴근을 넣어야 그날 근무 시간과 효율이 맞습니다.${suggest ? ` 마지막 기록은 ${suggest.t}(${suggest.why})입니다.` : ""}</p>
+      <p className="text-sm">${w.start} 출근만 있습니다. 퇴근을 넣어야 그날 근무 시간과 수집률이 맞습니다.${suggest ? ` 마지막 기록은 ${suggest.t}(${suggest.why})입니다.` : ""}</p>
       <${Button} id="missedFill" className="justify-self-start" onClick=${onFill}>퇴근 넣기<//>
     </section>`;
   }
@@ -576,19 +604,19 @@
       <//>`;
   }
 
-  // 특이사항 as a timeline row: what was out of the ordinary that day, and which receipts it explains.
-  // A 특이사항 as a row in the same grammar as an issue: time · note icon · (kind) title · linked issues and receipts.
+  // 현장 메모 as a timeline row: what was out of the ordinary that day, and which receipts it explains.
+  // A 현장 메모 as a row in the same grammar as an issue: time · note icon · (kind) title · linked issues and receipts.
   function NoteRow({ n, receipts, issueMap, onOpen, withDate }) {
     const rel = n.refs.map((id) => receipts.find((r) => r.id === id)).filter(Boolean);
     const iss = (n.issues || []).map((id) => issueMap?.get(id)).filter(Boolean);
     const plain = typeof n.text === "string" ? n.text : n.plain; // search passes highlighted text plus the plain words
     const chip = "inline-flex max-w-full items-center gap-1 rounded-full bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground";
-    return html`<button type="button" onClick=${onOpen} aria-label=${`특이사항${n.kind && n.kind !== "메모" ? " · " + n.kind : ""}: ${plain}${iss.length ? `. 관련 이슈: ${iss.map((x) => x.text || x.kind).join(", ")}` : ""}. 눌러서 고치기`}
+    return html`<button type="button" onClick=${onOpen} aria-label=${`현장 메모${n.kind && n.kind !== "메모" ? " · " + n.kind : ""}: ${plain}${iss.length ? `. 관련 이슈: ${iss.map((x) => x.text || x.kind).join(", ")}` : ""}. 눌러서 고치기`}
       className=${cn(ROW, "nrow ti !items-start !py-3")}>
       <span className="w-11 shrink-0 pt-2 text-xs font-medium tabular-nums text-muted-foreground">${withDate ? html`<span className="block">${short(n.date)}</span>` : ""}${n.t || "—"}</span>
       <span aria-hidden="true" className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-tonal text-tonal-foreground"><${Icon} n="note" size=${18} fill=${true} /></span>
       <span className="min-w-0 flex-1">
-        <span className="block text-xs font-medium text-muted-foreground">특이사항${n.kind && n.kind !== "메모" ? ` · ${n.kind}` : ""}</span>
+        <span className="block text-xs font-medium text-muted-foreground">현장 메모${n.kind && n.kind !== "메모" ? ` · ${n.kind}` : ""}</span>
         <span className="block text-base font-semibold leading-snug [overflow-wrap:anywhere]">${n.star && html`<${Star} />`}${n.text}</span>
         ${(iss.length > 0 || rel.length > 0) && html`<span className="mt-2 flex flex-wrap gap-2">
           ${iss.map((x) => html`<span key=${x.id} className=${chip}><${Icon} n="flag" size=${13} fill=${true} className=${issueSpan(x).open ? "text-warning" : "text-success"} /><span className="truncate">${x.text || x.kind}</span></span>`)}
@@ -598,7 +626,7 @@
     </button>`;
   }
 
-  // 특이사항 남기기·고치기: a line of text, the time, and the receipts of that day it explains.
+  // 현장 메모 남기기·고치기: a line of text, the time, and the receipts of that day it explains.
   // issues: the ones a note of this day can be about (that day's, the ones still open then, and any it already names).
   function NoteSheet({ date, i, refs, issueIds, notes, receipts, issues = [], onSave, onClose }) {
     const cur = i >= 0 ? notes[i] : null;
@@ -614,13 +642,13 @@
     const save = () => {
       if (!text.trim()) { setMsg(["무슨 일이 있었는지 한 줄 적어 주세요.", "err"]); document.getElementById("ntText")?.focus(); return; }
       const n = { t, text: text.trim(), kind, refs: [...sel], issues: [...iss], ...(star ? { star: true } : {}) };
-      onSave(i >= 0 ? notes.map((x, j) => (j === i ? n : x)) : [...notes, n], i >= 0 ? "특이사항을 고쳤습니다" : "특이사항을 남겼습니다");
+      onSave(i >= 0 ? notes.map((x, j) => (j === i ? n : x)) : [...notes, n], i >= 0 ? "현장 메모를 고쳤습니다" : "현장 메모를 남겼습니다");
       onClose();
     };
-    const del = () => { onSave(notes.filter((_, j) => j !== i), "특이사항을 지웠습니다"); onClose(); };
+    const del = () => { onSave(notes.filter((_, j) => j !== i), "현장 메모를 지웠습니다"); onClose(); };
     const list = receipts.slice().sort((a, b) => (a.time || "").localeCompare(b.time || ""));
     return ReactDOM.createPortal(html`
-      <${Sheet} id="noteSheet" onClose=${onClose} tools=${html`<${StarToggle} id="ntStar" on=${star} onChange=${setStar} />`} title=${cur ? "특이사항 고치기" : "특이사항"} desc=${dayLabel(date)}
+      <${Sheet} id="noteSheet" onClose=${onClose} tools=${html`<${StarToggle} id="ntStar" on=${star} onChange=${setStar} />`} title=${cur ? "현장 메모 고치기" : "현장 메모"} desc=${dayLabel(date)}
         footer=${html`<${SheetFoot} onCancel=${onClose}
           danger=${cur && html`<${Button} id="ntDelete" variant="destructive-outline" size="lg" onClick=${del}>삭제<//>`}
           primary=${html`<${Button} id="ntSave" size="lg" className="min-w-[6rem]" onClick=${save}>${cur ? "저장" : "남기기"}<//>`} />`}>
@@ -628,7 +656,7 @@
           <${Textarea} id="ntText" autoFocus=${!cur} rows="2" maxLength="300" value=${text} aria-labelledby="ntWhatT" placeholder="예: 동료 지각으로 출근 Uber를 한 번 더 부름" onChange=${(e) => setText(e.target.value)} />
         <//>
         <${SheetSection} id="ntKindT" title="종류" hint=${iss.size ? "(이슈에 대해)" : "(선택)"}>
-          <${Chips} id="ntKind" label="특이사항 종류" value=${kind} options=${NOTE_KINDS} onChange=${(v) => v && setKind(v)} />
+          <${Chips} id="ntKind" label="현장 메모 종류" value=${kind} options=${NOTE_KINDS} onChange=${(v) => v && setKind(v)} />
         <//>
         ${issues.length > 0 && html`<${SheetSection} id="ntIssT" title="관련 이슈" hint="(이 일이 어느 이슈에 대한 것인지)">
           <ul id="ntIssues" className="grid gap-2">${issues.map((x) => html`<li key=${x.id}><label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-input px-4 py-3">
@@ -637,7 +665,7 @@
             <span className="min-w-0 flex-1 text-sm"><span className="font-semibold [overflow-wrap:anywhere]">${x.text || "(사진 이슈)"}</span><span className="text-muted-foreground"> · ${x.date !== date ? short(x.date) + " " : ""}${x.time || ""} · ${issueSpan(x).open ? "진행 중" : "해결"}</span></span></label></li>`)}</ul>
         <//>`}
         <${SheetSection} id="ntWhenT" title="시각" hint="(선택)">
-          <div className="max-w-[12rem]"><${TimeField} id="ntTime" label="특이사항 시각" value=${t} onChange=${setT} /></div>
+          <div className="max-w-[12rem]"><${TimeField} id="ntTime" label="현장 메모 시각" value=${t} onChange=${setT} /></div>
         <//>
         ${list.length > 0 && html`<${SheetSection} id="ntRefT" title="관련 영수증" hint="(이 일로 생긴 경비)">
           <ul className="grid gap-2">${list.map((r) => html`<li key=${r.id}><label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-input px-4 py-3">

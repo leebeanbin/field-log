@@ -1,5 +1,5 @@
   // 분석 탭: one place for the numbers behind the work — 핵심 지표, 누적 추이 (with 수집 범위 변경 markers), 목표 전망,
-  // 일자별 수집·효율, 수집 범위, 이슈. Each section is numbered and opens with its one-line takeaway; definitions and
+  // 일자별 수집·수집률, 수집 범위, 이슈. Each section is numbered and opens with its one-line takeaway; definitions and
   // the time the numbers are as of close the page.
   // A section folds to its header (title + the one-line lead, which carries its key number). The open/closed state is
   // remembered per section on this device; the 목차 chips open a folded section before scrolling to it.
@@ -45,7 +45,7 @@
     const pts = [[x(start, 0), y(prior)], ...series.map((p) => [x(p.d), y(p.cum)])];
     const list = changeOrder(changes);
     const last = series[series.length - 1];
-    // Point at a day (mouse, finger, ← →) to read it: 누적, that day's 수집 and 효율, the goal path, 범위 변경 that day.
+    // Point at a day (mouse, finger, ← →) to read it: 누적, that day's 수집 and 수집률, the goal path, 범위 변경 that day.
     const dw = (W - L - R) / span, sc = useScrub(L, W - R, dw);
     const di = sc.at == null ? null : Math.min(span - 1, Math.max(0, Math.floor((sc.at - L) / dw)));
     const dd = di == null ? null : days[di];
@@ -101,7 +101,7 @@
     const total = series.length ? series[series.length - 1].cum : prior;
     const goal = g ? g.goal : 0;
     const start = [series[0]?.d, ...changes.map((c) => c.date)].filter(Boolean).sort()[0] || today;
-    // 최근 3일 against the whole trip, and the best 수집 확인 interval so far (30 min+ of 순수 업무): the two numbers that
+    // 최근 3일 against the whole trip, and the best 수집 확인 interval so far (30 min+ of 실제 일한 시간): the two numbers that
     // show whether a fix is working before the daily averages catch up.
     const recent = sumStats(past.filter((r) => r.collect != null && (r.rPure ?? r.pure) > 0).slice(-3));
     const recentDiff = recent.eff != null && S.eff != null ? Math.round((recent.eff - S.eff) * 100) : null;
@@ -176,8 +176,8 @@
           ${verdict && html`<p id="anVerdict" className=${cn("flex items-center gap-2 text-base font-bold", verdict[0] ? "text-success" : "text-warning")}><${Icon} n=${verdict[0] ? "check" : "alert"} size=${18} sw=${2.4} />${verdict[1]}</p>`}
           ${!g && onSettings && html`<${Button} id="goalSetup2" variant="secondary" className="justify-self-start" onClick=${onSettings}>목표 정하기<//>`}
           <dl className="grid divide-y border-t sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:py-3 sm:[&>div:first-child]:pl-0">
-            <${Stat} id="anEff" term="효율" k="평균 효율" v=${pctStr(S.eff)} tone=${effTone}
-              sub=${html`<span id="anRecent">${recent.eff == null ? "수집 ÷ 순수 업무" : html`최근 3일 ${pctStr(recent.eff)} · <span className=${recentDiff > 0 ? "text-success" : recentDiff < 0 ? "text-warning" : ""}>${recentDiff === 0 ? "평균과 같음" : `${Math.abs(recentDiff)}%p ${recentDiff > 0 ? "높음" : "낮음"}`}</span>`}</span>`} />
+            <${Stat} id="anEff" term="수집률" k="평균 수집률" v=${pctStr(S.eff)} tone=${effTone}
+              sub=${html`<span id="anRecent">${recent.eff == null ? "수집 ÷ 실제 일한 시간" : html`최근 3일 ${pctStr(recent.eff)} · <span className=${recentDiff > 0 ? "text-success" : recentDiff < 0 ? "text-warning" : ""}>${recentDiff === 0 ? "평균과 같음" : `${Math.abs(recentDiff)}%p ${recentDiff > 0 ? "높음" : "낮음"}`}</span>`}</span>`} />
             <${Stat} id="anRate" term="시간당 수집" k="시간당 수집" v=${perHr(S.rate)} sub="근무 1시간에 모은 분" />
             <${Stat} id="anIssue" term="이슈로 멈춘 시간" k="이슈로 멈춘 시간" v=${hm(S.issue)} tone=${S.issue ? "" : "text-muted-foreground"} sub=${S.work ? `근무의 ${Math.round((S.issue / S.work) * 100)}%` : "근무 기록 없음"} />
           </dl>
@@ -191,7 +191,7 @@
         ${g && html`<${GoalDeadline} g=${g} today=${today} verdict=${false} />`}
       <//>
 
-      <${ASection} id="anDayT" ...${fold("anDayT")} title="하루 흐름" lead=${`${day === today ? "오늘" : short(day)} · ${daySt.eff != null ? `효율 ${pctStr(daySt.eff)}` : "수집 입력 전"}${daySt.asOf ? ` · ${daySt.asOf} 기준` : ""}`}
+      <${ASection} id="anDayT" ...${fold("anDayT")} title="하루 흐름" lead=${`${day === today ? "오늘" : short(day)} · ${daySt.eff != null ? `수집률 ${pctStr(daySt.eff)}` : "수집 입력 전"}${daySt.asOf ? ` · ${daySt.asOf} 기준` : ""}`}
         action=${html`<div className="-mr-2 flex shrink-0 items-center" role="group" aria-label="하루 흐름 날짜">
           <${Button} id="anFlowPrev" variant="ghost" size="icon" className="h-10 w-10 rounded-full" aria-label="전날" disabled=${!past.length || day <= past[0].d} onClick=${() => onDay(addDays(day, -1))}><${Icon} n="chevron" size=${16} className="rotate-180" /><//>
           ${day !== today && html`<${Button} id="anFlowToday" variant="secondary" size="sm" className="h-9 rounded-full" onClick=${() => onDay(today)}>오늘<//>`}
@@ -199,7 +199,7 @@
         </div>`}>
         ${day === today && g && html`<${GoalToday} g=${g} todaySt=${todaySt} tw=${tw} onCollect=${onCollect} />`}
         <div className="grid gap-2">
-          <h3 id="anFlowT" className="text-base font-semibold">${day === today ? "오늘" : short(day)} 효율 흐름</h3>
+          <h3 id="anFlowT" className="text-base font-semibold">${day === today ? "오늘" : short(day)} 수집률 흐름</h3>
           <${Formula} s=${daySt} />
           <${CheckpointPanel} cps=${daySt.cps} onAdd=${onCollect} />
         </div>
@@ -207,7 +207,7 @@
 
       </div>
       <div className="an-col">
-      <${ASection} id="anDaysT" ...${fold("anDaysT")} title="일자별 효율" lead=${past.length ? `${S.days}일 · 평균 ${pctStr(S.eff)}${best ? ` · 가장 높은 날 ${short(best.d)} ${pctStr(best.eff)}` : ""}` : "기록이 쌓이면 나옵니다"}>
+      <${ASection} id="anDaysT" ...${fold("anDaysT")} title="일자별 수집률" lead=${past.length ? `${S.days}일 · 평균 ${pctStr(S.eff)}${best ? ` · 가장 높은 날 ${short(best.d)} ${pctStr(best.eff)}` : ""}` : "기록이 쌓이면 나옵니다"}>
         <${CollectChart} id="collectChart" rows=${cRows} sel=${day} onDay=${(d) => { onDay(d); jump("anDayT"); }} />
         ${bestIv && html`<div id="anBest" className="grid gap-0.5 rounded-xl bg-background px-3 py-2 text-sm">
           <p className="flex items-center justify-between gap-2"><${Term} t="가장 좋았던 구간" label="가장 좋았던 구간" /><b className="text-base tabular-nums">${pctStr(bestIv.ieff)}</b></p>
@@ -215,15 +215,15 @@
         ${g && html`<${PastTable} g=${g} cRows=${cRows} today=${today} onDay=${onDay} />`}
       <//>
 
-      <${ASection} id="anIssueT" ...${fold("anIssueT")} title="이슈와 저하 요인" lead=${issues.length ? `${issues.length}건${nOpen ? ` · 진행 중 ${nOpen}` : ""} · 멈춘 시간 ${hm(S.issue)}` : "없음"}
+      <${ASection} id="anIssueT" ...${fold("anIssueT")} title="이슈와 이슈 전후 수집률" lead=${issues.length ? `${issues.length}건${nOpen ? ` · 진행 중 ${nOpen}` : ""} · 멈춘 시간 ${hm(S.issue)}` : "없음"}
         action=${issues.length > 0 && html`<${Button} variant="ghost" size="sm" className="-mr-2 shrink-0" onClick=${onIssues}>이슈 보기<//>`}>
         ${kinds.length > 0 && html`<ul id="anKinds" className="grid gap-2">${kinds.map(([k, n]) => html`<li key=${k} className="flex items-center gap-3 text-sm">
           <span className="w-20 shrink-0 truncate font-medium">${k}</span>
           <span aria-hidden="true" className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-secondary"><span className="block h-full rounded-full" style=${{ width: (n / kinds[0][1]) * 100 + "%", background: kindColor(k) }} /></span>
           <span className="w-8 shrink-0 text-right tabular-nums">${n}건</span></li>`)}</ul>`}
         ${slow.length > 0 && html`<div id="anSlow" className="grid gap-1">
-          <h3 className="flex items-center text-base font-semibold">효율 저하 요인<${Term} t="효율 저하 요인" /></h3>
-          <p className="text-xs text-muted-foreground">늦춘 이슈(작업은 계속)마다 이슈 전 3일과 이슈 동안의 효율</p>
+          <h3 className="flex items-center text-base font-semibold">이슈 전후 수집률<${Term} t="이슈 전후 수집률" /></h3>
+          <p className="text-xs text-muted-foreground">작업 느려짐 이슈(작업은 계속)마다 이슈 전 3일과 이슈 동안의 수집률</p>
           <ul className="mt-1 divide-y">${slow.map((x) => { const m = slowImpact(cRows, x, today), open = issueSpan(x).open; return html`<li key=${x.id} className="anSlowItem grid gap-2 py-3">
             <button type="button" onClick=${() => onIssue(x)} className="hit -mx-1 flex items-start gap-2 rounded px-1 text-left text-sm">
               <span className="min-w-0 flex-1"><span className="font-semibold tabular-nums">${short(x.date)}${!open && m.end !== x.date ? "~" + short(m.end) : ""}</span> · ${x.text}</span>
@@ -232,7 +232,7 @@
               <${SlowBars} m=${m} open=${open} />
               <span className=${cn("text-right text-base font-bold tabular-nums", m.drop == null ? "text-muted-foreground" : m.drop < 0 ? "text-destructive" : "text-success")}>${m.drop != null ? pp(m.drop) : "—"}</span>
             </div>
-            ${(m.lost || m.best) && html`<p className="text-xs text-muted-foreground">${[m.lost ? `이슈 전 효율이었다면 약 ${hm(m.lost)} 더 수집` : "", m.best ? `이슈 동안 가장 좋았던 구간 ${ivLabel(m.best)} ${pctStr(m.best.ieff)}` : ""].filter(Boolean).join(" · ")}</p>`}`
+            ${(m.lost || m.best) && html`<p className="text-xs text-muted-foreground">${[m.lost ? `이슈 전 수집률이었다면 약 ${hm(m.lost)} 더 수집` : "", m.best ? `이슈 동안 가장 좋았던 구간 ${ivLabel(m.best)} ${pctStr(m.best.ieff)}` : ""].filter(Boolean).join(" · ")}</p>`}`
               : html`<p className="text-xs text-muted-foreground">이 이슈 기간에 수집한 날이 아직 없습니다</p>`}
             ${x.updates.length > 0 && html`<p className="text-xs"><span className="font-bold">최근 조치</span> ${x.updates[x.updates.length - 1].date !== x.date ? short(x.updates[x.updates.length - 1].date) + " " : ""}${x.updates[x.updates.length - 1].time} · ${x.updates[x.updates.length - 1].text}</p>`}
           </li>`; })}</ul>
@@ -245,12 +245,12 @@
       <//>
       </div>
       <footer className="grid gap-1 px-1 pb-2 text-xs text-muted-foreground">
-        <details className="group"><summary className="flex cursor-pointer list-none items-center gap-1">계산 방식 · <span className="tabular-nums">${asOf}</span> 기준<${Icon} n="chevron" size=${16} className="shrink-0 transition-transform group-open:rotate-90" /></summary><p className="mt-1">효율 = 수집 ÷ 순수 업무(근무 − 이슈로 멈춘 시간, 근무는 휴게를 뺀 시간) · 시간당 = 수집 ÷ 근무 · 범위 변경은 이슈 시간에 넣지 않음 · 목표 경로 = 첫날부터 마감까지 일하는 날마다 같은 양씩(쉬는 날은 평평), 앞섬·뒤처짐은 어제까지 기준</p></details>
+        <details className="group"><summary className="flex cursor-pointer list-none items-center gap-1">계산 방식 · <span className="tabular-nums">${asOf}</span> 기준<${Icon} n="chevron" size=${16} className="shrink-0 transition-transform group-open:rotate-90" /></summary><p className="mt-1">수집률 = 수집 ÷ 실제 일한 시간(근무 − 이슈로 멈춘 시간, 근무는 휴게를 뺀 시간) · 시간당 = 수집 ÷ 근무 · 범위 변경은 이슈 시간에 넣지 않음 · 목표 경로 = 첫날부터 마감까지 일하는 날마다 같은 양씩(쉬는 날은 평평), 앞섬·뒤처짐은 어제까지 기준</p></details>
       </footer>
     </div>`;
   }
 
-  // 효율 저하 요인 at a glance: 이슈 전 / 동안 / 뒤 as three thin bars on one scale, the number at each bar's end.
+  // 이슈 전후 수집률 at a glance: 이슈 전 / 동안 / 뒤 as three thin bars on one scale, the number at each bar's end.
   function SlowBars({ m, open }) {
     const rows = [["이슈 전" + (m.nB ? ` ${m.nB}일` : ""), m.before?.eff, "bg-muted-foreground/50"], [(open ? "지금까지" : "이슈 동안") + ` ${m.nD}일`, m.during?.eff, "bg-warning"], ...(open ? [] : [[`끝난 뒤${m.after ? ` ${m.after.days}일` : ""}`, m.after?.eff, "bg-brand"]])];
     const top = Math.max(1, ...rows.map((r) => r[1] || 0));

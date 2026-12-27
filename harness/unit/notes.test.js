@@ -1,4 +1,4 @@
-// 이슈에 대한 특이사항(v47): 원인·조치·영향 종류, 이슈·영수증과의 연관(양방향), 검색용 미리 만든 글.
+// 이슈에 대한 현장 메모(v47): 원인·조치·영향 종류, 이슈·영수증과의 연관(양방향), 검색용 미리 만든 글.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("../calc");
@@ -13,7 +13,7 @@ test("normNotes: 종류와 연결 이슈를 지키고, 이상한 값은 정리",
   assert.equal(c.normNotes([{ text: "a" }, { text: "" }]).length, 1);
 });
 
-test("notesIndex: 이슈 → 특이사항(여러 날, 시간순), 영수증 → 특이사항, 자리(date#i)", () => {
+test("notesIndex: 이슈 → 현장 메모(여러 날, 시간순), 영수증 → 현장 메모, 자리(date#i)", () => {
   const days = new Map([
     ["2026-12-21", { notes: [{ t: "10:00", text: "역방향 셋업 복구 불가", kind: "영향", issues: ["conv"] }, { t: "08:30", text: "지각으로 Uber 한 번 더", refs: ["r2"] }] }],
     ["2026-12-20", { notes: [{ t: "17:00", text: "벨트 모터 과열", kind: "원인", issues: ["conv", "x9"] }] }],
@@ -21,7 +21,7 @@ test("notesIndex: 이슈 → 특이사항(여러 날, 시간순), 영수증 → 
   ]);
   const ix = c.notesIndex(days);
   assert.equal(ix.all.length, 3);
-  eq(ix.byIssue.get("conv").map((n) => n.key), ["2026-12-20#0", "2026-12-21#0"], "다른 날의 특이사항도 시간순으로 모임");
+  eq(ix.byIssue.get("conv").map((n) => n.key), ["2026-12-20#0", "2026-12-21#0"], "다른 날의 현장 메모도 시간순으로 모임");
   assert.equal(ix.byIssue.get("x9").length, 1);
   assert.equal(ix.byReceipt.get("r2")[0].text, "지각으로 Uber 한 번 더");
   assert.equal(ix.byIssue.get("nothing"), undefined);

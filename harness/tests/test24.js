@@ -1,5 +1,5 @@
-// 분석 탭·수집 범위 변경·특이사항·오늘 한눈에(v46): 오늘 → 활동 → 경비 → 분석으로 한 번에 넘어가고,
-// 범위 변경은 이슈와 다르게 보이며 분석에 모이고, 특이사항은 관련 영수증과 일일 보고에 붙는다.
+// 분석 탭·수집 범위 변경·현장 메모·오늘 한눈에(v46): 오늘 → 활동 → 경비 → 분석으로 한 번에 넘어가고,
+// 범위 변경은 이슈와 다르게 보이며 분석에 모이고, 현장 메모는 관련 영수증과 일일 보고에 붙는다.
 const { chromium } = require("playwright-core");
 const { EXE, BASE } = require("../env");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -30,21 +30,21 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   check(await p.locator("#tab-money").count() === 1 && await p.getAttribute('[data-tab="act"]', "aria-current") === "page", "경비 줄 → 기록 탭의 경비 보기");
   await p.click('[data-tab="day"]'); await sleep(200);
 
-  // 2. 특이사항: 두 번째 출근 Uber의 이유를 남기고 영수증에 연결
+  // 2. 현장 메모: 두 번째 출근 Uber의 이유를 남기고 영수증에 연결
   await p.click("#addBtn"); await p.click("#noteBtn"); await p.waitForSelector("#noteSheet");
   await p.fill("#ntText", "동료 지각으로 출근 Uber를 한 번 더 부름");
   await p.locator("#noteSheet label", { hasText: "08:30" }).locator("input").check();
   await p.click("#ntSave"); await sleep(500);
   const notes = (await store("days/2026-12-21")).notes;
-  check(notes.length === 1 && JSON.stringify(notes[0].refs) === '["r2"]' && notes[0].t === "15:00", "특이사항 저장: 시각 15:00, 관련 영수증 r2");
-  check(/특이사항 1건/.test(await txt("#flow-act")), "오늘 한눈에 활동 줄에 특이사항 1건");
+  check(notes.length === 1 && JSON.stringify(notes[0].refs) === '["r2"]' && notes[0].t === "15:00", "현장 메모 저장: 시각 15:00, 관련 영수증 r2");
+  check(/현장 메모 1건/.test(await txt("#flow-act")), "오늘 한눈에 활동 줄에 현장 메모 1건");
   await p.click('[data-tab="act"]').then(() => p.evaluate(() => window.__recView("money"))); await sleep(300);
-  check(/특이사항 1/.test(await txt("#rideToggle")), "접힌 실비 묶음 제목에 '특이사항 1'");
+  check(/현장 메모 1/.test(await txt("#rideToggle")), "접힌 한도 밖 경비 묶음 제목에 '현장 메모 1'");
   await p.click("#rideToggle"); await sleep(200);
-  check(/특이사항: 동료 지각/.test(await txt("#tab-money")), "펼치면 08:30 Uber에 특이사항 내용");
+  check(/현장 메모: 동료 지각/.test(await txt("#tab-money")), "펼치면 08:30 Uber에 현장 메모 내용");
   await p.click('[data-tab="report"]'); await sleep(300);
   const daily = await txt("#tab-report");
-  check(/■ 특이사항\n- 15:00 동료 지각으로 출근 Uber를 한 번 더 부름 \(관련: 08:30 Uber \$17\.26\)/.test(daily), "일일 보고에 특이사항과 관련 영수증");
+  check(/■ 현장 메모\n- 15:00 동료 지각으로 출근 Uber를 한 번 더 부름 \(관련: 08:30 Uber \$17\.26\)/.test(daily), "일일 보고에 현장 메모와 관련 영수증");
 
   // 3. 수집 범위 변경: 이슈와 다른 모양, 이슈 시간에 안 들어감
   await p.click("#addBtn"); await p.click("#changeBtn"); await p.waitForSelector("#changeSheet");
@@ -55,7 +55,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   check(ch.length === 1 && ch[0].scenario === "박스" && ch[0].item === "영상" && ch[0].change === "제외" && ch[0].status === "요청" && ch[0].from === "고객", "범위 변경 저장: 박스 · 영상 제외 · 고객 요청");
   await p.click('[data-tab="act"]').then(() => p.evaluate(() => window.__recView("timeline"))); await sleep(300);
   check(/수집 범위 변경 · 고객/.test(await txt("#timeline .crow")) && /박스 · 영상 제외/.test(await txt("#timeline .crow")), "활동 타임라인에 범위 변경(별도 모양)");
-  check(await p.locator("#timeline .nrow").count() === 1, "활동 타임라인에 특이사항");
+  check(await p.locator("#timeline .nrow").count() === 1, "활동 타임라인에 현장 메모");
   await p.click('[data-tab="report"]'); await sleep(300);
   check(/■ 수집 범위 변경\n- 박스 · 영상 제외 · 고객 요청/.test(await txt("#tab-report")), "일일 보고에 범위 변경");
 
@@ -67,7 +67,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   check(/40분/.test(await txt("#anIssue")), "이슈 시간 0:40 (범위 변경은 안 들어감)");
   await p.evaluate(() => window.__db.seed("issues/slow", { date: "2026-12-21", time: "09:00", endTime: "", blocking: false, kind: "자재·장비", text: "컨베이어 고장으로 셋업 시간 2배", updates: [] }));
   await sleep(400);
-  check(/효율 저하 요인/.test(await txt("#anSlow")) && /컨베이어 고장/.test(await txt("#anSlow")) && /40분/.test(await txt("#anIssue")), "멈추지 않은 이슈는 '효율 저하 요인'으로, 이슈 시간은 그대로");
+  check(/이슈 전후 수집률/.test(await txt("#anSlow")) && /컨베이어 고장/.test(await txt("#anSlow")) && /40분/.test(await txt("#anIssue")), "멈추지 않은 이슈는 '이슈 전후 수집률'으로, 이슈 시간은 그대로");
   await p.locator("#scopeLog .crow").first().click(); await p.waitForSelector("#changeSheet");
   await p.click('#chStatus button[data-v="수용"]'); await p.click("#chSave"); await sleep(500);
   check(/수용/.test(await txt("#scopeLog")), "이력에서 눌러 상태를 수용으로");

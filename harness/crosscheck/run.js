@@ -136,7 +136,7 @@ const have = (cmd, args) => { try { return spawnSync(cmd, args, { encoding: "utf
     const diffs = [];
     if (got.length !== want.length) diffs.push(`행 수 ${got.length} ≠ 기대 ${want.length}`);
     want.forEach((w, i) => { const g = got[i] || {}; for (const k of ["collect", "rate", "eff"]) if (g[k] !== w[k]) diffs.push(`${w.label} ${k}: 화면 ${g[k] ?? "없음"} / 독립 계산 ${w[k]}`); if (g.label && !g.label.startsWith(w.label)) diffs.push(`${i + 1}행 날짜: 화면 ${g.label} / 기대 ${w.label}`); });
-    add(e, "날짜별 수집·시간당·효율과 합계가 독립 계산과 같음", !diffs.length, diffs.join("; "));
+    add(e, "날짜별 수집·시간당·수집률과 합계가 독립 계산과 같음", !diffs.length, diffs.join("; "));
     for (const [where, L] of [["오늘", reports[e].home], ["이슈 창", reports[e].issue], ["기간 보고", reports[e].period], ["분석 탭", reports[e].sheet]]) {
       add(e, `${where}: 가로 넘침 없음`, !L.overflowX);
       add(e, `${where}: 입력 칸이 구역 밖으로 안 나감`, !L.clipped.length, L.clipped.join(", "));
