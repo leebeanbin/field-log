@@ -125,7 +125,7 @@
     const verdict = !g ? null : g.remain === 0 ? [true, "목표를 채웠습니다"] : g.projected != null ? (g.onTrack ? [true, `지금 속도면 ${g.finish ? short(g.finish) + "에 " : "마감 전에 "}달성`] : [false, `지금 속도면 ${hm(g.goal - g.projected)} 부족`]) : null;
     const nOpen = issues.filter((x) => issueSpan(x).open).length;
     // 목차: the order is the reading order — are we on track, how is efficiency moving, why, then one day, then scope.
-    const toc = [["anKpiT", "요약"], ["anCumT", "목표"], ["anDaysT", "일자별"], ["anIssueT", "이슈"], ["anDayT", "하루"], ["anScopeT", "범위"]];
+    const toc = [["anKpiT", "요약"], ["anCumT", "목표"], ["anDayT", "하루"], ["anDaysT", "일자별"], ["anIssueT", "이슈"], ["anScopeT", "범위"]];
     // Phone: 하루 흐름 and 수집 범위 start folded (오늘 tab already shows today's pace); wide screens show everything.
     const wide = typeof matchMedia === "function" && matchMedia("(min-width: 1024px)").matches;
     const [openMap, setOpenMap] = useState(() => { try { const v = JSON.parse(localStorage.getItem("anOpen") || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } });
@@ -184,14 +184,31 @@
         </div>
       </section>
 
+      <div className="an-col">
       <${ASection} id="anCumT" ...${fold("anCumT")} title="목표까지" lead=${g ? `목표 ${hm(g.goal)} · ${short(g.deadline)}${g.endTime ? ` ${g.endTime}` : ""}까지${g.offDays.length ? ` · ${g.offDays.map(short).join(", ")} 제외` : ""}` : changes.length ? `범위 변경 ${changes.length}건` : "누적 수집"}
         action=${g && html`<${Button} variant="ghost" size="sm" className="-mr-2 shrink-0" onClick=${onSettings}><${Icon} n="settings" size=${16} />목표<//>`}>
         <${CumChart} series=${series} start=${start} prior=${prior} goal=${goal} deadline=${deadline} changes=${changes} today=${today} pathAt=${pathAt} />
         ${g && html`<${GoalDeadline} g=${g} today=${today} verdict=${false} />`}
       <//>
 
+      <${ASection} id="anDayT" ...${fold("anDayT")} title="하루 흐름" lead=${`${day === today ? "오늘" : short(day)} · ${daySt.eff != null ? `효율 ${pctStr(daySt.eff)}` : "수집 입력 전"}${daySt.asOf ? ` · ${daySt.asOf} 기준` : ""}`}
+        action=${html`<div className="-mr-2 flex shrink-0 items-center" role="group" aria-label="하루 흐름 날짜">
+          <${Button} id="anFlowPrev" variant="ghost" size="icon" className="h-10 w-10 rounded-full" aria-label="전날" disabled=${!past.length || day <= past[0].d} onClick=${() => onDay(addDays(day, -1))}><${Icon} n="chevron" size=${16} className="rotate-180" /><//>
+          ${day !== today && html`<${Button} id="anFlowToday" variant="secondary" size="sm" className="h-9 rounded-full" onClick=${() => onDay(today)}>오늘<//>`}
+          <${Button} id="anFlowNext" variant="ghost" size="icon" className="h-10 w-10 rounded-full" aria-label="다음날" disabled=${day >= today} onClick=${() => onDay(addDays(day, 1))}><${Icon} n="chevron" size=${16} /><//>
+        </div>`}>
+        ${day === today && g && html`<${GoalToday} g=${g} todaySt=${todaySt} tw=${tw} onCollect=${onCollect} />`}
+        <div className="grid gap-2">
+          <h3 id="anFlowT" className="text-base font-semibold">${day === today ? "오늘" : short(day)} 효율 흐름</h3>
+          <${Formula} s=${daySt} />
+          <${CheckpointPanel} cps=${daySt.cps} onAdd=${onCollect} />
+        </div>
+      <//>
+
+      </div>
+      <div className="an-col">
       <${ASection} id="anDaysT" ...${fold("anDaysT")} title="일자별 효율" lead=${past.length ? `${S.days}일 · 평균 ${pctStr(S.eff)}${best ? ` · 가장 높은 날 ${short(best.d)} ${pctStr(best.eff)}` : ""}` : "기록이 쌓이면 나옵니다"}>
-        <${CollectChart} id="collectChart" rows=${cRows} sel=${day} onDay=${(d) => { onDay(d); if (!isOpen("anDayT")) setOpen("anDayT", true); }} />
+        <${CollectChart} id="collectChart" rows=${cRows} sel=${day} onDay=${(d) => { onDay(d); jump("anDayT"); }} />
         ${bestIv && html`<div id="anBest" className="grid gap-0.5 rounded-xl bg-background px-3 py-2 text-sm">
           <p className="flex items-center justify-between gap-2"><${Term} t="가장 좋았던 구간" label="가장 좋았던 구간" /><b className="text-base tabular-nums">${pctStr(bestIv.ieff)}</b></p>
           <p className="text-xs text-muted-foreground tabular-nums">${ivLabel(bestIv)} · 시간당 ${perHr(bestIv.irate)}</p></div>`}
@@ -223,23 +240,10 @@
         ${!issues.length && html`<p className="text-sm text-muted-foreground">이슈가 없습니다.</p>`}
       <//>
 
-      <${ASection} id="anDayT" ...${fold("anDayT")} title="하루 흐름" lead=${`${day === today ? "오늘" : short(day)} · ${daySt.eff != null ? `효율 ${pctStr(daySt.eff)}` : "수집 입력 전"}${daySt.asOf ? ` · ${daySt.asOf} 기준` : ""}`}
-        action=${html`<div className="-mr-2 flex shrink-0 items-center" role="group" aria-label="하루 흐름 날짜">
-          <${Button} id="anFlowPrev" variant="ghost" size="icon" className="h-10 w-10 rounded-full" aria-label="전날" disabled=${!past.length || day <= past[0].d} onClick=${() => onDay(addDays(day, -1))}><${Icon} n="chevron" size=${16} className="rotate-180" /><//>
-          ${day !== today && html`<${Button} id="anFlowToday" variant="secondary" size="sm" className="h-9 rounded-full" onClick=${() => onDay(today)}>오늘<//>`}
-          <${Button} id="anFlowNext" variant="ghost" size="icon" className="h-10 w-10 rounded-full" aria-label="다음날" disabled=${day >= today} onClick=${() => onDay(addDays(day, 1))}><${Icon} n="chevron" size=${16} /><//>
-        </div>`}>
-        ${day === today && g && html`<${GoalToday} g=${g} todaySt=${todaySt} tw=${tw} onCollect=${onCollect} />`}
-        <div className="grid gap-2">
-          <h3 id="anFlowT" className="text-base font-semibold">${day === today ? "오늘" : short(day)} 효율 흐름</h3>
-          <${Formula} s=${daySt} />
-          <${CheckpointPanel} cps=${daySt.cps} onAdd=${onCollect} />
-        </div>
-      <//>
-
       <${ASection} id="anScopeT" ...${fold("anScopeT")} title="수집 범위" lead=${changes.length ? `변경 ${changes.length}건 · 지금 수집: ${nowScope.join(", ") || "—"}` : "변경 없음"}>
         <${ScopePanel} changes=${changes} onOpen=${onChange} onAdd=${onAddChange} />
       <//>
+      </div>
       <footer className="grid gap-1 px-1 pb-2 text-xs text-muted-foreground">
         <details className="group"><summary className="flex cursor-pointer list-none items-center gap-1">계산 방식 · <span className="tabular-nums">${asOf}</span> 기준<${Icon} n="chevron" size=${16} className="shrink-0 transition-transform group-open:rotate-90" /></summary><p className="mt-1">효율 = 수집 ÷ 순수 업무(근무 − 이슈로 멈춘 시간, 근무는 휴게를 뺀 시간) · 시간당 = 수집 ÷ 근무 · 범위 변경은 이슈 시간에 넣지 않음 · 목표 경로 = 첫날부터 마감까지 일하는 날마다 같은 양씩(쉬는 날은 평평), 앞섬·뒤처짐은 어제까지 기준</p></details>
       </footer>

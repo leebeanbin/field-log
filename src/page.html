@@ -124,6 +124,7 @@ input.switch:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset
 @media (max-width: 1023.98px) { .wide-only { display: none !important; } }
 /* Desktop (≥1024px): like Gemini on the web — a navigation rail on the left, the work bar as a floating card at the
    bottom right, and the tabs laid out in two columns instead of one phone-width column in the middle. */
+#tab-analysis > .an-col { display: contents; } /* phones: one column in source order */
 @media (min-width: 1024px) {
   body { padding-left: calc(6rem + 32px + env(safe-area-inset-left, 0px)); padding-right: 32px; padding-bottom: 1rem; }
   #shell { max-width: 60rem; } /* a comfortable column, centered beside the rail — not the full window */
@@ -150,7 +151,9 @@ input.switch:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset
   #tab-act > * { grid-column: 1; }
   #tab-act > #logCard { grid-column: 2; grid-row: 1 / span 4; position: sticky; top: 4.5rem; }
   #tab-analysis { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; column-gap: 1.25rem; row-gap: 1.25rem; }
-  #tab-analysis > nav, #tab-analysis > footer, #tab-analysis > .an-full { grid-column: 1 / -1; } /* 요약 full width; the rest pair up: 목표까지 · 일자별, 이슈 · 하루 흐름 */
+  #tab-analysis > nav, #tab-analysis > footer, #tab-analysis > .an-full { grid-column: 1 / -1; } /* 요약 full width */
+  /* Two stacks that grow on their own (목표까지 · 하루 흐름 = 오늘과 목표 | 일자별 · 이슈 · 범위 = 지나온 기록), so a short card never leaves a hole beside a tall one. */
+  #tab-analysis > .an-col { display: grid; gap: 1.25rem; align-content: start; min-width: 0; }
   #tab-analysis #cumChart { max-height: 20rem; }
   #main { padding-bottom: calc(var(--bar-h, 5rem) + 1rem); } /* room so the floating work card never hides the last row */
 }
