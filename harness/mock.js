@@ -10,7 +10,7 @@
     get: async () => snap(p),
     // window.__deny = "config" makes writes at or under that path fail like a db rule refusal (invalid_argument).
     set: async (d) => { if (window.__deny && (p + "/").startsWith(window.__deny + "/")) throw { code: "invalid_argument", message: "denied" }; store.set(p, JSON.parse(JSON.stringify(d))); notify(); },
-    update: async (d) => { if (window.__deny && (p + "/").startsWith(window.__deny + "/")) throw { code: "invalid_argument", message: "denied" }; store.set(p, { ...(store.get(p) || {}), ...d }); notify(); },
+    update: async (d) => { if (window.__deny && (p + "/").startsWith(window.__deny + "/")) throw { code: "invalid_argument", message: "denied" }; if (!store.has(p)) throw { code: "invalid_argument", message: "update needs an existing document" }; store.set(p, { ...store.get(p), ...d }); notify(); }, // like the runtime: update never creates
     delete: async () => { store.delete(p); notify(); },
     onSnapshot(next) { const fn = () => next(snap(p)); listeners.add(fn); fn(); return () => listeners.delete(fn); },
     // Cooperative lease, like the runtime's: set-if-not-busy, renewable by the same holder, expires on its own.
