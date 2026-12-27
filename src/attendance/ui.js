@@ -321,7 +321,7 @@
   }
 
 
-  function WorkDock({ w, onAct, onOpen, prevDay, onPlan, onAdd, busy, onReport, reported }) {
+  function WorkDock({ w, onAct, onOpen, prevDay, onPlan, onAdd, busy, onReport, reported, startedBy }) {
     const live = w.state === "working" || w.state === "break";
     useSecondTick(live);
     const now = new Date(), n = nowHM(), nowM = now.getHours() * 60 + now.getMinutes();
@@ -340,6 +340,8 @@
       small = def ? `${prevDay ? "어제 " : ""}${w.start}~ · 휴게 ${hm(def)} 뺌` : `근무 · ${prevDay ? "어제 " : ""}${w.start} 출근`;
     }
     else { big = hm(worked); small = `근무 완료 · ${w.start}–${w.end}`; }
+    // One team day: when someone else pressed 출근, say who (the day is the team's, so anyone may press it).
+    if (startedBy && (w.state === "working" || w.state === "break" || w.state === "done")) small = `${startedBy} 출근 · ${small.replace(/^근무 · /, "")}`;
     const two = (label, time) => html`<span className="flex flex-col items-center leading-tight"><span className="text-xs font-medium opacity-80">${label}</span><span className="text-[0.9375rem] font-bold tabular-nums">${time}</span></span>`;
     const primary = cn(BTN_BASE, "h-12 rounded-xl bg-primary px-4 text-primary-foreground hover:bg-primary/90");
     const secondary = cn(BTN_BASE, "h-12 rounded-xl bg-secondary px-4 text-secondary-foreground hover:bg-accent");

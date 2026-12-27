@@ -152,14 +152,33 @@
   }
 
   // 도움말: how to move around, and what the numbers mean.
-  function HelpSheet({ onClose }) {
+  // 팀원's first visit: the four things they do here, each named as the control they will press. Shown once.
+  function TeamWelcome({ name, onDismiss, onHelp }) {
+    const steps = [["receipt", "영수증을 받으면", "아래 ＋ › 영수증 촬영. 사진 한 장이면 가게·금액·시각을 읽어 채웁니다."],
+      ["flag", "일이 막히면", "＋ › 이슈 남기기. 풀리면 그 이슈의 ‘해결’을 누릅니다."],
+      ["chart", "수집한 만큼", "＋ › 수집 확인에 지금까지 모은 시간을 넣습니다."],
+      ["clock", "출근·휴게·퇴근", "아래 막대에서. 팀이 하루 하나를 같이 쓰고, 누가 눌렀는지 남습니다."]];
+    return html`<section id="teamWelcome" aria-labelledby="twT" className="grid gap-3 rounded-2xl bg-tonal px-4 py-4 text-tonal-foreground">
+      <h2 id="twT" className="text-lg font-bold">${name ? name + "님, " : ""}이렇게 쓰면 됩니다</h2>
+      <ol className="grid gap-3">${steps.map(([icon, k, v]) => html`<li key=${k} className="flex items-start gap-3">
+        <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-card text-foreground"><${Icon} n=${icon} size=${17} /></span>
+        <span className="min-w-0 text-sm leading-5"><b className="font-semibold">${k}</b> · ${v}</span></li>`)}</ol>
+      <p className="text-xs leading-5 opacity-90">내가 넣은 기록은 내가 고치고, 다른 사람이 넣은 기록은 볼 수 있습니다. 출장 설정과 보고서는 팀장이 맡습니다.</p>
+      <div className="flex flex-wrap gap-2">
+        <${Button} id="twOk" onClick=${onDismiss}>알겠어요<//>
+        <${Button} id="twHelp" variant="ghost" onClick=${onHelp}>도움말<//>
+      </div>
+    </section>`;
+  }
+
+  function HelpSheet({ onClose, lead = true }) {
     return html`
-      <${Sheet} id="helpSheet" onClose=${onClose} title="도움말" desc="글자 크기·고대비는 출장 설정(톱니바퀴) 맨 아래에 있습니다">
+      <${Sheet} id="helpSheet" onClose=${onClose} title="도움말" desc=${`글자 크기·고대비는 ${lead ? "출장 설정" : "설정"}(톱니바퀴) 맨 아래에 있습니다`}>
         <section className="grid gap-2 text-sm" aria-labelledby="hUse">
           <h3 id="hUse" className="text-base font-bold">빠르게</h3>
           ${/* Plain rows in one list: the gesture on the left, what it does on the right (critique F26: no icons that only half fit). */""}
           <dl className="divide-y overflow-hidden rounded-xl bg-card">
-            ${[["＋ (아래 막대)", "영수증·이슈·특이사항·수집 확인·중간 보고"], ["본문 밀기", "다음 화면"], ["날짜 줄 밀기", "다른 날"], ["⌘K · /", "검색 (초성도)"], ["C · I", "수집 확인 · 이슈 (키보드)"], ["칩", "원하는 것만 보기"], ["되돌리기", "지운 기록 살리기"]].map(([k, v]) => html`
+            ${[["＋ (아래 막대)", lead ? "영수증·이슈·특이사항·수집 확인·중간 보고" : "영수증·이슈·특이사항·수집 확인"], ["본문 밀기", "다음 화면"], ["날짜 줄 밀기", "다른 날"], ["⌘K · /", "검색 (초성도)"], ["C · I", "수집 확인 · 이슈 (키보드)"], ["칩", "원하는 것만 보기"], ["되돌리기", "지운 기록 살리기"]].map(([k, v]) => html`
               <div key=${k} className="flex min-h-12 items-center gap-3 px-4 py-3"><dt className="w-28 shrink-0 font-semibold">${k}</dt><dd className="min-w-0 text-muted-foreground">${v}</dd></div>`)}
           </dl>
         </section>
@@ -369,6 +388,7 @@
       setMe({ id: v.id || null, lead: !!(v.isOwner || v.canEdit), name: v.name || "", known: true });
     })(); }, []);
     const lead = me.lead;
+    const [welcomed, setWelcomed] = useState(() => { try { return localStorage.getItem("welcome:member") === "1"; } catch { return false; } });
     // A record this person may change: 팀장 any; 팀원 only what they added (a record from before names were kept is the 팀장's).
     const mine = (r) => lead || (!!me.id && r?.by === me.id);
     const nameOf = (id) => (id ? (id === me.id ? "나" : names.get(id) || "팀원") : "");
@@ -1101,6 +1121,7 @@
         <div id="pager" ref=${pagerRef} className="pager grid grid-cols-1 gap-5">
         ${tab === "day" && html`
           <div id="tab-day" className="grid grid-cols-1 gap-5">
+            ${!lead && !welcomed && html`<${TeamWelcome} name=${me.name} onDismiss=${() => { setWelcomed(true); try { localStorage.setItem("welcome:member", "1"); } catch {} }} onHelp=${() => setSheet({ type: "help", key: Date.now() })} />`}
             ${missedDay && html`<${MissedCard} date=${missedDay} w=${workOf(rDays.get(missedDay) || [], days.get(missedDay), trip, missedDay)} suggest=${suggestEnd(missedDay)} onFill=${() => openEnd(missedDay, suggestEnd(missedDay))} />`}
             ${!(day === shiftDay && openShift(day, w)) && html`<${WorkSummary} w=${w} isToday=${day === t} date=${day} weekTotal=${week.reduce((a, x) => a + (x.m || 0), 0)} onOpen=${openWork} />`}
             <div className="d-left min-w-0">
@@ -1146,7 +1167,7 @@
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">${toast ? toast.text : ""}</div>
 
       <div id="bottomBar" className="nav glass fixed inset-x-0 bottom-0 z-40">
-      <${WorkDock} w=${tw} reported=${!!reports.get("d-" + shiftDay)?.sentAt} onReport=${lead && shiftDay === t ? () => { setSel(t); setRMode("daily"); goTab("report"); } : null} busy=${queue.some((q) => q.kind === "busy")} onAdd=${() => setSheet({ type: "quick", key: Date.now() })} prevDay=${shiftDay !== t} onAct=${clock} onPlan=${() => setSheet({ type: "plan", key: Date.now(), date: shiftDay })} onOpen=${() => { setSel(shiftDay); setSheet({ type: "work", key: Date.now() }); }} />
+      <${WorkDock} w=${tw} startedBy=${days.get(shiftDay)?.startBy && days.get(shiftDay).startBy !== me.id ? nameOf(days.get(shiftDay).startBy) : ""} reported=${!!reports.get("d-" + shiftDay)?.sentAt} onReport=${lead && shiftDay === t ? () => { setSel(t); setRMode("daily"); goTab("report"); } : null} busy=${queue.some((q) => q.kind === "busy")} onAdd=${() => setSheet({ type: "quick", key: Date.now() })} prevDay=${shiftDay !== t} onAct=${clock} onPlan=${() => setSheet({ type: "plan", key: Date.now(), date: shiftDay })} onOpen=${() => { setSel(shiftDay); setSheet({ type: "work", key: Date.now() }); }} />
       <nav id="tabs" aria-label="주요 메뉴">
         <div className=${cn("relative mx-auto grid h-[4.5rem] max-w-xl items-center px-1", lead ? "grid-cols-4" : "grid-cols-3")}>
           ${[["day", "오늘", "home"], ["act", "기록", "list"], ["analysis", "분석", "chart"], ["report", "보고", "file"]].filter(([k]) => lead || k !== "report").map(([k, label, icon]) => html`
@@ -1184,7 +1205,7 @@
         onSave=${async (patch) => { const d = sheet.date, back = undoOf(d, patch), ok = await saveDay(d, patch); if (ok) { setSel(d); say(`퇴근 ${patch.end} 기록했습니다 · 근무 확정`, () => saveDay(d, back)); } return ok; }} />`}
       ${sheet?.type === "trips" && html`<${TripsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
       ${sheet?.type === "settings" && html`<${SettingsSheet} key=${sheet.key} trip=${trip} ctx=${ctx} onClose=${closeSheet} />`}
-      ${sheet?.type === "help" && html`<${HelpSheet} key=${sheet.key} onClose=${closeSheet} />`}
+      ${sheet?.type === "help" && html`<${HelpSheet} key=${sheet.key} lead=${lead} onClose=${closeSheet} />`}
       ${sheet?.type === "interim" && html`<${InterimSheet} key=${sheet.key} date=${t} sampleOk=${caps.sample} sample=${(...a) => R.sample(...a)} ctx=${ctx} saved=${reports.get("i-" + t)} onClose=${closeSheet}
         build=${(at, scope) => interimText({ date: t, at, w: workOf(rDays.get(t) || [], days.get(t), trip, t), cs: todaySt, dayIssues: iDays.get(t) || [], allIssues: issueList, trip, scope, goal })} />`}
       ${sheet?.type === "work" && html`<${Sheet} key=${sheet.key} id="workSheet" title=${day === t ? "오늘 근무 기록" : `${short(day)} 근무 기록`} desc="출근·휴게·퇴근을 눌러 고칩니다" onClose=${closeSheet}>
