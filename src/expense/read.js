@@ -1,13 +1,23 @@
   let pdfjsPromise = null;
 
+  // 보안: pdf.js 4.x는 cdnjs에 모듈(.mjs) 빌드만 있어 이 페이지의 일반 스크립트로 못 불러옴 → 3.11.174에 고정하고
+  // integrity(내려받아 확인한 바이트의 sha512)를 붙임. worker도 같은 버전. 글꼴 경로를 eval로 만드는 길
+  // (CVE-2024-4367)은 getDocument마다 isEvalSupported: false로 끔(PDF_OPTS).
+  const PDFJS = {
+    src: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
+    sri: "sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ==",
+    worker: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js",
+  };
+  const PDF_OPTS = { isEvalSupported: false };
+
   function loadPdfJs() {
     if (!pdfjsPromise) {
       pdfjsPromise = new Promise((res, rej) => {
         const s = document.createElement("script");
-        s.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+        s.src = PDFJS.src; s.integrity = PDFJS.sri; s.crossOrigin = "anonymous";
         s.onload = () => {
           if (!window.pdfjsLib) return rej(new Error("PDF 도구를 불러오지 못했습니다."));
-          window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS.worker;
           res(window.pdfjsLib);
         };
         s.onerror = () => rej(new Error("PDF 도구를 불러오지 못했습니다."));
@@ -44,7 +54,7 @@
 
   async function pdfToImages(file, max) {
     const pdfjs = await loadPdfJs();
-    const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    const doc = await pdfjs.getDocument({ ...PDF_OPTS, data: new Uint8Array(await file.arrayBuffer()) }).promise;
     const out = [];
     for (let i = 1; i <= Math.min(doc.numPages, max); i++) {
       const page = await doc.getPage(i);

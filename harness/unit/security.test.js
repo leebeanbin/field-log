@@ -51,3 +51,16 @@ test("receiptPath: 이상한 날짜·시각·분류는 경로에 못 들어감",
   assert.equal(p.split("/").some((s) => s === ".." || s === "."), false, p);
   assert.match(p, /^날짜없음\/기타\/날짜없음_0000_/);
 });
+
+// 보안(v64): pdf.js는 고정 버전 + integrity, getDocument마다 eval 끔(CVE-2024-4367).
+test("pdf.js: integrity를 붙여 불러오고, 모든 getDocument에 isEvalSupported:false", () => {
+  const html = require("fs").readFileSync(require("path").join(__dirname, "..", "..", "app", "expense-app.html"), "utf8");
+  assert.match(html, /const PDF_OPTS = \{ isEvalSupported: false \};/);
+  assert.match(html, /s\.integrity = PDFJS\.sri; s\.crossOrigin = "anonymous";/);
+  assert.match(html, /sri: "sha512-[A-Za-z0-9+/]{86}==",/);
+  const calls = html.match(/getDocument\(\{[^}]*\}/g) || [];
+  assert.ok(calls.length >= 2, "getDocument 두 곳");
+  for (const call of calls) assert.ok(call.includes("...PDF_OPTS"), call);
+  const ver = [...html.matchAll(/ajax\/libs\/pdf\.js\/([\d.]+)\//g)].map((m) => m[1]);
+  assert.equal(new Set(ver).size, 1, "스크립트와 worker가 같은 버전");
+});

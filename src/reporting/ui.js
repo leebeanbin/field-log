@@ -361,7 +361,7 @@
   // assembled from the records (formalText); Claude can polish it or rewrite it into the chosen 양식. Saves as Word.
   async function docText(file) {
     if (/pdf/i.test(file.type) || /\.pdf$/i.test(file.name)) {
-      const pdfjs = await loadPdfJs(), doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise, out = [];
+      const pdfjs = await loadPdfJs(), doc = await pdfjs.getDocument({ ...PDF_OPTS, data: await file.arrayBuffer() }).promise, out = [];
       for (let i = 1; i <= Math.min(doc.numPages, 60); i++) out.push((await (await doc.getPage(i)).getTextContent()).items.map((t) => t.str + (t.hasEOL ? "\n" : "")).join(""));
       return out.join("\n");
     }
