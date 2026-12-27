@@ -230,9 +230,8 @@
       catch (e) { setEx({ busy: "", msg: dlErr(e) }); }
     };
     const saveCsv = () => {
-      const csv = receiptsCsv(st.rows);
-      if (downloads) return save("csv", base + "_경비내역.csv", csv);
-      copy(csv.replace(/^\uFEFF/, "").replace(/,/g, "\t"), "csv"); setEx({ busy: "", msg: ["표를 복사했습니다. 엑셀이나 시트에 붙여 넣으세요.", "ok"] });
+      if (downloads) return save("csv", base + "_경비내역.csv", receiptsCsv(st.rows));
+      copy(receiptsTsv(st.rows), "csv"); setEx({ busy: "", msg: ["표를 복사했습니다. 엑셀이나 시트에 붙여 넣으세요.", "ok"] });
     };
     const saveTxt = () => save("txt", base + "_보고서.txt", reportText(st, trip, range));
     const saveZip = async () => {
