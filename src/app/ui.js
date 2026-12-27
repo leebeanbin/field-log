@@ -267,7 +267,7 @@
         value: html`<span id="kMoney" className=${lim && free > lim ? "text-destructive" : ""}>${money(free)}</span>`, sub: lim ? `한도 ${money(lim)}` : "한도 없음",
         extra: lim ? bar(free / lim, free > lim ? "bg-destructive stripes" : free >= lim * 0.8 ? "bg-warning" : "bg-primary") : null, say: `한도 경비 ${money(free)}${lim ? ` / ${money(lim)}` : ""}` },
       { k: "analysis", icon: "chart", title: "수집·효율", meta: s.collect != null ? `수집 ${hm(s.collect)}${s.asOf ? ` · ${s.asOf} 확인` : ""}` : "수집 입력 전",
-        value: html`<span id="kEff" className=${effTone}>${pctStr(s.eff)}</span>`, sub: isToday ? "오늘 효율" : "그날 효율", extra: s.eff != null ? bar(s.eff, "bg-primary") : null,
+        value: html`<span id="kEff" className=${effTone}>${pctStr(s.eff)}</span>`, sub: s.asOf ? `${s.asOf}까지 효율` : isToday ? "오늘 효율" : "그날 효율", extra: s.eff != null ? bar(s.eff, "bg-primary") : null,
         say: `수집 ${s.collect != null ? hm(s.collect) : "입력 안 함"}, 효율 ${pctStr(s.eff)}` },
       ...(mail ? [{ k: "mail", icon: "mail", title: "메일 가져오기", meta: mail.issues ? [mail.counts.dead && `실패 ${mail.counts.dead}건`, mail.counts.stuck && `멈춤 ${mail.counts.stuck}건`, mail.producer.level === "err" && "메일함 확인 실패"].filter(Boolean).join(" · ") : mail.producer.text,
         value: html`<span className=${mail.level === "err" ? "text-destructive" : mail.level === "warn" ? "text-warning" : "text-success"}>${mail.issues ? "확인 필요" : mail.producer.level === "off" ? "꺼짐" : "정상"}</span>`, say: "메일 가져오기 상태" }] : []),

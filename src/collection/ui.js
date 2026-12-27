@@ -25,7 +25,7 @@
     const save = () => {
       if (before && m < before.m) { setMsg([`${before.t}에 이미 ${hm(before.m)} 모였습니다. 누적 시간은 그보다 적을 수 없습니다.`, "err"]); document.getElementById("cHour")?.focus(); return; }
       if (after && m > after.m) { setMsg([`${after.t} 확인(${hm(after.m)})보다 많습니다. 시각이나 시간을 확인해 주세요.`, "err"]); document.getElementById("cHour")?.focus(); return; }
-      onSave([...others, { t, m }], `수집 ${hm(m)} 기록 (${t} 기준)${preview?.eff != null ? ` · 효율 ${pctStr(preview.eff)}` : ""}`);
+      onSave([...others, { t, m }], `수집 ${hm(m)} 기록${preview?.eff != null && preview.pure ? ` · ${t}까지 순수 업무 ${hm(preview.pure)} 중 ${pctStr(preview.eff)}` : ` (${t} 기준)`}`);
       onClose();
     };
     const chip = (label, v, aria) => html`<button key=${aria || label} type="button" aria-label=${aria} aria-pressed=${m === v} onClick=${() => setM(v)}
