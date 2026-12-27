@@ -86,7 +86,7 @@
                 : html`<div className="flex min-h-11 items-center justify-between bg-secondary/50 px-4 text-xs font-medium text-muted-foreground">${head}</div>`}
               ${!shut && html`<${List}>${rows.map((r) => html`<li key=${r.id}><${ListRow} className=${cn("row", fresh.has(r.id) && "flash")} onClick=${() => onOpen(r)}
                 lead=${html`<${CatMark} cat=${r.category} />`} title=${r.vendor}
-                meta=${[purposeOf(r) || r.category, r.time, r.payer && "결제: " + r.payer, r.note, r.flag && "특이사항: " + r.flag, byOther(act, r), r.ask && "고쳐 달라는 요청 있음"].filter(Boolean).join(" · ") + (r.fileId ? " · 첨부" : "")} value=${money(r.cents)} /></li>`)}<//>`}
+                meta=${[purposeOf(r) || r.category, r.time, r.payer && "결제: " + r.payer, r.people && r.people + "명", r.paper && "종이 영수증", r.note, r.flag && "특이사항: " + r.flag, byOther(act, r), r.ask && "고쳐 달라는 요청 있음"].filter(Boolean).join(" · ") + (r.fileId ? " · 첨부" : "")} value=${money(r.cents)} /></li>`)}<//>`}
             </div>`; })}
       <//>`;
   }
@@ -159,6 +159,9 @@
     const [vendor, setVendor] = useState(r.vendor && r.vendor !== "업체 미확인" ? r.vendor : "");
     const [amount, setAmount] = useState(r.cents != null ? amountStr(r.cents) : "");
     const [note, setNote] = useState(r.note || "");
+    // 인원 (식비) and 종이 영수증 (테스터 3/3: "몇 명이 먹었는지, 종이 영수증이 있는지 적을 곳이 없음") — settlement needs both.
+    const [people, setPeople] = useState(r.people ? String(r.people) : "");
+    const [paper, setPaper] = useState(r.paper === true);
     const [payer, setPayer] = useState(editing ? r.payer || "" : ctx.lastPayer());
     const [file, setFile] = useState(null);
     // 보안: 저장된 형식은 허용 목록으로만 읽음. 목록 밖이면 보기 링크도 그림도 만들지 않음.
@@ -179,7 +182,8 @@
       setBusy(true);
       try {
         const now = new Date().toISOString();
-        const data = { date, time: time || "", category: cat, purpose: cat === "교통" ? purpose : "", vendor: vendor.trim(), cents: Math.round(amt * 100), note: note.trim(), payer, updatedAt: now };
+        const data = { date, time: time || "", category: cat, purpose: cat === "교통" ? purpose : "", vendor: vendor.trim(), cents: Math.round(amt * 100), note: note.trim(), payer, updatedAt: now,
+          ...(cat === "식비" && /^\d{1,2}$/.test(people.trim()) && +people > 0 ? { people: +people } : {}), ...(paper ? { paper: true } : {}) };
         if (payer) ctx.setLastPayer(payer);
         if (file) {
           setMsg(["파일 올리는 중…", ""]);
@@ -267,7 +271,12 @@
             <span className="min-w-0">비슷한 시각에 ${cat} 영수증이 있습니다: ${near.map((x) => `${x.time} ${x.vendor} ${money(x.cents)}${x.payer ? ` (${x.payer})` : ""}`).join(", ")}. 같은 것이면 넣지 않아도 됩니다.</span></p>`; })()}
           ${ctx.members.length > 0 && html`<${SheetSection} id="rsPayer" title="결제한 사람"><${Chips} id="payerSeg" label="결제한 사람" value=${payer} options=${ctx.members} onChange=${setPayer} /><//>`}
           <${SheetSection} id="rsMore" title="메모와 영수증" hint="(선택)">
-            <${Field} label="메모" htmlFor="fNote"><${Input} id="fNote" maxLength="80" autoComplete="off" placeholder="예: 3명 저녁 · 종이 영수증" value=${note} onChange=${(e) => setNote(e.target.value)} /><//>
+            ${cat === "식비" && html`<${Field} label="먹은 사람" htmlFor="fPeople"><div className="flex items-center gap-2">
+              ${[1, 2, 3].map((n) => html`<${Button} key=${n} type="button" size="sm" variant=${people === String(n) ? "default" : "outline"} aria-pressed=${people === String(n)} className="h-11 min-w-[3rem]" onClick=${() => setPeople(people === String(n) ? "" : String(n))}>${n}명<//>`)}
+              <${Input} id="fPeople" inputMode="numeric" maxLength="2" autoComplete="off" aria-label="먹은 사람 수 직접 넣기" placeholder="직접" className="w-20" value=${[1, 2, 3].includes(+people) ? "" : people} onChange=${(e) => setPeople(e.target.value.replace(/\D/g, ""))} />
+            </div><//>`}
+            <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm"><input id="fPaper" type="checkbox" checked=${paper} onChange=${(e) => setPaper(e.target.checked)} className="h-5 w-5 accent-[hsl(var(--primary))]" />종이 영수증 있음 (나중에 원본 제출)</label>
+            <${Field} label="메모" htmlFor="fNote"><${Input} id="fNote" maxLength="80" autoComplete="off" placeholder="예: 팀 저녁 · 고객과 함께" value=${note} onChange=${(e) => setNote(e.target.value)} /><//>
             ${attached
               ? html`<div id="fileLine" className="flex min-h-11 items-center justify-between gap-3 text-sm">
                   <span className="inline-flex items-center gap-2 font-semibold"><${Icon} n=${isImg ? "image" : "file"} size=${18} />${attached.fileType === "application/pdf" ? "영수증 PDF 첨부됨" : isImg ? "영수증 사진 첨부됨" : "파일 첨부됨"}</span>
