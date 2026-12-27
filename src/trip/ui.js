@@ -134,7 +134,7 @@
       setBusy(true);
       try {
         const id = "t" + Date.now().toString(36);
-        await db.doc("trips/" + id).set(tripDoc({ ...trip, name: name.trim().slice(0, 40), createdAt: new Date().toISOString() }));
+        await db.doc("tripcfg/" + id).set(tripDoc({ ...trip, name: name.trim().slice(0, 40), createdAt: new Date().toISOString() }));
         ctx.setTripId(id); onClose(); ctx.toast(`‘${name.trim()}’ 출장을 시작했습니다`);
       } catch (e) { setMsg(["만들지 못했습니다: " + (e?.message || ""), "err"]); }
       finally { setBusy(false); }

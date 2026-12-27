@@ -16,7 +16,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
     A("used-main", 150, 72); A("used-other-trip", 150, 72); A("orphan-old", 300, 72); A("orphan-new", 200, 1);
     window.__db.seed("config/trip", { name: "데모 출장", people: 3, perPerson: 80 });
     window.__db.seed("receipts/r1", { date: "2026-12-18", time: "08:20", category: "교통", vendor: "Uber", cents: 1245, fileId: "used-main" });
-    window.__db.seed("trips/t2", { name: "다른 출장", people: 2, perPerson: 60 });
+    window.__db.seed("tripcfg/t2", { name: "다른 출장", people: 2, perPerson: 60 });
     window.__db.seed("trips/t2/issues/i1", { date: "2026-12-10", time: "10:00", endTime: "10:30", kind: "기타", text: "사진", fileId: "used-other-trip" });
     window.__db.seed("cache/old", { r: {}, at: ago(24 * 20) }); window.__db.seed("cache/new", { r: {}, at: ago(2) });
     window.__db.seed("intake/old", { at: ago(30) }); window.__db.seed("intake/new", { at: ago(0.01) });

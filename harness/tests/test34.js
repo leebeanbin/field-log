@@ -42,7 +42,8 @@ const esc = (p) => p.keyboard.press("Escape").then(() => sleep(400));
   { const { p, errs } = await open(b, A); all.push(errs);
     // S1 처음 열기
     check(await p.locator("#teamWelcome").isVisible() && (await p.innerText("#twT")).includes(A.name), "S1 처음 연 팀원에게 이름과 할 일 네 가지");
-    check(await p.locator("#tabs [data-tab]").count() === 3 && !(await p.locator('[data-tab="report"]').count()), "S1 하단 탭은 오늘·기록·분석 (보고 없음)");
+    // v66: 팀원도 보고 탭이 있지만 보낸 보고를 보기만 (팀장 결정 "팀원은 보고서 완료된거 보기만")
+    check(await p.locator("#tabs [data-tab]").count() === 4 && await p.locator('[data-tab="report"]').count() === 1, "S1 하단 탭은 오늘·기록·분석·보고");
     await p.click("#twOk"); await sleep(300);
     check(!(await p.locator("#teamWelcome").count()), "S1 [알겠어요]면 안내는 다시 안 나옴");
     await p.click("#settingsBtn"); await sleep(500);
@@ -103,9 +104,11 @@ const esc = (p) => p.keyboard.press("Escape").then(() => sleep(400));
     await p.close();
   }
 
-  // ── 테스터 B: 출근을 누르고 → 수집 확인 → 분석은 보기만 → 보고는 없음
+  // ── 테스터 B: 출근을 누르고 → 수집 확인 → 분석은 보기만 → 보고는 보낸 것만 보기
   { const { p, errs } = await open(b, B, { tab: "report", "welcome:member": "1" }); all.push(errs);
-    check(await p.getAttribute('[data-tab][aria-current="page"]', "data-tab") === "day", "S9 지난번 탭이 보고여도 팀원은 오늘로");
+    check(await p.getAttribute('[data-tab][aria-current="page"]', "data-tab") === "report" && await p.locator("#sentReports").count() === 1 && !(await p.locator("#rMode").count()),
+      "S9 지난번 탭이 보고면 팀원은 '보낸 보고'(보기만)로");
+    await p.click('[data-tab="day"]'); await new Promise((r) => setTimeout(r, 300));
     if (await p.locator("#startNow").count()) { await p.click("#startNow"); await sleep(700); }
     const d = await store(p, "days/2026-12-21");
     check(d?.start && d.startBy === "u_m2", "S6 출근을 누르면 누른 사람(u_m2)이 남음");

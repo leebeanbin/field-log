@@ -38,7 +38,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.fill("#newTrip", "오사카 설치"); await p.click("#newTripBtn"); await sleep(400);
   log("header now:", await txt("header"), "| toast:", await txt("#toast"));
   const tid = await p.evaluate(() => localStorage.getItem("trip"));
-  log("new trip doc:", tid, await p.evaluate((t) => JSON.stringify(window.__store.get("trips/" + t)), tid));
+  log("new trip doc:", tid, await p.evaluate((t) => JSON.stringify(window.__store.get("tripcfg/" + t)), tid));
   await p.evaluate((v) => document.querySelector(`#rSec button[data-v="${v}"]`)?.click(), "요약"); await sleep(200);
   log("report after switch:", (await txt("#rTitle")));
   // JPY, rate, no limit, 숙박 in limit
@@ -47,7 +47,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.locator('#setCats button[data-v="숙박"]').click(); await p.uncheck("#setAuto");
   await p.fill("#setKinds", "설치, 고객 요청, 기타");
   await p.click("#setSave"); await sleep(250);
-  log("osaka cfg:", await p.evaluate((t) => JSON.stringify(window.__store.get("trips/" + t)), tid));
+  log("osaka cfg:", await p.evaluate((t) => JSON.stringify(window.__store.get("tripcfg/" + t)), tid));
   // add receipt in yen
   await p.click("#addBtn"); await sleep(150); await p.click("#manualQuick"); await sleep(200);
   log("amount label:", await p.locator('label[for="fAmount"]').innerText(), "| step:", await p.getAttribute("#fAmount", "step"));

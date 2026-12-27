@@ -31,22 +31,19 @@
 
 - **GitHub 캐시:** 기록을 다시 쓰기 전의 커밋(메일 계정 이름이 있던 것)은 해시를 알면 GitHub에서 한동안 열릴 수 있습니다. 완전히 없애려면 GitHub 지원에 캐시 삭제를 요청합니다.
 
-## 두 번째 출장의 설정을 서버에서 잠그는 안 (결정 전)
+## 설정·보고서·양식은 팀장만 (v66, 팀장 결정 2026-12-27)
 
-지금 규칙은 최상위 경로 단위로만 걸리고 와일드카드가 없습니다. 그래서 `trips/<id>`(설정)와 `trips/<id>/receipts`(기록)를 다르게 잠글 수 없습니다. 데이터는 옮기지 않았고, 화면 안내만 "첫 출장만"으로 고쳤습니다. 옮긴다면 이렇게 합니다.
+결정: "설정 보고서 양식은 전부 팀장만 팀원은 보고서 완료된거 보기만". 첫 출장은 v63부터 그랬고, 두 번째 출장부터도 같게 했습니다.
 
-1. **새 최상위 경로 세 개**를 만들고 쓰기를 `admin`으로 둡니다. 읽기는 다른 경로처럼 `interact`입니다.
-   - `tripcfg/<tripId>`: 지금의 `trips/<tripId>` 문서(설정)
-   - `tripreports/<tripId>__<reportId>`: 지금의 `trips/<tripId>/reports/<reportId>`
-   - `triptemplates/<tripId>__<templateId>`: 지금의 `trips/<tripId>/templates/<templateId>`
-2. **규칙 줄**(지금 `config`·`reports`·`templates`와 같은 모양):
-   - `tripcfg`: read `interact`, write `admin`
-   - `tripreports`: read `interact`, write `admin`
-   - `triptemplates`: read `interact`, write `admin`
-   - `trips`는 기록용으로 read·write `interact` 그대로 둡니다. 다만 새 출장 만들기가 `trips/<id>` 문서를 쓰지 않게 해야 합니다(출장 목록은 `tripcfg`에서 읽음).
-3. **코드:** `R.cfgRef()`(src/app/ui.js), 출장 목록 구독과 새 출장 만들기(src/trip/ui.js), 보고서·양식 경로(src/reporting/ui.js)를 새 경로로 바꿉니다. 기록(`trips/<id>/receipts|days|issues|changes`)은 그대로입니다.
-4. **옮기기:** 팀장 화면에서 한 번, `trips/<id>` 설정과 하위 `reports`·`templates`를 새 경로로 복사하고 확인한 뒤 옛 문서를 지웁니다. 옮기는 동안에는 둘 다 읽고 새 경로를 우선합니다.
-5. **확인:** `harness/mock.js`의 역할 규칙(`LEAD_ONLY`)에 세 경로를 더하고, 팀원(`mock:as=m1`)으로 두 번째 출장 설정 저장이 거절되는지 브라우저 테스트로 봅니다.
+- **경로:** 규칙은 최상위 경로 단위로만 걸려서, 두 번째 출장부터의 설정·보고서·양식을 기록(`trips/<id>/…`)과 다른 최상위 경로로 뺐습니다.
+  - `tripcfg/<tripId>`: 설정
+  - `tripreports/<tripId>__<reportId>`: 보고서 (문서에 `trip` 필드)
+  - `triptemplates/<tripId>__<templateId>`: 용역 보고서 양식
+  - 기록 `trips/<id>/receipts|days|issues|changes|mailq`는 그대로 read·write `interact`입니다.
+- **규칙:** 세 경로 모두 read `interact`, write `admin`입니다(`config`·`reports`·`templates`와 같음).
+- **옮기기:** 바꿀 때 실제 장부에 두 번째 출장이 없어서(문서 0개) 옮길 데이터가 없었습니다.
+- **팀원 화면:** 보고 탭에 팀장이 보낸(복사·공유한) 보고와 현장 문서만 보여 주고, 고칠 칸은 없습니다. 아직 보내지 않은 초안은 보이지 않습니다. 다만 서버 규칙의 읽기는 `interact`라, 앱 밖에서 저장소를 직접 읽으면 초안도 읽을 수 있습니다. 초안까지 숨기려면 보낸 보고를 따로 복사해 두는 경로가 필요합니다.
+- **확인:** `harness/tests/test36.js`가 팀원(`mock:as=m1`)의 세 경로 쓰기 거절, 보낸 보고만 보이기, 둘째 출장 보고가 `tripreports`에 저장되는지를 봅니다.
 
 ## 공개 저장소의 기록 (v50)
 
