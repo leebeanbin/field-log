@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# 읽기만: 이 워크플로는 저장소에 아무것도 쓰지 않습니다(토큰이 새어도 쓸 수 없게).
+permissions:
+  contents: read
+
 jobs:
   unit:
     name: 계산 단위 테스트

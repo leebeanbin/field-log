@@ -9,3 +9,5 @@ site/
 # impeccable working files (question rounds, review captures)
 .impeccable/questions/
 .impeccable/review/
+# git bundle 백업(기록을 다시 쓰기 전 원본 등)은 저장소에 넣지 않습니다
+*.bundle
