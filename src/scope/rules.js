@@ -18,7 +18,8 @@
     };
   }
   // "박스 · 레코딩 길이 단축", "마카롱 시나리오 추가"
-  const changeTitle = (c) => `${c.scenario || "전체"}${c.item ? ` · ${c.item} ${c.change}` : ` 시나리오 ${c.change}`}`;
+  // A whole-scenario change reads "마카롱 시나리오 추가"; a name that already says 시나리오 ("시나리오 E") is not doubled.
+  const changeTitle = (c) => `${c.scenario || "전체"}${c.item ? ` · ${c.item} ${c.change}` : `${/시나리오/.test(c.scenario || "") ? "" : " 시나리오"} ${c.change}`}`;
   // Oldest first (date, then time, then when written): the order the numbers ① ② ③ follow everywhere.
   const changeOrder = (list) => list.slice().sort((a, b) => (a.date + (a.time || "99:99") + a.createdAt).localeCompare(b.date + (b.time || "99:99") + b.createdAt));
   // Current scope per scenario: every change in force (요청 and 수용; 보류·거절 do not change the scope), in order,
