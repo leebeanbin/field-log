@@ -5979,12 +5979,16 @@ ${mail.body}` : ""}`;
     const [dbReady, setDbReady] = useState(false);
     // 팀장 = the owner or an editor (출장 설정·목표·보고, anyone's records); 팀원 = a contributor (adds records, changes only
     // their own). No user capability here (demo, an older host) = one person running everything, so 팀장.
-    const [me, setMe] = useState({ id: null, lead: true, name: "", known: false });
+    // Until the role arrives nobody is 팀장 (a 팀원 never sees 팀장 screens for a moment); screens that would move a
+    // 팀원 away from something (the 보고 tab, the welcome) wait for known.
+    const [me, setMe] = useState({ id: null, lead: false, name: "", known: false });
     const [names, setNames] = useState(() => new Map());
     useEffect(() => { (async () => {
-      const u = await window.claude?.use?.("user"); if (!u) return;
-      R.user = u; const v = await u.me(); R.me = v.id || null;
-      setMe({ id: v.id || null, lead: !!(v.isOwner || v.canEdit), name: v.name || "", known: true });
+      const u = await Promise.resolve(window.claude?.use?.("user")).catch(() => null);
+      if (!u) { setMe((m) => ({ ...m, lead: true, known: true })); return; }
+      R.user = u;
+      try { const v = await u.me(); R.me = v.id || null; setMe({ id: v.id || null, lead: !!(v.isOwner || v.canEdit), name: v.name || "", known: true }); }
+      catch { setMe((m) => ({ ...m, known: true })); } // role unknown: stays 팀원 here; the server still decides what it takes
     })(); }, []);
     const lead = me.lead;
     const [welcomed, setWelcomed] = useState(() => { try { return localStorage.getItem("welcome:member") === "1"; } catch { return false; } });
@@ -6602,7 +6606,7 @@ ${mail.body}` : ""}`;
     // On the header (title and date row) a swipe still moves between days. Inputs, dialogs and wide tables that can
     // scroll sideways keep the gesture for themselves.
     const pagerRef = useRef(null), sw = useRef(null), slideIn = useRef(0), pageRef = useRef(null);
-    useEffect(() => { if (!lead && tab === "report") setTab("day"); }, [lead, tab]);
+    useEffect(() => { if (me.known && !lead && tab === "report") setTab("day"); }, [me.known, lead, tab]);
     useEffect(() => {
       if (!R.user) return;
       const ids = new Set();
@@ -6752,7 +6756,7 @@ ${mail.body}` : ""}`;
         <div id="pager" ref=${pagerRef} className="pager grid grid-cols-1 gap-5">
         ${tab === "day" && html`
           <div id="tab-day" className="grid grid-cols-1 gap-5">
-            ${!lead && !welcomed && html`<${TeamWelcome} name=${me.name} onDismiss=${() => { setWelcomed(true); try { localStorage.setItem("welcome:member", "1"); } catch {} }} onHelp=${() => setSheet({ type: "help", key: Date.now() })} />`}
+            ${me.known && !lead && !welcomed && html`<${TeamWelcome} name=${me.name} onDismiss=${() => { setWelcomed(true); try { localStorage.setItem("welcome:member", "1"); } catch {} }} onHelp=${() => setSheet({ type: "help", key: Date.now() })} />`}
             ${missedDay && html`<${MissedCard} date=${missedDay} w=${workOf(rDays.get(missedDay) || [], days.get(missedDay), trip, missedDay)} suggest=${suggestEnd(missedDay)} onFill=${() => openEnd(missedDay, suggestEnd(missedDay))} />`}
             ${!(day === shiftDay && openShift(day, w)) && html`<${WorkSummary} w=${w} isToday=${day === t} date=${day} weekTotal=${week.reduce((a, x) => a + (x.m || 0), 0)} onOpen=${openWork} />`}
             <div className="d-left min-w-0">
@@ -6782,7 +6786,7 @@ ${mail.body}` : ""}`;
           changes=${changeList} issues=${issueList} onDay=${(d) => setSel(d)} onCollect=${() => setSheet({ type: "collect", key: Date.now() })}
           onSettings=${lead ? () => setSheet({ type: "settings", key: Date.now() }) : null} onChange=${openChange} onAddChange=${() => openChange(null)} onIssues=${() => goTab("act")} onIssue=${openIssue} />`}
 
-        ${tab === "report" && html`
+        ${tab === "report" && lead && html`
           <div id="tab-report" className="grid grid-cols-1 gap-3">
             <${Segmented} id="rMode" className="flex" label="보고 종류" value=${rMode === "trip" ? "기간 보고" : rMode === "formal" ? "용역 보고서" : rMode === "docs" ? "현장 문서" : "일일 보고"} options=${["일일 보고", "기간 보고", "용역 보고서", "현장 문서"]}
               onChange=${(v) => setRMode(v === "기간 보고" ? "trip" : v === "용역 보고서" ? "formal" : v === "현장 문서" ? "docs" : "daily")} />
