@@ -108,7 +108,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   log("state before:", await p.textContent("#wState"), "| big:", await p.textContent("#wHours"));
   await p.click("#startNow"); await sleep(1300);
   log("after 출근하기:", await p.textContent("#wState"), "| timer:", await p.textContent("#wTimer"), "| sub:", await p.textContent("#wSub"));
-  await p.click("#breakNow"); await sleep(300);
+  await p.click("#breakNow"); await sleep(300); if (await p.locator("#breakGo").count()) { await p.click("#breakGo"); await sleep(300); }
   await p.click("#heroMore"); await sleep(200);
   log("after 휴게 시작:", await p.textContent("#wState"), "| records:", (await p.innerText("#records")).replace(/\n/g, " | "));
   await p.keyboard.press("Escape"); await sleep(200);

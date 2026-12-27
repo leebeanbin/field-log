@@ -25,7 +25,7 @@
     const save = () => {
       if (before && m < before.m) { setMsg([`${before.t}에 이미 ${hm(before.m)} 모였습니다. 누적 시간은 그보다 적을 수 없습니다.`, "err"]); document.getElementById("cHour")?.focus(); return; }
       if (after && m > after.m) { setMsg([`${after.t} 확인(${hm(after.m)})보다 많습니다. 시각이나 시간을 확인해 주세요.`, "err"]); document.getElementById("cHour")?.focus(); return; }
-      onSave([...others, { t, m }], `수집 ${hm(m)} 기록 (${t} 기준)${preview?.eff != null ? ` · 효율 ${pctStr(preview.eff)}` : ""}`);
+      onSave([...others, { t, m }], `수집 ${hm(m)} 기록${preview?.eff != null && preview.pure ? ` · ${t}까지 순수 업무 ${hm(preview.pure)} 중 ${pctStr(preview.eff)}` : ` (${t} 기준)`}`);
       onClose();
     };
     const chip = (label, v, aria) => html`<button key=${aria || label} type="button" aria-label=${aria} aria-pressed=${m === v} onClick=${() => setM(v)}
@@ -250,7 +250,7 @@
     const W = [
       s.noEnd && ["kWarnEnd", `퇴근 기록 없음${s.asOf ? ` · ${s.asOf}까지로 계산` : ""}`, "퇴근 넣기", onWork],
       s.breakGuess && ["kWarnBreak", "휴게 시각 없음 · 이슈와 겹치면 두 번 빠짐", "휴게 넣기", onWork],
-      s.breakLive && ["kWarnBreakLive", "휴게 안 넣음 · 지금은 법정 휴게만, 퇴근 때 기본 휴게를 뺌", "휴게 넣기", onWork],
+      s.breakLive && ["kWarnBreakLive", "휴게 안 넣음 · 안 넣으면 퇴근 때 기본 휴게를 뺌", "휴게 넣기", onWork],
       s.tiny > 0 && ["kWarnIssues", `1분 이하 이슈 ${s.tiny}건`, "이슈 보기", onIssues],
       s.untimed > 0 && ["kWarnUntimed", `시각 없는 이슈 ${s.untimed}건 · 효율에서 빠짐`, "이슈 보기", onIssues],
       s.carried > 0 && ["kWarnCarried", `전날부터 진행 중 ${s.carried}건 · 끝나면 반영`, "이슈 보기", onIssues],
@@ -323,9 +323,9 @@
           <p className="mt-1 text-2xl font-bold tabular-nums"><span id="goalTotal">${hm(g.total)}</span><span className="text-base font-semibold text-muted-foreground"> / ${hm(g.goal)} · ${Math.round(pct * 100)}%</span></p>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary" aria-hidden="true"><div className="g-fill h-full rounded-full" style=${{ width: pct * 100 + "%" }} /></div>
           ${g.todayCounts && g.todayTarget > 0 && html`<p id="goalToday" className="mt-3 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 rounded-xl bg-background px-3 py-3 text-sm">
-            <span className="whitespace-nowrap">오늘 <b className="tabular-nums">${hm(g.soFar)}</b><span className="text-muted-foreground"> / ${hm(g.todayTarget)}</span></span>
+            <span className="whitespace-nowrap">오늘 몫 <b className="tabular-nums">${hm(g.soFar)}</b><span className="text-muted-foreground"> / ${hm(g.todayTarget)}</span></span>
             ${g.todayLeft > 0
-              ? g.dayDone ? html`<span className="text-muted-foreground">남은 양 ${hm(g.todayLeft)} · 내일로</span>` : g.paceEta != null ? html`<span className="text-muted-foreground">${hhmmOf(Math.round(g.paceEta))}쯤 채움</span>` : g.paceShort ? html`<b className="whitespace-nowrap text-warning">지금 속도면 ${hm(g.paceShort)} 부족</b>` : ""
+              ? g.dayDone ? html`<span className="text-muted-foreground">남은 양 ${hm(g.todayLeft)} · 내일로</span>` : g.paceEta != null ? html`<span className="text-muted-foreground">${hhmmOf(Math.round(g.paceEta))}쯤 채움</span>` : g.paceShort ? html`<b className="whitespace-nowrap text-warning">지금 속도면 오늘 ${hm(g.paceShort)} 모자람</b>` : ""
               : html`<b className="text-success">달성</b>`}</p>`}
           ${g.remain === 0 && html`<p className="mt-3 text-sm font-bold text-success">목표를 채웠습니다.</p>`}
         </button>

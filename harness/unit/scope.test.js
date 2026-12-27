@@ -21,6 +21,7 @@ test("범위 변경 정리: 날짜가 없으면 버리고, 모르는 값은 기�
 test("제목: 항목이 있으면 '시나리오 · 항목 변경', 없으면 '시나리오 시나리오 변경'", () => {
   assert.equal(c.changeTitle(LOG[0]), "박스 · 영상 제외");
   assert.equal(c.changeTitle(LOG[3]), "마카롱 시나리오 추가");
+  assert.equal(c.changeTitle({ scenario: "시나리오 E", change: "추가" }), "시나리오 E 추가");
 });
 
 test("번호는 날짜·시각·기록 순 (①②③④가 그래프와 이력에서 같음)", () => {

@@ -86,7 +86,7 @@
                 : html`<div className="flex min-h-11 items-center justify-between bg-secondary/50 px-4 text-xs font-medium text-muted-foreground">${head}</div>`}
               ${!shut && html`<${List}>${rows.map((r) => html`<li key=${r.id}><${ListRow} className=${cn("row", fresh.has(r.id) && "flash")} onClick=${() => onOpen(r)}
                 lead=${html`<${CatMark} cat=${r.category} />`} title=${r.vendor}
-                meta=${[purposeOf(r) || r.category, r.time, r.payer && "결제: " + r.payer, r.note, r.flag && "특이사항: " + r.flag, byOther(act, r)].filter(Boolean).join(" · ") + (r.fileId ? " · 첨부" : "")} value=${money(r.cents)} /></li>`)}<//>`}
+                meta=${[purposeOf(r) || r.category, r.time, r.payer && "결제: " + r.payer, r.note, r.flag && "특이사항: " + r.flag, byOther(act, r), r.ask && "고쳐 달라는 요청 있음"].filter(Boolean).join(" · ") + (r.fileId ? " · 첨부" : "")} value=${money(r.cents)} /></li>`)}<//>`}
             </div>`; })}
       <//>`;
   }
@@ -126,6 +126,19 @@
       ${mail.m ? html`<p className="text-sm font-semibold">${mail.m.subject}</p><pre className="max-h-[50vh] overflow-auto whitespace-pre-wrap break-words font-sans text-sm text-muted-foreground">${mailView(mail.m.body)}</pre>`
         : mail.err ? html`<p className="text-sm text-muted-foreground">${mail.err}</p>` : html`<div className="skel h-40 rounded-xl" />`}</div>`;
     return null;
+  }
+
+  // A 팀원 can't edit someone else's receipt; instead of only [닫기], one line for whoever can (four of four
+  // first-time testers looked for this and ended up messaging the lead instead).
+  function AskFix({ r, ctx, onDone }) {
+    const mineAsk = r.ask && r.ask.by === ctx.me;
+    const [text, setText] = useState(mineAsk ? r.ask.text : "");
+    const [busy, setBusy] = useState(false);
+    const send = async () => { if (!text.trim() || busy) return; setBusy(true); try { await ctx.askFix(r.id, text.trim()); onDone(); } catch { ctx.toast?.("요청을 남기지 못했습니다. 다시 눌러 주세요."); setBusy(false); } };
+    return html`<${SheetSection} id="rsAsk" title="틀린 곳이 있으면">
+      <${Field} label="넣은 사람에게 남길 말" htmlFor="askText"><${Input} id="askText" maxLength="200" autoComplete="off" placeholder="예: 금액이 $17.20입니다" value=${text} onChange=${(e) => setText(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") { e.preventDefault(); send(); } }} /><//>
+      <${Button} id="askSend" type="button" variant="secondary" disabled=${!text.trim() || busy} onClick=${send}><${Icon} n="pen" size=${17} />${mineAsk ? "요청 고치기" : "고쳐 달라고 남기기"}<//>
+    <//>`;
   }
 
   function ReceiptSheet({ init, onClose, ctx }) {
@@ -205,6 +218,12 @@
           primary=${!ro && html`<${Button} id="fSubmit" size="lg" className="min-w-[6rem]" disabled=${busy} onClick=${save}>${busy && html`<${Icon} n="loader" className="spin" />`}${editing ? "저장" : "추가"}<//>`} />`}>
         <form className="grid gap-6" onSubmit=${(e) => { e.preventDefault(); save(); }}>
           ${ro && html`<${OwnerNote} by=${r.by} ctx=${ctx} />`}
+          ${ro && ctx.askFix && html`<${AskFix} r=${r} ctx=${ctx} onDone=${onClose} />`}
+          ${!ro && editing && r.ask && html`<div id="askNote" role="status" className="flex items-start gap-3 rounded-xl bg-warning-container px-4 py-3 text-sm text-warning-container-foreground">
+            <${Icon} n="flag" size=${17} className="mt-0.5 shrink-0" />
+            <p className="min-w-0 flex-1 leading-5"><b className="font-semibold">${ctx.nameOf ? ctx.nameOf(r.ask.by) : "팀원"}의 요청</b> · ${r.ask.text}</p>
+            <${Button} id="askDone" type="button" size="sm" variant="outline" className="shrink-0" onClick=${() => ctx.askFix(r.id, "")}>처리함<//>
+          </div>`}
           ${viewable && html`<${SheetSection} id="rsView" title="영수증"><${ReceiptView} r=${r} attached=${attached} ctx=${ctx} /><//>`}
           <fieldset disabled=${ro} className="contents">
           <${SheetSection} id="rsCat" title="분류"><${Chips} id="catSeg" label="분류" value=${cat} options=${CATS} onChange=${(v) => v && setCat(v)} /><//>
@@ -223,9 +242,12 @@
               <datalist id="vendorList">${ctx.vendors.map((v) => html`<option key=${v} value=${v} />`)}</datalist><//>
             <${Field} label=${`금액 (${CFG.currency}, 팁·세금 포함)`} req htmlFor="fAmount"><${Input} id="fAmount" ...${inv("fAmount")} aria-required="true" autoFocus=${!viewable && editing && r.vendor !== "업체 미확인" && !r.cents} type="number" min="0" step=${CFG.dec ? "0.01" : "1"} inputMode="decimal" placeholder="0.00" value=${amount} onChange=${(e) => setAmount(e.target.value)} /><//>
           <//>
+          ${!editing && ctx.nearby && (() => { const near = ctx.nearby(date, time, cat); return near.length > 0 && html`<p id="rsNear" role="status" className="flex items-start gap-2 rounded-xl bg-secondary px-4 py-3 text-sm leading-5">
+            <${Icon} n="alert" size=${17} className="mt-0.5 shrink-0 text-muted-foreground" />
+            <span className="min-w-0">비슷한 시각에 ${cat} 영수증이 있습니다: ${near.map((x) => `${x.time} ${x.vendor} ${money(x.cents)}${x.payer ? ` (${x.payer})` : ""}`).join(", ")}. 같은 것이면 넣지 않아도 됩니다.</span></p>`; })()}
           ${ctx.members.length > 0 && html`<${SheetSection} id="rsPayer" title="결제한 사람"><${Chips} id="payerSeg" label="결제한 사람" value=${payer} options=${ctx.members} onChange=${setPayer} /><//>`}
           <${SheetSection} id="rsMore" title="메모와 영수증" hint="(선택)">
-            <${Field} label="메모" htmlFor="fNote"><${Input} id="fNote" maxLength="80" autoComplete="off" placeholder="예: 3명 저녁" value=${note} onChange=${(e) => setNote(e.target.value)} /><//>
+            <${Field} label="메모" htmlFor="fNote"><${Input} id="fNote" maxLength="80" autoComplete="off" placeholder="예: 3명 저녁 · 종이 영수증" value=${note} onChange=${(e) => setNote(e.target.value)} /><//>
             ${attached
               ? html`<div id="fileLine" className="flex min-h-11 items-center justify-between gap-3 text-sm">
                   <span className="inline-flex items-center gap-2 font-semibold"><${Icon} n=${isImg ? "image" : "file"} size=${18} />${attached.fileType === "application/pdf" ? "영수증 PDF 첨부됨" : "영수증 사진 첨부됨"}</span>

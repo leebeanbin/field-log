@@ -23,7 +23,7 @@ const scheme = process.argv[2] || "light";
   await view("home");
   await p.evaluate(() => { const t = new Date(); const d = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; window.__db.seed("days/" + d, { start: "06:30", collect: 200, log: "x" }); });
   await sleep(500); await view("hero-over");
-  await p.click("#breakNow"); await sleep(400); await p.locator("#dock").screenshot({ path: `tour/${scheme}-hero-break.png` });
+  await p.click("#breakNow"); await sleep(400); if (await p.locator("#breakGo").count()) { await p.click("#breakGo"); await sleep(300); } await p.locator("#dock").screenshot({ path: `tour/${scheme}-hero-break.png` });
   await p.click("#breakEndNow"); await sleep(300);
   await p.locator('[data-tab=\"act\"]').click().then(() => p.evaluate(() => window.__recView("timeline"))); await sleep(300); await full("act");
   await p.locator('[data-tab=\"act\"]').click().then(() => p.evaluate(() => window.__recView("money"))); await sleep(300); await full("money");
