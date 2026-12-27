@@ -930,6 +930,9 @@
       // 결제한 사람: the trip's names, plus mine when the lead hasn't listed me (every tester looked for their own name first).
       // A new receipt starts on the last payer picked on this device, else on me.
       // 고쳐 달라는 요청: a 팀원 who can't edit a receipt leaves one line on it; whoever can edit it clears it.
+      // Same day, same category, within an hour: four testers adding a lunch saw a 3-person lunch already there and
+      // wondered whether it was the same meal. Shown, never blocking.
+      nearby: (date, time, cat) => { const m = toMin(time); return m == null ? [] : (rDays.get(date) || []).filter((x) => x.category === cat && toMin(x.time) != null && Math.abs(toMin(x.time) - m) <= 60).slice(0, 3); },
       askFix: async (id, text) => { await R.col("receipts").doc(id).update({ ask: text ? { by: R.me || "", text: text.slice(0, 200), at: new Date().toISOString() } : null }); say(text ? "고쳐 달라는 요청을 남겼습니다. 팀장 화면의 이 영수증에 보입니다." : "요청을 처리함으로 표시했습니다."); },
       toast: say, members: payers, lastPayer: () => (payers.includes(lastPayer) ? lastPayer : me.name && payers.includes(me.name) ? me.name : ""), setLastPayer,
       vendors: [...new Set([...receipts.values()].map((r) => r.vendor).filter((v) => v && v !== "업체 미확인"))].sort(),

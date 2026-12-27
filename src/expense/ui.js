@@ -242,6 +242,9 @@
               <datalist id="vendorList">${ctx.vendors.map((v) => html`<option key=${v} value=${v} />`)}</datalist><//>
             <${Field} label=${`금액 (${CFG.currency}, 팁·세금 포함)`} req htmlFor="fAmount"><${Input} id="fAmount" ...${inv("fAmount")} aria-required="true" autoFocus=${!viewable && editing && r.vendor !== "업체 미확인" && !r.cents} type="number" min="0" step=${CFG.dec ? "0.01" : "1"} inputMode="decimal" placeholder="0.00" value=${amount} onChange=${(e) => setAmount(e.target.value)} /><//>
           <//>
+          ${!editing && ctx.nearby && (() => { const near = ctx.nearby(date, time, cat); return near.length > 0 && html`<p id="rsNear" role="status" className="flex items-start gap-2 rounded-xl bg-secondary px-4 py-3 text-sm leading-5">
+            <${Icon} n="alert" size=${17} className="mt-0.5 shrink-0 text-muted-foreground" />
+            <span className="min-w-0">비슷한 시각에 ${cat} 영수증이 있습니다: ${near.map((x) => `${x.time} ${x.vendor} ${money(x.cents)}${x.payer ? ` (${x.payer})` : ""}`).join(", ")}. 같은 것이면 넣지 않아도 됩니다.</span></p>`; })()}
           ${ctx.members.length > 0 && html`<${SheetSection} id="rsPayer" title="결제한 사람"><${Chips} id="payerSeg" label="결제한 사람" value=${payer} options=${ctx.members} onChange=${setPayer} /><//>`}
           <${SheetSection} id="rsMore" title="메모와 영수증" hint="(선택)">
             <${Field} label="메모" htmlFor="fNote"><${Input} id="fNote" maxLength="80" autoComplete="off" placeholder="예: 3명 저녁 · 종이 영수증" value=${note} onChange=${(e) => setNote(e.target.value)} /><//>
