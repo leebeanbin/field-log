@@ -169,10 +169,20 @@ ${mail.body}` : ""}`;
   // 보안: 자동 가져오기는 믿는 보낸 사람의 메일만 장부에 넣습니다. 제목에 "uber"만 넣은 가짜 영수증 메일이 들어와도
   // 저절로 경비가 되지 않게. 한 줄 = 도메인(uber.com, 그 하위 도메인 포함) 또는 주소(boss@example.com).
   const MAIL_TRUST_DEFAULT = ["uber.com"];
-  const mailAddr = (s) => { const m = /<([^>]+)>/.exec(String(s || "")); return (m ? m[1] : String(s || "")).trim().toLowerCase(); };
+  // The address of a From value: inside the LAST <…> (a display name may hold a fake "<noreply@uber.com>"), or the whole
+  // value when there is no <…>.
+  const mailAddr = (s) => { const v = String(s || ""), i = v.lastIndexOf("<"), j = v.lastIndexOf(">"); return (i >= 0 && j > i ? v.slice(i + 1, j) : v).trim().toLowerCase(); };
+  // 보안: 표시 이름에 <, >, @가 있으면("x <noreply@uber.com>" <someone@example.org>) 속이려는 것으로 보고 믿지 않음.
+  // <주소> 뒤에 글자가 더 붙어도 믿지 않음.
+  function senderShapeOk(sender) {
+    const v = String(sender || ""), i = v.lastIndexOf("<");
+    if (i < 0) return !/[<>]/.test(v);
+    return !/[<>@]/.test(v.slice(0, i)) && v.slice(v.lastIndexOf(">") + 1).trim() === "" && v.lastIndexOf(">") > i;
+  }
   function senderOk(sender, trust = MAIL_TRUST_DEFAULT) {
+    if (!senderShapeOk(sender)) return false;
     const a = mailAddr(sender), at = a.lastIndexOf("@");
-    if (at < 1 || /\s/.test(a)) return false;
+    if (at < 1 || /[\s<>\x22]/.test(a) || a.indexOf("@") !== at) return false;
     const dom = a.slice(at + 1);
     return (trust || []).some((t) => { t = String(t || "").trim().toLowerCase().replace(/^@/, ""); return t && (t.includes("@") ? a === t : dom === t || dom.endsWith("." + t)); });
   }

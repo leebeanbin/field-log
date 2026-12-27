@@ -117,3 +117,22 @@ test("mailThread·mailTime: 큐의 thread와 보낸 시각은 형식이 맞을 �
   for (const bad of ["", "zzz", "9999-99-99", "<script>", "2026-12-21T17:33:55Z".padEnd(80, " ")]) assert.equal(c.mailTime(bad), "", bad);
   assert.ok(c.mailTime("2026-12-21T17:34:04Z") > c.mailTime("2026-12-21T17:33:55Z"), "늦은 메일이 크게 비교됨");
 });
+
+// 보안(v64): 표시 이름 속 <주소>로 믿는 보낸 사람 검사를 우회하지 못함.
+test("senderOk: 주소는 마지막 <…>에서, 표시 이름에 < > @가 있으면 믿지 않음", () => {
+  const T = ["uber.com", "boss@example.org"];
+  for (const bad of [
+    "\"x <noreply@uber.com>\" <someone@example.net>", // 표시 이름 속 가짜 주소
+    "x <noreply@uber.com> <someone@example.net>",
+    "noreply@uber.com <someone@example.net>", // 표시 이름에 @
+    "\"noreply@uber.com\" <noreply@uber.com>", // 표시 이름에 @ — 진짜 같아도 믿지 않음
+    "Uber <noreply@uber.com> trailing",
+    "Uber <noreply@uber.com",
+    "Uber noreply@uber.com>",
+    "<noreply@uber.com@example.net>",
+    "Uber <\"a b\"@uber.com>",
+  ]) assert.equal(c.senderOk(bad, T), false, bad);
+  for (const ok of ["Uber Receipts <noreply@uber.com>", "\"Uber\" <noreply@uber.com>", "<noreply@uber.com>", "noreply@uber.com", "김현장 <boss@example.org>", "Uber <a@mail.uber.com>"])
+    assert.equal(c.senderOk(ok, T), true, ok);
+  assert.equal(c.mailAddr("\"x <noreply@uber.com>\" <someone@example.net>"), "someone@example.net", "마지막 <…>");
+});
