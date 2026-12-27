@@ -1,0 +1,118 @@
+// 처음 쓰는 팀원 두 명: 팀장이 기여자로 초대한 두 사람이 장부를 처음 열어, 팀원이 하는 일만 해 본다(보고·설정처럼 팀장만
+// 쓰는 기능은 빼고). 테스터 이름·글자 크기·화면은 매번 무작위(SEED로 다시 재현). docs/SCENARIOS.md의 시나리오와 같은 순서.
+const { chromium } = require("playwright-core");
+const { EXE, BASE } = require("../env");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (!ok) throw new Error("check failed: " + what); };
+
+// 무작위 테스터 (가상의 이름만)
+const SEED = Number(process.env.SEED) || (Date.now() % 100000);
+let st = SEED; const rnd = () => ((st = (st * 1103515245 + 12345) % 2147483648) / 2147483648);
+const pick = (a) => a[Math.floor(rnd() * a.length)];
+const FAM = ["최", "한", "오", "윤", "서", "강", "조", "임"], GIV = ["도윤", "서진", "하람", "지우", "태오", "나래", "은솔", "다온"];
+const SIZES = [[390, 844], [375, 667], [430, 932]], FONTS = ["", "1.15", "1.3"];
+const tester = (k) => ({ k, name: pick(FAM) + pick(GIV), size: pick(SIZES), fs: pick(FONTS) });
+const A = tester("m1"); let B = tester("m2"); while (B.name === A.name) B = tester("m2");
+console.log(`SEED=${SEED} · 테스터 A ${A.name} ${A.size.join("x")} 글자 ${A.fs || "보통"} · 테스터 B ${B.name} ${B.size.join("x")} 글자 ${B.fs || "보통"}`);
+
+// 팀장이 미리 넣어 둔 것 (by = u_lead) — 테스터 쪽에서 보면 '다른 사람 기록'
+const seedLead = () => {
+  window.__db.seed("config/trip", { name: "테스트 출장", people: 3, perPerson: 80, stdHours: 8, breakMin: 60, goalHours: 40, goalDate: "2026-12-26" });
+  window.__db.seed("receipts/rLead", { by: "u_lead", date: "2026-12-21", time: "08:10", category: "교통", purpose: "업무 이동", vendor: "Uber", cents: 1520, payer: "" });
+  window.__db.seed("issues/iLead", { by: "u_lead", date: "2026-12-21", time: "09:00", endDate: "", endTime: "", blocking: true, kind: "자재·장비", text: "그리퍼 교체 대기", updates: [] });
+};
+const open = async (b, t, extra) => {
+  const ctx = await b.newContext({ viewport: { width: t.size[0], height: t.size[1] } });
+  await ctx.addInitScript(([k, names, fs, extra]) => { try { localStorage.setItem("mock:as", k); localStorage.setItem("mock:names", JSON.stringify(names)); if (fs) localStorage.setItem("a11y", JSON.stringify({ fs })); if (extra) for (const [a, v] of Object.entries(extra)) localStorage.setItem(a, v); } catch {} },
+    [t.k, { m1: A.name, m2: B.name }, t.fs, extra || null]);
+  const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+  await p.clock.install({ time: new Date(2026, 11, 21, 15, 0, 0) });
+  await p.goto(BASE); await p.waitForSelector("#tabs"); await p.evaluate(seedLead); await sleep(900);
+  return { p, errs };
+};
+const store = (p, k) => p.evaluate((k) => window.__store.get(k), k);
+const keys = (p, pre) => p.evaluate((pre) => [...window.__store.keys()].filter((k) => k.startsWith(pre)), pre);
+const esc = (p) => p.keyboard.press("Escape").then(() => sleep(400));
+
+(async () => {
+  const b = await chromium.launch({ executablePath: EXE });
+  const all = [];
+
+  // ── 테스터 A: 처음 연다 → 무엇을 하면 되는지 → 영수증 → 남의 영수증 → 이슈 → 남의 이슈에 진행 기록
+  { const { p, errs } = await open(b, A); all.push(errs);
+    // S1 처음 열기
+    check(await p.locator("#teamWelcome").isVisible() && (await p.innerText("#twT")).includes(A.name), "S1 처음 연 팀원에게 이름과 할 일 네 가지");
+    check(await p.locator("#tabs [data-tab]").count() === 3 && !(await p.locator('[data-tab="report"]').count()), "S1 하단 탭은 오늘·기록·분석 (보고 없음)");
+    await p.click("#twOk"); await sleep(300);
+    check(!(await p.locator("#teamWelcome").count()), "S1 [알겠어요]면 안내는 다시 안 나옴");
+    await p.click("#settingsBtn"); await sleep(500);
+    check(/팀원/.test(await p.innerText("#myRole")) && !(await p.locator("#setName").count()), "S1 설정은 '나와 팀'(팀원) · 출장 설정 칸 없음");
+    await esc(p);
+    // S2 영수증 직접 넣기
+    await p.click("#addBtn"); await sleep(500);
+    check(!(await p.locator("#interimQuick").count()), "S2 ＋ 창에 중간 보고 없음");
+    await p.click("#manualQuick"); await sleep(500);
+    await p.fill("#fVendor", "Salad Stop"); await p.fill("#fAmount", "21.40");
+    await p.click("#fSubmit"); await sleep(700);
+    const mineId = (await keys(p, "receipts/")).find((k) => k !== "receipts/rLead");
+    check(mineId && (await store(p, mineId)).by === "u_m1", "S2 넣은 영수증에 넣은 사람(u_m1)이 남음");
+    // S3 내 영수증은 고칠 수 있고, 팀장 영수증은 볼 수만
+    await p.click('[data-tab="act"]'); await sleep(500);
+    await p.locator("#timeline button", { hasText: "Salad Stop" }).first().click(); await sleep(600);
+    check(await p.locator("#fSubmit").count() && await p.locator("#fDelete").count() && !(await p.locator("#roNote").count()), "S3 내 영수증: 저장·삭제 있음");
+    await esc(p);
+    await p.locator("#timeline button", { hasText: "Uber" }).first().click(); await sleep(600);
+    check(/박기록이 넣은 기록/.test(await p.innerText("#roNote")), "S3 팀장 영수증: 누가 넣었는지 알림");
+    check(!(await p.locator("#fSubmit").count()) && !(await p.locator("#fDelete").count()) && await p.locator("#fVendor").isDisabled(), "S3 팀장 영수증: 저장·삭제 없고 칸은 잠김");
+    check(/닫기/.test(await p.innerText("#receiptSheet")), "S3 [취소] 대신 [닫기]");
+    await esc(p);
+    // S4 이슈 남기기 → 내 이슈는 바로 해결 가능
+    await p.click("#addBtn"); await sleep(400); await p.click("#issueBtn"); await sleep(500);
+    await p.fill("#isText", "센서 케이블 불량"); await p.click("#isSave"); await sleep(700);
+    const myIssue = (await keys(p, "issues/")).find((k) => k !== "issues/iLead");
+    check(myIssue && (await store(p, myIssue)).by === "u_m1", "S4 이슈에 넣은 사람이 남음");
+    const rows = p.locator("#timeline .resolve");
+    check(await rows.count() === 1, "S4 '해결' 버튼은 내 이슈에만 (팀장 이슈엔 없음)");
+    // S5 팀장 이슈에 진행 기록만
+    await p.locator("#timeline button", { hasText: "그리퍼 교체 대기" }).first().click(); await sleep(600);
+    check(/박기록이 넣은 기록/.test(await p.innerText("#roNote")) && await p.locator("#isText").isDisabled() && !(await p.locator("#isDelete").count()), "S5 팀장 이슈: 내용 잠김 · 삭제 없음");
+    await p.fill("#isFollow", "업체 오후 도착 예정"); await p.click("#isSave"); await sleep(700);
+    const li = await store(p, "issues/iLead");
+    check(li.text === "그리퍼 교체 대기" && li.by === "u_lead" && li.updates.at(-1)?.text === "업체 오후 도착 예정" && li.updates.at(-1)?.by === "u_m1", "S5 진행 기록만 더해짐(내용·넣은 사람 그대로, 메모엔 u_m1)");
+    await p.close();
+  }
+
+  // ── 테스터 B: 출근을 누르고 → 수집 확인 → 분석은 보기만 → 보고는 없음
+  { const { p, errs } = await open(b, B, { tab: "report", "welcome:member": "1" }); all.push(errs);
+    check(await p.getAttribute('[data-tab][aria-current="page"]', "data-tab") === "day", "S9 지난번 탭이 보고여도 팀원은 오늘로");
+    if (await p.locator("#startNow").count()) { await p.click("#startNow"); await sleep(700); }
+    const d = await store(p, "days/2026-12-21");
+    check(d?.start && d.startBy === "u_m2", "S6 출근을 누르면 누른 사람(u_m2)이 남음");
+    await p.click('[data-tab="analysis"]'); await sleep(700);
+    check(await p.locator("#anCumT").count() && !(await p.locator("#anGoalSet").count()) && !(await p.locator("#goalSetup2").count()), "S8 분석: 목표 바꾸는 버튼 없음(보기만)");
+    await p.close();
+  }
+
+  // ── 팀원 A가 다시 열었을 때 B가 누른 출근, 팀장이 볼 때 팀원이 넣은 기록
+  { const ctxA = await open(b, A, { "welcome:member": "1" }); all.push(ctxA.errs);
+    await ctxA.p.evaluate(() => window.__db.seed("days/2026-12-21", { start: "08:40", startBy: "u_m2" })); await sleep(600);
+    check(new RegExp(B.name + " 출근").test(await ctxA.p.innerText("#dock")), "S7 다른 팀원이 누른 출근은 막대에 그 사람 이름");
+    await ctxA.p.close();
+    const L = await open(b, { k: "lead", size: [390, 844], fs: "" }); all.push(L.errs);
+    await L.p.evaluate(() => window.__db.seed("receipts/rM1", { by: "u_m1", date: "2026-12-21", time: "12:15", category: "식비", vendor: "Taco Bar", cents: 2140, payer: "" })); await sleep(600);
+    check(await L.p.locator("#tabs [data-tab]").count() === 4, "팀장: 탭 넷(보고 있음)");
+    await L.p.click('[data-tab="analysis"]'); await sleep(600);
+    check(await L.p.locator("#anGoalSet").count() === 1, "팀장: 분석에 목표 바꾸기 있음");
+    await L.p.click('[data-tab="act"]'); await sleep(500);
+    check(new RegExp(A.name + " 넣음").test(await L.p.innerText("#timeline")), "팀장: 팀원이 넣은 줄에 '이름 넣음'");
+    await L.p.locator("#timeline button", { hasText: "Taco Bar" }).first().click(); await sleep(600);
+    check(await L.p.locator("#fSubmit").count() && await L.p.locator("#fDelete").count(), "팀장: 팀원 영수증도 고치고 지움");
+    await esc(L.p);
+    await L.p.click("#settingsBtn"); await sleep(500);
+    check(/팀장/.test(await L.p.innerText("#myRole")) && /기여자/.test(await L.p.innerText("#teamRoles")) && await L.p.locator("#setName").count(), "팀장: 설정에 '팀과 권한'과 출장 설정");
+    await L.p.close();
+  }
+  const errs = all.flat();
+  console.log("errors:", errs.length ? errs : "none");
+  await b.close();
+})().catch((e) => { console.log("CRASH", e.message); process.exit(1); });

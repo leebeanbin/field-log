@@ -148,6 +148,8 @@
   // user: who is looking. localStorage "mock:as" (or window.__as) picks a test person: lead (주인, default) or m1 / m2 (기여자).
   // Fictional names only (repo rule: no real people).
   const PEOPLE = { lead: { id: "u_lead", name: "박기록", isOwner: true, canEdit: true }, m1: { id: "u_m1", name: "김현장", isOwner: false, canEdit: false }, m2: { id: "u_m2", name: "이수집", isOwner: false, canEdit: false } };
+  // A test can give the people other (random) names: localStorage "mock:names" = {"m1":"…","m2":"…"}.
+  try { const n = JSON.parse(localStorage.getItem("mock:names") || "{}"); for (const k of Object.keys(n)) if (PEOPLE[k]) PEOPLE[k].name = String(n[k]).slice(0, 20); } catch {}
   const who = () => { let k = window.__as; try { k = k || localStorage.getItem("mock:as"); } catch {} return PEOPLE[k] || PEOPLE.lead; };
   const user = { me: async () => { const p = who(); return { id: p.id, name: p.name, email: null, isOwner: p.isOwner, canEdit: p.canEdit, avatarUrl: "", color: "#888" }; },
     id: async () => who().id, isOwner: async () => who().isOwner, canEdit: async () => who().canEdit, can: async (n) => (n === "data.write" ? true : null),
