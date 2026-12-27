@@ -19,7 +19,7 @@ console.log(`SEED=${SEED} · 테스터 A ${A.name} ${A.size.join("x")} 글자 ${
 const seedLead = () => {
   window.__db.seed("config/trip", { name: "테스트 출장", people: 3, perPerson: 80, stdHours: 8, breakMin: 60, goalHours: 40, goalDate: "2026-12-26" });
   window.__db.seed("receipts/rLead", { by: "u_lead", date: "2026-12-21", time: "08:10", category: "교통", purpose: "업무 이동", vendor: "Uber", cents: 1520, payer: "" });
-  window.__db.seed("issues/iLead", { by: "u_lead", date: "2026-12-21", time: "09:00", endDate: "", endTime: "", blocking: true, kind: "자재·장비", text: "그리퍼 교체 대기", updates: [] });
+  window.__db.seed("issues/iLead", { by: "u_lead", date: "2026-12-21", time: "09:00", endDate: "", endTime: "", blocking: true, kind: "자재·장비", text: "그리퍼 교체 대기", updates: [{ date: "2026-12-21", time: "09:30", text: "팀장: 업체 연락함", by: "u_lead" }] });
 };
 const open = async (b, t, extra) => {
   const ctx = await b.newContext({ viewport: { width: t.size[0], height: t.size[1] } });
@@ -80,9 +80,13 @@ const esc = (p) => p.keyboard.press("Escape").then(() => sleep(400));
     // S5 팀장 이슈에 진행 기록만
     await p.locator("#timeline button", { hasText: "그리퍼 교체 대기" }).first().click(); await sleep(600);
     check(/박기록이 넣은 기록/.test(await p.innerText("#roNote")) && await p.locator("#isText").isDisabled() && !(await p.locator("#isDelete").count()), "S5 팀장 이슈: 내용 잠김 · 삭제 없음");
+    check(await p.locator("#isUpdates li").count() === 1 && !(await p.locator("#isUpdates button").count()), "S5 남의 이슈: 진행 기록에 [지우기] 없음");
+    // 창을 연 사이에 팀장이 메모를 하나 더 남김 → 팀원 저장이 그것을 지우면 안 됨
+    await p.evaluate(() => { const d = window.__store.get("issues/iLead"); window.__db.seed("issues/iLead", { ...d, updates: [...d.updates, { date: "2026-12-21", time: "14:50", text: "팀장: 부품 출발", by: "u_lead" }] }); });
     await p.fill("#isFollow", "업체 오후 도착 예정"); await p.click("#isSave"); await sleep(700);
     const li = await store(p, "issues/iLead");
     check(li.text === "그리퍼 교체 대기" && li.by === "u_lead" && li.updates.at(-1)?.text === "업체 오후 도착 예정" && li.updates.at(-1)?.by === "u_m1", "S5 진행 기록만 더해짐(내용·넣은 사람 그대로, 메모엔 u_m1)");
+    check(li.updates.length === 3 && li.updates[0].text === "팀장: 업체 연락함" && li.updates[1].text === "팀장: 부품 출발", "S5 서버의 지금 목록에 한 줄만 덧붙임(팀장 메모 둘 다 남음)");
     await p.close();
   }
 

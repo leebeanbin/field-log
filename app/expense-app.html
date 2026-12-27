@@ -2792,9 +2792,16 @@ ${mail.body}` : ""}`;
       setBusy(true);
       try {
         const now = new Date().toISOString();
-        const ups = follow.trim() ? [...updates, { date: todayStr(), time: nowHM(), text: follow.trim(), ...(ctx.me ? { by: ctx.me } : {}) }] : updates;
+        const add = { date: todayStr(), time: nowHM(), text: follow.trim(), ...(ctx.me ? { by: ctx.me } : {}) };
+        const ups = follow.trim() ? [...updates, add] : updates;
         if (ro) { // only the 진행 기록 changes; the rest of someone else's issue stays as they wrote it
-          if (follow.trim()) await ctx.col("issues").doc(x.id).update({ updates: ups });
+          // Only the new line is added, onto the list the server has now: this screen's copy may be old, and a 팀원
+          // must never drop someone else's 진행 기록 (a whole-list write from here could).
+          if (follow.trim()) {
+            const ref = ctx.col("issues").doc(x.id), cur = await ref.get();
+            const now0 = cur?.exists ? cur.data()?.updates : null;
+            await ref.update({ updates: [...(Array.isArray(now0) ? now0 : x.updates || []), add] });
+          }
           onClose(); ctx.toast(follow.trim() ? "진행 기록을 더했습니다" : "바뀐 것이 없습니다"); return;
         }
         const keepLegacy = done && x.legacyDone && !endTime; // still no end time: leave the fields out so it stays 해결
@@ -2874,7 +2881,7 @@ ${mail.body}` : ""}`;
             ${updates.map((u, i) => html`<li key=${i} className="flex min-h-11 items-center gap-3 text-sm">
               <span className="w-11 shrink-0 font-semibold tabular-nums text-muted-foreground">${u.date !== x.date ? short(u.date) : u.time}</span>
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">${u.text}</span>
-              <button type="button" aria-label=${"진행 기록 지우기: " + u.text} className="hit grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-destructive" onClick=${() => setUpdates(updates.filter((_, j) => j !== i))}><${Icon} n="x" size=${15} /></button>
+              ${!ro && html`<button type="button" aria-label=${"진행 기록 지우기: " + u.text} className="hit grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-destructive" onClick=${() => setUpdates(updates.filter((_, j) => j !== i))}><${Icon} n="x" size=${15} /></button>`}
             </li>`)}
           </ol>`}
           <label htmlFor="isFollow" className="sr-only">진행 기록 추가</label><${Input} id="isFollow" value=${follow} maxLength="160" onChange=${(e) => setFollow(e.target.value)} placeholder="예: 14시 조립 완료, 오후부터 사용" />
