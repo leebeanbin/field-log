@@ -1274,6 +1274,9 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   // 근로기준법 54조: 4시간 근무에 30분, 8시간 근무에 1시간 이상 휴게. span = 출근~퇴근(휴게 포함) minutes.
   // The smallest break b in {0, 30, 60} with (span − b) needing no more than b.
   const legalBreak = (span) => (span < 240 ? 0 : span < 510 ? 30 : 60);
+  // The break the law has made due so far, taken off minute by minute (data review: taking 30 min at once at 4:00
+  // made the live hours jump back from 3:59 to 3:30). The hours stand still while the break is due, never go back.
+  const breakDue = (m) => (m < 240 ? 0 : m < 510 ? Math.min(30, m - 240) : 30 + Math.min(30, m - 510));
 
   // Minutes worked between 22:00 and 06:00 (야간), breaks taken out. e may pass midnight (+1440).
   function nightMin(s, e, breaks = []) {
@@ -1319,7 +1322,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   // comes off as the law makes a break due (근로기준법 54조, legalBreak: 30 min from 4 h on, the whole default from
   // 8 h 30 on), not all at once in the morning, so the running hours and 효율 are not overstated before anyone has
   // rested, and a full day does not drop by an hour at clock-out. With a 휴게 예약 the planned breaks count as they come.
-  function liveDefault(w, now = nowMin()) { const m = liveWork(w, now); return m == null || w.breaks.length || (w.breakPlan || []).length ? 0 : Math.min(w.breakMin || 0, legalBreak(m)); }
+  function liveDefault(w, now = nowMin()) { const m = liveWork(w, now); return m == null || w.breaks.length || (w.breakPlan || []).length ? 0 : Math.min(w.breakMin || 0, breakDue(m)); }
   function liveNet(w, now = nowMin()) { const m = liveWork(w, now); return m == null ? null : m - liveDefault(w, now); }
 
   // ━━━━━━━━━━ src/collection/rules.js ━━━━━━━━━━
@@ -1337,7 +1340,10 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
     for (const b of w.breaks) { const p = fix(b.s), q = b.e ? fix(b.e) : E; brk += Math.max(0, Math.min(q, E) - Math.max(p, S)); }
     brk /= 60000;
     if (!w.breaks.length && endAbs != null && E >= endAbs) brk = w.breakUsed || 0;
-    else if (!w.breaks.length && endAbs == null && !(w.breakPlan || []).length) brk = Math.min(Number(w.breakMin) || 0, legalBreak((E - S) / 60000));
+    // A closed day measured at a 수집 확인 before 퇴근: the default break as it was due at that time, the same figure
+    // the screen showed while the day ran (so the 효율 at a check does not change when the day is closed).
+    else if (!w.breaks.length && endAbs != null && w.breakDefault) brk = Math.min(w.breakUsed || 0, breakDue((E - S) / 60000));
+    else if (!w.breaks.length && endAbs == null && !(w.breakPlan || []).length) brk = Math.min(Number(w.breakMin) || 0, breakDue((E - S) / 60000));
     const work = Math.max(0, Math.round((E - S) / 60000 - brk));
     const issue = Math.min(work, issueMinutesIn(S, E, issues, d, breakIv(d, w, E)));
     return { work, issue, pure: Math.max(0, work - issue) };
@@ -1376,9 +1382,14 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
     const issue = fromLast ? last.issue : work != null ? Math.min(work, issueMinutes(d, w, issues)) : 0;
     const pure = work != null ? Math.max(0, work - issue) : null;
     const c = last ? last.m : Number.isFinite(collect) ? collect : null;
-    const eff = last && !closed ? last.eff : c != null && pure ? c / pure : null;
-    // 시간당 수집 = 수집 ÷ 근무, measured at the same moment as 효율 (the last check until the day is closed).
-    const rWork = last && !closed ? last.work : work, rPure = last && !closed ? last.pure : pure;
+    // 효율 is always measured at the last 수집 확인, closed day or not (data review: it used to switch to the whole day
+    // at 퇴근, so 100% at the last check read 42% after 퇴근 with nothing new entered). The 순수 업무 after the last
+    // check is not left out silently: unrec says how much of the closed day has no 수집 recorded.
+    const at_ = last && last.pure != null;
+    const eff = at_ ? last.eff : c != null && pure ? c / pure : null;
+    // 시간당 수집 = 수집 ÷ 근무, measured at the same moment as 효율.
+    const rWork = at_ ? last.work : work, rPure = at_ ? last.pure : pure;
+    const unrec = closed && at_ && pure != null ? Math.max(0, pure - last.pure) : 0;
     const rate = c != null && rWork ? c / rWork : null;
     const tiny = issues.filter((x) => x.date === d && x.blocking !== false && x.time && x.endTime && (issueSpan(x).mins ?? 9) <= 1).length;
     // Numbers that may be off, so the screen can say so. untimed: work-stopping issues left out for lack of a start or
@@ -1394,7 +1405,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
     const carried = d === todayStr() ? blk.filter((x) => x.date < d && x.time && issueSpan(x).open).length : 0;
     const breakGuess = closed && w.breakDefault && w.breakUsed > 0 && issue > 0;
     const breakLive = live && !w.breaks.length && (work || 0) >= 240;
-    return { d, work, issue, pure, collect: c, eff, rate, rWork, rPure, live, cps, asOf: last && !closed ? last.t : null, noEnd, tiny, untimed, carried, breakGuess, breakLive };
+    return { d, work, issue, pure, collect: c, eff, rate, rWork, rPure, live, cps, asOf: at_ ? last.t : null, unrec, noEnd, tiny, untimed, carried, breakGuess, breakLive };
   }
 
   const sumStats = (rows) => {
@@ -1605,7 +1616,12 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
     const done = lines(w.log), plan = lines(w.plan);
     L.push("", "■ 오늘 한 일", ...(done.length ? done.map((x) => "- " + x) : ["- (기록 없음)"]));
     if (cs && cs.work != null) {
-      L.push("", `■ 수집: ${cs.collect != null ? hm(cs.collect) : "(입력 안 함)"} · 순수 업무 ${hm(cs.pure)} (근무 ${hm(cs.work)} − 이슈 ${hm(cs.issue)}) · 효율 ${pctStr(cs.eff)} · 시간당 ${perHr(cs.rate)}${cs.asOf ? ` (${cs.asOf} 기준)` : ""}`);
+      // 효율 and its 순수 업무 are the same moment's numbers: the last 수집 확인 when there is one (designer review: the
+      // report put the whole day's 순수 업무 next to the efficiency measured at the last check).
+      const rp = cs.rPure ?? cs.pure, rw = cs.rWork ?? cs.work;
+      L.push("", `■ 수집: ${cs.collect != null ? hm(cs.collect) : "(입력 안 함)"} · 효율 ${pctStr(cs.eff)} · 시간당 ${perHr(cs.rate)}`,
+        `- ${cs.asOf ? cs.asOf + "까지 " : ""}순수 업무 ${hm(rp)} (근무 ${hm(rw)} − 이슈 ${hm(Math.max(0, rw - rp))})`);
+      if (cs.unrec >= 1) L.push(`- ${cs.asOf} 이후 순수 업무 ${hm(cs.unrec)}은 수집 기록 없음 (하루 전체 순수 업무 ${hm(cs.pure)})`);
       (cs.cps || []).forEach((c, i) => L.push(`- ${c.t} 누적 ${hm(c.m)} · 효율 ${pctStr(c.eff)}${i && c.ieff != null ? ` · ${cs.cps[i - 1].t} 이후 ${pctStr(c.ieff)}` : ""}`));
     }
     L.push("", `■ 이슈 ${di.length ? di.length + "건" : "없음"}`, ...di.flatMap((x) => issueLines(x, false)));
@@ -4210,8 +4226,10 @@ ${mail.body}` : ""}`;
 
   // Swipeable stat cards; each opens where that number comes from.
   // Everything that makes today's numbers less than exact, each with the place to fix it (under 오늘 한눈에).
-  function NumberWarn({ s, onWork, onIssues }) {
+  function NumberWarn({ s, onWork, onIssues, onCollect }) {
     const W = [
+      // A closed day whose last 수집 확인 came well before 퇴근: 효율 stands at that check, the rest has no 수집 yet.
+      s.unrec >= 30 && ["kWarnUnrec", `${s.asOf} 이후 ${hm(s.unrec)} 수집 기록 없음 · 효율은 ${s.asOf}까지`, onCollect ? "수집 넣기" : "", onCollect],
       s.noEnd && ["kWarnEnd", `퇴근 기록 없음${s.asOf ? ` · ${s.asOf}까지로 계산` : ""}`, "퇴근 넣기", onWork],
       s.breakGuess && ["kWarnBreak", "휴게 시각 없음 · 이슈와 겹치면 두 번 빠짐", "휴게 넣기", onWork],
       s.breakLive && ["kWarnBreakLive", "휴게 안 넣음 · 안 넣으면 퇴근 때 기본 휴게를 뺌", "휴게 넣기", onWork],
@@ -4220,7 +4238,7 @@ ${mail.body}` : ""}`;
       s.carried > 0 && ["kWarnCarried", `전날부터 진행 중 ${s.carried}건 · 끝나면 반영`, "이슈 보기", onIssues],
     ].filter(Boolean);
     return W.length > 0 && html`<div id="kWarn" role="note" className="grid rounded-xl bg-warning-container px-4 py-1 text-sm text-warning-on">
-      ${W.map(([id, text, act, fn]) => html`<p key=${id} className="flex items-center justify-between gap-3"><span className="text-pretty">${text}</span><button id=${id} type="button" className="min-h-11 shrink-0 font-semibold underline underline-offset-4" onClick=${fn}>${act}</button></p>`)}
+      ${W.map(([id, text, act, fn]) => html`<p key=${id} className="flex items-center justify-between gap-3"><span className="text-pretty">${text}</span>${fn && html`<button id=${id} type="button" className="min-h-11 shrink-0 font-semibold underline underline-offset-4" onClick=${fn}>${act}</button>`}</p>`)}
     </div>`;
   }
 
@@ -5882,7 +5900,7 @@ ${mail.body}` : ""}`;
           ${r.k === "analysis" && isToday && onCollect && html`<button id="flowCollect" type="button" onClick=${onCollect} aria-haspopup="dialog" aria-label="수집 확인 넣기" aria-keyshortcuts="C" title="수집 확인 (C)"
             className="flex w-16 shrink-0 flex-col items-center justify-center gap-1 border-l text-xs font-medium text-primary hover:bg-tonal focus-visible:bg-tonal"><${Icon} n="plus" size=${18} />수집</button>`}
         </li>`)}</ul><//>
-        <${NumberWarn} s=${s} onWork=${onWork} onIssues=${() => onTab("act")} />
+        <${NumberWarn} s=${s} onWork=${onWork} onIssues=${() => onTab("act")} onCollect=${onCollect} />
       </section>`;
   }
 
