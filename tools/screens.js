@@ -39,8 +39,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     let p = await open(phone);
     const take = async (name) => { await p.screenshot({ path: path.join(out, name + ".png") }); shots.push(name); };
     await take("phone-today");
-    await tab(p, "act", "#viewTimeline"); await take("phone-timeline");
-    await tab(p, "act", "#viewMoney"); await take("phone-money");
+    await tab(p, "act"); await take("phone-timeline");
+    await tab(p, "act", "#viewMoney"); await take("phone-money"); // v62: 경비는 타임라인 위 카드에서 엽니다
     await tab(p, "analysis"); await take("phone-analysis");
     await tab(p, "report"); await take("phone-report");
     p = await open(phone, "dark"); await take("phone-today-dark");
