@@ -40,7 +40,7 @@ const fake = () => {
 
   // 2. 오늘 화면 위에 '보내기 전 확인' 카드 → 열면 보고 탭의 그날 보고
   check(/12\/21.*일일 보고 · 보내기 전 확인/.test(await p.innerText("#morningReport")) && /Claude가 초안/.test(await p.innerText("#morningReport")), "아침: '12/21 일일 보고 · 보내기 전 확인' 카드");
-  await p.click("#morningOpen"); await sleep(700);
+  await p.click("#morningReport"); await sleep(700);
   check(/로봇 A 수집/.test(await p.inputValue("#d-2026-12-21Text")), "카드 → 보고 탭에서 그날 초안을 바로 고칠 수 있음");
 
   // 3. Claude로 고치기: 전체
@@ -63,12 +63,10 @@ const fake = () => {
   check(/- 로봇 A 수집 완료 \(교정\)/.test(rep.text) && /■ 근무/.test(rep.text) && rep.revs.length === 2, "고른 줄만 바뀌고 나머지는 그대로");
   await p.click("#d-2026-12-21Drop").catch(() => {});
 
-  // 5. 보내면(sentAt) 아침 카드가 사라짐
-  await p.evaluate(() => window.__db.seed("reports/d-2026-12-21", { ...window.__store.get("reports/d-2026-12-21"), sentAt: "2026-12-22T09:00:00Z" })); await sleep(500);
+  // 5. 한 번 열면 아침 카드는 다시 나오지 않음 (사용자: "알림이 사라지질 않는데?"), 지난 다른 날로 넘어가지도 않음
   await p.click('[data-tab="day"]'); await sleep(600);
-  check(!/12\/21/.test(await p.innerText("#morningReport").catch(() => "")) && /12\/20/.test(await p.innerText("#morningReport")), "보낸 12/21은 사라지고, 아직 안 보낸 12/20이 나옴");
-  await p.evaluate(() => window.__db.seed("reports/d-2026-12-20", { ...window.__store.get("reports/d-2026-12-20"), sentAt: "2026-12-22T09:01:00Z" })); await sleep(500);
-  check(!(await p.locator("#morningReport").count()), "다 보내면 아침 카드가 없음");
+  check(!(await p.locator("#morningReport").count()), "열어 본 보고는 아침 카드에서 사라지고, 앞날(12/20)로 넘어가지 않음");
+  check(/^\d{4}-\d{2}-\d{2}T/.test((await store("reports/d-2026-12-21")).seenAt || ""), "본 시각이 저장되어 다른 기기에서도 다시 안 나옴");
 
   // 6. 오늘 퇴근하면 그 자리에서 초안을 만듦
   await p.clock.runFor(9 * 3600 * 1000); await sleep(600); // 17:30

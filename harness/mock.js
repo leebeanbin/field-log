@@ -9,7 +9,7 @@
   // - window.__deny = "config" refuses every write (set, update, add, delete) at or under that path;
   // - the role rules (docs/SECURITY.md): config, reports and templates take writes from the 팀장 (owner/editor) only,
   //   so a 기여자 (mock:as m1 / m2) is refused there. Later trips (trips/<id>/…) are not locked, as in the real rules.
-  const LEAD_ONLY = ["config", "reports", "templates"];
+  const LEAD_ONLY = ["config", "reports", "templates", "tripcfg", "tripreports", "triptemplates"];
   const refuse = (p) => {
     if (window.__deny && (p + "/").startsWith(window.__deny + "/")) throw { code: "invalid_argument", message: "denied" };
     if (!who().canEdit && !who().isOwner && LEAD_ONLY.includes(p.split("/")[0])) throw { code: "invalid_argument", message: "denied by rule: " + p.split("/")[0] + " needs admin" };

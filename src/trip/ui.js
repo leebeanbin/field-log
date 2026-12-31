@@ -134,7 +134,7 @@
       setBusy(true);
       try {
         const id = "t" + Date.now().toString(36);
-        await db.doc("trips/" + id).set(tripDoc({ ...trip, name: name.trim().slice(0, 40), createdAt: new Date().toISOString() }));
+        await db.doc("tripcfg/" + id).set(newTripDoc(trip, name.trim().slice(0, 40), new Date().toISOString()));
         ctx.setTripId(id); onClose(); ctx.toast(`‘${name.trim()}’ 출장을 시작했습니다`);
       } catch (e) { setMsg(["만들지 못했습니다: " + (e?.message || ""), "err"]); }
       finally { setBusy(false); }
@@ -147,7 +147,7 @@
               title=${t.name} meta=${`${t.currency} · ${t.people}명${t.createdAt ? " · " + short(todayStr(new Date(t.createdAt))) + " 시작" : ""}${on ? " · 지금 보는 출장" : ""}`} />
           </button></li>`; })}
         </ul><//><//>
-        ${ctx.lead && html`<${SheetSection} id="tsNew" title="새 출장 시작" hint="(지금 출장의 규정·팀원을 가져옵니다)">
+        ${ctx.lead && html`<${SheetSection} id="tsNew" title="새 출장 시작" hint="(규정과 팀원만 가져옵니다. 수집 목표와 보고서 정보는 새로 넣습니다)">
           <label htmlFor="newTrip" className="sr-only">새 출장 이름</label>
           <div className="flex gap-2">
             <${Input} id="newTrip" maxLength="40" autoComplete="off" placeholder="예: 3월 오사카 설치" value=${name} onChange=${(e) => setName(e.target.value)} onKeyDown=${(e) => e.key === "Enter" && create()} />

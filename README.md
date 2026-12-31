@@ -4,7 +4,7 @@
 
 해외 현장 팀(3명)의 출장을 관리하며 실제로 쓴 휴대폰 장부입니다. 영수증, 출퇴근, 현장 이슈, 보고서를 한 앱에서 처리합니다.
 
-- **쓰면서 고쳤습니다.** 2026-12-17부터 12-27까지 11일 동안 v65까지 냈고, 무엇을 왜 바꿨는지 버전마다 적었습니다.
+- **쓰면서 고쳤습니다.** 2026-12-17부터 12-27까지 11일 동안 v65까지 냈고, 지금은 v67입니다. 무엇을 왜 바꿨는지 버전마다 적었습니다.
 - **영수증은 넣으면 읽습니다.** 사진, PDF, 영수증 메일에서 날짜와 금액을 읽어 팀 하루 한도와 비교합니다.
 - **틀릴 수 있는 숫자는 틀릴 수 있다고 알립니다.** 빠진 값을 짐작해서 채우지 않습니다.
 
@@ -21,7 +21,7 @@
 
 **용어:** **수집률**은 데이터를 모은 시간을 실제 일한 시간으로 나눈 값입니다. 실제 일한 시간은 근무에서 휴게와 작업이 멈춘 시간을 뺀 것입니다. **이슈**는 장비 고장처럼 작업을 멈추거나 늦춘 일입니다.
 
-**바로 가기:** [기능](#기능) · [현장에서 쓴 결과](#현장에서-쓴-결과) · [의사결정](#의사결정) · [트러블슈팅](#트러블슈팅) · [정량 평가](#정량-평가) · [테스트](#테스트) · [문서](#문서)
+**바로 가기:** [기능](#기능) · [현장에서 쓴 결과](#현장에서-쓴-결과) · [다른 출장에 쓰기](#다른-출장에-쓰기) · [의사결정](#의사결정) · [트러블슈팅](#트러블슈팅) · [정량 평가](#정량-평가) · [테스트](#테스트) · [문서](#문서)
 
 ## 기능
 
@@ -29,9 +29,9 @@
 - **출퇴근:** 지금 출근 → 휴게 → 지금 퇴근 → 근무 확정 순서로 기록합니다. 확정할 때 법정 기준을 확인하고, 퇴근 기록이 빠졌으면 다음 날 알립니다. 교통 영수증의 도착 시각으로 출퇴근을 제안합니다.
 - **이슈와 업무 일지:** 현장 이슈를 시각·기간·진행 기록과 함께 남깁니다. 작업 멈춤 이슈의 시간은 실제 일한 시간에서 빼고, 작업 느려짐 이슈는 이슈 전후의 수집률을 비교합니다.
 - **수집률:** 중간중간 적은 수집 시간으로 수집률(수집 ÷ 실제 일한 시간)과 시간당 수집을 다시 계산합니다. 기록이 모자라 숫자가 틀릴 수 있으면 알리고 고칠 곳으로 보냅니다.
-- **보고:** 일일·기간 보고와 용역 보고서(Word)를 기록에서 조립하고, Claude로 초안을 다듬습니다. 마감까지 날마다 얼마를 모아야 하는지 계산합니다.
+- **보고:** 일일·기간 보고와 용역 보고서를 기록에서 조립하고, Claude로 초안을 다듬습니다. PDF와 Word로 저장합니다. 마감까지 날마다 얼마를 모아야 하는지 계산합니다.
 - **하루 마감(v65):** 팀장이 퇴근하면 그날 일일 보고 초안을 만들고, 다음 날 아침 오늘 화면 맨 위에서 확인합니다. Claude로 고칠 때는 바뀐 줄을 먼저 보여 줍니다.
-- **팀장과 팀원(v63):** claude.ai 공유 권한을 그대로 따릅니다. 화면에서 팀원은 자기 기록만 고치고, 보고와 출장 설정은 팀장만 씁니다. 서버가 막는 것은 첫 출장의 설정과 보고서, 양식입니다. 남의 기록 고치기는 화면에서만 막습니다.
+- **팀장과 팀원(v63):** claude.ai 공유 권한을 그대로 따릅니다. 화면에서 팀원은 자기 기록만 고치고, 보고와 출장 설정은 팀장만 씁니다. 설정과 보고서, 양식은 서버도 막습니다(v66). 남의 기록 고치기는 화면에서만 막습니다.
 - **영수증 폴더:** 내 Mac의 `영수증/` 폴더를 장부와 맞추고(`tools/receipts`), 정산 뒤에는 보관 확인 코드를 거쳐 원본을 옮깁니다.
 
 ## 현장에서 쓴 결과
@@ -70,6 +70,7 @@
 | Uber 시각을 내린 시각으로 읽고, 가게 이름이 없는 영수증에 이름을 지어냄 | 분석 지시에 규칙이 모자람 | 실제 영수증으로 규칙을 정하고, Claude의 답을 앱에서 한 번 더 검사. 영수증 9장이 모두 일치 | v3 |
 | 게시한 장부가 저장소 코드와 다름 | claude.ai에서 화면을 직접 고침 | 그 수정을 소스로 옮김. 줄 수가 같은 채로 바뀐 곳은 놓쳤을 수 있음 | v57 |
 | 변이 테스트 결과가 30/30으로 잘못 나옴 | 테스트가 변이와 상관없이 매번 실패해서, 실수를 모두 잡은 것처럼 보임 | 실수를 심지 않은 사본이 테스트를 통과하는지 먼저 확인 | v34 뒤 |
+| 새 출장을 만들면 지난 출장의 누적 수집, 지난 마감일, 고객 이름이 따라옴 | 설정을 통째로 복사함 | 규정과 팀원만 가져오게 하고, 단위 테스트로 지킴 | v67 |
 | 교차검증 값이 1~2%p 어긋났는데도 통과한 것으로 판단함 | 사람이 출력의 마지막 줄만 읽음 | 독립 계산을 새 규칙으로 고침. 이제 첫 줄의 판정과 종료 코드로 판단 | v65 |
 
 ## 정량 평가
@@ -80,8 +81,8 @@
 
 | 무엇을 | 결과 | 잰 때 |
 |---|---|---|
-| 계산 단위 테스트 · 영수증 폴더 도구 | 110/110 · 13/13 | v65 |
-| 일부러 심은 계산 실수를 테스트가 잡은 수 | 처음 27/30 → 76/76 | v34 뒤 → v65 |
+| 계산 단위 테스트 · 영수증 폴더 도구 | 111/111 · 13/13 | v67 |
+| 일부러 심은 계산 실수를 테스트가 잡은 수 | 처음 27/30 → 78/78 | v34 뒤 → v67 |
 | 실제 장부를 따로 계산해 앱의 계산과 비교 (12/17~12/21) | 모든 날 분 단위까지 일치 | v47 |
 | 실제 장부를 따로 계산해 분석 화면과 비교 | 일자별 값은 분 단위까지 일치. 다른 곳 4개를 찾아 고침 | v62 |
 | 실제 영수증 9장을 Claude가 읽은 결과 | 9장 모두 일치 | v3 |
@@ -124,27 +125,40 @@ SKIP_CLAUDE=1 npm test            # Claude CLI가 있으면 SKIP_CLAUDE 없이
 
 | 종류 | 수 | 명령 |
 |---|---|---|
-| 계산 단위 테스트 (게시하는 HTML에서 함수를 그대로 꺼내 검사, 1초 안) | 110 | `npm run test:unit` |
+| 계산 단위 테스트 (게시하는 HTML에서 함수를 그대로 꺼내 검사, 1초 안) | 111 | `npm run test:unit` |
 | 영수증 폴더 도구 (잠금 · 원자적 쓰기 · 동시성) | 13 | `npm run test:tools` |
-| 변이 테스트 (계산 규칙마다 심은 실수를 모두 잡는지) | 76/76 | `npm run test:mutate` |
-| 브라우저 테스트 (대부분 iPhone 15 크기, 일부는 컴퓨터 크기. 공개 데모와 접근성 포함) | 31 | `npm run test:browser` |
+| 변이 테스트 (계산 규칙마다 심은 실수를 모두 잡는지) | 78/78 | `npm run test:mutate` |
+| 브라우저 테스트 (대부분 iPhone 15 크기, 일부는 컴퓨터 크기. 공개 데모와 접근성 포함) | 33 | `npm run test:browser` |
 | 교차검증 (1분 단위 독립 계산 ↔ 크롬·iPhone Safari·Mac Safari 화면 ↔ VoiceOver 트리) | — | `npm run crosscheck` |
 
 `npm run verify`가 위를 모두 순서대로 돌립니다. 보고서 초안 단계는 실제 Claude CLI를 부르므로, CLI가 없으면 `SKIP_CLAUDE=1`로 건너뜁니다. 테스트를 왜 이렇게 나눴는지는 [TESTING](docs/TESTING.md)에 있습니다.
+
+## 다른 출장에 쓰기
+
+앱 코드를 고치지 않고 설정만으로 새 출장을 시작할 수 있습니다. v67에서 도쿄 출장(엔화, 2명, 현지 시간대)을 새로 만들어 출근, 경비, 보고서까지 확인했습니다.
+
+| 구분 | 내용 |
+|---|---|
+| 새 출장마다 정함 | 이름, 인원, 1인 한도, 통화와 환율, 한도에 넣을 항목, 기준 근무, 휴게, 이슈 종류, 믿는 메일 보낸 사람, 수집 목표, 보고서 정보 |
+| 이전 출장에서 가져옴 | 규정과 팀원, 계속 쓰는 휴게 예약 |
+| 가져오지 않음 (v67) | 수집 목표와 누적, 기간 휴게 예약, 고객 이름이 든 보고서 정보 |
+| 설정으로 바꿀 수 없음 | 법정 휴게와 주 52시간은 한국 근로기준법 기준. 메일 자동 읽기는 Uber 영수증에 맞춤. 화면은 한국어만. 수집 칸은 데이터를 모으지 않는 출장에도 보임 |
+
+claude.ai 밖에서는 돌지 않습니다. 다른 팀이 쓰려면 아티팩트를 복사하고 DB 규칙([SECURITY](docs/SECURITY.md))을 함께 설정해야 합니다.
 
 ## 데모
 
 - **링크:** https://leebeanbin.github.io/field-log/ ([tools/site.js](tools/site.js)가 만들고, main에 push한 뒤 테스트가 통과하면 GitHub Pages에 올라갑니다)
 - 실제 장부와 **같은 앱 파일**에 테스트용 런타임과 [지어낸 데이터](demo)를 넣었습니다. 시계는 12/21 15:00에서 흐릅니다.
 - 입력한 기록은 페이지 안에만 있고 새로 고치면 처음으로 돌아갑니다. 밝기 같은 화면 설정만 브라우저에 남습니다. 입력한 내용은 밖으로 보내지 않습니다. 글꼴과 라이브러리는 외부에서 받습니다.
-- Claude(영수증 자동 읽기·초안 다듬기), Gmail, 팀 실시간 표시는 꺼져 있고, 앱이 그 사실을 화면에 알립니다. 보고서 내려받기(Word·Markdown)는 됩니다.
+- Claude(영수증 자동 읽기·초안 다듬기), Gmail, 팀 실시간 표시는 꺼져 있고, 앱이 그 사실을 화면에 알립니다. 보고서 내려받기(PDF·Word·Markdown)는 됩니다.
 
 ## 문서
 
 | 문서 | 내용 |
 |---|---|
 | [사례 연구](https://leebeanbin.github.io/field-log/case-study/) | 한 페이지 요약: 문제 · 버전별 요청과 판단 · 검증 · 측정 · 한계 (원본 [docs/case-study](docs/case-study)) |
-| [CHANGELOG](docs/CHANGELOG.md) | 0단계(폴더 정리)부터 v65까지 바뀐 것. 대부분의 버전에 요청, 판단, 확인한 방법도 있음 |
+| [CHANGELOG](docs/CHANGELOG.md) | 0단계(폴더 정리)부터 v67까지 바뀐 것. 대부분의 버전에 요청, 판단, 확인한 방법도 있음 |
 | [DECISIONS](docs/DECISIONS.md) | 설계 결정 40개: 상황과 결정, 있으면 검토한 안과 대가 |
 | [CALCULATIONS](docs/CALCULATIONS.md) | 경비·근무·출퇴근·이슈 시간·수집률·목표 계산 규칙, 손으로 맞춘 예시, 틀릴 수 있을 때의 알림 |
 | [TESTING](docs/TESTING.md) | 교차검증 워크플로, mock 런타임, 실제 기기 확인, 테스트가 찾은 버그 |
@@ -190,11 +204,11 @@ v1·v2는 작업 대화 기록에 남아 있던 원본 파일로, v4는 게시 2
 
 - 실제 iPhone에서 VoiceOver와 카메라 촬영 확인
 - 탭 수를 재는 `npm run bench`를 v65 화면에 맞추기(휴게 시작이 두 번 누르는 것으로 바뀌어 멈춤)
-- 두 번째 출장부터의 설정과 남의 기록을 서버에서도 잠그기
+- 남의 기록 고치기를 서버에서도 막기
 
 ## English summary
 
-Field Log is a phone-first expense and work log, used to run a three-person field team's overseas trip. It reads receipts (photos, PDFs and Gmail) with Claude, tracks clock-in/out against labour rules, logs site issues and the collection rate, and assembles daily and period reports. It was built as a single-file claude.ai artifact and went through 65 versions in 11 days in response to user requests; most versions record the request, the decision and the check in the [changelog](docs/CHANGELOG.md). Calculations are covered by 110 unit tests and 76 mutants; screens by 31 browser tests and a cross-check against Safari and VoiceOver. **Live demo (made-up data, no sign-in):** https://leebeanbin.github.io/field-log/ · **Case study (Korean):** https://leebeanbin.github.io/field-log/case-study/
+Field Log is a phone-first expense and work log, used to run a three-person field team's overseas trip. It reads receipts (photos, PDFs and Gmail) with Claude, tracks clock-in/out against labour rules, logs site issues and the collection rate, and assembles daily and period reports. It was built as a single-file claude.ai artifact and went through 65 versions in 11 days in response to user requests; most versions record the request, the decision and the check in the [changelog](docs/CHANGELOG.md). Calculations are covered by 111 unit tests and 78 mutants; screens by 33 browser tests and a cross-check against Safari and VoiceOver. **Live demo (made-up data, no sign-in):** https://leebeanbin.github.io/field-log/ · **Case study (Korean):** https://leebeanbin.github.io/field-log/case-study/
 
 ## 개인정보
 

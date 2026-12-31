@@ -39,3 +39,7 @@
     currency: t.currency, homeRate: t.homeRate, limitCats: t.limitCats, autoClock: t.autoClock, mailAuto: t.mailAuto === true, issueKinds: t.issueKinds, createdAt: t.createdAt || "",
     goalHours: t.goalHours || 0, goalDate: t.goalDate || "", goalWeekends: t.goalWeekends !== false,
     goalPrior: t.goalPrior || 0, goalPriorNote: t.goalPriorNote || "", goalOff: t.goalOff || [], goalEndTime: t.goalEndTime || "", breakPlans: normPlans(t.breakPlans), mailTrust: normTrust(t.mailTrust), report: normReport(t.report) });
+
+  // 새 출장: the rules and people carry over (한도, 기준 근무, 팀원, 통화, 이슈 종류, 믿는 메일, 계속 쓰는 휴게 예약), but nothing that belongs to the
+  // last trip: its 수집 목표 and 이전 누적, dates, 기간 휴게 예약 and 보고서 정보 (the old customer's name must not reach a new report).
+  const newTripDoc = (t, name, createdAt) => tripDoc({ ...t, name, createdAt, goalHours: 0, goalDate: "", goalPrior: 0, goalPriorNote: "", goalOff: [], goalEndTime: "", breakPlans: normPlans(t.breakPlans).filter((p) => !p.to).slice(-1), report: {} });

@@ -74,8 +74,9 @@
   }
 
   // prompt: overrides REPORT_PROMPT[kind] (a custom 양식); extra(text): more buttons beside 복사 (e.g. Word로 저장).
-  function ReportEditor({ id, kind, title, desc, base, saved, ctx, sampleOk, sample, gaps, note, onFill, copyId, shareId, shareTitle, prompt, extra }) {
+  function ReportEditor({ id, kind, title, desc, base, saved, ctx, sampleOk, sample, gaps, note, onFill, copyId, shareId, shareTitle, prompt, extra, pdfName, pdfTitle, pdfSub }) {
     const [busy, setBusy] = useState(false);
+    const [pdfBusy, setPdfBusy] = useState(false);
     const [stream, setStream] = useState("");
     const [msg, setMsg] = useState(["", ""]);
     const [copied, setCopied] = useState(false);
@@ -101,6 +102,15 @@
       finally { setBusy(false); setStream(""); }
     };
     const out = draft || base;
+    // PDF: the report as it reads now (the draft, or the records), A4 pages.
+    const savePdf = async (t) => {
+      if (!DL) return;
+      setPdfBusy(true); setMsg(["PDF 만드는 중…", ""]);
+      const filename = safeName(pdfName || `${title}_${id.replace(/^[a-z]+-(base-)?/, "")}`) + ".pdf";
+      try { const data = await reportPdf(t, { title: pdfTitle || title, sub: pdfSub || (/^\[[^\]]+\]\s*(.*)$/.exec(String(base || "").split("\n")[0]) || [])[1] || "" }); await DL.save({ filename, data }); setMsg([`${filename} 저장했습니다.`, "ok"]); buzz(); }
+      catch (e) { setMsg([e?.code === "declined" ? "저장을 취소했습니다." : e?.code === "host_unavailable" ? "이 앱에서는 파일을 저장할 수 없습니다. 브라우저에서 열어 주세요." : "PDF를 만들지 못했습니다: " + (e?.message || e?.code || ""), e?.code === "declined" ? "" : "err"]); }
+      setPdfBusy(false);
+    };
     const copy = (t) => {
       const fail = () => { setFallback(t); setMsg(["자동 복사가 막혀 있습니다. 아래 글을 길게 눌러 복사하세요.", ""]); };
       try { navigator.clipboard.writeText(t).then(() => { setFallback(""); setCopied(true); setTimeout(() => setCopied(false), 2000); sent(); }, fail); } catch { fail(); }
@@ -146,6 +156,7 @@
               <div className="flex flex-wrap gap-2">
                 <${Button} id=${copyId} disabled=${!out} onClick=${() => copy(out)}><${Icon} n=${copied ? "check" : "copy"} size=${17} />${copied ? "복사했습니다" : "보고서 복사"}<//>
                 ${extra && out && extra(out)}
+                ${DL && out && html`<${Button} id=${id + "Pdf"} className="pdf-btn" variant="secondary" disabled=${pdfBusy || busy} onClick=${() => savePdf(out)}><${Icon} n=${pdfBusy ? "loader" : "file"} size=${17} className=${pdfBusy ? "spin" : ""} />PDF로 저장<//>`}
                 ${canShare() && html`<${Button} id=${shareId} variant="secondary" disabled=${!out} onClick=${async () => { const r = await shareText(shareTitle, out); if (r === "fail") copy(out); else if (r === "shared") sent(); }}><${Icon} n="share" size=${17} />공유<//>`}
                 ${draft && html`<${Button} variant="ghost" onClick=${() => { const prev = saved; doc().delete().then(() => ctx.toast("초안을 지웠습니다", () => doc().set(prev))); }}><${Icon} n="undo" size=${17} />초안 지우기<//>`}
               </div>
@@ -205,7 +216,7 @@
     return html`<${ReportEditor} key=${date} id=${"d-" + date} kind="daily" title="일일 보고" desc=${null}
       base=${text} saved=${saved} ctx=${ctx} sampleOk=${sampleOk} sample=${sample} gaps=${gaps} onFill=${onEdit}
       note=${working ? "근무 중 · 퇴근하면 근무 시간이 들어갑니다" : null}
-      copyId="dailyCopy" shareId="dailyShare" shareTitle="일일 보고" />`;
+      copyId="dailyCopy" shareId="dailyShare" shareTitle="일일 보고" pdfName=${`일일보고_${date}`} />`;
   }
 
   // What the tool did by itself for this trip, with the assumptions spelled out.
@@ -283,6 +294,22 @@
       copy(receiptsTsv(st.rows), "csv"); setEx({ busy: "", msg: ["표를 복사했습니다. 엑셀이나 시트에 붙여 넣으세요.", "ok"] });
     };
     const saveTxt = () => save("txt", base + "_보고서.txt", reportText(st, trip, range));
+    // 근무 시간 총정리 as a PNG; where files can't be saved, the picture shows here to long-press and save.
+    const [hImg, setHImg] = useState("");
+    useEffect(() => () => { if (hImg) URL.revokeObjectURL(hImg); }, [hImg]);
+    const saveHours = async () => {
+      setEx({ busy: "png", msg: ["표 그리는 중…", ""] });
+      try {
+        const cv = await hoursTableCanvas({ rows: st.rows, cRows: st.cRows || [], trip });
+        const blob = await new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error("이미지 변환 실패"))), "image/png"));
+        setHImg(URL.createObjectURL(blob));
+        if (downloads) await save("png", base + "_근무시간표.png", blob);
+        else setEx({ busy: "", msg: ["표 이미지를 만들었습니다. 아래 그림을 길게 눌러 저장하세요.", "ok"] });
+      } catch (e) { setEx({ busy: "", msg: ["표 이미지를 만들지 못했습니다: " + (e?.message || ""), "err"] }); }
+    };
+    const hoursBtn = (id) => html`<${Button} id=${id} variant="secondary" disabled=${!!ex.busy || !st.rows.length} onClick=${saveHours}><${Icon} n=${ex.busy === "png" ? "loader" : "image"} size=${17} className=${ex.busy === "png" ? "spin" : ""} />표 이미지<//>`;
+    const hoursPreview = hImg && html`<div className="grid gap-2 border-t px-4 py-3">${ex.msg[0] && html`<${Msg} m=${ex.msg} />`}<img id="hoursImg" src=${hImg} alt="근무 시간 총정리 표" className="w-full rounded-lg border" /></div>`;
+    const hoursNote = !hImg && ex.msg[0] && (ex.busy === "png" || /표 /.test(ex.msg[0])) && html`<div className="border-t px-4 py-3"><${Msg} m=${ex.msg} /></div>`;
     const saveZip = async () => {
       setEx({ busy: "zip", msg: ["영수증 파일 모으는 중…", ""] });
       const files = [], seen = new Set();
@@ -341,7 +368,7 @@
           <//>
         <//>
 
-        <${Fold} id="rtCard" title="날짜별" desc=${tblOpen ? "줄을 누르면 그날로 이동합니다" : `${st.rows.length}일${st.over ? ` · 초과근무 ${st.rows.filter((r) => r.w.over).length}일` : ""}${st.overDays ? ` · 한도 초과 ${st.overDays}일` : ""}`} open=${tblOpen} onToggle=${setTblOpen}>
+        <${Fold} id="rtCard" title="날짜별" desc=${tblOpen ? "줄을 누르면 그날로 이동합니다" : `${st.rows.length}일${st.over ? ` · 초과근무 ${st.rows.filter((r) => r.w.over).length}일` : ""}${st.overDays ? ` · 한도 초과 ${st.overDays}일` : ""}`} open=${tblOpen} onToggle=${setTblOpen} action=${hoursBtn("hoursPng")}>
           <div className="no-swipe overflow-x-auto px-4 pb-3">
             <table className="w-full min-w-[20rem] text-sm"><caption className="sr-only">날짜별 근무 시간, 초과근무, 한도 안 경비, 한도 밖 경비. 날짜를 누르면 그날 화면으로 이동합니다.</caption>
               <thead><tr className="border-b text-xs text-muted-foreground">
@@ -362,6 +389,7 @@
               </tbody>
             </table>
           </div>
+          ${sec === "요약" && (hoursPreview || hoursNote)}
         <//>
 
         `}
@@ -380,7 +408,8 @@
         ${sec === "보고서" && html`
         <${ReportEditor} key=${range ? `p-${range.from}~${range.to}` : "trip"} id=${range ? `p-${range.from}~${range.to}` : "trip"} kind=${range ? "period" : "trip"} title=${range ? "기간 보고서" : "출장 보고서"} desc=${null}
           base=${reportText(st, trip, range)} saved=${savedTrip} ctx=${ctx} sampleOk=${sampleOk} sample=${sample}
-          copyId="copyBtn" shareId="shareBtn" shareTitle=${trip.name || "출장 보고"} />
+          copyId="copyBtn" shareId="shareBtn" shareTitle=${trip.name || "출장 보고"}
+          pdfName=${`${base}_${range ? "기간" : "출장"}보고서`} pdfSub=${[trip.name, st.rows.length ? `${short(st.rows[0].d)} ~ ${short(st.rows[st.rows.length - 1].d)}` : "", `${trip.people}명`].filter(Boolean).join(" · ")} />
 
         `}
         ${sec === "내보내기" && html`
@@ -393,11 +422,15 @@
             <li><${ListRow} id="csvBtn" disabled=${!!ex.busy || !nRec} onClick=${saveCsv} chevron=${false}
               lead=${html`<${Mark} icon=${downloads ? "download" : "copy"} tone="bg-success-container text-success-on" />`}
               title=${`경비 내역 표 (${downloads ? ".csv" : "복사"})`} meta=${`${nRec}건 · 엑셀에서 열림`} /></li>
+            <li><${ListRow} id="pngBtn" disabled=${!!ex.busy || !st.rows.length} onClick=${saveHours} chevron=${false}
+              lead=${html`<${Mark} icon=${ex.busy === "png" ? "loader" : "image"} tone="bg-brand/15 text-brand" />`}
+              title=${`근무 시간표 (${downloads ? ".png" : "이미지"})`} meta="날짜별 출퇴근·휴게·근무·초과·수집 + 합계" /></li>
             ${downloads && html`<li><${ListRow} id="txtBtn" disabled=${!!ex.busy || !st.rows.length} onClick=${saveTxt} chevron=${false}
               lead=${html`<${Mark} icon="file" tone="bg-secondary text-secondary-foreground" />`}
               title="보고서 (.txt)" meta="날짜별 근무·경비·이슈 요약" /></li>`}
           <//>
-          ${ex.msg[0] && html`<div className="border-t px-4 py-3"><${Msg} m=${ex.msg} /></div>`}
+          ${ex.msg[0] && !hImg && html`<div className="border-t px-4 py-3"><${Msg} m=${ex.msg} /></div>`}
+          ${hoursPreview}
         <//>
         ${downloads && ctx.hasAssets && html`<${ArchiveCard} list=${all} ctx=${ctx} />`}
         `}
@@ -471,6 +504,7 @@
       <${RangePicker} dates=${dates} today=${today} range=${range} onChange=${setRange} />
       <${ReportEditor} key=${id} id=${id} kind="formal" title=${`용역 ${final ? "완료" : "중간"} 보고서`} desc=${`${short(from)}~${short(to)} · ${asOf} 기준`} base=${base} saved=${savedOf(id)} ctx=${ctx}
         sampleOk=${sampleOk} sample=${sample} gaps=${gaps} onFill=${onSettings} copyId="fmCopy" shareId="fmShare" shareTitle=${name}
+        pdfName=${name} pdfSub=${[trip.report?.name || trip.name, `${short(from)}~${short(to)}`, `${asOf} 기준`].filter(Boolean).join(" · ")}
         prompt=${t ? fillPrompt(t.outline) : null}
         extra=${(text) => downloads && html`<${Button} id="fmDoc" variant="secondary" disabled=${!!busy} onClick=${() => save("docx", text)}><${Icon} n=${busy === "docx" ? "loader" : "download"} size=${17} className=${busy === "docx" ? "spin" : ""} />Word로 저장<//>
           <${Button} id="fmMd" variant="ghost" disabled=${!!busy} onClick=${() => save("md", text)}><${Icon} n="download" size=${17} />.md<//>`} />

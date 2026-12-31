@@ -173,14 +173,35 @@
     </section>`;
   }
 
+  // 팀원의 보고 탭: 팀장이 보낸(복사·공유한) 보고와 현장 문서만, 읽기만 (팀장 결정 2026-12-27: "팀원은 보고서 완료된거
+  // 보기만"). 쓰고 고치는 것은 서버 규칙(reports write admin)으로도 막혀 있습니다.
+  function SentReports({ reports, issues, onIssue }) {
+    const label = (id) => (id.startsWith("d-") ? `${dayLabel(id.slice(2))} 일일 보고` : id.startsWith("p-") ? `${id.slice(2).split("~").map(short).join("~")} 기간 보고` : "출장 전체 보고");
+    const sent = [...reports].filter(([, r]) => r.kind !== "doc" && r.sentAt && r.text).sort((a, b) => b[1].sentAt.localeCompare(a[1].sentAt));
+    const docs = [...reports.values()].filter((r) => r.kind === "doc").sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    return html`<div id="tab-report" className="grid grid-cols-1 gap-3">
+      <${Card} id="sentReports"><${CardHeader} title=${`보고 ${sent.length}건`} desc="보기만 할 수 있습니다. 고칠 곳은 팀장에게 알려 주세요." />
+        ${sent.length ? html`<ul className="divide-y">${sent.map(([id, r], i) => html`<li key=${id}><details id=${"sent-" + id} open=${i === 0} className="group px-4 py-3">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3"><${Icon} n="chevron" size=${16} className="shrink-0 transition-transform group-open:rotate-90" />
+              <span className="min-w-0 flex-1 font-medium">${label(id)}</span><span className="shrink-0 text-xs text-muted-foreground tabular-nums">${short(todayStr(new Date(r.sentAt)))} 보냄</span></summary>
+            <pre className="mt-2 whitespace-pre-wrap break-words font-sans text-sm leading-6">${r.text}</pre>
+          </details></li>`)}</ul>`
+          : html`<${Empty}>아직 보낸 보고가 없습니다. 팀장이 보고를 보내면 여기에 나옵니다.<//>`}
+      <//>
+      ${docs.length > 0 && html`<${DocsView} docs=${docs} issues=${issues} onIssue=${onIssue} />`}
+    </div>`;
+  }
+
   // 아침 확인 (v65): the morning after, the lead sees the last unsent daily report — drafted at 퇴근 — and opens it to
-  // read, change with Claude, and send. Gone once it is copied or shared (sentAt).
+  // read, change with Claude, and send. Gone once opened (seenAt) or sent (sentAt).
+  // The whole card is the way in (no separate buttons to choose between): tapping it opens that day's report, and
+  // once opened it does not come back. The arrow and "눌러서 확인" say it can be pressed.
   function MorningReport({ d, rep, onOpen }) {
-    return html`<section id="morningReport" aria-labelledby="morningReportT" className="grid gap-2 rounded-2xl border border-[hsl(var(--brand)/0.35)] bg-[hsl(var(--brand)/0.07)] px-4 py-3">
-      <h2 id="morningReportT" className="flex items-center gap-2 text-sm font-semibold"><${Icon} n="sparkles" size=${16} />${short(d)} 일일 보고 · 보내기 전 확인</h2>
-      <p className="text-sm text-muted-foreground">${rep.source === "claude" ? "퇴근할 때 Claude가 초안을 써 두었습니다." : "퇴근할 때 기록으로 초안을 만들어 두었습니다."} 읽어 보고 고친 뒤 보내세요.</p>
-      <${Button} id="morningOpen" className="justify-self-start" onClick=${onOpen}><${Icon} n="pen" size=${17} />확인하고 고치기<//>
-    </section>`;
+    return html`<button id="morningReport" type="button" onClick=${onOpen} aria-describedby="morningReportD"
+      className="group grid gap-1 rounded-2xl border border-[hsl(var(--brand)/0.35)] bg-[hsl(var(--brand)/0.07)] px-4 py-3 text-left transition-colors hover:bg-[hsl(var(--brand)/0.12)] active:scale-[.99]">
+      <span className="flex items-center gap-2 text-sm font-semibold"><${Icon} n="sparkles" size=${16} /><span className="min-w-0 flex-1">${short(d)} 일일 보고 · 보내기 전 확인</span><${Icon} n="chevron" size=${18} className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" /></span>
+      <span id="morningReportD" className="text-sm text-muted-foreground">${rep.source === "claude" ? "퇴근할 때 Claude가 초안을 써 두었습니다." : "퇴근할 때 기록으로 초안을 만들어 두었습니다."} 눌러서 읽고 고친 뒤 보내세요.</span>
+    </button>`;
   }
 
   function TeamWelcome({ name, onDismiss, onHelp }) {
@@ -482,17 +503,31 @@
 
     // ---------- data ----------
     // The first trip ("main") lives at the root (config/trip, receipts, days, issues) so its data never had to move;
-    // every later trip gets its own branch: trips/{id} holds its settings, trips/{id}/receipts|days|issues its records.
+    // every later trip gets its own branch: trips/{id}/receipts|days|issues|changes its records. Its settings, reports and
+    // templates sit apart (tripcfg/{id}, tripreports/{id}__{rid}, triptemplates/{id}__{tid}) so the server rules can let
+    // only the lead write them, as for the first trip (팀장 결정 2026-12-27: "설정 보고서 양식은 전부 팀장만").
     const base = tripId === "main" ? "" : `trips/${tripId}/`;
+    const own = (n) => tripId !== "main" && (n === "reports" || n === "templates"), pre = tripId + "__";
+    const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    // Subscribe to a collection of this trip: the lead-only ones are filtered by their trip prefix, ids given back without it.
+    R.onCol = (n, next, err) => own(n)
+      ? R.db.collection("trip" + n).onSnapshot((qs) => next({ docs: qs.docs.filter((d) => d.id.startsWith(pre)).map((d) => ({ id: d.id.slice(pre.length), data: () => d.data() })) }), err)
+      : R.db.collection(base + n).onSnapshot(next, err);
     // Who wrote what: a new record gets by = the writer's id, a change gets updBy. Ids only (names resolve on screen).
     // An edit keeps the author it had: set() on a known record carries its by forward.
     const known = (n, id) => (n === "receipts" ? R.receipts : n === "issues" ? R.issues : n === "changes" ? R.changesM : null)?.get?.(id);
     const stamp = (n, id, d) => (!R.me || !d || typeof d !== "object" || d.by ? d : { ...d, by: known(n, id)?.by || R.me });
     const wrapDoc = (n, ref) => ({ id: ref.id, path: ref.path, get: (...a) => ref.get(...a), onSnapshot: (...a) => ref.onSnapshot(...a), delete: () => ref.delete(),
       set: (d, o) => ref.set(stamp(n, ref.id, d), o), update: (p) => ref.update(R.me && p && typeof p === "object" ? { ...p, updBy: R.me } : p) });
-    R.col = (n) => { const c = R.db.collection(base + n); return { doc: (id) => wrapDoc(n, id === undefined ? c.doc() : c.doc(id)), add: (d) => c.add(stamp(n, null, d)),
+    R.col = (n) => {
+      if (own(n)) {
+        const c = R.db.collection("trip" + n), tag = (d) => (d && typeof d === "object" ? { ...d, trip: tripId } : d);
+        const doc = (id = newId()) => { const w = wrapDoc(n, c.doc(pre + id)); return { ...w, id, set: (d, o) => w.set(tag(d), o) }; };
+        return { doc, add: async (d) => { const r = doc(); await r.set(stamp(n, null, d)); return { id: r.id }; } };
+      }
+      const c = R.db.collection(base + n); return { doc: (id) => wrapDoc(n, id === undefined ? c.doc() : c.doc(id)), add: (d) => c.add(stamp(n, null, d)),
       where: (...a) => c.where(...a), orderBy: (...a) => c.orderBy(...a), limit: (...a) => c.limit(...a), onSnapshot: (...a) => c.onSnapshot(...a), get: (...a) => c.get(...a) }; };
-    R.cfgRef = () => R.db.doc(tripId === "main" ? "config/trip" : `trips/${tripId}`);
+    R.cfgRef = () => R.db.doc(tripId === "main" ? "config/trip" : `tripcfg/${tripId}`);
 
     useEffect(() => {
       (async () => {
@@ -501,7 +536,7 @@
         if (!db) { setLoaded(true); setBanner("저장소를 쓸 수 없습니다. claude.ai에 로그인한 상태로 열어 주세요."); R.setReady?.(); return; }
         setDbReady(true);
         db.doc("config/trip").onSnapshot((snap) => setTrips((m) => new Map(m).set("main", normTrip(snap.exists ? snap.data() : {}))));
-        db.collection("trips").onSnapshot((qs) => setTrips((m) => {
+        db.collection("tripcfg").onSnapshot((qs) => setTrips((m) => {
           const n = new Map([...m].filter(([k]) => k === "main"));
           for (const d of qs.docs) n.set(d.id, normTrip(d.data() || {}));
           return n;
@@ -540,6 +575,7 @@
           R.dict.onState(({ state }) => setMicOn(state === "listening" || state === "starting" ? R.dictTarget?.key || null : null));
         }
         R.downloads = await window.claude?.use?.("downloads");
+        DL = R.downloads || null;
         setCaps((c) => ({ ...c, assets: !!R.assets, sample: !!R.sample, dict: !!R.dict, downloads: !!R.downloads }));
         R.setReady?.();
       })();
@@ -569,7 +605,7 @@
           }
           R.days = next; setDays(next);
         }),
-        db.collection(base + "templates").onSnapshot((qs) => {
+        R.onCol("templates", (qs) => {
           const next = new Map();
           for (const d of qs.docs) { const x = d.data() || {}, o = normOutline(x.outline); if (o) next.set(d.id, { id: d.id, name: String(x.name || o.title).slice(0, 40), outline: o, createdAt: String(x.createdAt || "") }); }
           setTemplates(next);
@@ -586,7 +622,7 @@
           }
           setIssues(next);
         }),
-        db.collection(base + "reports").onSnapshot((qs) => {
+        R.onCol("reports", (qs) => {
           const next = new Map();
           for (const d of qs.docs) next.set(d.id, normReportDoc(d.id, d.data() || {}));
           setReports(next);
@@ -1060,7 +1096,6 @@
     // On the header (title and date row) a swipe still moves between days. Inputs, dialogs and wide tables that can
     // scroll sideways keep the gesture for themselves.
     const pagerRef = useRef(null), sw = useRef(null), slideIn = useRef(0), pageRef = useRef(null);
-    useEffect(() => { if (me.known && !lead && tab === "report") setTab("day"); }, [me.known, lead, tab]);
     // Catch-up for the lead: a closed day of the last 3 with no daily report yet (퇴근 pressed by a teammate, or the
     // app closed before the draft finished) gets its draft when the lead opens the app. Once per day per visit.
     useEffect(() => {
@@ -1080,7 +1115,7 @@
       if (!ids.size) return;
       R.user.profiles([...ids]).then((ps) => setNames(new Map(Object.values(ps).map((p) => [p.id, p.name])))).catch(() => {});
     }, [receipts, issues, changes, days, me.id]);
-    const pages = lead ? PAGES : PAGES.filter(([k]) => k !== "report");
+    const pages = PAGES;
     const pageAt = pages.findIndex(([k]) => k === tab);
     // The pages go round: past 보고 comes 오늘 again, and before 오늘 is 보고.
     const hasNext = () => pages.length > 1;
@@ -1185,10 +1220,10 @@
             ${/* The tab's name is already in the bottom bar (and 기록's views in its switch), so the visible headline is
                  the day; the h1 keeps the tab name for screen readers and the document outline. */""}
             <h1 className="sr-only">${TITLES[tab]}</h1>
-            <p id="dayHead" className="text-[1.625rem] font-medium leading-tight tracking-tight">${tab === "analysis" ? "출장 전체" : tab === "report" && rMode !== "daily" ? (rMode === "formal" ? "용역 보고서" : rMode === "docs" ? "현장 문서" : "기간 보고") : dayLabel(day)}</p>
-            <p id="tripSub" className="text-sm text-muted-foreground">${tab === "report" && rMode === "docs" ? "장부에 함께 둔 트러블슈팅 글과 문서" : tab === "report" && rMode !== "daily" ? "보고 기간은 아래에서 고릅니다" : [tab !== "analysis" && day === t && "오늘", dayN ? `${dayN}일차` : ""].filter(Boolean).join(" · ")}</p>
+            <p id="dayHead" className="text-[1.625rem] font-medium leading-tight tracking-tight">${tab === "analysis" ? "출장 전체" : tab === "report" && !lead ? "보낸 보고" : tab === "report" && rMode !== "daily" ? (rMode === "formal" ? "용역 보고서" : rMode === "docs" ? "현장 문서" : "기간 보고") : dayLabel(day)}</p>
+            <p id="tripSub" className="text-sm text-muted-foreground">${tab === "report" && !lead ? "팀장이 보낸 보고를 봅니다" : tab === "report" && rMode === "docs" ? "장부에 함께 둔 트러블슈팅 글과 문서" : tab === "report" && rMode !== "daily" ? "보고 기간은 아래에서 고릅니다" : [tab !== "analysis" && day === t && "오늘", dayN ? `${dayN}일차` : ""].filter(Boolean).join(" · ")}</p>
           </div>
-          ${tab !== "analysis" && !(tab === "report" && rMode !== "daily") && html`<div className="flex items-center gap-1">
+          ${tab !== "analysis" && !(tab === "report" && (rMode !== "daily" || !lead)) && html`<div className="flex items-center gap-1">
             <${Button} id="prevDay" variant="ghost" size="icon-sm" className="shrink-0 rounded-full" aria-label="이전 날짜" disabled=${dates.indexOf(day) <= 0} onClick=${() => setSel(dates[dates.indexOf(day) - 1])}><${Icon} n="left" size=${18} sw=${2.4} /><//>
             <div className="no-bar no-swipe fade-xx min-w-0 flex-1 overflow-x-auto" ref=${stripRef}>
               <div id="strip" role="group" aria-label="날짜 선택" className="relative flex w-max gap-2 px-1 py-1">
@@ -1223,8 +1258,13 @@
             ${me.known && !lead && !welcomed && html`<${TeamWelcome} name=${me.name} onDismiss=${() => { setWelcomed(true); try { localStorage.setItem("welcome:member", "1"); } catch {} }} onHelp=${() => setSheet({ type: "help", key: Date.now() })} />`}
             ${(() => {
               if (!lead || !me.known || day !== t) return null;
-              const d = dates.filter((x) => x < t && x >= addDays(t, -3)).reverse().find((x) => reports.get("d-" + x)?.text && !reports.get("d-" + x)?.sentAt);
-              return d && html`<${MorningReport} d=${d} rep=${reports.get("d-" + d)} onOpen=${() => { setSel(d); setRMode("daily"); goTab("report"); }} />`;
+              // Only the last day worked before today, only a draft the app made, once: opening it marks it seen
+              // (사용자: "알림이 사라지질 않는데?" — it used to walk back through every unsent day, so it never went away).
+              const d = dates.filter((x) => x < t && x >= addDays(t, -3) && days.get(x)?.end).pop();
+              const rep = d && reports.get("d-" + d);
+              if (!rep?.auto || rep.sentAt || rep.seenAt || R.seen?.has(d)) return null;
+              const seen = () => { (R.seen ||= new Set()).add(d); R.col("reports").doc("d-" + d).update({ seenAt: new Date().toISOString() }).catch(() => {}); setTick((x) => x + 1); };
+              return html`<${MorningReport} d=${d} rep=${rep} onOpen=${() => { seen(); setSel(d); setRMode("daily"); goTab("report"); }} />`;
             })()}
             ${lead && me.known && html`<${ToCheck} asks=${[...receipts.entries()].filter(([, r]) => r.ask).map(([id, r]) => ({ id, ...r })).sort((a, b) => (a.ask.at < b.ask.at ? -1 : 1))} nameOf=${nameOf} onOpen=${(r) => openReceipt(r)} />`}
             ${missedDay && html`<${MissedCard} date=${missedDay} w=${workOf(rDays.get(missedDay) || [], days.get(missedDay), trip, missedDay)} suggest=${suggestEnd(missedDay)} onFill=${() => openEnd(missedDay, suggestEnd(missedDay))} />`}
@@ -1256,6 +1296,7 @@
           changes=${changeList} issues=${issueList} onDay=${(d) => setSel(d)} onCollect=${() => setSheet({ type: "collect", key: Date.now() })}
           onSettings=${lead ? () => setSheet({ type: "settings", key: Date.now() }) : null} onChange=${openChange} onAddChange=${() => openChange(null)} onIssues=${() => goTab("act")} onIssue=${openIssue} />`}
 
+        ${tab === "report" && !lead && html`<${SentReports} reports=${reports} issues=${issueList} onIssue=${openIssue} />`}
         ${tab === "report" && lead && html`
           <div id="tab-report" className="grid grid-cols-1 gap-3">
             <${Segmented} id="rMode" className="flex" label="보고 종류" value=${rMode === "trip" ? "기간 보고" : rMode === "formal" ? "용역 보고서" : rMode === "docs" ? "현장 문서" : "일일 보고"} options=${["일일 보고", "기간 보고", "용역 보고서", "현장 문서"]}
@@ -1274,8 +1315,8 @@
       <div id="bottomBar" className="nav glass fixed inset-x-0 bottom-0 z-40">
       <${WorkDock} w=${tw} startedBy=${days.get(shiftDay)?.startBy && days.get(shiftDay).startBy !== me.id ? nameOf(days.get(shiftDay).startBy) : ""} reported=${!!reports.get("d-" + shiftDay)?.sentAt} onReport=${lead && shiftDay === t ? () => { setSel(t); setRMode("daily"); goTab("report"); } : null} busy=${queue.some((q) => q.kind === "busy")} onAdd=${() => setSheet({ type: "quick", key: Date.now() })} prevDay=${shiftDay !== t} onAct=${clock} onBreak=${() => setSheet({ type: "breakAsk", key: Date.now() })} onPlan=${() => setSheet({ type: "plan", key: Date.now(), date: shiftDay })} onOpen=${() => { setSel(shiftDay); setSheet({ type: "work", key: Date.now() }); }} />
       <nav id="tabs" aria-label="주요 메뉴">
-        <div className=${cn("relative mx-auto grid h-[4.5rem] max-w-xl items-center px-1", lead ? "grid-cols-4" : "grid-cols-3")}>
-          ${[["day", "오늘", "home"], ["act", "기록", "list"], ["analysis", "분석", "chart"], ["report", "보고", "file"]].filter(([k]) => lead || k !== "report").map(([k, label, icon]) => html`
+        <div className=${cn("relative mx-auto grid h-[4.5rem] max-w-xl items-center px-1", "grid-cols-4")}>
+          ${[["day", "오늘", "home"], ["act", "기록", "list"], ["analysis", "분석", "chart"], ["report", "보고", "file"]].map(([k, label, icon]) => html`
             <button key=${k} type="button" data-tab=${k} aria-current=${tab === k ? "page" : undefined} onClick=${() => { if (k === "day" && sel !== t) setSel(t); /* the tab says 오늘: three of three testers came back from 12/20 in 기록 and read yesterday's money as today's */ if (tab === k) window.scrollTo({ top: 0, behavior: "smooth" }); else slideIn.current = Math.sign(TABS.indexOf(k) - TABS.indexOf(tab)); setTab(k); }}
               className=${cn("group flex h-full flex-col items-center justify-center gap-1 text-xs transition-colors", tab === k ? "font-bold text-foreground" : "font-medium text-muted-foreground")}>
               <span className=${cn("tab-pill grid h-8 w-16 place-items-center rounded-full transition-colors duration-200", tab === k ? "bg-tonal text-tonal-foreground" : "group-hover:bg-accent")}>
