@@ -66,7 +66,7 @@
       if (top.length > 5) L.push(` ● 그 밖에 ${top.length - 5}건`);
     }
     const nts = notes.filter((x) => inR(x.date));
-    if (nts.length) { L.push(`4-${++n}. 현장 현장 메모`); nts.forEach((x) => L.push(` ● ${short(x.date)}${x.t ? " " + x.t : ""} ${x.kind && x.kind !== "메모" ? `[${x.kind}] ` : ""}${x.text}`)); }
+    if (nts.length) { L.push(`4-${++n}. 현장 메모`); nts.forEach((x) => L.push(` ● ${short(x.date)}${x.t ? " " + x.t : ""} ${x.kind && x.kind !== "메모" ? `[${x.kind}] ` : ""}${x.text}`)); }
     if (!n) L.push("(기록된 제약사항 없음)");
     // 참고 문서: troubleshooting write-ups and the like linked to the period's issues (이슈 창 › 관련 문서).
     const refs = [...new Map(iss.flatMap((x) => (x.docs || []).map((d) => [d.url, { ...d, x }]))).values()];
