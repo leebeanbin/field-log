@@ -74,6 +74,8 @@ const M = [
   ["파일", "원본이 Mac에 있어도 스캔본을 원본으로 내보냄", "r.origId || (r.origArchived ? \"\" : r.fileId || \"\")", "r.origId || r.fileId || \"\""],
   ["파일", "보관 코드가 순서에 따라 달라짐", ".map((r) => `${r.id}:${r.sha256}`).sort().join", ".map((r) => `${r.id}:${r.sha256}`).join"],
   ["파일", "원본을 비운 영수증의 CSV 경로가 사라짐", "r.fileId || r.origArchived ? receiptPath(r) : \"\"", "r.fileId ? receiptPath(r) : \"\""],
+  ["새 출장", "지난 출장의 이전 누적이 새 출장에 남음", "goalHours: 0, goalDate: \"\", goalPrior: 0, goalPriorNote", "goalHours: 0, goalDate: \"\", goalPriorNote"],
+  ["새 출장", "지난 고객의 보고서 정보가 새 출장에 남음", ".slice(-1), report: {} });", ".slice(-1) });"],
   ["휴게 예약", "기록한 휴게가 예약을 대신하지 못함", "if (ps >= E || rec.some(([a, b]) => a < pe && b > ps)) continue;", "if (ps >= E) continue;"],
   ["휴게 예약", "아직 오지 않은 예약도 휴게로 셈", "if (ps >= E || rec.some", "if (rec.some"],
   ["휴게 예약", "이날만 예약이 무시됨", "if (Array.isArray(d?.breakPlan)) return { list: d.breakPlan, own: true };", ""],

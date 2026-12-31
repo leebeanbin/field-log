@@ -39,6 +39,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   log("header now:", await txt("header"), "| toast:", await txt("#toast"));
   const tid = await p.evaluate(() => localStorage.getItem("trip"));
   log("new trip doc:", tid, await p.evaluate((t) => JSON.stringify(window.__store.get("tripcfg/" + t)), tid));
+  if (await p.evaluate((t) => { const d = window.__store.get("tripcfg/" + t); return d.goalPrior || d.goalDate || Object.keys(d.report || {}).length; }, tid)) throw new Error("지난 출장의 목표나 보고서 정보가 새 출장에 남음");
   await p.evaluate((v) => document.querySelector(`#rSec button[data-v="${v}"]`)?.click(), "요약"); await sleep(200);
   log("report after switch:", (await txt("#rTitle")));
   // JPY, rate, no limit, 숙박 in limit
