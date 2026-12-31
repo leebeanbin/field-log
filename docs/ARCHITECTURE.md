@@ -33,8 +33,10 @@ days/{YYYY-MM-DD}                   날짜 기록 { type, start, end, breaks[{s,
 issues/{id}                         이슈 { date, time, endDate, endTime, blocking, kind, text, fileId, updates[{date,time,text}] }
 reports/{id}                        보고서 초안 { text, notes, source, base, claudeText }   (id: d-날짜 · i-날짜 · trip)
 
-trips/{tripId}                      두 번째 출장부터의 설정
-trips/{tripId}/receipts|days|issues|reports/{id}
+tripcfg/{tripId}                    두 번째 출장부터의 설정 (팀장만 씀, v66)
+tripreports/{tripId}__{id}          두 번째 출장부터의 보고서 (팀장만 씀)
+triptemplates/{tripId}__{id}        두 번째 출장부터의 보고서 양식 (팀장만 씀)
+trips/{tripId}/receipts|days|issues|changes/{id}
 ```
 
 - **출장 설정:** 이름, 인원, 인당 한도, 통화, 원화 환율, 한도 항목, 기준 근무, 휴게, 팀원, 출퇴근 자동 기록, 이슈 종류
@@ -63,7 +65,7 @@ trips/{tripId}/receipts|days|issues|reports/{id}
 | `attendance/` | 출퇴근 | 근무(`workOf`, `liveWork`), 근무 중(`openShift`), 법정 휴게, 야간, 퇴근 누락 | 근무 위젯, 근무 확정, 휴게, 주간 막대 |
 | `issues/` | 이슈 | 이슈 기간(`issueSpan`), 이슈 시간(`issueMinutesIn`, 겹침·여러 날·자정 뒤) | 이슈 입력·목록 |
 | `collection/` | 수집 | 수집 확인(`pureAt`, `checkpoints`), 하루 숫자와 알림(`dayStats`), 평균(`sumStats`), 목표 계획(`goalPlan`) | 수집 확인, 숫자 카드, 그래프, 목표 분석 |
-| `reporting/` | 보고 | 일일·중간·기간 보고 글(`dailyText`, `interimText`, `reportText`), 기간 집계(`tripStats`) / `export.js`: CSV, ZIP, 파일 이름 | 보고서 편집, 기간 보고, 중간 보고 |
+| `reporting/` | 보고 | 일일·중간·기간 보고 글(`dailyText`, `interimText`, `reportText`), 기간 집계(`tripStats`) / `export.js`: CSV, ZIP, 파일 이름, `formal.js`: 용역 보고서와 Word, `pdf.js`: PDF와 근무 시간표 이미지 | 보고서 편집, 기간 보고, 중간 보고 |
 | `storage/` | 저장 공간 | 무엇을 얼마나 오래 두나(`RETENTION`, `planUpkeep`) | 설정 › 저장 공간 |
 | `app/` | 조립 | — | `App`(저장소 구독, 탭, 창), 오늘 화면, 검색, + 메뉴, 도움말 |
 

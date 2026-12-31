@@ -8,8 +8,8 @@
 
 | 단계 | 명령 | 무엇과 무엇을 대조하나 | 잡는 것 |
 |---|---|---|---|
-| 1. 손계산 | `npm run test:unit` | 계산 함수 ↔ 사람이 손으로 낸 값(110가지) | 규칙을 잘못 옮긴 계산 |
-| 2. 테스트 검증 | `npm run test:mutate` | 일부러 심은 실수 76개 ↔ 단위 테스트 | 테스트가 지키지 않는 규칙 |
+| 1. 손계산 | `npm run test:unit` | 계산 함수 ↔ 사람이 손으로 낸 값(111가지) | 규칙을 잘못 옮긴 계산 |
+| 2. 테스트 검증 | `npm run test:mutate` | 일부러 심은 실수 78개 ↔ 단위 테스트 | 테스트가 지키지 않는 규칙 |
 | 3. 교차검증 | `npm run crosscheck` | 1분 단위 독립 계산(`crosscheck/oracle.js`) ↔ 크롬·iPhone Safari·Mac Safari에 그려진 날짜별 표, 엔진끼리 서로, 그리고 VoiceOver가 읽는 접근성 트리 | 데이터 읽기·날짜 규칙·표시 형식 오류, 한 엔진에서만 깨지는 화면, 화면 낭독 문제 |
 | 4. 사용 흐름 | `npm run test:browser` | 실제 조작 순서 ↔ 저장된 값 | 버튼·창·저장 흐름 |
 | 5. 실제 기기 | 아래 목록 | 사람이 직접 | 자동화로 못 보는 것 |
@@ -43,9 +43,9 @@ harness/
   env.js          브라우저 경로(CHROMIUM_PATH), 앱 주소(APP_URL)
   run-all.js      서버를 띄우고 모든 브라우저 테스트를 차례로 돌려 PASS/FAIL을 찍습니다
   calc.js         앱 HTML에서 계산 함수를 그대로 꺼내 시계를 고정한 채 불러옵니다(단위 테스트용)
-  mutate.js       변이 테스트: 계산 규칙마다 그럴듯한 실수 하나씩 76개를 앱 사본에 심고 단위 테스트가 잡는지 봅니다(npm run test:mutate, CI에서도 실행)
+  mutate.js       변이 테스트: 계산 규칙마다 그럴듯한 실수 하나씩 78개를 앱 사본에 심고 단위 테스트가 잡는지 봅니다(npm run test:mutate, CI에서도 실행)
   bench.js        측정: 매일 하는 작업의 탭 수(저장된 값으로 확인), 파일 크기, 첫 화면까지 시간(5회 중앙값)(npm run bench)
-  unit/           계산 규칙 110가지, 영역별(src/<영역>/rules.js와 짝)
+  unit/           계산 규칙 111가지, 영역별(src/<영역>/rules.js와 짝)
     setup.js        빌드된 앱에서 규칙 함수를 꺼내 시계를 고정한 공통 준비
     expense.test.js     한도, 교통 용도, 중복 판정
     attendance.test.js  근무, 휴게, 자정 넘김, 법정 휴게, 야간, 퇴근 누락
@@ -60,6 +60,7 @@ harness/
     scope.test.js       수집 범위 변경, 누적 수집
     report.test.js      일일 보고 글
     formal.test.js      용역 보고서 양식과 Word 변환
+    trip.test.js        새 출장: 규정과 팀원만 가져오고 지난 출장의 목표와 고객 정보는 빼기
     revise.test.js      Claude로 고치기: 지시문, 바뀐 줄 표시
     security.test.js    믿는 보낸 사람, 큐 메시지 검사, 엑셀 수식, 내보내기 경로
   tests/
@@ -94,6 +95,8 @@ harness/
     test33.js     저장 실패: 화면 되돌림·배너 [다시 저장]·근무 확정 창 안 안내, 되돌리기 알림이 팀 알림에 덮이지 않음·결과 알림
     test34.js     처음 쓰는 팀원 두 명: 안내, 내 기록과 남의 기록, 출근, 분석 보기, 팀장 화면(무작위 테스터, `SEED`로 재현)
     test35.js     일일 보고: 퇴근할 때 자동 초안, 아침 확인 카드, Claude로 고치기, 팀원 제외
+    test36.js     권한: 둘째 출장의 설정·보고서·양식은 팀장만, 팀원 보고 탭은 보낸 보고를 보기만
+    test37.js     보고서 PDF의 구조와 쪽 나눔, 근무 시간표 이미지
     site.js       공개 데모(tools/site.js): 파일 하나로 열림, 시계 12/21, 데모 영수증 15건, 휴대폰·컴퓨터 화면 가로 넘침 없음, 사례 연구 사진이 모두 열림
     a11y.js       axe-core(밝은·어두운 화면 × 탭 4개와 창들), 입력 오류 초점, 창 안 초점 가두기, 닫은 뒤 초점 복귀,
                   44pt 터치 영역, 125% 글자 360px 가로 넘침
@@ -115,12 +118,12 @@ npm run test:unit      # 단위 테스트만
 ```
 
 ```
-ℹ pass 110
+ℹ pass 111
 ℹ fail 0
 PASS  test7
 PASS  test8
 …
-PASS  test35
+PASS  test37
 PASS  site
 PASS  a11y
 ```

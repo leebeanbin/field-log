@@ -47,7 +47,7 @@ It is built around one crew's real trip: Uber arrival times fill in clock-in and
 
 ## Evidence on Hand
 - Live demo with made-up data: https://leebeanbin.github.io/field-log/
-- Case study (Korean) in `docs/case-study`, and the version history up to v65 over 11 days in `docs/evolution` and `docs/CHANGELOG.md`.
+- Case study (Korean) in `docs/case-study`, and the version history up to v67 in `docs/evolution` and `docs/CHANGELOG.md`.
 - Tests: unit and mutation tests of the calculations, Playwright browser tests and axe checks (`harness/`).
 - There are no testimonials, metrics or client logos to show, and none should be invented.
 
