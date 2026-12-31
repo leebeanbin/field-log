@@ -575,6 +575,7 @@
           R.dict.onState(({ state }) => setMicOn(state === "listening" || state === "starting" ? R.dictTarget?.key || null : null));
         }
         R.downloads = await window.claude?.use?.("downloads");
+        DL = R.downloads || null;
         setCaps((c) => ({ ...c, assets: !!R.assets, sample: !!R.sample, dict: !!R.dict, downloads: !!R.downloads }));
         R.setReady?.();
       })();
